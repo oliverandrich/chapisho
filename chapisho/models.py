@@ -92,6 +92,17 @@ def time_zones() -> list[tuple[str, str]]:
     return [(name, name) for name in sorted(available_timezones())]
 
 
+class SiteQuerySet(models.QuerySet):
+    def visible_to(self, user):
+        """The sites `user` has a role on; every site for a superadmin."""
+        if not user.is_active:
+            # Visitors too: AnonymousUser is inactive.
+            return self.none()
+        if user.is_superuser:
+            return self.all()
+        return self.filter(memberships__user=user)
+
+
 class Site(models.Model):
     """A blog with domains, people and content of its own."""
 
@@ -101,6 +112,8 @@ class Site(models.Model):
     language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
     time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = SiteQuerySet.as_manager()
 
     class Meta:
         ordering = ["name"]
