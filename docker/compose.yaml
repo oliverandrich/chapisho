@@ -3,8 +3,7 @@
 # A TLS proxy such as Caddy forwards to 127.0.0.1:8000 and sends X-Forwarded-Proto.
 # docker/.env holds the settings and secrets and is ignored by git. It needs at least:
 #   SECRET_KEY=<a long random value>
-#   ALLOWED_HOSTS=<the site's host name>
-#   SITE_URL=https://<the site's host name>
+#   SITE_URL=https://<the studio's host name>
 #   POSTGRES_PASSWORD=<URL-safe random value, such as from openssl rand -hex 32>
 #   It goes into DATABASE_URL below unencoded, so @ / : # ? % would break it.
 name: chapisho

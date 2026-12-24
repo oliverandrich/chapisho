@@ -24,7 +24,8 @@ def suite_settings() -> override_settings:
         TASKS={**settings.TASKS, "default": immediate},
         SECURE_SSL_REDIRECT=False,
         BAKER_CUSTOM_CLASS="chapisho.test_runner.Baker",
-        # Outside DEBUG, SITE_URL has no default; ithibati needs an origin for its links.
+        # The test client's host is the studio.
+        SITE_URL="https://testserver",
         ITHIBATI={**settings.ITHIBATI, "ORIGIN": "https://testserver"},
     )
 

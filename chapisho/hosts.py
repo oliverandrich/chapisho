@@ -14,7 +14,8 @@ def normalize_host(value: str) -> str:
         # The root dot goes last, since the encoding turns other full stops into dots.
         return idna.encode(host, uts46=True).decode("ascii").removesuffix(".")
     except idna.IDNAError:
-        return host
+        # Two dots stay, so the validator refuses them.
+        return host if host.endswith("..") else host.removesuffix(".")
 
 
 class HostField(models.CharField):

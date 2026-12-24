@@ -23,7 +23,6 @@ trap finish EXIT
 
 {
     echo "SECRET_KEY=$(openssl rand -hex 32)"
-    echo "ALLOWED_HOSTS=app.example.org"
     echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
     echo "SITE_URL=https://app.example.org"
 } >"$APP_ENV_FILE"

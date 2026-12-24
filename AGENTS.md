@@ -21,6 +21,23 @@ A reusable app or a clearly separate domain justifies one. File size alone does 
 - `docker/`: Dockerfile and entrypoint for production
 - `logs/`: log files of management commands, ignored by git
 
+## Sites and hosts
+
+One installation serves the studio and any number of blogs.
+`<package>/middleware.py` selects between them by the request's host.
+The host of `SITE_URL` serves the studio, with `<package>/urls.py`.
+A site's primary domain serves its blog, with `<package>/blog_urls.py`, and `request.current_site` names the site.
+A site's other domains redirect to the primary one with a 308.
+Every other host gets a 404.
+`ALLOWED_HOSTS` admits any host, because this middleware checks it against the database.
+Only `HealthMiddleware` may precede it.
+`HostField` in `<package>/hosts.py` stores and looks up host names in Punycode and lower case.
+In development, Chrome opens names such as `blog.localhost` without an entry in `/etc/hosts`.
+
+`<package>/rights.py` holds the rights of each role.
+Every studio view about a site uses `@site_view(Right.X)` and receives an `Access`.
+`Site.objects.all().visible_to(user)` returns the sites of an account.
+
 ## Commands
 
 Run everything through mise. It pins Python and uv, and loads `.env`.
@@ -361,18 +378,18 @@ Only the web process migrates, so start the worker after it.
 On the first SIGTERM the worker finishes its current task, then exits.
 Docker sends SIGKILL after 10 seconds, which leaves a longer task `RUNNING`.
 Set the worker's `stop_grace_period` in Compose above the runtime of the longest task.
-`SECRET_KEY` and `ALLOWED_HOSTS` must be set outside `DEBUG`.
-`<package>/checks.py` reports them as `settings.E001` and `settings.E002`.
+`SECRET_KEY` must be set outside `DEBUG`.
+`<package>/checks.py` reports it as `settings.E001`.
 `settings.E001` stops every command that runs the system checks, the worker included.
-`settings.E002` is a deploy check, so it stops `check --deploy` and with it the web start.
 `SITE_URL` must be the public HTTPS origin outside `DEBUG`, such as `https://shop.example`.
-`settings.E004` reports anything else and is a deploy check as well.
-A process started without the entrypoint skips `check --deploy` and these deploy checks.
+`settings.E004` reports anything else.
+It is a deploy check, so it stops `check --deploy` and with it the web start.
+A process started without the entrypoint skips `check --deploy`.
 
 `GET /health` answers `{"status": "ok"}` without touching the database.
 `GET /health/ready` also checks the database and the cache, and answers 503 when one fails.
 `<package>/health.py` answers both before host validation, the HTTPS redirect, sessions and CSRF.
-A health check on the loopback therefore passes without an entry in `ALLOWED_HOSTS`.
+A health check on the loopback therefore passes, although `HostMiddleware` knows no such host.
 The image sets no `HEALTHCHECK`, because the worker serves no HTTP.
 Set it on the web container only, for example:
 `python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health')"`.

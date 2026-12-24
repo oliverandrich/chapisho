@@ -38,7 +38,8 @@ else:
 
 # A list of strings representing the host/domain names that this Django site can serve.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#allowed-hosts
-ALLOWED_HOSTS: list[str] = env.list("ALLOWED_HOSTS", default=[])
+# Any, since the sites' domains are in the database: middleware.HostMiddleware checks the host.
+ALLOWED_HOSTS: list[str] = ["*"]
 
 # A list of IP addresses that are allowed to access the django debug toolbar.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#internal-ips
@@ -129,8 +130,10 @@ AUTH_USER_MODEL = "chapisho.User"
 # Middleware definitions
 # https://docs.djangoproject.com/en/6.1/topics/http/middleware/
 MIDDLEWARE = [
-    # First, so a container health check on the loopback passes without ALLOWED_HOSTS.
+    # First, so a container health check on the loopback passes the host check below.
     "chapisho.health.HealthMiddleware",
+    # Takes the place of ALLOWED_HOSTS, so it precedes everything that uses the host.
+    "chapisho.middleware.HostMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",

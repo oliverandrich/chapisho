@@ -48,6 +48,8 @@ class DomainTest(TestCase):
             # The full stop of Chinese and Japanese keyboards separates labels as well.
             "blog3.example。": "blog3.example",
             "bücher.example": "xn--bcher-kva.example",
+            # idna refuses the hyphens, but such domains exist.
+            "ab--cd.example.": "ab--cd.example",
             # Browsers keep the ß; the older standard in Python's codec turns it into ss.
             "straße.example": "xn--strae-oqa.example",
         }

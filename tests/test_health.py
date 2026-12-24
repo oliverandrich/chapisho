@@ -13,7 +13,6 @@ HEALTH = f"{PACKAGE}.health"
 HealthMiddleware = import_string(f"{HEALTH}.HealthMiddleware")
 
 
-@override_settings(ALLOWED_HOSTS=["example.com"])
 class LivenessTest(TestCase):
     def test_answers_ok(self):
         response = self.client.get("/health", headers=LOOPBACK)
@@ -35,7 +34,6 @@ class LivenessTest(TestCase):
         self.assertEqual(response.status_code, 200)
 
 
-@override_settings(ALLOWED_HOSTS=["example.com"])
 class ReadinessTest(TestCase):
     def test_answers_ok_when_database_and_cache_work(self):
         response = self.client.get("/health/ready", headers=LOOPBACK)

@@ -1,0 +1,15 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% load tailwind_cli %}
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{{ site.name }}</title>
+        {% tailwind_css %}
+    </head>
+    <body class="bg-white text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+        <main class="flex min-h-screen items-center justify-center p-6">
+            <h1 class="text-4xl font-semibold">{{ site.name }}</h1>
+        </main>
+    </body>
+</html>

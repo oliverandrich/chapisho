@@ -2,9 +2,9 @@
 """System checks for settings a production process needs, all silent in DEBUG.
 
 Without them the app starts and /health answers 200, yet pages or logins fail.
-A missing SECRET_KEY answers every page with 500 and missing ALLOWED_HOSTS with 400.
-Django's deploy checks report both only as warnings.
-A SITE_URL without host or HTTPS produces login links that fail or use plain HTTP.
+A missing SECRET_KEY answers every page with 500.
+Django's deploy checks report it only as a warning.
+A SITE_URL without host or HTTPS leaves the studio unreachable or its links on plain HTTP.
 An ACCOUNT_IDENTITY other than username or email would name accounts by username unnoticed.
 """
 
@@ -30,18 +30,6 @@ def check_secret_key(app_configs, **kwargs) -> list[checks.CheckMessage]:
             "SECRET_KEY is empty.",
             hint="Set the SECRET_KEY environment variable.",
             id="settings.E001",
-        )
-    ]
-
-
-def check_allowed_hosts(app_configs, **kwargs) -> list[checks.CheckMessage]:
-    if settings.DEBUG or settings.ALLOWED_HOSTS:
-        return []
-    return [
-        checks.Error(
-            "ALLOWED_HOSTS is empty.",
-            hint="Set the ALLOWED_HOSTS environment variable to the site's host names.",
-            id="settings.E002",
         )
     ]
 

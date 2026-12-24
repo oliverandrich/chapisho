@@ -19,8 +19,6 @@ class ProjectConfig(AppConfig):
         log_config.connect()
         project_checks = import_module(f"{self.name}.checks")
         checks.register(project_checks.check_secret_key)
-        # A deploy check: the worker serves no HTTP and needs no host names.
-        checks.register(project_checks.check_allowed_hosts, deploy=True)
         # A deploy check: the test runner sets DEBUG to False and would trip it.
         checks.register(project_checks.check_site_url, deploy=True)
         checks.register(project_checks.check_account_identity)

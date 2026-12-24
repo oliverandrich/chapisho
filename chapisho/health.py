@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Liveness and readiness endpoints, answered before host validation, sessions and CSRF.
 
-A container health check reaches the server on the loopback, whose address is not in
-ALLOWED_HOSTS. The paths are fixed and carry no data, so skipping the host check is safe.
+A container health check reaches the server on the loopback, which HostMiddleware refuses.
+The paths are fixed and carry no data, so skipping the host check is safe.
 """
 
 from collections.abc import Awaitable, Callable

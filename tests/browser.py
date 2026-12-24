@@ -36,6 +36,10 @@ class BrowserTestCase(StaticLiveServerTestCase):
         environ.start()
         cls.addClassCleanup(environ.stop)
         super().setUpClass()
+        # The live server is the studio; HostMiddleware refuses any host it does not know.
+        studio = override_settings(SITE_URL=cls.live_server_url)
+        studio.enable()
+        cls.addClassCleanup(studio.disable)
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
         cls.browser = cls.playwright.chromium.launch()

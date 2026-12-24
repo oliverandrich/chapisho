@@ -12,7 +12,6 @@ from django.utils.module_loading import import_string
 from tests.utils import PACKAGE
 
 check_secret_key = import_string(f"{PACKAGE}.checks.check_secret_key")
-check_allowed_hosts = import_string(f"{PACKAGE}.checks.check_allowed_hosts")
 
 
 def ids(messages: list[checks.CheckMessage]) -> list[str | None]:
@@ -45,30 +44,10 @@ class SecretKeyCheckTest(SimpleTestCase):
             self.assertEqual(check_secret_key(None), [])
 
 
-class AllowedHostsCheckTest(SimpleTestCase):
-    @override_settings(DEBUG=False, ALLOWED_HOSTS=[])
-    def test_no_hosts_outside_debug_is_an_error(self):
-        self.assertEqual(ids(check_allowed_hosts(None)), ["settings.E002"])
-
-    @override_settings(DEBUG=False, ALLOWED_HOSTS=["example.com"])
-    def test_a_host_passes(self):
-        self.assertEqual(check_allowed_hosts(None), [])
-
-    @override_settings(DEBUG=True, ALLOWED_HOSTS=[])
-    def test_debug_needs_no_hosts(self):
-        self.assertEqual(check_allowed_hosts(None), [])
-
-
 class RegistrationTest(SimpleTestCase):
     def test_the_secret_key_check_runs_with_every_command(self):
         registered = checks.registry.registry.get_checks(include_deployment_checks=False)
         self.assertIn(check_secret_key, registered)
-
-    def test_the_allowed_hosts_check_runs_with_check_deploy_only(self):
-        # The worker serves no HTTP.
-        registry = checks.registry.registry
-        self.assertIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=True))
-        self.assertNotIn(check_allowed_hosts, registry.get_checks(include_deployment_checks=False))
 
 
 class SystemCheckTest(SimpleTestCase):

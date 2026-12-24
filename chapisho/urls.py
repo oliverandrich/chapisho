@@ -26,10 +26,13 @@ urlpatterns = [
 ]
 
 # Static files from the app directories in DEBUG. serve_static checks DEBUG per request and
-# returns 404 without it; asgi.py serves STATIC_ROOT in production.
+# returns 404 without it; asgi.py serves STATIC_ROOT in production. The blogs serve them too.
+static_urlpatterns = []
 if not urlsplit(settings.STATIC_URL).netloc:
     prefix = re.escape(settings.STATIC_URL.lstrip("/"))
-    urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", serve_static)]
+    static_urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", serve_static)]
 
 if settings.DEBUG:
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    static_urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+
+urlpatterns += static_urlpatterns

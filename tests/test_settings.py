@@ -92,7 +92,7 @@ class ProxySettingTest(SimpleTestCase):
         self.assertEqual(settings["SECURE_HSTS_SECONDS"], 31536000)
 
 
-@override_settings(ALLOWED_HOSTS=["example.com"], ROOT_URLCONF="tests.urls")
+@override_settings(SITE_URL="https://example.com", ROOT_URLCONF="tests.urls")
 class ProxyCsrfTest(TestCase):
     # Without a Host header, the host carries the test client's port 80 and fails the origin.
     HOST = {"host": "example.com"}
