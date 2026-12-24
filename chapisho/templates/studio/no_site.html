@@ -1,0 +1,18 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "registration/card.html" %}
+
+{% block title %}{% translate "You have no site yet" %}{% endblock %}
+
+{% block heading %}{% translate "You have no site yet" %}{% endblock %}
+
+{% block card %}
+    {% if user.is_staff and perms.chapisho.add_site %}
+        <p>{% translate "Create the first site, then add its domain." %}</p>
+        <a href="{% url 'admin:chapisho_site_add' %}" hx-boost="false" class="rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700">{% translate "Create a site" %}</a>
+    {% else %}
+        <p>{% translate "Ask the administrator of a site to invite you." %}</p>
+    {% endif %}
+    <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
+        {% csrf_token %}
+        <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">{% translate "Sign out" %}</button>
+    </form>
+{% endblock card %}

@@ -9,13 +9,13 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.generic import TemplateView
 
+from chapisho import studio
 from chapisho.views import serve_static
 
 urlpatterns = [
-    # Our urls
-    path("", TemplateView.as_view(template_name="base.html")),
+    path("", studio.home, name="home"),
+    path("sites/<slug:site>/", studio.overview, name="site"),
     # Sign-in, invitations, passkeys and recovery codes; see django-ithibati's docs.
     path("", include("ithibati.urls")),
     # Admin area

@@ -1,0 +1,29 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{{ site.name }}{% endblock %}
+
+{% block page %}
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ site.name }}</h1>
+        {% if address %}
+            <a href="{{ address }}" hx-boost="false" class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
+                {% translate "Open the blog" %}
+                {% heroicon_mini "arrow-top-right-on-square" size=16 aria_hidden="true" %}
+            </a>
+        {% endif %}
+    </div>
+    <dl class="mt-8 grid gap-4 sm:grid-cols-3">
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "Domain" %}</dt>
+            <dd class="mt-1 truncate font-semibold">{{ domain.host|default:"–" }}</dd>
+        </div>
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "Your role" %}</dt>
+            <dd class="mt-1 font-semibold">{{ role }}</dd>
+        </div>
+        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
+            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "People" %}</dt>
+            <dd class="mt-1 font-semibold">{{ team_size }}</dd>
+        </div>
+    </dl>
+{% endblock page %}

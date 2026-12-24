@@ -3,10 +3,6 @@ from test_plus.test import TestCase
 
 
 class SmokeTest(TestCase):
-    def test_home_renders(self):
-        self.get("/")
-        self.assertResponseContains("Django + Tailwind + HTMX", html=False)
-
     def test_admin_login_leads_to_the_passkey_sign_in(self):
         # ithibati's admin site signs in through its own page, with a passkey.
         response = self.get("admin:login")

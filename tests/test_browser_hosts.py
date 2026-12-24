@@ -3,8 +3,6 @@
 
 from urllib.parse import urlsplit
 
-from django.conf import settings
-from ithibati.testing import sign_in_confirmed
 from model_bakery import baker
 from playwright.sync_api import expect
 
@@ -21,10 +19,7 @@ class HostsTest(BrowserTestCase):
         self.server_port = urlsplit(self.live_server_url).port
 
     def test_a_blog_opens_on_its_domain_and_knows_no_session(self):
-        sign_in_confirmed(self.client, baker.make(User))
-        session = self.client.cookies[settings.SESSION_COOKIE_NAME].value
-        name = settings.SESSION_COOKIE_NAME
-        self.context.add_cookies([{"name": name, "value": session, "url": self.live_server_url}])
+        self.sign_in(baker.make(User))
         self.page.goto(self.url("/account/passkeys/"))
         self.assertEqual(urlsplit(self.page.url).path, "/account/passkeys/")
 

@@ -84,6 +84,8 @@ def site_view(right: Right | None = None) -> Callable:
                 raise PermissionDenied
             return view(request, access, *args, **kwargs)
 
+        # A test looks for it on every URL that names a site.
+        wrapper.checks_site = True  # ty: ignore[missing-attribute]
         return wrapper
 
     return decorator

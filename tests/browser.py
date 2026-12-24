@@ -11,6 +11,7 @@ from django.contrib.auth import SESSION_KEY
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings, tag
 from django.urls import reverse
+from ithibati.testing import sign_in_confirmed
 from playwright.sync_api import Page, sync_playwright
 from chapisho.models import User
 
@@ -86,6 +87,13 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
+
+    def sign_in(self, user) -> None:
+        """Gives the page's browser a session of `user`, without the login page."""
+        sign_in_confirmed(self.client, user)
+        name = settings.SESSION_COOKIE_NAME
+        value = self.client.cookies[name].value
+        self.context.add_cookies([{"name": name, "value": value, "url": self.live_server_url}])
 
     def logged_in_user(self):
         """The account of the browser's session cookie, or None."""
