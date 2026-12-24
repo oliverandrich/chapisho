@@ -4,6 +4,7 @@ from importlib import import_module
 from django.apps import AppConfig
 from django.core import checks
 from django.db.models.signals import post_migrate, pre_migrate
+from ithibati import apps as ithibati_apps
 from ithibati.signals import signed_out_everywhere
 
 
@@ -30,3 +31,11 @@ class ProjectConfig(AppConfig):
         pre_migrate.connect(cache.create_cache_tables, sender=self)
         schedules = import_module(f"{self.name}.schedules")
         post_migrate.connect(schedules.create_default_schedules, sender=self)
+
+
+class AdminConfig(ithibati_apps.AdminConfig):
+    """Lists in INSTALLED_APPS in place of django.contrib.admin, so admin.site is the project's."""
+
+    # Inherited True would make it a second default config of the project package.
+    default = False
+    default_site = "chapisho.admin_site.AdminSite"

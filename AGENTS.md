@@ -277,7 +277,7 @@ A withdrawn invitation stops working at once, but these deletions spare it until
 Accepted invitations stay as the record of who invited whom.
 `manage.py createsuperuser` refuses through `AccountManager`, since its account would have no passkey.
 `collectstatic` rewrites the imports of ithibati's `*.mjs` modules to hashed names.
-`ithibati.apps.AdminConfig` replaces `django.contrib.admin`; its site signs in with a passkey.
+`<package>.apps.AdminConfig` replaces `django.contrib.admin`; its site signs in with a passkey.
 A passkey sign-in counts as the confirmation that the admin and sensitive views ask for.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; `settings.E005` refuses anything else.
 `User.USERNAME_FIELD` follows it. Choose it before the first account exists.
@@ -291,6 +291,21 @@ The project app precedes `ithibati` in `INSTALLED_APPS`, so these templates win.
 `<package>.test_runner.Baker` gives every baked account the identifier `USERNAME_FIELD` names.
 Browser tests hold passkeys in Chromium's virtual authenticator, from `ithibati.testing.enrol`.
 Signing out on all devices closes the account's streams, through a receiver in `<package>/events.py`.
+
+## Admin
+
+The admin renders through [django-unfold](https://unfoldadmin.com/docs/), configured by `UNFOLD` in settings.py.
+`<package>/admin_site.py` combines ithibati's `AdminSite` with `UnfoldAdminSite`.
+ithibati's class comes first, so its sign-in and confirmation win.
+`unfold.apps.BasicAppConfig` stands before the admin in `INSTALLED_APPS`, so its templates win.
+Derive every admin from `unfold.admin.ModelAdmin`; Unfold leaves any other one unstyled.
+`<package>/admin.py` registers the admins of other packages again with that base.
+A test fails for a registered admin without it.
+Unfold needs `CSP.UNSAFE_EVAL` for scripts and `CSP.UNSAFE_INLINE` for styles.
+It opens the forms of related objects in an `<iframe>`, which needs `CSP.SELF` in `frame-ancestors`.
+`ADMIN_CONTENT_SECURITY_POLICY` allows all three, and `AdminSite.admin_view()` applies it to admin views only.
+Unfold's horizontal list filter uses an inline event handler, which this policy blocks.
+Unfold ships its own compiled Tailwind CSS; the project's `tailwind.css` does not style the admin.
 
 ## Tests
 

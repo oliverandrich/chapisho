@@ -83,6 +83,15 @@ CONTENT_SECURITY_POLICY = {
     "form-action": [CSP.SELF],
     "frame-ancestors": [CSP.NONE],
 }
+# Unfold's admin evaluates expressions through Alpine.js and writes its colors into a <style>.
+# It opens the forms of related objects in an <iframe>.
+# admin_site.py applies this policy to the admin's views only.
+ADMIN_CONTENT_SECURITY_POLICY = {
+    **CONTENT_SECURITY_POLICY,
+    "script-src": [CSP.SELF, CSP.UNSAFE_EVAL],
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "frame-ancestors": [CSP.SELF],
+}
 # DEBUG only reports violations in the browser console.
 # django-htmx shows error pages of failed htmx requests through eval() and inline styles.
 if DEBUG:
@@ -96,8 +105,10 @@ INSTALLED_APPS = [
     # Before staticfiles, whose runserver is WSGI. Server-sent events stream only over ASGI.
     # Brings runprodserver too, for production.
     "django_granian_asgi",
-    # In place of django.contrib.admin: its site signs in with a passkey.
-    "ithibati.apps.AdminConfig",
+    # Before the admin, whose templates it replaces. BasicAppConfig leaves admin.site alone.
+    "unfold.apps.BasicAppConfig",
+    # In place of django.contrib.admin: its site signs in with a passkey and renders Unfold.
+    "chapisho.apps.AdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.messages",
@@ -125,6 +136,13 @@ INSTALLED_APPS += ["ithibati"]
 
 # A project model from the start: swapping it after the first migration breaks the history.
 AUTH_USER_MODEL = "chapisho.User"
+
+# The admin's look, through django-unfold
+# https://unfoldadmin.com/docs/configuration/settings/
+UNFOLD = {
+    "SITE_TITLE": "Chapisho",
+    "SITE_HEADER": "Chapisho",
+}
 
 # Middleware definitions
 # https://docs.djangoproject.com/en/6.1/topics/http/middleware/
