@@ -54,7 +54,7 @@ class EntryTest(StudioCase):
         Site.objects.all().delete()
         self.client.force_login(baker.make(User, is_superuser=True, is_staff=True))
         response = self.client.get("/")
-        self.assertContains(response, f'href="{reverse("admin:chapisho_site_add")}"')
+        self.assertContains(response, 'href="/new-site/"')
         self.assertNotContains(response, "invite")
 
 

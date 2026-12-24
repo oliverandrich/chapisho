@@ -9,6 +9,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
 from django.db import models
 from django.db.models.functions import Lower
+from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from ithibati.validators import AddressValidator, UsernameValidator
 
@@ -101,6 +102,16 @@ class SiteQuerySet(models.QuerySet):
         if user.is_superuser:
             return self.all()
         return self.filter(memberships__user=user)
+
+    def free_slug(self, name: str) -> str:
+        """An unused short name made from `name`, which may hold no ASCII letter at all."""
+        # Shorter than the field, so a number fits behind it.
+        base = slugify(name)[:40].strip("-_") or "site"
+        slug, number = base, 1
+        while self.filter(slug=slug).exists():
+            number += 1
+            slug = f"{base}-{number}"
+        return slug
 
 
 class Site(models.Model):

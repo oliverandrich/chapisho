@@ -60,6 +60,16 @@ class Access:
         return right in self.rights
 
 
+def find_access(user: User, slug: str) -> Access | None:
+    """The account's access to the site `slug`, or None for a site it may not see."""
+    site = Site.objects.all().visible_to(user).filter(slug=slug).first()
+    if site is None:
+        return None
+    membership = Membership.objects.filter(site=site, user=user).first()
+    role = membership.role if membership else None
+    return Access(site=site, role=role, is_superadmin=user.is_superuser)
+
+
 def site_view(right: Right | None = None) -> Callable:
     """Passes the Access to the site its URL names as `site`, and requires `right` on it.
 
@@ -70,16 +80,9 @@ def site_view(right: Right | None = None) -> Callable:
         @login_required
         @wraps(view)
         def wrapper(request: HttpRequest, *args, site: str, **kwargs) -> HttpResponse:
-            user = cast(User, request.user)
-            found = Site.objects.all().visible_to(user).filter(slug=site).first()
-            if found is None:
+            access = find_access(cast(User, request.user), site)
+            if access is None:
                 raise Http404("No such site.")
-            membership = Membership.objects.filter(site=found, user=user).first()
-            access = Access(
-                site=found,
-                role=membership.role if membership else None,
-                is_superadmin=user.is_superuser,
-            )
             if right is not None and not access.may(right):
                 raise PermissionDenied
             return view(request, access, *args, **kwargs)

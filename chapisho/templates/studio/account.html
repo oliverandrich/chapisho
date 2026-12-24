@@ -1,0 +1,9 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{# ithibati's account pages, with the blocks of registration/card.html. #}
+{% block page %}
+    <div class="flex max-w-xl flex-col gap-4">
+        {% block header %}<h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% block heading %}{% endblock %}</h1>{% endblock %}
+        {% block card %}{% endblock %}
+    </div>
+{% endblock page %}

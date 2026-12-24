@@ -151,9 +151,105 @@ msgid "Sign out"
 msgstr "Abmelden"
 
 #: chapisho/templates/studio/no_site.html
-msgid "Create the first site, then add its domain."
-msgstr "Lege die erste Site an und ergänze danach ihre Domain."
-
-#: chapisho/templates/studio/no_site.html
 msgid "Create a site"
 msgstr "Site anlegen"
+
+#: chapisho/forms.py
+msgid "Name of the site"
+msgstr "Name der Site"
+
+#: chapisho/forms.py
+msgid "This is not the name of the site."
+msgstr "Das ist nicht der Name der Site."
+
+#: chapisho/studio.py
+msgid "Saved."
+msgstr "Gespeichert."
+
+#: chapisho/studio.py
+msgid "Make another domain the primary one first."
+msgstr "Mache zuerst eine andere Domain zur primären."
+
+#: chapisho/studio.py
+#, python-format
+msgid "The site “%(name)s” is deleted."
+msgstr "Die Site „%(name)s“ ist gelöscht."
+
+#: chapisho/templatetags/studio.py
+msgid "Settings"
+msgstr "Einstellungen"
+
+#: chapisho/templates/studio/base.html
+msgid "New site"
+msgstr "Neue Site"
+
+#: chapisho/templates/studio/new_site.html
+msgid "Create the site"
+msgstr "Site anlegen"
+
+#: chapisho/templates/studio/no_site.html
+msgid "Create the first site. People then join it by invitation."
+msgstr "Lege die erste Site an. Weitere Personen kommen danach per Einladung dazu."
+
+#: chapisho/templates/studio/settings.html
+msgid "Save changes"
+msgstr "Änderungen speichern"
+
+#: chapisho/templates/studio/settings.html
+msgid "Domains"
+msgstr "Domains"
+
+#: chapisho/templates/studio/settings.html
+msgid "The primary domain serves the blog. The others redirect to it."
+msgstr "Unter der primären Domain erscheint das Blog. Die anderen leiten dorthin weiter."
+
+#: chapisho/templates/studio/settings.html
+msgid "Primary"
+msgstr "Primär"
+
+#: chapisho/templates/studio/settings.html
+msgid "Make primary"
+msgstr "Zur primären machen"
+
+#: chapisho/templates/studio/settings.html
+#, python-format
+msgid "Make %(host)s the primary domain"
+msgstr "%(host)s zur primären Domain machen"
+
+#: chapisho/templates/studio/settings.html
+msgid "Remove"
+msgstr "Entfernen"
+
+#: chapisho/templates/studio/settings.html
+#, python-format
+msgid "Remove %(host)s"
+msgstr "%(host)s entfernen"
+
+#: chapisho/templates/studio/settings.html
+msgid "Add the domain"
+msgstr "Domain hinzufügen"
+
+#: chapisho/templates/studio/settings.html
+msgid "Delete the site"
+msgstr "Site löschen"
+
+#: chapisho/templates/studio/settings.html
+msgid "This removes the site with everything in it, for good."
+msgstr "Das entfernt die Site mit allen Inhalten endgültig."
+
+#: chapisho/templates/studio/delete_site.html
+#, python-format
+msgid "This removes <strong>%(name)s</strong> with everything in it, for good. Type its name to confirm."
+msgstr "Das entfernt <strong>%(name)s</strong> mit allen Inhalten endgültig. Gib zur Bestätigung den Namen ein."
+
+#: chapisho/templates/studio/delete_site.html
+msgid "Delete for good"
+msgstr "Endgültig löschen"
+
+#: chapisho/templates/studio/delete_site.html
+msgid "Cancel"
+msgstr "Abbrechen"
+
+#: chapisho/studio.py
+msgid "This did not work. Please try again."
+msgstr "Das hat nicht geklappt. Bitte versuche es erneut."

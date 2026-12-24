@@ -47,3 +47,37 @@ class StudioTest(BrowserTestCase):
         self.page.get_by_role("button", name="Sign out").click()
         self.page.wait_for_url(self.url("/login/?next=/"))
         self.assertIsNone(self.logged_in_user())
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class SiteLifeTest(BrowserTestCase):
+    def test_a_superadmin_creates_changes_and_deletes_a_site(self):
+        self.sign_in(baker.make(User, is_superuser=True))
+        page = self.page
+        page.goto(self.url("/"))
+        page.get_by_role("link", name="Create a site").click()
+        page.get_by_label("Name").fill("Ada's Notes")
+        page.get_by_label("Domain").fill("ada.localhost")
+        page.get_by_role("button", name="Create the site").click()
+        page.wait_for_url(self.url("/sites/adas-notes/"))
+
+        page.get_by_role("link", name="Settings").click()
+        page.get_by_label("Domain", exact=True).fill("Bücher.localhost")
+        page.get_by_role("button", name="Add the domain").click()
+        page.get_by_role("button", name="Make xn--bcher-kva.localhost the primary").click()
+        # The domain that lost the place offers to take it back.
+        button = page.get_by_role("button", name="Make ada.localhost the primary")
+        expect(button).to_be_visible()
+        page.get_by_label("Name").fill("Ada")
+        page.get_by_role("button", name="Save changes").click()
+        expect(page.get_by_role("status")).to_have_text("Saved.")
+
+        # The address in the browser stays usable after a boosted visit to the account pages.
+        page.get_by_role("button", name="Account").click()
+        page.get_by_role("link", name="Passkeys").click()
+        page.get_by_role("link", name="Settings").click()
+        page.get_by_role("link", name="Delete the site").click()
+        page.get_by_label("Name of the site").fill("Ada")
+        page.get_by_role("button", name="Delete for good").click()
+        expect(page.get_by_role("link", name="Create a site")).to_be_visible()
+        self.assertFalse(Site.objects.exists())

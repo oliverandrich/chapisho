@@ -3,6 +3,16 @@
         {% heroicon_outline "key" size=18 aria_hidden="true" %}
         {% translate "Passkeys" %}
     </a>
+    <a href="{% url 'ithibati:recovery_codes' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        {% heroicon_outline "lifebuoy" size=18 aria_hidden="true" %}
+        {% translate "Recovery codes" %}
+    </a>
+    {% if user.USERNAME_FIELD == "email" %}
+        <a href="{% url 'ithibati:address' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+            {% heroicon_outline "envelope" size=18 aria_hidden="true" %}
+            {% translate "Email address" %}
+        </a>
+    {% endif %}
     {% if user.is_staff %}
         {# Not boosted: Django's admin brings its own page and scripts. #}
         <a href="{% url 'admin:index' %}" hx-boost="false" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">

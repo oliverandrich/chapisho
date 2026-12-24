@@ -1,0 +1,15 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "New site" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "New site" %}</h1>
+    <form method="post" class="mt-8 flex max-w-xl flex-col gap-5" novalidate>
+        {% csrf_token %}
+        {% include "studio/_field.html" with field=site_form.name %}
+        {% include "studio/_field.html" with field=domain_form.host %}
+        {% include "studio/_field.html" with field=site_form.language %}
+        {% include "studio/_field.html" with field=site_form.time_zone %}
+        <div><button class="button-main">{% translate "Create the site" %}</button></div>
+    </form>
+{% endblock page %}

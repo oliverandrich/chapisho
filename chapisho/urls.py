@@ -15,7 +15,13 @@ from chapisho.views import serve_static
 
 urlpatterns = [
     path("", studio.home, name="home"),
+    path("new-site/", studio.new_site, name="new_site"),
     path("sites/<slug:site>/", studio.overview, name="site"),
+    path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),
+    path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),
+    path("sites/<slug:site>/domains/", studio.add_domain, name="add_domain"),
+    path("sites/<slug:site>/domains/<int:pk>/primary/", studio.make_primary, name="make_primary"),
+    path("sites/<slug:site>/domains/<int:pk>/delete/", studio.delete_domain, name="delete_domain"),
     # Sign-in, invitations, passkeys and recovery codes; see django-ithibati's docs.
     path("", include("ithibati.urls")),
     # Admin area
