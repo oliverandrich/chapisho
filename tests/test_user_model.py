@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from django.contrib import admin
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import AbstractUser
+from django.db import IntegrityError
+from django.test import SimpleTestCase, TestCase
+from model_bakery import baker
+
+from tests.utils import PACKAGE
+from chapisho.models import User
+
+
+class UserModelTest(SimpleTestCase):
+    def test_user_model_is_the_project_model(self):
+        # A later switch of AUTH_USER_MODEL breaks the migration history.
+        self.assertIs(get_user_model(), User)
+        self.assertEqual(User._meta.label, f"{PACKAGE}.User")
+        self.assertTrue(issubclass(User, AbstractUser))
+
+    def test_user_model_is_in_the_admin(self):
+        self.assertTrue(admin.site.is_registered(User))
+
+
+class UserEmailTest(TestCase):
+    def test_an_address_belongs_to_one_account_whatever_its_case(self):
+        baker.make(User, email="kim@customer.example")
+        with self.assertRaises(IntegrityError):
+            baker.make(User, email="Kim@Customer.example")
+
+    def test_accounts_without_an_address_do_not_collide(self):
+        baker.make(User, email="", _quantity=2)

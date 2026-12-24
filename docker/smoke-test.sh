@@ -1,0 +1,46 @@
+#!/bin/sh
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Starts docker/compose.yaml with the image chapisho:latest and checks every process.
+# CI runs it after building the image. It uses throwaway settings in a temporary env file and
+# a project name of its own, so it leaves docker/.env and a running deployment alone.
+set -eu
+
+cd "$(dirname "$0")"
+APP_ENV_FILE="$(mktemp)"
+export APP_ENV_FILE
+compose="docker compose -f compose.yaml --project-name chapisho-smoke --env-file $APP_ENV_FILE"
+
+finish() {
+    status=$?
+    if [ "$status" -ne 0 ]; then
+        $compose logs
+    fi
+    $compose down --volumes >/dev/null 2>&1
+    rm -f "$APP_ENV_FILE"
+    exit "$status"
+}
+trap finish EXIT
+
+{
+    echo "SECRET_KEY=$(openssl rand -hex 32)"
+    echo "ALLOWED_HOSTS=app.example.org"
+    echo "POSTGRES_PASSWORD=$(openssl rand -hex 16)"
+    echo "SITE_URL=https://app.example.org"
+} >"$APP_ENV_FILE"
+
+$compose up --no-build --detach --wait
+
+curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
+echo
+# The proxy sends X-Forwarded-Proto; without it, the app redirects to HTTPS.
+curl --fail --silent --show-error --output /dev/null \
+    --header "Host: app.example.org" --header "X-Forwarded-Proto: https" \
+    http://127.0.0.1:8000/login/
+# A process that exits at start shows as running between restarts. Wait, then count restarts.
+sleep 10
+state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet worker)")"
+if [ "$state" != "true 0" ]; then
+    echo "worker is not running steadily: running, restarts = $state" >&2
+    exit 1
+fi
+echo "The compose example runs."

@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import io
+import re
+import tempfile
+from pathlib import Path
+from unittest import mock
+
+from django.conf import settings
+from django.contrib import admin
+from django.core.exceptions import ValidationError
+from django.core.management import CommandError, call_command
+from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.urls import reverse
+from ithibati.testing import sign_in_confirmed
+from model_bakery import baker
+from tests.utils import evaluate_settings
+from chapisho.models import User
+
+from chapisho import checks
+
+
+def identifier(name: str) -> str:
+    """An identifier of the form USERNAME_FIELD names."""
+    return f"{name}@example.org" if User.USERNAME_FIELD == "email" else name
+
+
+class ClaimTest(TestCase):
+    def test_claim_prints_an_invitation_for_the_first_account(self):
+        out = io.StringIO()
+        call_command("claim", stdout=out)
+        self.assertIn("/invite/#", out.getvalue())
+
+
+class StaticModulesTest(SimpleTestCase):
+    def test_ithibati_mjs_imports_hashed_names(self):
+        # Only hashed files are collected, so an unhashed import would answer 404.
+        static_root = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        storages = evaluate_settings()["STORAGES"]
+        with override_settings(DEBUG=False, STATIC_ROOT=static_root, STORAGES=storages):
+            call_command("collectstatic", interactive=False, verbosity=0)
+        [entry] = (static_root / "ithibati").glob("ithibati.*.mjs")
+        imports = re.findall(r'from "(\./[^"]+)"', entry.read_text())
+        self.assertTrue(imports)
+        for name in imports:
+            self.assertRegex(name, r"\.[0-9a-f]{12}\.mjs$")
+
+
+class PagesTest(TestCase):
+    def test_the_project_templates_replace_ithibatis(self):
+        # The project app precedes ithibati in INSTALLED_APPS, so its Tailwind pages win.
+        response = self.client.get(reverse("ithibati:login"))
+        origins = [template.origin.name for template in response.templates]
+        login = settings.BASE_DIR / "chapisho/templates/ithibati/login.html"
+        self.assertIn(str(login), origins)
+
+    def test_the_sign_in_page_offers_a_passkey(self):
+        response = self.client.get(reverse("ithibati:login"))
+        self.assertContains(response, "data-passkey-sign-in")
+        self.assertContains(response, "ithibati/ithibati.mjs")
+
+    def test_the_passkey_button_is_disabled_until_the_script_enables_it(self):
+        self.client.force_login(baker.make(User))
+        for name in ("login", "confirm"):
+            with self.subTest(name):
+                page = self.client.get(reverse(f"ithibati:{name}")).content.decode()
+                self.assertRegex(page, r"<button[^>]*data-passkey-button[^>]*\sdisabled>")
+
+    def test_an_account_reaches_its_pages(self):
+        sign_in_confirmed(self.client, baker.make(User))
+        for name in ("passkeys", "recovery_codes", "invitations"):
+            with self.subTest(name):
+                response = self.client.get(reverse(f"ithibati:{name}"))
+                self.assertEqual(response.status_code, 200)
+
+    def test_signing_out_everywhere_closes_the_accounts_streams(self):
+        user = baker.make(User)
+        sign_in_confirmed(self.client, user)
+        with mock.patch("chapisho.events.close_streams") as close_streams:
+            self.client.post(reverse("ithibati:end_sessions"))
+        close_streams.assert_called_once_with(user=user)
+
+    def test_createsuperuser_points_to_claim(self):
+        # An account made there has no passkey; claim invites the first administrator instead.
+        field = User.USERNAME_FIELD
+        with self.assertRaisesMessage(CommandError, "claim"):
+            call_command("createsuperuser", interactive=False, **{field: identifier("boss")})
+        self.assertFalse(User.objects.exists())
+
+    def test_the_admin_adds_no_accounts(self):
+        # Accounts join through an invitation; an added one would have no passkey.
+        model_admin = admin.site.get_model_admin(User)
+        self.assertFalse(model_admin.has_add_permission(RequestFactory().get("/")))
+
+
+class IdentifierTest(TestCase):
+    def test_an_account_needs_its_identifier(self):
+        with self.assertRaises(ValidationError):
+            User(username=None, email=None).full_clean(exclude=["password"])
+
+    def test_the_identifier_is_stored_in_lower_case(self):
+        field = User.USERNAME_FIELD
+        user = User(**{field: f" {identifier('Ada').upper()} "})
+        user.save()
+        self.assertEqual(user.get_username(), identifier("ada"))
+
+
+class AccountIdentityTest(TestCase):
+    def test_only_username_or_email(self):
+        for value in ("username", "email"):
+            with self.subTest(value), override_settings(ACCOUNT_IDENTITY=value):
+                self.assertEqual(checks.check_account_identity(None), [])
+        with override_settings(ACCOUNT_IDENTITY="phone"):
+            [error] = checks.check_account_identity(None)
+        self.assertEqual(error.id, "settings.E005")

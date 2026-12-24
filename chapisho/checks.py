@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""System checks for settings a production process needs, all silent in DEBUG.
+
+Without them the app starts and /health answers 200, yet pages or logins fail.
+A missing SECRET_KEY answers every page with 500 and missing ALLOWED_HOSTS with 400.
+Django's deploy checks report both only as warnings.
+A SITE_URL without host or HTTPS produces login links that fail or use plain HTTP.
+An ACCOUNT_IDENTITY other than username or email would name accounts by username unnoticed.
+"""
+
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.core import checks
+from django.core.exceptions import ImproperlyConfigured, ValidationError
+from django.core.validators import URLValidator
+
+
+def check_secret_key(app_configs, **kwargs) -> list[checks.CheckMessage]:
+    if settings.DEBUG:
+        return []
+    try:
+        # Django refuses to return an empty SECRET_KEY.
+        if settings.SECRET_KEY:
+            return []
+    except ImproperlyConfigured:
+        pass
+    return [
+        checks.Error(
+            "SECRET_KEY is empty.",
+            hint="Set the SECRET_KEY environment variable.",
+            id="settings.E001",
+        )
+    ]
+
+
+def check_allowed_hosts(app_configs, **kwargs) -> list[checks.CheckMessage]:
+    if settings.DEBUG or settings.ALLOWED_HOSTS:
+        return []
+    return [
+        checks.Error(
+            "ALLOWED_HOSTS is empty.",
+            hint="Set the ALLOWED_HOSTS environment variable to the site's host names.",
+            id="settings.E002",
+        )
+    ]
+
+
+def check_site_url(app_configs, **kwargs) -> list[checks.CheckMessage]:
+    """SITE_URL is an HTTPS origin: a valid URL without credentials, path, query or fragment."""
+    if settings.DEBUG:
+        return []
+    try:
+        # Rejects a missing host, a bad port, whitespace and malformed IPv6 addresses.
+        URLValidator(schemes=["https"])(settings.SITE_URL)
+    except ValidationError:
+        pass
+    else:
+        url = urlsplit(settings.SITE_URL)
+        if not (url.username or url.path or url.query or url.fragment):
+            return []
+    return [
+        checks.Error(
+            f"SITE_URL must be the public HTTPS origin, not {settings.SITE_URL!r}.",
+            hint="Set the SITE_URL environment variable, such as https://shop.example.",
+            id="settings.E004",
+        )
+    ]
+
+
+def check_account_identity(app_configs, **kwargs) -> list[checks.CheckMessage]:
+    if settings.ACCOUNT_IDENTITY in ("username", "email"):
+        return []
+    return [
+        checks.Error(
+            f"ACCOUNT_IDENTITY must be username or email, not {settings.ACCOUNT_IDENTITY!r}.",
+            hint="Set ACCOUNT_IDENTITY before the first account exists.",
+            id="settings.E005",
+        )
+    ]

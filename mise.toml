@@ -1,0 +1,101 @@
+[tools]
+# The range pyproject asks for, not a patch pin: a template goes stale otherwise. Pinned at all
+# because a global mise config may name a newer Python, and `mise which python` would then hand
+# uv an interpreter this project does not support.
+python = "3.14"
+uv = "latest"
+
+[env]
+# create = false on purpose: `mise run bootstrap` builds the venv through uv, so mise must not
+# put an empty one there first — that would hide a bootstrap that was never run.
+_.python.venv = { path = ".venv", create = false }
+# A missing .env is fine; `mise run bootstrap` writes one.
+_.file = ".env"
+# uv downloads a managed CPython of its own when no interpreter matches, which would quietly
+# undo the pin above. Fail instead, so a version mismatch is visible.
+UV_PYTHON_DOWNLOADS = "never"
+# mise pipes a task's output unless the task runs raw.
+# Python buffers a pipe until the process exits.
+PYTHONUNBUFFERED = "1"
+
+[tasks.upgrade]
+description = "Upgrade/install all dependencies defined in pyproject.toml"
+# --python for the same reason as in the bootstrap task: without it uv picks the interpreter
+# itself whenever .venv is missing or on the wrong version.
+run = 'uv sync --upgrade --all-extras --python "$(mise which python)"'
+
+[tasks.migrate]
+description = "Run database migrations"
+run = "uv run python manage.py migrate"
+
+[tasks.makemigrations]
+description = "Create database migrations"
+run = "uv run python manage.py makemigrations"
+
+[tasks.runserver]
+description = "Start granian (ASGI), Tailwind and the task worker; Ctrl-C stops all"
+# raw keeps the terminal on stdin, so breakpoint() stops there.
+# --nostatic leaves /static/ to serve_static, which adds Cache-Control: no-cache.
+raw = true
+# set -m puts the worker into a process group of its own, so the trap stops its children too.
+run = """
+set -m
+uv run python manage.py worker &
+worker=$!
+trap 'kill -TERM -$worker 2>/dev/null' EXIT
+uv run python manage.py tailwind runserver --nostatic
+"""
+
+[tasks.tailwind]
+description = "Rebuild tailwind.css on template changes"
+run = "uv run python manage.py tailwind watch"
+
+[tasks.worker]
+description = "Run queued tasks and enqueue scheduled ones"
+run = "uv run python manage.py worker"
+
+[tasks.shell]
+description = "Start an interactive shell; Django imports the models"
+run = "uv run python manage.py shell"
+
+[tasks.manage]
+description = "Run manage.py for everything the other tasks don't cover"
+run = "uv run python manage.py"
+
+[tasks.test]
+description = "Run the test suite with coverage"
+# No --settings: manage.py already points at the project's settings, which is where TEST_RUNNER
+# lives. The justfile this replaced named a tests.settings module that never existed.
+run = [
+  "uv run python -m coverage run manage.py test --exclude-tag browser",
+  "uv run python -m coverage report",
+]
+
+[tasks.test-browser]
+description = "Build tailwind.css and run the browser tests in Chromium; `uv run python -m playwright install chromium` first"
+# git ignores tailwind.css, so a fresh clone and CI have none. Tests of layout need it.
+run = [
+  "uv run python manage.py tailwind build",
+  "uv run python manage.py test --tag browser",
+]
+
+[tasks.lint]
+description = "Run pre-commit rules on all files"
+run = "uvx --with pre-commit-uv pre-commit run --all-files"
+
+[tasks.check]
+description = "Run ruff and ty from uv.lock on the whole project"
+# Unlike `lint`, this also covers files git does not track yet.
+run = [
+  "uv run ruff check .",
+  "uv run ruff format --check .",
+  "uv run ty check",
+]
+
+[tasks.push]
+description = "Push commits and tags to remote"
+run = "git push && git push --tags"
+
+[tasks.pull]
+description = "Pull changes from remote with rebase"
+run = "git pull --rebase"
