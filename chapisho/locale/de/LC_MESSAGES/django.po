@@ -25,3 +25,79 @@ msgstr "Englisch"
 #: config/settings.py:151
 msgid "German"
 msgstr "Deutsch"
+
+#: chapisho/models.py
+msgid "name"
+msgstr "Name"
+
+#: chapisho/models.py
+msgid "short name"
+msgstr "Kurzname"
+
+#: chapisho/models.py
+msgid "language"
+msgstr "Sprache"
+
+#: chapisho/models.py
+msgid "time zone"
+msgstr "Zeitzone"
+
+#: chapisho/models.py
+msgid "site"
+msgstr "Site"
+
+#: chapisho/models.py
+msgid "sites"
+msgstr "Sites"
+
+#: chapisho/models.py
+msgid "domain"
+msgstr "Domain"
+
+#: chapisho/models.py
+msgid "domains"
+msgstr "Domains"
+
+#: chapisho/models.py
+msgid "This domain already belongs to a site."
+msgstr "Diese Domain gehört bereits zu einer Site."
+
+#: chapisho/models.py
+msgid "primary"
+msgstr "primär"
+
+#: chapisho/models.py
+msgid "This is the domain of the studio."
+msgstr "Das ist die Domain des Studios."
+
+#: chapisho/models.py
+msgid "Admin"
+msgstr "Admin"
+
+#: chapisho/models.py
+msgid "Editor"
+msgstr "Redakteur*in"
+
+#: chapisho/models.py
+msgid "Author"
+msgstr "Autor*in"
+
+#: chapisho/models.py
+msgid "Contributor"
+msgstr "Mitarbeiter*in"
+
+#: chapisho/models.py
+msgid "role"
+msgstr "Rolle"
+
+#: chapisho/models.py
+msgid "membership"
+msgstr "Mitgliedschaft"
+
+#: chapisho/models.py
+msgid "memberships"
+msgstr "Mitgliedschaften"
+
+#: chapisho/hosts.py
+msgid "Enter a domain name, not an IP address."
+msgstr "Gib einen Domainnamen ein, keine IP-Adresse."

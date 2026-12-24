@@ -1,5 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from django.conf import settings
+from typing import Any
+from urllib.parse import urlsplit
+from zoneinfo import available_timezones
+
+from django.conf import global_settings, settings
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
@@ -7,6 +11,8 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils.translation import gettext_lazy as _
 from ithibati.validators import AddressValidator, UsernameValidator
+
+from chapisho.hosts import HostField, normalize_host
 
 
 class AccountManager(UserManager):
@@ -75,3 +81,89 @@ class User(AbstractUser):
         self.username = self.normalize_username(self.username)
         self.email = self.normalize_username(self.email)
         super().save(*args, **kwargs)
+
+
+def languages() -> list[tuple[str, Any]]:
+    """Every language Django knows. A blog may use one that the studio is not translated into."""
+    return [(code, _(name)) for code, name in global_settings.LANGUAGES]
+
+
+def time_zones() -> list[tuple[str, str]]:
+    return [(name, name) for name in sorted(available_timezones())]
+
+
+class Site(models.Model):
+    """A blog with domains, people and content of its own."""
+
+    name = models.CharField(_("name"), max_length=100)
+    # Names the site in the studio's URLs, so it is no public address.
+    slug = models.SlugField(_("short name"), unique=True)
+    language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
+    time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("site")
+        verbose_name_plural = _("sites")
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Domain(models.Model):
+    """A host name of a site. The primary one serves the blog, the others redirect to it."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="domains")
+    host = HostField(
+        _("domain"),
+        unique=True,
+        error_messages={"unique": _("This domain already belongs to a site.")},
+    )
+    is_primary = models.BooleanField(_("primary"), default=False)
+
+    class Meta:
+        ordering = ["-is_primary", "host"]
+        verbose_name = _("domain")
+        verbose_name_plural = _("domains")
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site"], condition=models.Q(is_primary=True), name="one_primary_domain"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.host
+
+    def clean(self):
+        super().clean()
+        studio = normalize_host(urlsplit(settings.SITE_URL).hostname or "")
+        if self.host and self.host == studio:
+            raise ValidationError({"host": _("This is the domain of the studio.")})
+
+
+class Membership(models.Model):
+    """The role of an account on one site. Superusers need none."""
+
+    class Role(models.TextChoices):
+        ADMIN = "admin", _("Admin")
+        EDITOR = "editor", _("Editor")
+        AUTHOR = "author", _("Author")
+        CONTRIBUTOR = "contributor", _("Contributor")
+
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="memberships"
+    )
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="memberships")
+    role = models.CharField(_("role"), max_length=20, choices=Role.choices)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("membership")
+        verbose_name_plural = _("memberships")
+        constraints = [
+            models.UniqueConstraint(fields=["user", "site"], name="one_role_per_site"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.user}, {self.site}: {self.role}"
