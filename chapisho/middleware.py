@@ -25,6 +25,7 @@ from chapisho.hosts import HostField, normalize_host
 from chapisho.models import Domain, Site
 
 BLOG_URLCONF = "chapisho.blog_urls"
+CERTIFICATE_PATH = "/tls/ask"
 # Browsers keep a permanent redirect for good, unless a header limits it.
 # Two domains that trade places as the primary one would then redirect to each other.
 REDIRECT_SECONDS = 3600
@@ -52,6 +53,9 @@ def find_domain(host: str) -> Domain | None:
 
 class HostMiddleware(MiddlewareMixin):
     def process_request(self, request: HttpRequest) -> HttpResponse | None:
+        if request.path_info == CERTIFICATE_PATH:
+            # Before the host check: Caddy asks under the container's name.
+            return may_have_certificate(request.GET.get("domain", ""))
         # Raises DisallowedHost, a 400, for a malformed host.
         host, port = split_domain_port(request.get_host())
         if is_studio(host):
@@ -77,4 +81,12 @@ def redirect_to(primary: Domain, request: HttpRequest, port: str) -> HttpRespons
         f"{scheme}://{host}{request.get_full_path()}", preserve_request=True
     )
     patch_cache_control(response, max_age=REDIRECT_SECONDS)
+    return response
+
+
+def may_have_certificate(host: str) -> HttpResponse:
+    """Caddy's on_demand_tls asks here and requests a certificate only after a 200."""
+    known = bool(host) and (is_studio(host) or find_domain(host) is not None)
+    response = HttpResponse(status=200 if known else 404)
+    patch_cache_control(response, no_store=True)
     return response

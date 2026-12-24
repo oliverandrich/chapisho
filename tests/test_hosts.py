@@ -108,6 +108,31 @@ class PrimaryDomainTest(HostCase):
         self.assertEqual(self.get(host="www.ada.example").status_code, 200)
 
 
+@override_settings(SITE_URL="https://studio.example")
+class CertificateTest(HostCase):
+    """Caddy asks before it requests a certificate, under its own name for the app's container."""
+
+    def ask(self, domain: str, **kwargs):
+        return self.get(f"/tls/ask?domain={domain}", host="web:8000", **kwargs)
+
+    def test_known_domains_get_a_certificate(self):
+        for domain in ("studio.example", "ada.example", "www.ada.example", "ADA.example"):
+            with self.subTest(domain=domain):
+                self.assertEqual(self.ask(domain).status_code, 200)
+
+    def test_other_domains_get_none(self):
+        for domain in ("evil.example", "x.ada.example", "", "%00", "192.0.2.10"):
+            with self.subTest(domain=domain):
+                self.assertEqual(self.ask(domain).status_code, 404)
+        self.assertEqual(self.get("/tls/ask", host="web:8000").status_code, 404)
+
+    @override_settings(SECURE_SSL_REDIRECT=True)
+    def test_caddy_asks_over_plain_http(self):
+        response = self.ask("ada.example")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Cache-Control"], "no-store")
+
+
 class MiddlewareOrderTest(SimpleTestCase):
     def test_only_the_health_paths_precede_the_host_check(self):
         # ALLOWED_HOSTS admits every host, so nothing else may trust one before this check.

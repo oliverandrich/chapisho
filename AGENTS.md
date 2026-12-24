@@ -38,6 +38,24 @@ In development, Chrome opens names such as `blog.localhost` without an entry in 
 Every studio view about a site uses `@site_view(Right.X)` and receives an `Access`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.
 
+`GET /tls/ask?domain=<host>` answers 200 for the studio's host and every site's domain.
+Caddy asks there before it requests a certificate:
+
+```caddyfile
+{
+    on_demand_tls {
+        ask http://web:8000/tls/ask
+    }
+}
+
+https:// {
+    tls {
+        on_demand
+    }
+    reverse_proxy web:8000
+}
+```
+
 ## Commands
 
 Run everything through mise. It pins Python and uv, and loads `.env`.
