@@ -2,6 +2,7 @@
 
 Chapisho is a self-hosted blog engine for people who would otherwise pick WordPress.
 One installation serves several sites from one database.
+Its writing interface takes Ghost's admin as the model.
 Items marked *open* need a decision before their step starts.
 
 ## Sites
@@ -13,9 +14,15 @@ Items marked *open* need a decision before their step starts.
 - Allowed hosts come from the database, so a new site needs no restart.
 - An endpoint tells Caddy whether a domain belongs to a site, for certificates on demand.
 
-## Admin domain
+## Studio
 
-- The admin and the sign-in run on one domain, `SITE_URL`, for all sites.
+- The studio is Chapisho's own interface for writing and managing sites, built with Django views, htmx and Tailwind.
+- It has a site switcher, posts, pages, the editor, media, tags, webmentions, team and settings.
+- The site is part of the URL, and one place checks the rights of every studio view.
+- The studio and the sign-in run on one domain, `SITE_URL`, for all sites.
+- A session stays signed in while writing. Only sensitive actions ask for the passkey again.
+- The strict Content Security Policy applies to every page.
+- Django's admin stays as technical access for superadmins, such as for tasks.
 - Passkeys are bound to one host, so the blogs' domains offer no sign-in.
 - Drafts open on the blog's domain through a signed link that expires.
 
@@ -37,8 +44,9 @@ One account can hold a different role on each site.
 - Superadmins and site admins invite people. An invitation carries a site and a role.
 - A site admin invites only to their own sites and sees only the accounts of these sites.
 - django-ithibati sends no signal for an accepted invitation and needs one for this.
-- Django's groups apply to all sites, so the admin does not offer them.
-- The admin shows only the sites of the account and has a switcher between them.
+- Invitations also work for people who already have an account.
+- Django's groups apply to all sites, so Chapisho does not use them.
+- The studio shows only the sites of the account.
 
 ## Content
 
@@ -51,9 +59,12 @@ One account can hold a different role on each site.
 
 ## Editor
 
-- Texts are written in Markdown, inside the Unfold admin.
-- The editor has a toolbar, a live preview and image upload by drag and drop.
+- The editor is a visual one with blocks for images, galleries and embeds.
+- Posts are stored as Markdown. Loading and saving a post must not change it.
+- Images are uploaded by drag and drop.
 - The rendered HTML is sanitized and stored next to the Markdown.
+- *Open*: a spike checks the round trip, the strict policy and a build without Node.js.
+  If it fails, the editor is a Markdown editor with a live preview.
 
 ## Themes
 
@@ -75,7 +86,7 @@ One account can hold a different role on each site.
 
 ## Steps
 
-1. Sites, roles and admin
+1. Sites, roles and studio
 2. Posts, pages, media and editor
 3. Public pages, themes and feeds
 4. Webmentions
