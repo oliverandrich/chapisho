@@ -30,10 +30,10 @@
                        required
                        class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 read-only:opacity-70 dark:border-gray-600 dark:bg-gray-900">
             </label>
-            <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700">
+            <button class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong">
                 {% translate "Create a passkey" %}
             </button>
-            <p class="text-red-600 empty:hidden dark:text-red-400" data-passkey-message role="status"></p>
+            <p class="error-message" data-passkey-message role="status"></p>
         </form>
         <section class="flex flex-col gap-3" data-registered hidden>
             <h1 class="text-2xl font-semibold">{% translate "Save your recovery codes" %}</h1>

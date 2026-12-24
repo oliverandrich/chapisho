@@ -24,11 +24,11 @@
             {# passkeys.mjs enables the button once a press works. #}
             <button type="button"
                     data-passkey-button
-                    class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
                     disabled>
                 {% translate "Confirm with a passkey" %}
             </button>
-            <p class="text-red-600 empty:hidden dark:text-red-400" data-passkey-message role="status"></p>
+            <p class="error-message" data-passkey-message role="status"></p>
         </div>
         <form method="post" class="flex flex-col gap-3">
             {% csrf_token %}
@@ -43,7 +43,7 @@
                        required
                        class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono dark:border-gray-600 dark:bg-gray-900">
             </label>
-            {% for error in form.code.errors %}<p class="text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+            {% for error in form.code.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
             <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 text-center font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">
                 {% translate "Confirm" %}
             </button>

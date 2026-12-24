@@ -10,7 +10,7 @@
 
 {% block card %}
     {% include "ithibati/_assets.html" %}
-    {% if error %}<p class="text-red-600 dark:text-red-400" role="alert">{{ error }}</p>{% endif %}
+    {% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
     <ul class="flex flex-col divide-y divide-gray-300 dark:divide-gray-600">
         {% for passkey in passkeys %}
             <li class="flex flex-col gap-2 py-3">
@@ -54,11 +54,11 @@
         <div>
             <button type="button"
                     data-passkey-button
-                    class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+                    class="cursor-pointer rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-strong">
                 {% translate "Add a passkey" %}
             </button>
         </div>
-        <p class="text-red-600 empty:hidden dark:text-red-400" data-passkey-message role="status"></p>
+        <p class="error-message" data-passkey-message role="status"></p>
     </div>
     <h2 class="mt-4 text-lg font-semibold">{% translate "Sessions" %}</h2>
     {# Not boosted: it ends this session too, which changes the whole page. #}

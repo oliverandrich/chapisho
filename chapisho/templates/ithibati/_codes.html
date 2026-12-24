@@ -12,7 +12,7 @@
                 hidden>{% translate "Copy codes" %}</button>
         {% if continue_url %}
             {# A full page load: the account may be signed in now, which changes the whole page. #}
-            <a class="flex-1 rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700 aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            <a class="flex-1 rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                data-continue
                hx-boost="false"
                href="{{ continue_url }}">{% translate "Continue" %}</a>
@@ -20,7 +20,7 @@
     </div>
     {% if continue_url %}
         <p class="text-sm" data-codes-saved hidden>
-            <button type="button" class="cursor-pointer text-blue-600 underline dark:text-blue-400">
+            <button type="button" class="cursor-pointer text-accent underline">
                 {% translate "I saved them another way" %}
             </button>
         </p>

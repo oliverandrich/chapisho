@@ -26,8 +26,8 @@
                        required
                        class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono dark:border-gray-600 dark:bg-gray-900">
             </label>
-            {% for error in form.code.errors %}<p class="text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
-            <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700">
+            {% for error in form.code.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
+            <button class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong">
                 {% translate "Sign in" %}
             </button>
         </form>

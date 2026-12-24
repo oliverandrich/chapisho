@@ -1,0 +1,27 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* Tailwind source; django-tailwind-cli builds it into assets/css/tailwind.css.
+   It lies outside the static directories, since collectstatic cannot resolve its @import. */
+@import "tailwindcss";
+
+/* The accent marks the current place, links and the main button of a page.
+   Red stays with errors. */
+@theme {
+  --color-accent: var(--color-pink-700);
+  --color-accent-strong: var(--color-pink-800);
+  --color-on-accent: var(--color-white);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-accent: var(--color-pink-400);
+    --color-accent-strong: var(--color-pink-300);
+    --color-on-accent: var(--color-pink-950);
+  }
+}
+
+/* An error message. Pink is close to red, so errors have a surface of their own.
+   passkeys.mjs fills some of these elements later; an empty one stays hidden. */
+@utility error-message {
+  @apply rounded-md bg-red-50 px-3 py-2 text-red-700 empty:hidden dark:bg-red-950 dark:text-red-300;
+}

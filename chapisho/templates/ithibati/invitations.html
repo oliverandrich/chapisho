@@ -15,7 +15,7 @@
     {% elif link %}
         <div class="flex flex-col gap-2 rounded-md bg-white p-3 dark:bg-gray-900">
             {% if failed_to %}
-                <p class="text-red-600 dark:text-red-400">
+                <p class="error-message">
                     {% blocktranslate %}The mail did not go out to {{ failed_to }}. Send this link yourself.{% endblocktranslate %}
                 </p>
             {% endif %}
@@ -25,7 +25,7 @@
     {% endif %}
     <form method="post" class="flex flex-col gap-3">
         {% csrf_token %}
-        {% for error in form.non_field_errors %}<p class="text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+        {% for error in form.non_field_errors %}<p class="error-message">{{ error }}</p>{% endfor %}
         {% if form.identifier %}
             <label class="flex flex-col gap-1">
                 <span>{{ form.identifier.label }}</span>
@@ -38,7 +38,7 @@
                        value="{{ form.identifier.value|default:'' }}"
                        class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-gray-900">
             </label>
-            {% for error in form.identifier.errors %}<p class="text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+            {% for error in form.identifier.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
         {% endif %}
         <label class="flex flex-col gap-1">
             <span>{{ form.note.label }}</span>
@@ -49,9 +49,9 @@
                    value="{{ form.note.value|default:'' }}"
                    class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-gray-900">
         </label>
-        {% for error in form.note.errors %}<p class="text-red-600 dark:text-red-400">{{ error }}</p>{% endfor %}
+        {% for error in form.note.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
         <div>
-            <button class="cursor-pointer rounded-md bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700">
+            <button class="cursor-pointer rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-strong">
                 {% translate "Create an invitation" %}
             </button>
         </div>

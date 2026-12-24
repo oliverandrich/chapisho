@@ -178,6 +178,9 @@ A nonce does not help with boosted links: the browser keeps the first page's non
 The browser tests fail on any violation of the policy.
 htmx 4 swaps 4xx and 5xx responses, and requests time out after 60 seconds.
 Tailwind CSS comes from django-tailwind-cli, which needs no Node.js.
+Its source is `<package>/styles/app.css`, which defines the accent colour once for light and dark.
+Templates use `accent`, `accent-strong` and `on-accent`, never a palette colour, for buttons and links.
+Error messages use the class `error-message`.
 `base.html` enables `hx-boost` for the whole page.
 `assets/favicon.svg` is a generic icon that `base.html` links; replace it with the project's own.
 

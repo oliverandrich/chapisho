@@ -7,7 +7,7 @@
 {% block card %}
     {% if user.is_staff and perms.chapisho.add_site %}
         <p>{% translate "Create the first site, then add its domain." %}</p>
-        <a href="{% url 'admin:chapisho_site_add' %}" hx-boost="false" class="rounded-md bg-blue-600 px-4 py-2 text-center font-medium text-white hover:bg-blue-700">{% translate "Create a site" %}</a>
+        <a href="{% url 'admin:chapisho_site_add' %}" hx-boost="false" class="rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong">{% translate "Create a site" %}</a>
     {% else %}
         <p>{% translate "Ask the administrator of a site to invite you." %}</p>
     {% endif %}
