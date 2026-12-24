@@ -231,7 +231,6 @@ dependencies = [
     { name = "django-structlog" },
     { name = "django-tailwind-cli" },
     { name = "django-tasks-db" },
-    { name = "django-unfold" },
     { name = "environs", extra = ["django"] },
     { name = "heroicons" },
     { name = "psycopg", extra = ["binary", "pool"] },
@@ -267,7 +266,6 @@ requires-dist = [
     { name = "django-structlog", specifier = ">=11.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.10.1" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
-    { name = "django-unfold", specifier = ">=0.113.0" },
     { name = "environs", extras = ["django"], specifier = ">=15.2.0" },
     { name = "heroicons", specifier = ">=2.14.0" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
@@ -726,18 +724,6 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/9d/cd/1a806a1f229c7dc53b50fe22bbebb488dbe045f57f27ba171979d352c5ca/django_test_plus-2.7.0.tar.gz", hash = "sha256:83081e56479727620b937b56af9e30d3d8bf5510b26a2ce2d6b23a7018b675d8", size = 17392, upload-time = "2026-10-13T14:12:20.729Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/50/76/5f27a2e40dd8384990de016b6a9b0993aac6e8970bc3b4f5eb4cf3808f4a/django_test_plus-2.7.0-py3-none-any.whl", hash = "sha256:a4fc9c4f66aa6e6e58312cda686b7e89f4457f5fcbb24a3037552cabf74f208c", size = 15300, upload-time = "2026-10-13T14:12:19.422Z" },
-]
-
-[[package]]
-name = "django-unfold"
-version = "0.113.0"
-source = { registry = "https://pypi.org/simple" }
-dependencies = [
-    { name = "django" },
-]
-sdist = { url = "https://files.pythonhosted.org/packages/b3/d8/2ec6a5ee12c7e44cba88fb16f8313cc72be02e4c519913ed140bf76714f1/django_unfold-0.113.0.tar.gz", hash = "sha256:7af03dde67072bd7f934a3764646dc21153a36a2af60243a88559cef10f507b8", size = 1192846, upload-time = "2026-12-21T08:41:32.079Z" }
-wheels = [
-    { url = "https://files.pythonhosted.org/packages/9a/45/931c6a660c5bfa2cb337024ebb8f572e9eb47f6efcbe39ceec0868adabf1/django_unfold-0.113.0-py3-none-any.whl", hash = "sha256:5740c4b313fbb91cdc519598d1faef61c0125e2d18ad71f9c8aa42f4015d895b", size = 1333470, upload-time = "2026-12-21T08:41:30.81Z" },
 ]
 
 [[package]]
