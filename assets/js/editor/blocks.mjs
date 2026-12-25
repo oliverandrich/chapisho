@@ -65,7 +65,8 @@ function change(editor, key, callback, ...tags) {
 /** Go back from a control inside a block to the text. Lexical sets no cursor while a field has the focus. */
 function leave(editor, callback) {
     editor.getRootElement().focus({ preventScroll: true });
-    editor.update(callback);
+    // Apart from a pending change(), whose tag would keep this one from setting the cursor.
+    queueMicrotask(() => editor.update(callback));
 }
 
 function refresh(editor, key) {

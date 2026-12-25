@@ -379,6 +379,17 @@ class BlockTest(EditorCase):
         shown = self.page.locator(".block-image > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
+    def test_writing_goes_on_below_a_video(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("video")
+        self.page.keyboard.type("https://youtu.be/dQw4w9WgXcQ")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("Below")
+
+        html = self.saved(post)
+        self.assertLess(html.index("data-video"), html.index("Below"))
+
     def test_a_video(self):
         post = self.new_post()
         self.text.click()
