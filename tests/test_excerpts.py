@@ -53,6 +53,15 @@ class ShownTest(BlogCase):
         # A text of headings alone still has some words.
         self.assertEqual(content.teaser(content.render(showing(heading), {}), 100), "What I take")
 
+    def test_an_automatic_one_has_no_titles_of_videos(self):
+        video = {"type": "embed", "url": "https://vimeo.com/1084537", "title": "Big Buck Bunny"}
+        html = content.render(showing(written_block("Fog."), video, written_block("Tea.")), {})
+        self.assertIn("Big Buck Bunny", html)
+        self.assertEqual(content.teaser(html, 100), "Fog. Tea.")
+
+        html = content.render(showing(video), {})
+        self.assertEqual(content.teaser(html, 100), "Vimeo: Big Buck Bunny")
+
     def test_the_markdown_has_it(self):
         self.site.ai_bots = self.site.AIBots.SUPPORT
         self.site.save()

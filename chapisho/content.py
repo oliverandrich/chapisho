@@ -430,7 +430,10 @@ EXCERPT_LENGTH = 100
 # Chinese characters and the Japanese syllabaries.
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
-HEADING = re.compile(r"<(h[2-6])>.*?</\1>", re.DOTALL)
+# A heading, or a video, whose text is its title.
+NO_SENTENCE = re.compile(
+    r"""<(h[2-6])>.*?</\1>|<figure class="video[^>]*>.*?</figure>""", re.DOTALL
+)
 BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
 
 
@@ -447,9 +450,12 @@ def plain_text(source: str) -> str:
 
 
 def teaser(source: str, length: int) -> str:
-    """The first words of rendered content, without its headings if there are other words."""
+    """The first words of rendered content.
 
-    text = plain_text(HEADING.sub(" ", source))
+    Headings and the titles of videos stand for a text without other words alone.
+    """
+
+    text = plain_text(NO_SENTENCE.sub(" ", source))
     return excerpt_of(text if text.strip() else plain_text(source), length)
 
 
