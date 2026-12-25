@@ -116,6 +116,7 @@ INSTALLED_APPS += [
     "django_periodic_tasks",
     "django_pg_sse",
     "django_structlog",
+    "pictures",
 ]
 
 ASGI_APPLICATION = "chapisho.asgi.application"
@@ -291,6 +292,15 @@ MEDIA_URL = "/media/"
 # MEDIA_ROOT names the upload directory, relative to BASE_DIR unless absolute.
 # An empty value counts as unset; it would name BASE_DIR and publish the project directory.
 MEDIA_ROOT = BASE_DIR / (env.str("MEDIA_ROOT", default="") or "media")
+
+# django-pictures writes smaller variants of uploaded images, in a task
+# https://github.com/codingjoe/django-pictures#settings
+PICTURES = {
+    # Its default draws placeholders in DEBUG, in place of the uploaded images.
+    "USE_PLACEHOLDERS": False,
+    # The queue of `mise run worker`.
+    "QUEUE_NAME": "default",
+}
 
 # Email through MAILERS, configured by one URL
 # https://docs.djangoproject.com/en/6.1/ref/settings/#mailers

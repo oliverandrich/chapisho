@@ -7,7 +7,7 @@ from playwright.sync_api import expect
 
 from chapisho.models import Membership, User
 from tests.browser import PasskeyBrowserTestCase
-from tests.utils import site_urls
+from tests.utils import OPEN_TO_CONTRIBUTORS, site_urls
 
 
 # The studio's own start page, which tests.urls replaces.
@@ -65,7 +65,9 @@ class TwoSitesTest(PasskeyBrowserTestCase):
 
         for name, path in site_urls("ada"):
             with self.subTest(path=path):
-                self.assertEqual(self.status_of(path), 200 if name == "site" else 403)
+                status = self.status_of(path)
+                self.assertNotEqual(status, 404)
+                self.assertEqual(status != 403, name in OPEN_TO_CONTRIBUTORS)
 
         for _name, path in site_urls("bob"):
             with self.subTest(path=path):

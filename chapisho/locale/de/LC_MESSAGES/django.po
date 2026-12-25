@@ -438,3 +438,37 @@ msgstr "Sitzungen"
 #: chapisho/models.py
 msgid "Another post or page has this address."
 msgstr "Ein anderer Beitrag oder eine Seite hat diese Adresse schon."
+
+#: chapisho/images.py
+#, python-format
+msgid "The image is larger than %(limit)d MB."
+msgstr "Das Bild ist größer als %(limit)d MB."
+
+#: chapisho/images.py
+msgid "This is no image that a blog can show. JPEG, PNG, WebP, AVIF and GIF work."
+msgstr "Dieses Bild kann ein Blog nicht anzeigen. JPEG, PNG, WebP, AVIF und GIF funktionieren."
+
+#: chapisho/images.py
+msgid "The image has too many pixels."
+msgstr "Das Bild hat zu viele Pixel."
+
+#: chapisho/images.py
+msgid "The request holds no file."
+msgstr "Die Anfrage enthält keine Datei."
+
+#: chapisho/models.py
+msgid "uploaded by"
+msgstr "hochgeladen von"
+
+#: chapisho/models.py
+msgid "image"
+msgstr "Bild"
+
+#: chapisho/models.py
+msgid "images"
+msgstr "Bilder"
+
+#: chapisho/images.py
+#, python-format
+msgid "An animation can have up to %(limit)d pixels on each side."
+msgstr "Eine Animation kann auf jeder Seite bis zu %(limit)d Pixel haben."

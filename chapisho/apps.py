@@ -3,6 +3,7 @@ from django.apps import AppConfig
 from django.core.checks import register
 from django.db.models.signals import post_delete, post_migrate, post_save, pre_delete, pre_migrate
 from ithibati.signals import invitation_accepted, signed_out_everywhere
+from pictures.signals import picture_processed
 
 
 class ProjectConfig(AppConfig):
@@ -11,7 +12,16 @@ class ProjectConfig(AppConfig):
 
     def ready(self) -> None:
         # Here, since the app registry is not ready when this module loads.
-        from chapisho import cache, checks, events, invitations, log_config, models, schedules
+        from chapisho import (
+            cache,
+            checks,
+            events,
+            images,
+            invitations,
+            log_config,
+            models,
+            schedules,
+        )
 
         # Here, not in settings: evaluating the settings again would replace the processor list
         # that cached loggers hold.
@@ -34,3 +44,7 @@ class ProjectConfig(AppConfig):
         post_delete.connect(invitations.withdraw_unauthorized, sender=models.Membership)
         pre_delete.connect(invitations.withdraw_addressed, sender=models.Membership)
         pre_delete.connect(invitations.withdraw_of_site, sender=models.Site)
+
+        file = models.Image._meta.get_field("file")
+        picture_processed.connect(images.mark_processed, sender=file)
+        post_delete.connect(images.delete_files, sender=models.Image)

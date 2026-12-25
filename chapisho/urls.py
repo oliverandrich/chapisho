@@ -10,7 +10,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from chapisho import studio, team
+from chapisho import images, studio, team
 from chapisho.views import closed, serve_static
 
 urlpatterns = [
@@ -30,6 +30,7 @@ urlpatterns = [
         team.withdraw_invitation,
         name="withdraw_invitation",
     ),
+    path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
     path("join/", team.join_site, name="join"),
     # Before ithibati's own pages: there, any account could invite people without a site.
     re_path(r"^invitations/", closed),

@@ -46,6 +46,10 @@ Forms render each field with `studio/_field.html`.
 Its `title` and `content` are the working copy; readers get `public_title` and `public_content`.
 `<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
 A new kind of block needs a method there and a node in the editor.
+`<package>/images.py` admits, stores and shows uploaded images.
+An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.
+django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
+Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
 
@@ -62,6 +66,10 @@ Caddy asks there before it requests a certificate:
 https:// {
     tls {
         on_demand
+    }
+    # Images may have 25 MB. Django writes a larger body to the disk before a view can refuse it.
+    request_body {
+        max_size 30MB
     }
     reverse_proxy web:8000
 }

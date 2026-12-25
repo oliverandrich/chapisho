@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import io
 import os
 import runpy
 from unittest import mock
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from environs import Env
+from PIL import Image
 
 # manage.py sets it. settings.SETTINGS_MODULE is None under the test runner's override_settings.
 SETTINGS_MODULE = os.environ["DJANGO_SETTINGS_MODULE"]
@@ -30,6 +33,10 @@ def site_patterns(resolver: URLResolver, prefix: str = ""):
             yield route, pattern
 
 
+# The URLs about a site that every role may open. A contributor writes, so it uploads images too.
+OPEN_TO_CONTRIBUTORS = {"site", "upload_image"}
+
+
 def site_urls(slug: str) -> list[tuple[str, str]]:
     """The name and the address of every studio page about the site `slug`."""
 
@@ -40,3 +47,24 @@ def site_urls(slug: str) -> list[tuple[str, str]]:
         urls.append((pattern.name, reverse(pattern.name, kwargs={"site": slug, **others})))
 
     return urls
+
+
+def image_file(
+    size: tuple[int, int] = (40, 30),
+    kind: str = "JPEG",
+    *,
+    frames: int = 1,
+    mode: str = "RGB",
+    **options,
+) -> SimpleUploadedFile:
+    """An uploaded image. `options` go to Pillow, such as `exif`."""
+
+    pictures = [
+        Image.new("RGB", size, (index * 40, 90, 160)).convert(mode) for index in range(frames)
+    ]
+    if frames > 1:
+        options = {"duration": 200, "save_all": True, "append_images": pictures[1:]} | options
+
+    buffer = io.BytesIO()
+    pictures[0].save(buffer, kind, **options)
+    return SimpleUploadedFile(f"photo.{kind.lower()}", buffer.getvalue())

@@ -1,0 +1,290 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Uploaded images: what is admitted, how it is stored and what a page gets to show it."""
+
+import io
+import struct
+import threading
+from dataclasses import dataclass
+from typing import Any, cast
+
+from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import UploadedFile
+from django.db import IntegrityError, transaction
+from django.http import Http404, HttpRequest, JsonResponse
+from django.utils.translation import gettext as _
+from django.views.decorators.http import require_POST
+from PIL import Image as Pillow
+from PIL import ImageCms, ImageOps, ImageSequence
+from pictures.utils import reconstruct
+
+from chapisho import content
+from chapisho.models import Image, ImageFile, Site, User
+from chapisho.rights import Access, Right, site_view
+
+MAX_BYTES = 25 * 1024 * 1024
+# Decoding takes four bytes of memory for each. Phones reach 50 megapixels.
+MAX_PIXELS = 60_000_000
+# The longest side of a stored image. The widest variant has 2400 pixels.
+MAX_SIDE = 2560
+
+# The formats of Pillow that are admitted, how each one is stored, and its file extension.
+# No SVG, which can hold scripts.
+FORMATS = {
+    "JPEG": ("JPEG", "jpg"),
+    # A JPEG with a second picture, such as for the depth. The JPEG plugin opens it.
+    "MPO": ("JPEG", "jpg"),
+    "PNG": ("PNG", "png"),
+    "WEBP": ("WEBP", "webp"),
+    "AVIF": ("AVIF", "avif"),
+    "GIF": ("GIF", "gif"),
+}
+ANIMATED = ("PNG", "WEBP", "AVIF", "GIF")
+
+# What Pillow raises for damaged files, depending on the format and the place of the damage.
+DAMAGED = (
+    ArithmeticError,
+    OSError,
+    SyntaxError,
+    ValueError,
+    EOFError,
+    IndexError,
+    RuntimeError,
+    struct.error,
+    Pillow.DecompressionBombError,
+)
+
+# An image of MAX_PIXELS takes several hundred megabytes, so a process decodes only two at once.
+DECODING = threading.BoundedSemaphore(2)
+
+GIF_IMAGE, GIF_EXTENSION, GIF_END = 0x2C, 0x21, 0x3B
+GIF_FRAME_CONTROL = 0xF9
+GIF_REPETITION = (b"NETSCAPE2.0", b"ANIMEXTS1.0")
+
+
+@dataclass(frozen=True)
+class CleanImage:
+    # Named, since Django reads the size of a file without a name as none.
+    file: ContentFile
+    is_animated: bool
+
+
+def clean_upload(upload: UploadedFile) -> CleanImage:
+    """The image without its metadata. Raises ValidationError for anything but an image.
+
+    The metadata of a photo names the place and the camera. The colour profile stays.
+    """
+
+    if (upload.size or 0) > MAX_BYTES:
+        limit = MAX_BYTES // (1024 * 1024)
+        raise ValidationError(_("The image is larger than %(limit)d MB.") % {"limit": limit})
+
+    try:
+        return _clean(upload)
+    except DAMAGED as error:
+        raise ValidationError(
+            _("This is no image that a blog can show. JPEG, PNG, WebP, AVIF and GIF work.")
+        ) from error
+
+
+def _clean(upload: UploadedFile) -> CleanImage:
+    upload.seek(0)
+    source: Any = upload
+    # Opening reads only the header, so the size is known before anything is decoded.
+    with DECODING, Pillow.open(source, formats=("JPEG", *ANIMATED)) as image:
+        kind, extension = FORMATS[str(image.format)]
+        frames = getattr(image, "n_frames", 1) if kind in ANIMATED else 1
+        if image.width * image.height * frames > MAX_PIXELS:
+            raise ValidationError(_("The image has too many pixels."))
+
+        if frames == 1:
+            data = _still(image, kind)
+        elif max(image.size) > MAX_SIDE:
+            raise ValidationError(
+                _("An animation can have up to %(limit)d pixels on each side.")
+                % {"limit": MAX_SIDE}
+            )
+        elif kind == "GIF":
+            # A second encoding would cost colours.
+            upload.seek(0)
+            data = strip_gif(upload.read())
+        else:
+            data = _animation(image, kind)
+    return CleanImage(ContentFile(data, f"image.{extension}"), is_animated=frames > 1)
+
+
+def _still(image: Pillow.Image, kind: str) -> bytes:
+    # A JPEG can be decoded at a half or a quarter of its size, which saves most of the memory.
+    image.draft(image.mode, (MAX_SIDE, MAX_SIDE))
+    ImageOps.exif_transpose(image, in_place=True)
+    profile, transparency = image.info.get("icc_profile"), image.info.get("transparency")
+    image.info.clear()
+
+    if image.mode.startswith("I"):
+        # 16 bits, which convert() cuts off instead of scaling.
+        grey = image.point(lambda value: value / 256).convert("L")
+        if transparency is not None:
+            opacity = [255] * 2**16
+            opacity[transparency] = 0
+            grey.putalpha(image.convert("I").point(opacity, "L"))
+        image = grey
+    elif transparency is not None:
+        image.info["transparency"] = transparency
+
+    # Neither scaling nor a colour profile works on a palette or keeps a transparent colour.
+    is_large = max(image.size) > MAX_SIDE
+    if (is_large or profile) and (image.mode == "P" or "transparency" in image.info):
+        image = image.convert("RGBA")
+    if is_large:
+        image.thumbnail((MAX_SIDE, MAX_SIDE))
+    if not _is_usable(profile, image.mode):
+        profile = None
+
+    options: dict[str, Any] = {} if kind in {"PNG", "GIF"} else {"quality": 90}
+    buffer = io.BytesIO()
+    image.save(buffer, kind, icc_profile=profile, exif=b"", **options)
+    return buffer.getvalue()
+
+
+def _animation(image: Pillow.Image, kind: str) -> bytes:
+    loop, profile = image.info.get("loop", 0), image.info.get("icc_profile")
+    frames, durations = [], []
+    for frame in ImageSequence.Iterator(image):
+        upright = ImageOps.exif_transpose(frame)
+        # Only a decoded frame knows its duration.
+        durations.append(round(frame.info.get("duration", 0)))
+        if "transparency" in upright.info:
+            upright = upright.convert("RGBA")
+        upright.info.clear()
+        frames.append(upright)
+
+    # A PNG may begin with a picture for programs that show no animation.
+    if image.info.get("default_image"):
+        del frames[0], durations[0]
+
+    options: dict[str, Any] = {"loop": loop, "duration": durations, "icc_profile": profile}
+    buffer = io.BytesIO()
+    frames[0].save(buffer, kind, save_all=True, append_images=frames[1:], exif=b"", **options)
+    return buffer.getvalue()
+
+
+def strip_gif(data: bytes) -> bytes:
+    """The animation without comments, XMP and everything behind its end."""
+
+    def table(flags: int) -> int:
+        return 3 * 2 ** ((flags & 7) + 1) if flags & 0x80 else 0
+
+    def skip_blocks(position: int) -> int:
+        while data[position]:
+            position += data[position] + 1
+        return position + 1
+
+    position = 13 + table(data[10])
+    kept = [data[:position]]
+    while data[position] != GIF_END:
+        start = position
+        if data[position] == GIF_IMAGE:
+            position = skip_blocks(position + 11 + table(data[position + 9]))
+            is_needed = True
+        elif data[position] == GIF_EXTENSION:
+            label, position = data[position + 1], skip_blocks(position + 2)
+            is_repetition = label == 0xFF and data[start + 3 : start + 14] in GIF_REPETITION
+            is_needed = label == GIF_FRAME_CONTROL or is_repetition
+        else:
+            raise ValueError("Unknown block in a GIF.")
+        if is_needed:
+            kept.append(data[start:position])
+
+    return b"".join([*kept, bytes([GIF_END])])
+
+
+def _is_usable(profile: bytes | None, mode: str) -> bool:
+    """Whether django-pictures can convert an image with this profile to sRGB."""
+
+    if not profile:
+        return False
+
+    try:
+        source = ImageCms.ImageCmsProfile(io.BytesIO(profile))
+        ImageCms.buildTransform(source, ImageCms.createProfile("sRGB"), mode, "RGBA")
+    except OSError, ImageCms.PyCMSError:
+        return False
+    return True
+
+
+def store(site: Site, user: User, upload: UploadedFile) -> Image:
+    """Save an uploaded image. A task adds its variants after the transaction."""
+
+    cleaned = clean_upload(upload)
+    image = Image(
+        site=site,
+        uploaded_by=user,
+        name=(upload.name or "")[-100:],
+        is_animated=cleaned.is_animated,
+    )
+    try:
+        with transaction.atomic():
+            image.file.save(str(cleaned.file.name), cleaned.file)
+    except BaseException:
+        # Without its row, nothing would ever delete the file.
+        if image.file.name:
+            image.file.storage.delete(image.file.name)
+        raise
+    return image
+
+
+def mark_processed(sender, file_name: str, new: list, **_kwargs) -> None:
+    """Receives picture_processed of django-pictures, once every variant is written."""
+
+    if new and not Image.objects.filter(file=file_name).update(has_variants=True):
+        # The image was deleted meanwhile, perhaps before the variants were written.
+        for variant in new:
+            reconstruct(*variant).delete()
+
+
+def delete_files(sender, instance: Image, **_kwargs) -> None:
+    """Receives post_delete, since deleting a site deletes its images without calling them."""
+
+    transaction.on_commit(lambda: instance.file.delete(save=False))
+
+
+def picture(image: Image) -> content.Picture:
+    """What a page needs to show `image`: the original alone until its variants exist."""
+
+    srcset = ""
+    if image.has_variants:
+        variants = sorted(
+            cast(ImageFile, image.file).get_picture_files_list(), key=lambda variant: variant.width
+        )
+        srcset = ", ".join(f"{variant.url} {variant.width}w" for variant in variants)
+    return content.Picture(image.file.url, image.width, image.height, srcset)
+
+
+def pictures(site: Site, *contents: Any) -> dict[int, content.Picture]:
+    """The images that the contents show, by number. Those of other sites are left out."""
+
+    numbers = set().union(*(content.image_ids(state) for state in contents))
+    found = Image.objects.filter(site=site, pk__in=numbers)
+    return {image.pk: picture(image) for image in found}
+
+
+@site_view(Right.WRITE)
+@require_POST
+def upload_image(request: HttpRequest, access: Access) -> JsonResponse:
+    """The editor sends one image per request and receives what its block needs."""
+
+    upload = request.FILES.get("file")
+    try:
+        if upload is None:
+            raise ValidationError(_("The request holds no file."))
+        image = store(access.site, cast(User, request.user), upload)
+    except IntegrityError as error:
+        raise Http404("The site or the account was deleted meanwhile.") from error
+    except ValidationError as error:
+        return JsonResponse({"message": " ".join(error.messages)}, status=400)
+
+    shown = picture(image)
+    return JsonResponse(
+        {"image": image.pk, "src": shown.src, "width": shown.width, "height": shown.height},
+        status=201,
+    )

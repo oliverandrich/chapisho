@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import secrets
 from collections.abc import Iterable
-from typing import Any
+from pathlib import Path
+from typing import Any, cast
 from urllib.parse import urlsplit
 from zoneinfo import available_timezones
 
@@ -15,6 +17,7 @@ from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
+from pictures.models import Picture, PictureField, PictureFieldFile
 
 from chapisho.hosts import HostField, normalize_host
 
@@ -448,3 +451,62 @@ class Page(Entry):
     class Meta(Entry.Meta):
         verbose_name = _("page")
         verbose_name_plural = _("pages")
+
+
+def image_path(image: Image, name: str) -> str:
+    """A path that tells nothing about the image and cannot be guessed.
+
+    Media is served without a sign-in, also the images of drafts.
+    """
+
+    return f"images/{secrets.token_urlsafe(16)}{Path(name).suffix}"
+
+
+class ImageFile(PictureFieldFile):
+    def get_picture_files_list(self) -> set[Picture]:
+        # A variant would show the first frame only.
+        return set() if cast(Image, self.instance).is_animated else super().get_picture_files_list()
+
+
+class ImageFileField(PictureField):
+    attr_class = ImageFile
+
+
+class Image(models.Model):
+    """An uploaded image. images.py admits, stores and shows them."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="images")
+    uploaded_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="images",
+        verbose_name=_("uploaded by"),
+    )
+    # Variants of 300, 600, 900, 1200, 1800 and 2400 pixels, up to the width of the image.
+    file = ImageFileField(
+        upload_to=image_path,
+        width_field="width",
+        height_field="height",
+        container_width=1200,
+        grid_columns=4,
+        file_types=["AVIF"],
+        pixel_densities=[1, 2],
+        db_index=True,
+    )
+    width = models.PositiveIntegerField(editable=False)
+    height = models.PositiveIntegerField(editable=False)
+    # The name of the uploaded file, to find the image again. Readers never see it.
+    name = models.CharField(_("name"), max_length=100, blank=True)
+    is_animated = models.BooleanField(default=False, editable=False)
+    has_variants = models.BooleanField(default=False, editable=False)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = _("image")
+        verbose_name_plural = _("images")
+
+    def __str__(self) -> str:
+        return self.name or f"{self.pk}"

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from chapisho.models import Domain, Membership, Page, Post, Site, Tag, User
+from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
 
 
 @admin.register(User)
@@ -49,6 +49,19 @@ class EntryAdmin(admin.ModelAdmin):
     search_fields = ("title",)
 
     def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False
+
+
+@admin.register(Image)
+class ImageAdmin(admin.ModelAdmin):
+    list_display = ("name", "site", "uploaded_by", "created_at")
+    list_filter = ("site",)
+
+    def has_add_permission(self, request) -> bool:
+        # An upload here would keep the metadata of the photo.
         return False
 
     def has_change_permission(self, request, obj=None) -> bool:

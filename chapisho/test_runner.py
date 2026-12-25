@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import atexit
 import secrets
+import tempfile
 
 from django.conf import settings
 from django.test import runner
@@ -15,12 +17,16 @@ def suite_settings() -> override_settings:
 
     The manifest storage fails every static lookup until `collectstatic` has run.
     A queueing task backend would leave enqueued tasks unrun.
+    Uploads of the tests stay out of MEDIA_ROOT.
     The test client and the live server speak HTTP, so the HTTPS redirect would answer 301.
     """
 
     staticfiles = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
     immediate = {"BACKEND": "django.tasks.backends.immediate.ImmediateBackend"}
+    media = tempfile.TemporaryDirectory(prefix="media-")
+    atexit.register(media.cleanup)
     return override_settings(
+        MEDIA_ROOT=media.name,
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SECURE_SSL_REDIRECT=False,

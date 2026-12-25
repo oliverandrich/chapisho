@@ -5,7 +5,7 @@ from ithibati.testing import sign_in_confirmed
 from model_bakery import baker
 
 from chapisho.models import Domain, Membership, Site, User
-from tests.utils import site_patterns, site_urls
+from tests.utils import site_patterns, OPEN_TO_CONTRIBUTORS, site_urls
 
 
 class StudioCase(TestCase):
@@ -102,8 +102,9 @@ class EverySiteViewTest(StudioCase):
             for name, url in site_urls("ada"):
                 with self.subTest(method=method.__name__, url=url):
                     # Forbidden and not missing, so the 404 below comes from the site.
-                    status = 200 if name == "site" else 403
-                    self.assertEqual(method(url).status_code, status)
+                    status = method(url).status_code
+                    self.assertNotEqual(status, 404)
+                    self.assertEqual(status != 403, name in OPEN_TO_CONTRIBUTORS)
 
             for _name, url in site_urls("bob"):
                 with self.subTest(method=method.__name__, url=url):
