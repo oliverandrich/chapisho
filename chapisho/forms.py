@@ -137,7 +137,11 @@ class DetailsForm(forms.Form):
         super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
-        if not isinstance(entry, Post):
+        if isinstance(entry, Post):
+            self.fields["slug"].help_text = _(
+                "Leave it empty to make one from the title. The address ends with %(code)s."
+            ) % {"code": f"-{entry.code}"}
+        else:
             del self.fields["tags"]
         if may_publish:
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at

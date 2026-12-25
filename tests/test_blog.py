@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from datetime import UTC, datetime, timedelta
+from typing import Any
+from unittest import mock
+
+from django.test import TestCase, override_settings
+from django.utils import timezone
+from model_bakery import baker
+
+from chapisho import blog
+from chapisho.content import MAX_HTML
+from chapisho.models import Domain, Image, Page, Post, Site
+from tests.test_writing import written
+
+DAY = datetime(2026, 5, 4, 12, tzinfo=UTC)
+
+
+class BlogCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.site, cls.other = (Site.objects.create(name=n, slug=n) for n in ("ada", "bob"))
+        for site in (cls.site, cls.other):
+            Domain.objects.create(site=site, host=f"{site.slug}.example", is_primary=True)
+
+    def published(self, model: type[Post | Page] = Post, text="Text", date=DAY, **fields: Any):
+        entry = model(**{"site": self.site, "title": "Hello", "slug": "hello"} | fields)
+        entry.content = written(text)
+        entry.publish(date)
+        return entry
+
+    def get(self, path: str = "/", host: str = "ada.example"):
+        return self.client.get(path, headers={"host": host})
+
+
+class TimelineTest(BlogCase):
+    def test_every_kind_in_one_timeline_newest_first(self):
+        self.published(title="Old", date=DAY - timedelta(days=1))
+        self.published(title="", slug="", text="A short note", kind="note", date=DAY)
+        self.published(title="Newest", date=DAY + timedelta(days=1))
+        html = self.get().content.decode()
+        places = [html.index(text) for text in ("Newest", "A short note", "Old")]
+        self.assertEqual(places, sorted(places))
+
+    def test_only_what_readers_may_see(self):
+        self.published(title="Bobs", site=self.other)
+        self.published(Page, title="Imprint", slug="imprint")
+        self.published(title="Later", date=timezone.now() + timedelta(hours=1))
+        Post.objects.create(site=self.site, title="Draft", content=written("Draft"))
+        changed = self.published(title="Public", text="public words")
+        changed.title, changed.content = "Changed", written("changed words")
+        changed.save()
+
+        response = self.get()
+        for text in ("Bobs", "Imprint", "Later", "Draft", "hanged"):
+            self.assertNotContains(response, text)
+        self.assertContains(response, "Public")
+
+    def test_the_link_leads_to_the_post(self):
+        for title, slug in (("Hello", "hello"), ("", "")):
+            with self.subTest(title):
+                post = self.published(title=title, slug=slug)
+                self.assertContains(self.get(), f'href="/{post.address}/"')
+                self.assertEqual(self.get(f"/{post.address}/").status_code, 200)
+
+    def test_older_posts_have_pages(self):
+        for number in range(3):
+            self.published(title=f"Post {number}", date=DAY + timedelta(days=number))
+
+        with mock.patch.object(blog, "PER_PAGE", 2):
+            first, second = self.get(), self.get("/page/2/")
+            self.assertContains(first, 'href="/page/2/"')
+            self.assertNotContains(first, "Post 0")
+            self.assertContains(second, "Post 0")
+            self.assertContains(second, 'href="/"')
+            self.assertNotContains(second, "Post 2")
+            self.assertEqual(self.get("/page/3/").status_code, 404)
+            self.assertRedirects(self.get("/page/1/"), "/", 301, fetch_redirect_response=False)
+        self.assertEqual(self.get("/page/0/").status_code, 404)
+
+    def test_an_empty_blog_says_so(self):
+        self.assertContains(self.get(), "Nothing here yet.")
+
+    def test_the_number_of_queries_does_not_grow(self):
+        image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
+        for _ in range(4):
+            post = self.published(title="", slug="", kind="photo")
+            block = {"type": "image", "image": image.pk}
+            post.content = {"root": {"type": "root", "children": [block]}}
+            post.publish()
+
+        # The host, the count, the posts and their images.
+        with self.assertNumQueries(4):
+            self.assertContains(self.get(), "/media/images/x.jpg", 4)
+
+    def test_long_notes_fit_on_one_page(self):
+        for _ in range(3):
+            self.published(title="", slug="", kind="note", text="&" * (MAX_HTML // 5 - 100))
+        self.assertEqual(self.get().status_code, 200)
+
+
+class EntryPageTest(BlogCase):
+    def test_a_post_shows_its_public_state(self):
+        post = self.published(title="<Hello>", text="First & last")
+        post.title, post.content = "Changed", written("changed")
+        post.save()
+
+        response = self.get(f"/{post.address}/")
+        self.assertContains(response, "&lt;Hello&gt;</h1>")
+        self.assertContains(response, "<p>First &amp; last</p>")
+        self.assertContains(response, 'datetime="2026-05-04T12:00:00+00:00"')
+        self.assertNotContains(response, "hanged")
+
+    def test_any_other_spelling_leads_to_the_address(self):
+        post = self.published(code="k3f9")
+        target = "/hello-k3f9/"
+        for address in (post.code, f"old-title-{post.code}", f"hello-{post.code.upper()}"):
+            with self.subTest(address):
+                response = self.get(f"/{address}/")
+                self.assertRedirects(response, target, 301, fetch_redirect_response=False)
+                # A changed address may change back, which a redirect kept for good would hide.
+                self.assertEqual(response["Cache-Control"], "max-age=3600")
+
+    def test_what_is_not_public_does_not_exist(self):
+        draft = Post.objects.create(site=self.site, slug="draft", content=written("x"))
+        later = self.published(date=timezone.now() + timedelta(hours=1))
+        foreign = self.published(site=self.other)
+        page = Page.objects.create(site=self.site, slug="about", content=written("x"))
+        for entry in (draft, later, foreign, page):
+            with self.subTest(entry):
+                self.assertEqual(self.get(f"/{entry.address}/").status_code, 404)
+                self.assertEqual(self.get(f"/other-{entry.address}/").status_code, 404)
+
+    def test_the_code_stands_alone_or_behind_a_hyphen(self):
+        post = self.published()
+        self.assertEqual(self.get(f"/hello{post.code}/").status_code, 404)
+
+    def test_a_page_has_no_date(self):
+        self.published(Page, title="About", slug="about", text="Who I am")
+        response = self.get("/about/")
+        self.assertContains(response, "Who I am")
+        self.assertNotContains(response, "<time")
+
+    def test_a_missing_slash_is_added(self):
+        post = self.published()
+        self.assertEqual(self.get(f"/{post.address}").status_code, 301)
+
+
+class PageFrameTest(BlogCase):
+    def test_a_missing_page_looks_like_the_blog(self):
+        for path in ("/nothing/", "/a/b/c/", "/feed.xml"):
+            with self.subTest(path):
+                response = self.get(path)
+                self.assertContains(response, "Page not found", status_code=404)
+                self.assertContains(response, 'href="/"', status_code=404)
+                self.assertContains(response, "ada", status_code=404)
+
+    def test_the_blog_speaks_the_language_of_its_site(self):
+        self.site.language, self.site.time_zone = "de", "Asia/Tokyo"
+        self.site.save()
+        post = self.published(date=datetime(2026, 5, 4, 20, tzinfo=UTC))
+        response = self.client.get(
+            f"/{post.address}/", headers={"host": "ada.example", "accept-language": "fr"}
+        )
+        self.assertContains(response, 'lang="de"')
+        self.assertContains(response, "5. Mai 2026")
+        self.assertEqual(response["Content-Language"], "de")
+
+    @override_settings(DEBUG=False)
+    def test_readers_get_no_cookies(self):
+        post = self.published()
+        for path in ("/", f"/{post.address}/", "/nothing/"):
+            with self.subTest(path):
+                self.assertFalse(self.get(path).cookies)
+
+
+class ThemeDataTest(BlogCase):
+    def test_a_theme_receives_plain_values_only(self):
+        # A request or a model would open the database to an uploaded theme.
+        def check(value):
+            if isinstance(value, dict):
+                for each in value.values():
+                    check(each)
+            elif isinstance(value, list):
+                for each in value:
+                    check(each)
+            else:
+                self.assertIsInstance(value, str | int | datetime | None)
+
+        post = self.published()
+        with mock.patch("chapisho.theme.Theme.render", return_value="") as render:
+            for path in ("/", f"/{post.address}/", "/nothing/"):
+                self.get(path)
+        self.assertEqual(render.call_count, 3)
+        for call in render.call_args_list:
+            check(call.args[1])

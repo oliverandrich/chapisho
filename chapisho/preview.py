@@ -11,16 +11,17 @@ from datetime import timedelta
 from django.core import signing
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import redirect
-from django.template.loader import render_to_string
 from django.urls import reverse
 from django.utils import translation
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
-from chapisho import content, images
+from chapisho import images
+from chapisho.blog import blog_page, entry_data
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
-from chapisho.models import Domain, Entry, Page, Post, User
+from chapisho.models import Entry, Page, Post, User
 from chapisho.rights import Access, find_access
-from chapisho.studio import blog_address
+from chapisho.studio import blog_url
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)
@@ -31,13 +32,8 @@ MODELS: dict[str, type[Entry]] = {"post": Post, "page": Page}
 def preview_url(access: Access, entry: Entry) -> str | None:
     """The link in the name of the account, or None for a site without a domain."""
 
-    domain = Domain.objects.filter(site=access.site, is_primary=True).first()
-    if domain is None:
-        return None
-
     token = signing.dumps([entry._meta.model_name, entry.pk, access.user_id], salt=SALT)
-    path = reverse("preview", args=[token], urlconf=BLOG_URLCONF)
-    return blog_address(domain).rstrip("/") + path
+    return blog_url(access.site, reverse("preview", args=[token], urlconf=BLOG_URLCONF))
 
 
 @entry_view
@@ -66,12 +62,9 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     if entry is None or access is None or not access.may_edit(entry):
         raise Http404
 
-    context = {
-        "site": {"name": site.name, "language": site.language},
-        "title": entry.title,
-        "content": content.render(entry.content, images.pictures(site, entry.content)),
-    }
+    data = entry_data(entry, entry.title, entry.content, images.pictures(site, entry.content))
     with translation.override(site.language):
-        response = HttpResponse(render_to_string("blog/preview.html", context))
+        notice = _("Preview. Everyone with this link can read the text for a week.")
+    response = blog_page(request, "entry", {"entry": data, "notice": notice})
     response["X-Robots-Tag"] = "noindex, nofollow"
     return response

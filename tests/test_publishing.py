@@ -8,7 +8,7 @@ from django.utils import timezone
 from model_bakery import baker
 
 from chapisho.forms import details_version
-from chapisho.models import Entry, Image, Page, Post, Tag, User
+from chapisho.models import Domain, Entry, Image, Page, Post, Tag, User
 from tests.test_writing import Role, WritingCase, written
 
 Status = Entry.Status
@@ -167,8 +167,8 @@ class PublishTest(PublishingCase):
 
     def test_a_refused_address_changes_nothing(self):
         author = self.sign_in(Role.EDITOR)
-        self.entry(Page, slug="taken")
-        post = self.draft(author)
+        self.entry(Page, slug="taken-aaa2")
+        post = self.draft(author, code="aaa2")
         for slug, reason in (("taken", "Another post or page"), ("no blanks", "valid")):
             with self.subTest(slug):
                 response = self.act(post, "publish", slug=slug, tags="New")
@@ -216,6 +216,28 @@ class PublishTest(PublishingCase):
         self.assertNotContains(self.client.get(self.url("edit", page)), 'name="tags"')
         self.act(page, "publish")
         self.assertTrue(Page.objects.all().public().exists())
+
+    def test_the_editor_shows_the_address_on_the_blog(self):
+        author = self.sign_in(Role.AUTHOR)
+        draft = self.client.get(self.url("edit", self.draft(author, code="aaa2")))
+        self.assertContains(draft, "-aaa2")
+        self.assertNotContains(draft, "Open on the blog")
+
+        post = self.published(author)
+        # A site without a domain has no blog.
+        self.assertNotContains(self.client.get(self.url("edit", post)), "Open on the blog")
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        page = self.client.get(self.url("edit", post))
+        self.assertContains(page, f'ada.example/hello-{post.address[-4:]}/"')
+
+        post.publish(timezone.now() + timedelta(days=1))
+        self.assertNotContains(self.client.get(self.url("edit", post)), "Open on the blog")
+
+    def test_a_note_is_published_without_a_title(self):
+        note = self.draft(self.sign_in(Role.AUTHOR), title="", kind="note")
+        self.act(note, "publish")
+        note = Post.objects.all().public().get()
+        self.assertEqual((note.slug, note.address), ("", note.code))
 
 
 class ReviewTest(PublishingCase):

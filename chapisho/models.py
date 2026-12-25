@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import secrets
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -33,14 +33,28 @@ def make_slug(text: str, fallback: str) -> str:
     return slugify(text.replace("ß", "ss"))[:80].strip("-_") or fallback
 
 
-def number_until_free(base: str, taken: set[str]) -> str:
-    """`base`, or `base` with the first number that is not `taken`."""
+def number_until_free(base: str, is_taken: Callable[[str], bool]) -> str:
+    """`base`, or `base` with the first number that is not taken."""
 
     slug, number = base, 1
-    while slug in taken:
+    while is_taken(slug):
         number += 1
         slug = f"{base}-{number}"
     return slug
+
+
+# Without 0, 1, l and o, which look like others.
+CODE_CHARACTERS = "abcdefghijkmnpqrstuvwxyz23456789"
+CODE_LENGTH = 4
+
+
+def make_code() -> str:
+    """A random code. It holds a digit, so it is never a word, such as the address of a page."""
+
+    while True:
+        code = "".join(secrets.choice(CODE_CHARACTERS) for _ in range(CODE_LENGTH))
+        if any(character.isdigit() for character in code):
+            return code
 
 
 class AccountManager(UserManager):
@@ -169,6 +183,10 @@ class Site(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def primary_domain(self) -> Domain | None:
+        return Domain.objects.filter(site=self, is_primary=True).first()
 
 
 class Domain(models.Model):
@@ -328,6 +346,7 @@ class Entry(models.Model):
         _("status"), max_length=20, choices=Status.choices, default=Status.DRAFT
     )
     # Empty until the first publication, unless its author chose one before.
+    # A post without a title keeps it empty.
     slug = models.SlugField(_("address"), max_length=100, blank=True)
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
@@ -342,17 +361,9 @@ class Entry(models.Model):
         abstract = True
         ordering = ["-updated_at", "-pk"]
         constraints = [
-            models.UniqueConstraint(
-                fields=["site", "slug"],
-                condition=~models.Q(slug=""),
-                name="%(class)s_address_unique",
-            ),
             models.CheckConstraint(
                 condition=~models.Q(status="published")
-                | (
-                    ~models.Q(slug="")
-                    & models.Q(published_at__isnull=False, public_content__isnull=False)
-                ),
+                | models.Q(published_at__isnull=False, public_content__isnull=False),
                 name="%(class)s_published_is_complete",
             ),
         ]
@@ -401,39 +412,31 @@ class Entry(models.Model):
         self.save()
 
     @property
-    def slug_fallback(self) -> str:
-        """The address of an entry whose title makes none."""
+    def address(self) -> str:
+        """The path of the entry on its blog, without slashes."""
 
-        return self._meta.model_name or "entry"
+        raise NotImplementedError
 
-    def _taken_slugs(self, start: str) -> set[str]:
-        """The addresses that begin with `start` and belong to another post or page."""
+    def is_taken(self, slug: str) -> bool:
+        """Whether `slug` would give the entry the address of another post or page."""
 
-        taken: set[str] = set()
-        for model in (Post, Page):
-            others = model.objects.filter(site=self.site, slug__startswith=start)
-            if isinstance(self, model):
-                others = others.exclude(pk=self.pk)
-            taken.update(others.values_list("slug", flat=True))
-        return taken
+        raise NotImplementedError
 
     def free_slug(self) -> str:
-        """An address made from the title that no other post or page of the site has."""
+        """A slug made from the title."""
 
-        base = make_slug(self.title, self.slug_fallback)
-        return number_until_free(base, self._taken_slugs(base))
+        raise NotImplementedError
 
     @transaction.atomic
     def take_address(self, slug: str) -> None:
-        """Save `slug` as the address, or a free one if it is empty.
+        """Save `slug`, or one made from the title if it is empty.
 
         Posts and pages share the addresses of a site, which no constraint of one table covers.
         """
 
         Site.objects.all().lock(self.site_id)
-        if not slug:
-            slug = self.free_slug()
-        elif slug in self._taken_slugs(slug):
+        slug = slug or self.free_slug()
+        if self.is_taken(slug):
             raise ValidationError({"slug": _("Another post or page has this address.")})
 
         self.slug = slug
@@ -442,7 +445,10 @@ class Entry(models.Model):
 
 
 class Post(Entry):
-    """An entry of the blog's timeline and its feeds."""
+    """An entry of the blog's timeline and its feeds.
+
+    Its code finds it, so its address may change and two posts may have the same slug.
+    """
 
     class Kind(models.TextChoices):
         ARTICLE = "article", _("Article")
@@ -450,15 +456,43 @@ class Post(Entry):
         PHOTO = "photo", _("Photo")
 
     kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, default=Kind.ARTICLE)
+    code = models.CharField(_("code"), max_length=CODE_LENGTH, blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
     class Meta(Entry.Meta):
         verbose_name = _("post")
         verbose_name_plural = _("posts")
+        constraints = [
+            *Entry.Meta.constraints,
+            models.UniqueConstraint(fields=["site", "code"], name="one_post_per_code"),
+        ]
+
+    def save(self, *args, **kwargs):
+        if not self.code:
+            self.code = self._free_code()
+        super().save(*args, **kwargs)
+
+    def _free_code(self) -> str:
+        # Two posts created at once draw the same code once in 700,000 times.
+        # The constraint then refuses the second one.
+        posts, pages = (model.objects.filter(site=self.site_id) for model in (Post, Page))
+        while True:
+            code = make_code()
+            if not (posts.filter(code=code).exists() or pages.filter(slug=code).exists()):
+                return code
+
+    def address_with(self, slug: str) -> str:
+        return f"{slug}-{self.code}" if slug else self.code
 
     @property
-    def slug_fallback(self) -> str:
-        return self.kind
+    def address(self) -> str:
+        return self.address_with(self.slug)
+
+    def is_taken(self, slug: str) -> bool:
+        return Page.objects.filter(site=self.site_id, slug=self.address_with(slug)).exists()
+
+    def free_slug(self) -> str:
+        return make_slug(self.title, "")
 
     @transaction.atomic
     def set_tags(self, names: Iterable[str]) -> None:
@@ -479,7 +513,8 @@ class Post(Entry):
             if tag is None:
                 base = make_slug(name, "tag")
                 taken = set(tags.filter(slug__startswith=base).values_list("slug", flat=True))
-                tag = Tag(site=self.site, name=name, slug=number_until_free(base, taken))
+                slug = number_until_free(base, taken.__contains__)
+                tag = Tag(site=self.site, name=name, slug=slug)
                 tag.full_clean()
                 tag.save()
             chosen.append(tag)
@@ -490,9 +525,38 @@ class Post(Entry):
 class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
+    # The server answers there itself.
+    RESERVED = ("media", "static")
+
     class Meta(Entry.Meta):
         verbose_name = _("page")
         verbose_name_plural = _("pages")
+        constraints = [
+            *Entry.Meta.constraints,
+            models.UniqueConstraint(
+                fields=["site", "slug"], condition=~models.Q(slug=""), name="page_address_unique"
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status="published", slug=""), name="page_published_has_address"
+            ),
+        ]
+
+    @property
+    def address(self) -> str:
+        return self.slug
+
+    def is_taken(self, slug: str) -> bool:
+        if slug in self.RESERVED:
+            return True
+        if Page.objects.filter(site=self.site_id, slug=slug).exclude(pk=self.pk).exists():
+            return True
+
+        posts = Post.objects.filter(site=self.site_id, code=slug[-CODE_LENGTH:])
+        post = posts.only("slug", "code").first()
+        return post is not None and post.address == slug
+
+    def free_slug(self) -> str:
+        return number_until_free(make_slug(self.title, "page"), self.is_taken)
 
 
 def image_path(image: Image, name: str) -> str:

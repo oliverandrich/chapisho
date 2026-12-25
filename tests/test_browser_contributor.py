@@ -80,6 +80,18 @@ class ContributorToReaderTest(BrowserTestCase):
 
         post = Post.objects.all().public().get()
         self.assertEqual((post.public_title, post.slug), ("Our summer", "our-summer"))
+
+        # A reader finds it on the blog.
+        self.page.get_by_role("banner").get_by_role("button", name="Details").click()
+        with self.context.expect_page() as opened:
+            self.page.get_by_role("link", name="Open on the blog").click()
+        blog = opened.value
+        self.assertTrue(blog.url.endswith(f"/our-summer-{post.code}/"))
+        expect(blog.get_by_text("We went to the sea.")).to_be_visible()
+        expect(blog.get_by_role("img", name="The sea at noon")).to_be_visible()
+        blog.get_by_role("link", name="Ada", exact=True).click()
+        expect(blog.get_by_role("heading", name="Our summer")).to_be_visible()
+        blog.close()
         self.assertEqual((post.author, post.tags.get().name), (self.contributor, "Sea"))
 
         # The contributor still sees the post and the image, but no longer changes them.

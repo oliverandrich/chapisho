@@ -22,10 +22,11 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chapisho import content, images
+from chapisho.blog import entry_path
 from chapisho.forms import DetailsForm, details_version
-from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post
+from chapisho.models import Entry, EntryQuerySet, Image, Page, Post
 from chapisho.rights import Access, Right, site_view
-from chapisho.studio import site_page
+from chapisho.studio import blog_url, site_page
 
 PER_PAGE = 50
 
@@ -181,7 +182,8 @@ def editor_page(
         "texts": {text: _(text) for text in EDITOR_TEXTS},
     }
     may_publish = access.may_publish(entry)
-    has_domain = Domain.objects.filter(site=access.site, is_primary=True).exists()
+    public_url = blog_url(access.site, entry_path(entry))
+    is_public = entry.status == Entry.Status.PUBLISHED and not entry.is_scheduled
     context = {
         "entry": entry,
         "is_post": isinstance(entry, Post),
@@ -189,7 +191,8 @@ def editor_page(
         "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
         "change_url": entry_url("change", entry),
         "form": form or DetailsForm(entry=entry, may_publish=may_publish),
-        "preview_url": entry_url("preview", entry) if has_domain else "",
+        "preview_url": entry_url("preview", entry) if public_url else "",
+        "public_url": public_url if is_public else "",
         "details_version": details_version(entry),
         "may_publish": may_publish,
         "data": data,
@@ -247,7 +250,8 @@ def read_state(body: bytes) -> tuple[str, dict, int, object]:
         raise ValueError("The title cannot be stored.")
 
     # Refuses everything that no page could show later.
-    content.render(state.get("content"), {})
+    if len(content.render(state.get("content"), {})) > content.MAX_HTML:
+        raise content.TooLongError("The content is too long.")
     return title, state["content"], revision, state.get("shown")
 
 
@@ -260,6 +264,9 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     entry = editable(access, entries(access, model).select_for_update(), pk)
     try:
         title, state, revision, shown = read_state(request.body)
+    except content.TooLongError:
+        message = _("This text is too long. Please split it.")
+        return refused(message, HTTPStatus.BAD_REQUEST)
     except ValueError:
         # An editor newer or older than the server, such as after a deploy.
         message = _("This text could not be saved. Please copy it and reload the page.")

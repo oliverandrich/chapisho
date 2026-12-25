@@ -53,6 +53,16 @@ A save names the `revision` it started from; any other revision answers 409 and 
 `<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, delete.
 Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
 `<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.
+`<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
+A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
+Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
+`STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
+`locales/<language>.json` holds the texts of the theme for the filter `t`; English is the fallback.
+Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.
+A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
+The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.
+The code finds the post, and any other slug in front of it redirects.
+A page has its slug alone. `Entry.take_address()` keeps both kinds apart.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

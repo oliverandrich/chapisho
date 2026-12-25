@@ -5,6 +5,12 @@
             {% heroicon_outline "x-mark" size=20 aria_hidden="true" %}
         </button>
     </div>
+    {% if public_url %}
+        <a href="{{ public_url }}" target="_blank" class="button-link mt-3 inline-flex items-center gap-1.5">
+            {% heroicon_mini "arrow-top-right-on-square" size=16 aria_hidden="true" %}
+            {% translate "Open on the blog" %}
+        </a>
+    {% endif %}
     {# The editor saves the text first, and then sends the form with its revision. #}
     <form id="details-form" method="post" action="{{ change_url }}" class="mt-5 flex flex-col gap-5" novalidate>
         {% csrf_token %}

@@ -6,8 +6,12 @@ from django.urls import path
 from chapisho import blog, preview
 from chapisho.urls import static_urlpatterns
 
+handler404 = blog.not_found
+
 urlpatterns = [
     path("", blog.home, name="home"),
+    path("page/<int:number>/", blog.home, name="timeline"),
     path("preview/<str:token>/", preview.preview, name="preview"),
+    path("<slug:address>/", blog.entry, name="entry"),
     *static_urlpatterns,
 ]

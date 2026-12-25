@@ -59,3 +59,5 @@ repos:
     hooks:
       - id: djade
         args: [--target-version, "6.1"]
+        # The templates of the themes are Liquid, which djade would break.
+        exclude: \.liquid$

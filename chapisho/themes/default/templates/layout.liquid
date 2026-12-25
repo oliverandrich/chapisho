@@ -1,0 +1,17 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
+    </head>
+    <body>
+        {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+        <header class="site"><a href="/">{{ site.name }}</a></header>
+        <main>
+{{ content_for_layout }}
+        </main>
+    </body>
+</html>

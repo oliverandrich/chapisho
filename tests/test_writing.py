@@ -59,6 +59,12 @@ class WritingCase(TestCase):
 
 
 class SaveTest(WritingCase):
+    def test_a_text_that_no_page_could_show_is_refused(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        response = self.save(post, content=written("&" * 300_000))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("too long", response.json()["message"])
+
     def test_the_working_copy_is_saved(self):
         user = self.sign_in(Role.CONTRIBUTOR)
         post = self.entry(author=user)

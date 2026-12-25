@@ -50,6 +50,13 @@ def blog_address(domain: Domain) -> str:
     return f"{studio.scheme}://{domain.host}{port}/"
 
 
+def blog_url(site: Site, path: str) -> str | None:
+    """The URL of a path on the blog, or None for a site without a domain."""
+
+    domain = site.primary_domain
+    return blog_address(domain) + path.removeprefix("/") if domain else None
+
+
 @login_required
 def home(request: HttpRequest) -> HttpResponse:
     if site := last_site(request):

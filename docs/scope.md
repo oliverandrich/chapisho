@@ -60,6 +60,9 @@ One account can hold a different role on each site.
 - `Page` is separate and appears in no feed or timeline.
 - Posts and pages are drafts, in review, scheduled or published.
 - Posts have tags. Permalinks stay stable; a changed slug redirects.
+- A post has a random code of four characters, unique on its site, which never changes.
+- Its address is the slug and the code, such as `/my-post-k3f9/`. Without a title, the code stands alone.
+- The code alone finds the post. A page has an address without a code, such as `/about/`.
 - Uploaded images get smaller variants and lose their location data.
 - The address of an image cannot be guessed, but opens without a sign-in, also for a draft.
 - Whoever writes may upload images and delete their own. Editors delete every image.
@@ -84,7 +87,9 @@ One account can hold a different role on each site.
 - Uploaded templates are untrusted code. They must reach neither settings nor other sites' data.
 - Every theme therefore receives plain data, never model instances, from the first theme on.
 - Themes bring compiled CSS. A server needs no Tailwind run for an uploaded theme.
-- *Open*: a restricted Django template engine or a sandboxed language. A spike decides before the first theme.
+- Templates are written in [Liquid](https://shopify.github.io/liquid/), with a budget of steps per page.
+- A theme holds its texts as one JSON file per language. The language of the site applies.
+- A site has one language. Translations of a post are out of scope.
 
 ## Connections
 

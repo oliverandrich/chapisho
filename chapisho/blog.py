@@ -1,15 +1,121 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The public pages of a site."""
+"""The public pages of a site: the timeline, posts and pages. A theme gives them their looks."""
 
-from django.http import HttpResponse
-from django.template.loader import render_to_string
+import re
+from typing import Any, cast
 
-from chapisho.middleware import SiteRequest
+from django.core.paginator import EmptyPage, Paginator
+from django.http import Http404, HttpRequest, HttpResponse
+from django.urls import reverse
+from django.utils import timezone, translation
+from django.views.decorators.http import require_safe
+from markupsafe import Markup
+
+from chapisho import content, images, theme
+from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
+from chapisho.models import CODE_LENGTH, Entry, Page, Post
+
+PER_PAGE = 10
+EXCERPT_LENGTH = 300
+
+# The code of a post, alone or behind its slug.
+POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
 
 
-def home(request: SiteRequest) -> HttpResponse:
+def blog_page(
+    request: SiteRequest, template: str, data: dict[str, Any], status: int = 200
+) -> HttpResponse:
+    """A page of the theme, in the language and the time zone of the site.
+
+    `data` holds plain values, never a model or the request, since a theme may come from anybody.
+    """
+
     site = request.current_site
-    # Plain values, never the model: uploaded themes will render these pages.
-    # Without the request, since the context processors would add it and the account.
-    context = {"site": {"name": site.name, "language": site.language}}
-    return HttpResponse(render_to_string("blog/home.html", context))
+    data = {"site": {"name": site.name, "language": site.language}} | data
+    with translation.override(site.language), timezone.override(site.time_zone):
+        html = theme.default().render(template, data)
+
+    response = HttpResponse(html, status=status)
+    # LocaleMiddleware would name the language that the browser asks for.
+    response["Content-Language"] = site.language
+    return response
+
+
+def entry_path(entry: Entry) -> str:
+    """The path on the blog, or "" for the draft of a page that has no address yet."""
+
+    if not entry.address:
+        return ""
+    return reverse("entry", args=[entry.address], urlconf=BLOG_URLCONF)
+
+
+def entry_data(
+    entry: Entry, title: str, state: Any, pictures: dict[int, content.Picture]
+) -> dict[str, Any]:
+    """What a theme gets about a post or page. `title` and `state` are one of its two versions."""
+
+    html = content.render(state, pictures)
+    return {
+        "kind": entry.kind if isinstance(entry, Post) else "page",
+        "title": title,
+        "url": entry_path(entry),
+        "date": entry.published_at or timezone.now(),
+        "content": Markup(html),
+        "excerpt": content.excerpt_of(html, EXCERPT_LENGTH),
+    }
+
+
+def public_data(request: SiteRequest, entries: list[Entry]) -> list[dict[str, Any]]:
+    pictures = images.pictures(request.current_site, *(entry.public_content for entry in entries))
+    return [
+        entry_data(entry, entry.public_title, entry.public_content, pictures) for entry in entries
+    ]
+
+
+def timeline_url(number: int) -> str:
+    if number == 1:
+        return reverse("home", urlconf=BLOG_URLCONF)
+    return reverse("timeline", args=[number], urlconf=BLOG_URLCONF)
+
+
+@require_safe
+def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
+    if number == 1:
+        return short_redirect(timeline_url(1))
+
+    posts = Post.objects.filter(site=request.current_site).public()
+    paginator = Paginator(posts.defer("content").order_by("-published_at", "-pk"), PER_PAGE)
+    try:
+        page = paginator.page(1 if number is None else number)
+    except EmptyPage as error:
+        raise Http404 from error
+
+    data = {
+        "posts": public_data(request, list(page)),
+        "newer_url": timeline_url(page.number - 1) if page.has_previous() else None,
+        "older_url": timeline_url(page.number + 1) if page.has_next() else None,
+    }
+    return blog_page(request, "timeline", data)
+
+
+@require_safe
+def entry(request: SiteRequest, address: str) -> HttpResponse:
+    site = request.current_site
+    pages = Page.objects.filter(site=site, slug=address).public()
+    found: Entry | None = pages.defer("content").first()
+    if found is None and (match := POST_ADDRESS.fullmatch(address)):
+        posts = Post.objects.filter(site=site, code=match[1].lower()).public()
+        found = posts.defer("content").first()
+    if found is None:
+        raise Http404
+
+    if found.address != address:
+        return short_redirect(entry_path(found))
+
+    return blog_page(request, "entry", {"entry": public_data(request, [found])[0]})
+
+
+def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:
+    """The handler404 of the blogs. DEBUG shows Django's own page instead."""
+
+    return blog_page(cast(SiteRequest, request), "404", {}, status=404)

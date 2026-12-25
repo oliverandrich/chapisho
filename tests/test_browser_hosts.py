@@ -26,9 +26,10 @@ class HostsTest(BrowserTestCase):
         # www redirects to the primary domain.
         with self.page.expect_request(f"http://ada.localhost:{self.server_port}/") as blog:
             self.page.goto(f"http://www.ada.localhost:{self.server_port}/")
-        expect(self.page.locator("h1")).to_have_text("Ada's Notes")
-        # Tailwind's stylesheet loads from the blog's domain too.
-        expect(self.page.locator("h1")).to_have_css("font-weight", "600")
+        name = self.page.get_by_role("link", name="Ada's Notes")
+        expect(name).to_be_visible()
+        # The stylesheet of the theme loads from the blog's domain.
+        expect(name).to_have_css("font-weight", "700")
         self.assertNotIn("cookie", blog.value.all_headers())
 
     def test_an_unknown_domain_answers_404(self):

@@ -251,4 +251,8 @@ class ExcerptTest(WritingCase):
         state = showing(heading, {"type": "paragraph", "children": bold})
         self.assertEqual(content.excerpt(state), "One Two")
         self.assertEqual(content.excerpt({}), "")
+        heading = {"type": "heading", "tag": "h4", "children": [{"type": "text", "text": "One"}]}
+        state = written("Two")
+        state["root"]["children"].insert(0, heading)
+        self.assertEqual(content.excerpt(state), "One Two")
         self.assertLessEqual(len(content.excerpt(written("word " * 99))), 100)

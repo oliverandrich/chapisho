@@ -1,0 +1,309 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Themes: folders with Liquid templates, translations and assets that show a blog.
+
+A theme may come from anybody. Its templates see the data of a page and nothing else.
+Every page has a budget of steps, so no template keeps the server busy or fills its memory.
+"""
+
+import json
+import re
+from collections.abc import Callable, Collection, Mapping
+from contextvars import ContextVar
+from datetime import datetime
+from functools import cache
+from pathlib import Path
+from typing import Any, cast
+
+from babel import Locale, UnknownLocaleError
+from django.conf import settings
+from django.templatetags.static import static
+from django.utils import timezone
+from django.utils.formats import date_format
+from django.utils.translation import get_language
+from liquid import (
+    AbstractTag,
+    Environment,
+    FileSystemLoader,
+    FilterContext,
+    RenderContext,
+    ResourceLimits,
+    StringBuffer,
+    Template,
+    Token,
+)
+from liquid.drops import Range
+from liquid.exceptions import ResourceLimitError
+from liquid.tags import ForTag
+from liquid.tokens import TOKEN_EOI
+from markupsafe import Markup
+
+FALLBACK = "en"
+
+# Characters of one template.
+MAX_SOURCE = 100_000
+# Characters or items that a filter may return, unless it received more.
+MAX_RESULT = 100_000
+# The largest number of a calculation.
+MAX_NUMBER = 10**15
+# Characters of a page.
+MAX_OUTPUT = 20_000_000
+# A step stands for 100 characters of a template that run, 1000 that a filter reads or writes,
+# or 10,000 that are compared or shown.
+MAX_STEPS = 20_000
+
+# The others are deprecated, or a blog has no use for them.
+TAGS = {
+    "#", "assign", "break", "capture", "case", "comment", "continue", "cycle", "echo", "for", "if",
+    "liquid", "raw", "render", "unless",
+}  # fmt: skip
+
+# `concat` could double a list again and again, and `uniq` takes quadratic time.
+# `safe` would turn text into HTML.
+FILTERS = {
+    "append", "at_least", "at_most", "capitalize", "ceil", "default", "divided_by", "downcase",
+    "escape", "first", "floor", "join", "last", "map", "minus", "modulo", "newline_to_br", "plus",
+    "prepend", "remove", "replace", "reverse", "round", "size", "slice", "sort", "split", "strip",
+    "times", "truncate", "truncatewords", "upcase", "url_encode", "where",
+}  # fmt: skip
+
+steps: ContextVar[list[int]] = ContextVar("steps")
+
+
+def spend(number: int) -> None:
+    """Take steps from the budget of the page that is being rendered."""
+
+    left = steps.get()
+    left[0] -= number
+    if left[0] < 0:
+        raise ResourceLimitError("The page takes too many steps.")
+
+
+class Step(AbstractTag):
+    """Runs in front of a template or the body of a loop and pays for it by its length."""
+
+    blank = True
+    tag = ""
+
+    def __init__(self, token: Token, length: int):
+        self.token = token
+        self.price = 1 + length // 100
+
+    @classmethod
+    def parse(cls, token, parser):
+        raise NotImplementedError
+
+    def render(self, context: RenderContext, buffer: StringBuffer) -> None:
+        spend(self.price)
+
+    async def render_async(self, context: RenderContext, buffer: StringBuffer) -> None:
+        self.render(context, buffer)
+
+
+class PaidForTag(ForTag):
+    """`for`, which pays for every repetition."""
+
+    @staticmethod
+    def parse(token, parser):
+        node = cast(ForTag, ForTag.parse(token, parser))
+        _kind, _start, end = parser.tokens[parser.pos - 1]
+        node.block = [Step(token, end - token[1]), *node.block]
+        return node
+
+
+class ThemeLoader(FileSystemLoader):
+    """Reads each template once. The cache of Liquid's own loader would keep data of a page."""
+
+    def __init__(self, folder: Path):
+        super().__init__(folder, ext=".liquid")
+        self.parsed: dict[Path, Template] = {}
+
+    def load(self, env, name, globals=None, context=None, **_kwargs) -> Template:  # noqa: A002
+        path = self.resolve_path(name)
+        if path not in self.parsed:
+            source = path.read_text("utf-8")
+            if len(source) > MAX_SOURCE:
+                raise ResourceLimitError(f"The template {name} is too long.")
+            template = env.parse(source, name=name)
+            template.nodes.insert(0, Step((TOKEN_EOI, 0, 0), len(source)))
+            self.parsed[path] = template
+        return self.parsed[path]
+
+
+def size(value: object) -> int:
+    if isinstance(value, int | float):
+        # The length of a number does not matter, only its value.
+        return 1 if abs(value) <= MAX_NUMBER else MAX_OUTPUT + 1
+    return len(value) if hasattr(value, "__len__") else 1  # ty: ignore[invalid-argument-type]
+
+
+def price(value: object, text_length: int = 1000) -> int:
+    """The steps for reading `value`. An item of a list costs as much as many characters."""
+
+    if isinstance(value, str):
+        return 1 + len(value) // text_length
+    return 1 + len(value) // 20 if isinstance(value, Collection | Range) else 1
+
+
+def check_size(expected: int, limit: int = MAX_RESULT) -> None:
+    if expected > limit:
+        raise ResourceLimitError("The result of a filter is too large.")
+
+
+def predicted_size(name: str, value: object, args: tuple) -> int:
+    """The size of the result, for the filters that multiply two sizes."""
+
+    texts = [str(arg) for arg in args]
+    if name == "replace" and len(texts) == 2:
+        text = str(value)
+        return len(text) + text.count(texts[0]) * len(texts[1])
+    if name == "join" and texts:
+        return size(value) * len(texts[0])
+    return 0
+
+
+def paid(name: str, function: Callable[..., object]) -> Callable[..., object]:
+    """The filter `function`, which pays for what it reads and writes, and returns nothing huge."""
+
+    def run(context: FilterContext, value: object, *args, **kwargs) -> object:
+        spend(sum(price(each) for each in (value, *args, *kwargs.values())))
+
+        limit = max(MAX_RESULT, size(value))
+        check_size(predicted_size(name, value, args), limit)
+        result = function(context, value, *args, **kwargs)
+        check_size(size(result), limit)
+
+        spend(price(result))
+        return result
+
+    return run
+
+
+class PaidEnvironment(Environment):
+    """Comparisons and output pay for the length of their values, which the template hides."""
+
+    def eq(self, left, right, context, span) -> bool:
+        spend(price(left, 10_000))
+        return super().eq(left, right, context, span)
+
+    def lt(self, left, right, context, span) -> bool:
+        spend(price(left, 10_000))
+        return super().lt(left, right, context, span)
+
+    def le(self, left, right, context, span) -> bool:
+        spend(price(left, 10_000))
+        return super().le(left, right, context, span)
+
+    def contains(self, left, right, context, span) -> bool:
+        spend(price(left, 10_000))
+        return super().contains(left, right, context, span)
+
+    def to_array(self, obj, context, span) -> list[object]:
+        spend(price(obj, 10_000))
+        return super().to_array(obj, context, span)
+
+    def serialize(self, obj, context, span) -> str:
+        spend(price(obj, 10_000))
+        result = super().serialize(obj, context, span)
+        spend(price(result, 10_000))
+        return result
+
+
+def strip_html(_context: FilterContext, value: object) -> str:
+    """The text without tags. Liquid's own filter takes quadratic time for many brackets."""
+
+    return re.sub(r"<[^<>]*>", "", str(value))
+
+
+def plural_form(language: str, count: int) -> str:
+    try:
+        return Locale.parse(language, sep="-").plural_form(count)
+    except ValueError, UnknownLocaleError:
+        return "one" if count == 1 else "other"
+
+
+def date(_context: FilterContext, value: object, form: str = "long") -> str:
+    """A date in the language and the time zone of the site: long, short or iso."""
+
+    if not isinstance(value, datetime):
+        return ""
+
+    value = timezone.localtime(value)
+    if form == "iso":
+        return value.isoformat(timespec="seconds")
+    return date_format(value, "SHORT_DATE_FORMAT" if form == "short" else "DATE_FORMAT")
+
+
+class Theme:
+    def __init__(self, folder: Path):
+        self.name = folder.name
+        self.texts: dict[str, dict[str, str | dict[str, str]]] = {
+            path.stem: json.loads(path.read_text("utf-8"))
+            for path in (folder / "locales").glob("*.json")
+        }
+
+        self.environment = PaidEnvironment(
+            autoescape=True,
+            loader=ThemeLoader(folder / "templates"),
+            resource_limits=ResourceLimits(
+                max_render_size=MAX_OUTPUT, max_assign_score_cumulative=MAX_OUTPUT
+            ),
+        )
+        tags = self.environment.tags
+        filters = {name: self.environment.filters[name] for name in FILTERS} | {
+            "asset_url": self.asset_url,
+            "date": date,
+            "strip_html": strip_html,
+            "t": self.translate,
+        }
+        self.environment.tags = {name: tags[name] for name in TAGS} | {"for": PaidForTag}
+        self.environment.filters = {name: paid(name, filters[name]) for name in filters}
+
+    def asset_url(self, _context: FilterContext, file: object) -> str:
+        return static(f"themes/{self.name}/{file}")
+
+    def translate(self, _context: FilterContext, key: object, **values: Any) -> str:
+        """The text `key` in the active language, or else in English."""
+
+        language = get_language() or FALLBACK
+        for each in (language, language.partition("-")[0], FALLBACK):
+            if text := self.texts.get(each, {}).get(str(key)):
+                break
+        else:
+            return str(key)
+
+        if isinstance(text, dict):
+            form = plural_form(each, int(values.get("count", 0)))
+            text = text.get(form) or text.get("other", str(key))
+        for name, value in values.items():
+            mark, value = f"{{{name}}}", str(value)
+            check_size(len(text) + text.count(mark) * len(value))
+            text = text.replace(mark, value)
+        return text
+
+    def render(self, template: str, data: Mapping[str, Any]) -> str:
+        """The page `template` inside the layout, which gets its name too.
+
+        Raises LiquidError for a faulty theme.
+        """
+
+        data = {**data, "template": template}
+        token = steps.set([MAX_STEPS])
+        try:
+            page = self.environment.get_template(template).render(data)
+            layout = self.environment.get_template("layout")
+            return layout.render({**data, "content_for_layout": Markup(page)})
+        finally:
+            steps.reset(token)
+
+
+@cache
+def _load(folder: Path) -> Theme:
+    return Theme(folder)
+
+
+def default() -> Theme:
+    """The theme that Chapisho brings along."""
+
+    folder = settings.BASE_DIR / "chapisho/themes/default"
+    # In development, a changed template shows without a restart.
+    return Theme(folder) if settings.DEBUG else _load(folder)

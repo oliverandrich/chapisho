@@ -19,6 +19,9 @@ from django.utils.text import Truncator
 # Deeper than any list somebody writes, and far below Python's recursion limit.
 MAX_DEPTH = 30
 
+# Characters of the HTML of one entry, without its images. A long novel has as many.
+MAX_HTML = 1_000_000
+
 # Bits of Lexical's text format. Others, such as upper case, have no element.
 FORMATS = {1: "strong", 2: "em", 4: "s", 8: "u", 16: "code", 32: "sub", 64: "sup", 128: "mark"}
 
@@ -62,6 +65,10 @@ VIDEOS = [
 
 class ContentError(ValueError):
     """The content is no state of the editor."""
+
+
+class TooLongError(ContentError):
+    """The content is longer than a page may show."""
 
 
 @dataclass(frozen=True)
@@ -371,11 +378,18 @@ def is_empty(content: Any) -> bool:
 
 
 EXCERPT_LENGTH = 100
-BLOCK_END = re.compile(r"</(?:p|h2|h3|li|blockquote|pre|figcaption)>|<br>")
+CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
+BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
 
 
-def excerpt(content: Any) -> str:
-    """The first words, as plain text, to name an entry without a title."""
+def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
+    """The first words, as plain text, such as to name an entry without a title."""
 
-    text = html.unescape(strip_tags(BLOCK_END.sub(" ", render(content, {}))))
-    return Truncator(" ".join(text.split())).chars(EXCERPT_LENGTH)
+    return excerpt_of(render(content, {}), length)
+
+
+def excerpt_of(source: str, length: int) -> str:
+    """The first words of rendered content, without the captions of its images."""
+
+    text = html.unescape(strip_tags(BLOCK_END.sub(" ", CAPTION.sub("", source))))
+    return Truncator(" ".join(text.split())).chars(length)

@@ -271,7 +271,11 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/ref/settings/#static-files
 STATIC_ROOT = BASE_DIR / "static"
 STATIC_URL = "/static/"
-STATICFILES_DIRS = (str(BASE_DIR / "assets"),)
+STATICFILES_DIRS = (
+    str(BASE_DIR / "assets"),
+    # theme.py builds these addresses.
+    ("themes/default", str(BASE_DIR / "chapisho/themes/default/assets")),
+)
 STORAGES = {
     "default": {
         "BACKEND": "django.core.files.storage.FileSystemStorage",

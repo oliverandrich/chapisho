@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
 
-from chapisho.models import Domain, Post
+from chapisho.models import Domain, Page, Post
 from tests.test_browser_editor import EditorCase
 
 
@@ -43,8 +43,8 @@ class PublishingTest(EditorCase):
         self.assertIn("and more", json.dumps(post.public_content))
 
     def test_a_refused_detail_opens_the_panel_with_its_reason(self):
-        Post.objects.create(site=self.site, author=self.user, slug="taken", revision=1)
-        self.new_post()
+        post = self.new_post()
+        Page.objects.create(site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
         self.page.get_by_role("button", name="Details").click()
         self.page.get_by_label("Address", exact=True).fill("taken")
@@ -146,7 +146,7 @@ class PublishingTest(EditorCase):
             self.page.get_by_role("link", name="Preview").click()
 
         preview = opened.value
-        expect(preview.get_by_role("article")).to_have_text("last words")
+        expect(preview.get_by_role("article")).to_contain_text("last words")
         self.assertEqual(urlsplit(preview.url).hostname, "ada.localhost")
         # The studio stays as it is.
         expect(self.text).to_have_text("last words")

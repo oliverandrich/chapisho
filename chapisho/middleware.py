@@ -27,7 +27,8 @@ from chapisho.models import Domain, Site
 BLOG_URLCONF = "chapisho.blog_urls"
 CERTIFICATE_PATH = "/tls/ask"
 # Browsers keep a permanent redirect for good, unless a header limits it.
-# Two domains that trade places as the primary one would then redirect to each other.
+# Two domains that trade places as the primary one would then redirect to each other,
+# and so would two addresses of a post.
 REDIRECT_SECONDS = 3600
 # In development, runserver may name one of these instead of the studio's host.
 LOOPBACK = ("127.0.0.1", "[::1]")
@@ -69,8 +70,7 @@ class HostMiddleware(MiddlewareMixin):
             return HttpResponseNotFound("Unknown host.", content_type="text/plain")
 
         if not domain.is_primary:
-            primary = Domain.objects.filter(site=domain.site, is_primary=True).first()
-            if primary:
+            if primary := domain.site.primary_domain:
                 return redirect_to(primary, request, port)
 
         cast(SiteRequest, request).current_site = domain.site
@@ -82,9 +82,13 @@ def redirect_to(primary: Domain, request: HttpRequest, port: str) -> HttpRespons
     scheme = "https" if settings.SECURE_SSL_REDIRECT else request.scheme
     host = f"{primary.host}:{port}" if port else primary.host
 
-    response = HttpResponsePermanentRedirect(
-        f"{scheme}://{host}{request.get_full_path()}", preserve_request=True
-    )
+    return short_redirect(f"{scheme}://{host}{request.get_full_path()}", preserve_request=True)
+
+
+def short_redirect(url: str, **options) -> HttpResponse:
+    """A permanent redirect that browsers forget soon."""
+
+    response = HttpResponsePermanentRedirect(url, **options)
     patch_cache_control(response, max_age=REDIRECT_SECONDS)
     return response
 

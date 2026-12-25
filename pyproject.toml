@@ -30,6 +30,10 @@ dependencies = [
   "idna>=3.10",
   "django-pictures>=2.1.1",
   "pillow>=12",
+  # The templates of the themes, which may come from anybody.
+  "python-liquid>=3.0.0",
+  "babel>=2.18",
+  "markupsafe>=3",
 ]
 
 [dependency-groups]

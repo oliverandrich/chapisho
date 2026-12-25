@@ -774,6 +774,20 @@ msgid "Leave it empty to make one from the title."
 msgstr "Leer entsteht sie aus dem Titel."
 
 #: chapisho/forms.py
+#, python-format
+msgid ""
+"Leave it empty to make one from the title. The address ends with %(code)s."
+msgstr "Leer entsteht sie aus dem Titel. Die Adresse endet mit %(code)s."
+
+#: chapisho/models.py
+msgid "code"
+msgstr "Code"
+
+#: chapisho/templates/studio/_details.html
+msgid "Open on the blog"
+msgstr "Im Blog öffnen"
+
+#: chapisho/forms.py
 msgid "Separate them with commas."
 msgstr "Trenne sie mit Kommas."
 
@@ -862,7 +876,11 @@ msgstr "Der Server antwortet nicht. Bitte versuch es gleich noch einmal."
 msgid "Preview"
 msgstr "Vorschau"
 
-#: chapisho/templates/blog/preview.html
+#: chapisho/writing.py
+msgid "This text is too long. Please split it."
+msgstr "Dieser Text ist zu lang. Bitte teile ihn auf."
+
+#: chapisho/preview.py
 msgid "Preview. Everyone with this link can read the text for a week."
 msgstr "Vorschau. Wer diesen Link hat, kann den Text eine Woche lang lesen."
 

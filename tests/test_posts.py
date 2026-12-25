@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import timedelta
+from unittest import mock
 
 from django.contrib.admin import site as admin_site
 from django.core.exceptions import ValidationError
@@ -8,7 +9,7 @@ from django.test import RequestFactory, TestCase
 from django.utils import timezone
 from model_bakery import baker
 
-from chapisho.models import Membership, Page, Post, Site, Tag, User
+from chapisho.models import Membership, Page, Post, Site, Tag, User, make_code
 from chapisho.rights import find_access
 
 Role = Membership.Role
@@ -40,13 +41,39 @@ class EntryTest(TestCase):
         self.assertEqual((post.content, post.revision), ({}, 0))
         self.assertFalse(post.is_scheduled or post.has_changes)
 
-    def test_an_address_is_unique_on_its_site(self):
-        for model in (Post, Page):
-            with self.subTest(model.__name__):
-                model.objects.create(site=self.site, slug="hello")
-                model.objects.create(site=self.other, slug="hello")
-                with self.assertRaises(IntegrityError), transaction.atomic():
-                    model.objects.create(site=self.site, slug="hello")
+    def test_the_address_of_a_page_is_unique_on_its_site(self):
+        Page.objects.create(site=self.site, slug="hello")
+        Page.objects.create(site=self.other, slug="hello")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Page.objects.create(site=self.site, slug="hello")
+
+    def test_a_post_gets_a_code_that_stays(self):
+        first, second = (Post.objects.create(site=self.site, slug="hello") for _ in range(2))
+        self.assertRegex(first.code, r"^(?=.*[2-9])[a-hj-kmnp-z2-9i]{4}$")
+        self.assertNotEqual(first.code, second.code)
+        self.assertEqual(first.address, f"hello-{first.code}")
+
+        code = first.code
+        first.slug = ""
+        first.save()
+        first.refresh_from_db()
+        self.assertEqual((first.code, first.address), (code, code))
+
+    def test_a_code_is_taken_once_per_site(self):
+        Post.objects.create(site=self.site, code="aaa2")
+        Page.objects.create(site=self.site, slug="aaa3")
+        codes = ["aaa2", "aaa3", "aaa4"]
+        with mock.patch("chapisho.models.make_code", side_effect=codes):
+            self.assertEqual(Post.objects.create(site=self.site).code, "aaa4")
+        with mock.patch("chapisho.models.make_code", side_effect=codes):
+            self.assertEqual(Post.objects.create(site=self.other).code, "aaa2")
+        with self.assertRaises(IntegrityError), transaction.atomic():
+            Post.objects.create(site=self.site, code="aaa2")
+
+    def test_a_code_holds_a_digit(self):
+        # Four letters could be a word or the name of a page.
+        with mock.patch("chapisho.models.secrets.choice", side_effect="teamab2c"):
+            self.assertEqual(make_code(), "ab2c")
 
     def test_drafts_need_no_address(self):
         Post.objects.create(site=self.site)
@@ -54,11 +81,18 @@ class EntryTest(TestCase):
         self.assertEqual(Post.objects.filter(slug="").count(), 2)
 
     def test_a_published_entry_has_an_address_a_date_and_content(self):
-        for field, value in (("slug", ""), ("published_at", None), ("public_content", None)):
-            for model in (Post, Page):
-                with self.subTest(field, model=model.__name__):
-                    with self.assertRaises(IntegrityError), transaction.atomic():
-                        model.objects.create(site=self.site, **published(**{field: value}))
+        missing: list[tuple[type[Post | Page], str, object]] = [
+            (model, field, None)
+            for model in (Post, Page)
+            for field in ("published_at", "public_content")
+        ]
+        for model, field, value in [*missing, (Page, "slug", "")]:
+            with self.subTest(field, model=model.__name__):
+                with self.assertRaises(IntegrityError), transaction.atomic():
+                    model.objects.create(site=self.site, **published(**{field: value}))
+
+        # The code of a post is an address already.
+        Post.objects.create(site=self.site, **published(slug=""))
 
     def test_only_a_published_entry_with_a_reached_date_is_public(self):
         now = timezone.now()
@@ -91,46 +125,56 @@ class EntryTest(TestCase):
         self.assertIsNone(post.author)
 
     def test_an_address_is_made_from_the_title(self):
-        Post.objects.create(site=self.site, slug="hello")
-        # Pages and posts share the addresses of a site.
+        Page.objects.create(site=self.site, slug="hello")
         Page.objects.create(site=self.site, slug="hello-2")
-        Post.objects.create(site=self.other, slug="new")
+        Page.objects.create(site=self.other, slug="new")
 
-        for title, slug in {
-            "Hello": "hello-3",
-            "New": "new",
-            "Über die Straße": "uber-die-strasse",
-            "": "note",
-            "日本": "note",
-        }.items():
+        for title, page_slug, post_slug in (
+            ("Hello", "hello-3", "hello"),
+            ("New", "new", "new"),
+            ("Über die Straße", "uber-die-strasse", "uber-die-strasse"),
+            ("Static", "static-2", "static"),
+            ("", "page", ""),
+            ("日本", "page", ""),
+        ):
             with self.subTest(title):
-                post = Post(site=self.site, title=title, kind=Post.Kind.NOTE)
-                self.assertEqual(post.free_slug(), slug)
+                self.assertEqual(Page(site=self.site, title=title).free_slug(), page_slug)
+                self.assertEqual(Post(site=self.site, title=title).free_slug(), post_slug)
 
     def test_an_entry_keeps_its_own_address(self):
-        post = Post.objects.create(site=self.site, title="Hello", slug="hello")
-        self.assertEqual(post.free_slug(), "hello")
+        page = Page.objects.create(site=self.site, title="Hello", slug="hello")
+        self.assertEqual(page.free_slug(), "hello")
 
     def test_an_address_belongs_to_one_post_or_page(self):
         Page.objects.create(site=self.site, slug="about")
-        post = Post.objects.create(site=self.site, title="About")
+        Page.objects.create(site=self.site, slug="hello-aaa2")
+        Post.objects.create(site=self.site, code="bbb2")
+        Post.objects.create(site=self.site, slug="hello", code="ccc2")
+        page = Page.objects.create(site=self.site)
+        post = Post.objects.create(site=self.site, code="aaa2")
 
-        with self.assertRaises(ValidationError) as raised:
-            post.take_address("about")
-        self.assertEqual(list(raised.exception.message_dict), ["slug"])
+        for entry, slugs in (
+            (page, ("about", "bbb2", "hello-ccc2", "static", "media")),
+            (post, ("hello",)),
+        ):
+            for slug in slugs:
+                with self.subTest(slug), self.assertRaises(ValidationError) as raised:
+                    entry.take_address(slug)
+                self.assertEqual(list(raised.exception.message_dict), ["slug"])
 
-        post.take_address("about-us")
-        post.refresh_from_db()
-        self.assertEqual(post.slug, "about-us")
-        # Taking its own address again is no conflict.
-        post.take_address("about-us")
+        for entry, slug in ((page, "about-us"), (post, "about")):
+            entry.take_address(slug)
+            entry.refresh_from_db()
+            self.assertEqual(entry.slug, slug)
+            # Taking its own address again is no conflict.
+            entry.take_address(slug)
 
     def test_an_entry_without_a_chosen_address_takes_a_free_one(self):
         Page.objects.create(site=self.site, slug="about")
-        post = Post.objects.create(site=self.site, title="About")
-        post.take_address("")
-        post.refresh_from_db()
-        self.assertEqual(post.slug, "about-2")
+        page = Page.objects.create(site=self.site, title="About")
+        page.take_address("")
+        page.refresh_from_db()
+        self.assertEqual(page.slug, "about-2")
 
     def test_an_address_holds_only_letters_digits_and_hyphens(self):
         post = Post.objects.create(site=self.site)
