@@ -4,7 +4,7 @@
 import re
 from collections.abc import Sequence
 from dataclasses import asdict
-from itertools import groupby
+from itertools import groupby, islice
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
@@ -14,6 +14,7 @@ from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
@@ -26,6 +27,9 @@ PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 EXCERPT_LENGTH = 300
+DESCRIPTION_LENGTH = 200
+# More are not allowed in one file.
+SITEMAP_LENGTH = 50_000
 
 # The code of a post, alone or behind its slug.
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
@@ -78,16 +82,69 @@ def feed_title(site: Site, choice: FeedChoice = None) -> str:
     return f"{site.name} – {choice.name if isinstance(choice, Tag) else names[choice]}"
 
 
-def head(site: Site, data: dict[str, Any], feeds: Sequence[FeedChoice]) -> Markup:
+def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
+    """What search engines and other sites show about a page."""
+
+    site, entry = data["site"], data.get("entry")
+    # Without the query, which others add to count clicks.
+    url = request.build_absolute_uri(request.path)
+    tags = {
+        "og:url": url,
+        "og:site_name": site["name"],
+        "og:type": "website",
+        "og:title": data["tag"]["name"] if "tag" in data else site["name"],
+        "description": site["tagline"],
+    }
+    images_shown = [(site["picture"], "summary")] if site["picture"] else []
+    if entry:
+        tags["description"] = Truncator(entry["excerpt"]).chars(DESCRIPTION_LENGTH)
+        tags["og:title"] = entry["title"] or Truncator(entry["excerpt"]).chars(60) or site["name"]
+        if entry["kind"] != "page":
+            tags["og:type"] = "article"
+            tags["article:published_time"] = entry["date"].isoformat()
+            tags["article:modified_time"] = entry["updated"].isoformat()
+        images_shown = [
+            *((image, "summary_large_image") for image in entry["images"]),
+            *images_shown,
+        ]
+
+    tags["og:description"] = tags["description"]
+    # Few other sites can show the remaining format, AVIF.
+    endings = (".jpg", ".png", ".gif", ".webp")
+    usable = ((image, card) for image, card in images_shown if image["src"].endswith(endings))
+    for image, card in islice(usable, 1):
+        tags["og:image"] = request.build_absolute_uri(image["src"])
+        tags["og:image:width"], tags["og:image:height"] = image["width"], image["height"]
+        tags["og:image:alt"] = image.get("alt", "")
+        tags["twitter:card"] = card
+
+    metas = [
+        # Open Graph names its values in another attribute.
+        Markup('<meta {}="{}" content="{}">').format(
+            "property" if name.startswith(("og:", "article:")) else "name", name, value
+        )
+        for name, value in tags.items()
+        if value
+    ]
+    return Markup("").join([Markup('<link rel="canonical" href="{}">').format(url), *metas])
+
+
+def head(
+    request: SiteRequest, template: str, data: dict[str, Any], feeds: Sequence[FeedChoice]
+) -> Markup:
     """What Chapisho itself adds to the head of a page, whatever its theme is."""
 
+    site = request.current_site
     link = '<link rel="alternate" type="{}" title="{}" href="{}">'
     links = [
         Markup(link).format(kind, feed_title(site, choice), feed_url(form, choice))
         for choice in (None, *feeds)
         for form, kind in FEED_TYPES.items()
     ]
-    return Markup("").join([*links, video_script(data)])
+    # Neither a missing page nor a preview is one to share.
+    is_public = template != "404" and "notice" not in data
+    sharing = sharing_tags(request, data) if is_public else Markup("")
+    return Markup("").join([sharing, *links, video_script(data)])
 
 
 def video_script(data: dict[str, Any]) -> Markup:
@@ -118,7 +175,7 @@ def blog_page(
     site = request.current_site
     data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
-        data["content_for_head"] = head(site, data, feeds)
+        data["content_for_head"] = head(request, template, data, feeds)
         html = theme.default().render(template, data)
 
     response = HttpResponse(html, status=status)
@@ -151,6 +208,10 @@ def entry_data(
         "title": title,
         "url": entry_path(entry),
         "date": entry.published_at or timezone.now(),
+        "updated": entry.public_updated_at or entry.published_at,
+        "images": [
+            asdict(picture) | {"alt": alt} for picture, alt in content.shown_images(state, pictures)
+        ],
         "content": Markup(html),
         "excerpt": content.excerpt_of(text, EXCERPT_LENGTH),
         "minutes": content.reading_minutes(text),
@@ -282,6 +343,34 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
         return short_redirect(entry_path(found))
 
     return blog_page(request, "entry", {"entry": public_data(request, [found])[0]})
+
+
+@require_safe
+def sitemap(request: SiteRequest) -> HttpResponse:
+    start = Markup("<url><loc>{}</loc></url>").format(request.build_absolute_uri("/"))
+    urls = [start]
+    for model in (Page, Post):
+        entries = model.objects.filter(site=request.current_site).public()
+        entries = entries.defer("content", "public_content").order_by("-published_at")
+        urls += [
+            Markup("<url><loc>{}</loc><lastmod>{}</lastmod></url>").format(
+                request.build_absolute_uri(entry_path(entry)),
+                (entry.public_updated_at or entry.published_at).isoformat(),
+            )
+            for entry in entries[: SITEMAP_LENGTH - len(urls)]
+        ]
+
+    space = "http://www.sitemaps.org/schemas/sitemap/0.9"
+    text = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="{space}">{"".join(urls)}</urlset>'
+    return HttpResponse(text, content_type="application/xml")
+
+
+@require_safe
+def robots(request: SiteRequest) -> HttpResponse:
+    # Previews are not named here: a robot has to open one to learn that it must not list it.
+    sitemap_url = request.build_absolute_uri(reverse("sitemap", urlconf=BLOG_URLCONF))
+    text = f"User-agent: *\nDisallow:\n\nSitemap: {sitemap_url}\n"
+    return HttpResponse(text, content_type="text/plain")
 
 
 def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:

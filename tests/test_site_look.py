@@ -167,7 +167,7 @@ class PictureTest(LookCase):
 
         for day in range(11):
             self.published(title=f"P{day}")
-        self.assertNotContains(self.get("/page/2/"), "Coffee")
+        self.assertNotContains(self.get("/page/2/"), "intro")
 
     def test_a_picture_alone_is_shown_too(self):
         self.upload()

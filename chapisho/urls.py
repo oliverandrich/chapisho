@@ -12,10 +12,11 @@ from django.urls import include, path, re_path
 
 from chapisho import images, media, preview, publishing, studio, tags, team, writing
 from chapisho.models import Page, Post
-from chapisho.views import closed, serve_static
+from chapisho.views import closed, serve_static, studio_robots
 
 urlpatterns = [
     path("", studio.home, name="home"),
+    path("robots.txt", studio_robots, name="robots"),
     path("new-site/", studio.new_site, name="new_site"),
     path("sites/<slug:site>/", studio.overview, name="site"),
     path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),

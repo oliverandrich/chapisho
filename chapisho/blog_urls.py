@@ -22,6 +22,8 @@ urlpatterns = [
             path(f"tag/<slug:slug>/feed.{ending}", feeds.feed, {"form": form}, name=f"tag_{form}"),
         )
     ),
+    path("sitemap.xml", blog.sitemap, name="sitemap"),
+    path("robots.txt", blog.robots, name="robots"),
     path("archive/", blog.archive, name="archive"),
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),
     path("preview/<str:token>/", preview.preview, name="preview"),

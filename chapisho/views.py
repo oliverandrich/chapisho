@@ -3,7 +3,7 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 
 from asgiref.sync import sync_to_async
 from django.contrib.staticfiles.views import serve
-from django.http import Http404, HttpRequest, HttpResponseBase, StreamingHttpResponse
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBase, StreamingHttpResponse
 from django.utils.cache import patch_cache_control
 
 
@@ -11,6 +11,12 @@ def closed(request: HttpRequest) -> HttpResponseBase:
     """Takes the place of a package's page that the project does not offer."""
 
     raise Http404
+
+
+def studio_robots(request: HttpRequest) -> HttpResponseBase:
+    """Search engines find nothing in the studio. Each blog has a robots.txt of its own."""
+
+    return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
 
 
 async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:

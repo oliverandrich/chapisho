@@ -27,6 +27,14 @@ class PreviewTest(WritingCase):
         self.assertEqual(response.status_code, 302)
         return response["Location"]
 
+    def test_a_preview_offers_nothing_to_share(self):
+        self.sign_in(Role.EDITOR)
+        entry = self.entry(title="Secret", content=written("Text"))
+        response = self.read(self.link(entry))
+        self.assertContains(response, "Secret")
+        for part in ("og:", 'rel="canonical"'):
+            self.assertNotContains(response, part)
+
     def test_the_link_shows_the_working_copy_without_a_login(self):
         post = self.entry(author=self.sign_in(Role.AUTHOR), slug="hello", content=written("old"))
         post.publish(timezone.now())

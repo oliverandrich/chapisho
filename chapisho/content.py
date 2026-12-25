@@ -370,6 +370,18 @@ def image_ids(content: Any) -> set[int]:
     return ids - {0}
 
 
+def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tuple[Picture, str]]:
+    """The images that a page shows, in order, with their alternative texts."""
+
+    for node in root_nodes(content):
+        items = [node] if node.get("type") == "image" else []
+        if node.get("type") == "gallery":
+            items = gallery_items(node)
+        for item in items:
+            if picture := pictures.get(image_id(item)):
+                yield picture, read(item, "alt", str, "")
+
+
 def is_empty(content: Any) -> bool:
     """Whether the content shows neither words nor images nor videos, but at most a divider."""
 
