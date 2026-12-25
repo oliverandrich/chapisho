@@ -2,25 +2,16 @@
 """The preview image and the title of a video, which the server fetches once for the editor.
 
 Readers get the image from the blog, so the provider learns nothing about them.
-Every address is made from the number of the video. The server follows no other one,
-which could lead into its own network.
+Every address is made from the number of the video, and no redirect is followed.
 """
 
 import json
 import re
 import time
 from contextlib import suppress
-from http.client import HTTPException
+from http import HTTPStatus
 from typing import Any, cast
-from urllib.error import HTTPError
 from urllib.parse import urlencode
-from urllib.request import (
-    HTTPDefaultErrorHandler,
-    HTTPErrorProcessor,
-    HTTPRedirectHandler,
-    HTTPSHandler,
-    OpenerDirector,
-)
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -29,8 +20,9 @@ from django.http import Http404, HttpRequest, JsonResponse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from chapisho import content, images
+from chapisho import content, images, outbound
 from chapisho.models import User
+from chapisho.outbound import FAILURES
 from chapisho.rights import Access, Right, site_view
 
 MAX_BYTES = 5 * 1024 * 1024
@@ -42,44 +34,19 @@ TITLE_LENGTH = 200
 YOUTUBE_IMAGES = ("maxresdefault", "sddefault", "hqdefault")
 VIMEO_IMAGE = re.compile(r"https://i\.vimeocdn\.com/[\w./?=&%-]+", re.ASCII)
 
-# What a request raises, and reading an answer that is no JSON object.
-FAILURES = (OSError, HTTPException, ValueError)
 
-
-class NoRedirects(HTTPRedirectHandler):
-    def redirect_request(self, *args, **kwargs):
-        return None
-
-
-def build_opener() -> OpenerDirector:
-    """An opener for HTTPS alone. The one of urllib also reads files and follows redirects."""
-
-    director = OpenerDirector()
-    for handler in (HTTPSHandler, HTTPDefaultErrorHandler, NoRedirects, HTTPErrorProcessor):
-        director.add_handler(handler())
-    return director
-
-
-opener = build_opener()
+class MissingError(OSError):
+    """The provider answered, but without what was asked for."""
 
 
 def download(url: str, deadline: float) -> bytes:
-    """The body behind `url`. Raises OSError if it is too large or arrives after `deadline`."""
+    """The body behind `url`. Raises one of FAILURES, also for any status but 200."""
 
-    body = b""
-    remaining = deadline - time.monotonic()
-    if remaining <= 0:
-        raise TimeoutError("The provider is too slow.")
-
-    with opener.open(url, timeout=remaining) as response:
-        # read() would wait for the whole part, however slowly it arrives.
-        while part := response.read1(64 * 1024):
-            body += part
-            if len(body) > MAX_BYTES:
-                raise OSError("The answer is too large.")
-            if time.monotonic() > deadline:
-                raise TimeoutError("The provider is too slow.")
-    return body
+    seconds = outbound.remaining(deadline)
+    answer = outbound.request(url, seconds=seconds, limit=MAX_BYTES, redirects=0)
+    if answer.status != HTTPStatus.OK:
+        raise MissingError(f"The provider answered with {answer.status}.")
+    return answer.body
 
 
 def read_details(address: str, video: str, deadline: float) -> dict[str, Any]:
@@ -112,7 +79,7 @@ def youtube(match: re.Match, deadline: float) -> tuple[str, bytes]:
         title = clean_title(read_details("https://www.youtube.com/oembed", video, limit))
 
     for name in YOUTUBE_IMAGES:
-        with suppress(HTTPError):
+        with suppress(MissingError):
             return title, download(f"https://i.ytimg.com/vi/{match['video']}/{name}.jpg", deadline)
     raise OSError("The video has no image.")
 

@@ -1,10 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The preview image and the title of a video come from its provider, once, through the server."""
 
-import io
 import json
-import urllib.error
-from typing import Any, cast
+from email.message import Message
 from unittest import mock
 
 from django.db import connection
@@ -12,9 +10,10 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho import videos
+from chapisho import outbound, videos
 from chapisho.content import ContentError, image_ids, render
 from chapisho.models import Image, Membership, Site, User
+from chapisho.outbound import Answer
 from tests.utils import image_file
 
 YOUTUBE = "https://youtu.be/dQw4w9WgXcQ?t=90"
@@ -34,12 +33,12 @@ class Provider:
         self.answers = answers
         self.asked: list[str] = []
 
-    def open(self, url: str, timeout: float) -> io.BytesIO:
+    def request(self, url: str, *, seconds: float, limit: int, redirects: int) -> Answer:
         self.asked.append(url)
         for start, body in self.answers.items():
             if url.startswith(start):
-                return io.BytesIO(body)
-        raise urllib.error.HTTPError(url, 404, "Not Found", mock.Mock(), None)
+                return Answer(url, 200, Message(), body)
+        return Answer(url, 404, Message(), b"")
 
 
 class VideoCase(TestCase):
@@ -54,7 +53,7 @@ class VideoCase(TestCase):
 
     def load(self, url: str, answers: dict[str, bytes]):
         self.provider = Provider(answers)
-        with mock.patch.object(videos, "opener", self.provider):
+        with mock.patch.object(outbound, "request", self.provider.request):
             return self.client.post(reverse("load_video", args=["ada"]), {"url": url})
 
 
@@ -104,7 +103,6 @@ class FailureTest(VideoCase):
             ("no image", YOUTUBE, {YOUTUBE_IMAGES: b"<html>"}),
             ("no JSON", "https://vimeo.com/1", {"https://vimeo.com/api": b"<html>"}),
             ("no object", "https://vimeo.com/1", {"https://vimeo.com/api": b"[]"}),
-            ("too large", YOUTUBE, {YOUTUBE_IMAGES: JPEG + b"x" * videos.MAX_BYTES}),
         ):
             with self.subTest(name):
                 response = self.load(url, answers)
@@ -130,30 +128,17 @@ class FailureTest(VideoCase):
                 self.assertEqual(self.load("https://vimeo.com/1", answers).status_code, 400)
                 self.assertEqual(len(self.provider.asked), 1)
 
-    def test_a_slow_provider_does_not_hold_the_server(self):
-        class Slow(io.BytesIO):
-            # A real response returns whatever has arrived. Its read() waits for the full size.
-            def read1(self, size: int | None = -1, /) -> bytes:
-                return b"x"
-
-        with (
-            mock.patch.object(videos, "opener", mock.Mock(open=lambda url, timeout: Slow())),
-            mock.patch.object(videos.time, "monotonic", side_effect=range(0, 1000, 3)),
-            self.assertRaises(OSError),
-        ):
-            videos.download("https://i.ytimg.com/x", videos.time.monotonic() + videos.SECONDS)
-
     def test_a_slow_title_leaves_time_for_the_image(self):
         now = [0.0]
 
-        def slow(url: str, timeout: float) -> io.BytesIO:
+        def slow(url: str, *, seconds: float, limit: int, redirects: int) -> Answer:
             if "oembed" in url:
-                now[0] += timeout
+                now[0] += seconds
                 raise TimeoutError
-            return io.BytesIO(JPEG)
+            return Answer(url, 200, Message(), JPEG)
 
         with (
-            mock.patch.object(videos, "opener", mock.Mock(open=slow)),
+            mock.patch.object(outbound, "request", slow),
             mock.patch.object(videos.time, "monotonic", side_effect=lambda: now[0]),
         ):
             self.assertEqual(videos.fetch(YOUTUBE), ("", JPEG))
@@ -182,14 +167,6 @@ class ConnectionTest(TransactionTestCase):
         with mock.patch.object(videos, "fetch", side_effect=fetch):
             response = self.client.post(reverse("load_video", args=["ada"]), {"url": YOUTUBE})
         self.assertEqual(response.status_code, 201)
-
-
-class RedirectTest(SimpleTestCase):
-    def test_the_opener_follows_no_redirect(self):
-        handlers = [type(each).__name__ for each in cast(Any, videos.opener).handlers]
-        self.assertIn("NoRedirects", handlers)
-        self.assertNotIn("HTTPRedirectHandler", handlers)
-        self.assertNotIn("FileHandler", handlers)
 
 
 class ContentTest(SimpleTestCase):
