@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The way of a post or page to its readers: details, review, publication and back."""
 
+from functools import partial
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
@@ -13,6 +15,7 @@ from django.utils.translation import gettext as _
 from chapisho import content
 from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, Post
+from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import editable, editor_page, entries, entry_url, entry_view
 
@@ -41,6 +44,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
 
     details = form.cleaned_data
     if isinstance(entry, Post):
+        if entry.reference != details["reference"]:
+            entry.reference_title = ""
         entry.reference = details["reference"]
         entry.reference_kind = details["reference_kind"] or Post.Reference.REPLY
 
@@ -69,6 +74,9 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     match action:
         case "publish":
             entry.publish(date)
+            if isinstance(entry, Post) and entry.reference and not entry.reference_title:
+                # The task may start before this transaction ends.
+                transaction.on_commit(partial(load_title.enqueue, entry.pk, entry.reference))
             if entry.is_scheduled:
                 return _("The publication is planned.")
             return _("Published.") if is_first else _("Updated. Readers see the new text.")

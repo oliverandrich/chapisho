@@ -223,6 +223,23 @@ def describe(
     return read_entry(entry, kind, url, base)
 
 
+def title_of(html: bytes, headers: Message) -> str:
+    """What the page calls itself, or an empty string."""
+
+    elements = [each for each in parse(html, headers).walk() if isinstance(each, Element)]
+    for element in elements:
+        # This one comes without the name of the site.
+        if element.name == "meta" and element.attributes.get("property") == "og:title":
+            if title := clean(element.attributes.get("content", ""), TITLE_LENGTH):
+                return title
+
+    for element in elements:
+        # Pictures in SVG have titles as well.
+        if element.name == "title" and all(each.name != "svg" for each in element.parents()):
+            return text_of(element, TITLE_LENGTH)
+    return ""
+
+
 def base_of(elements: Iterable[Element], url: str) -> str:
     """The address that relative links of the page at `url` start from."""
 

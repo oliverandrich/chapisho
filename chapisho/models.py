@@ -524,6 +524,8 @@ class Post(Entry):
     kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, default=Kind.ARTICLE)
     # The page of another site that the post answers, likes or shares.
     reference = models.CharField(_("refers to"), max_length=1000, blank=True)
+    # What that page calls itself. references.py loads it.
+    reference_title = models.CharField(max_length=200, blank=True, editable=False)
     reference_kind = models.CharField(
         max_length=10, choices=Reference.choices, default=Reference.REPLY
     )
