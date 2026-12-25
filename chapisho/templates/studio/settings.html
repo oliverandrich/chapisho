@@ -23,13 +23,13 @@
                     {% if not domain.is_primary %}
                         <form method="post" action="{% url 'make_primary' site.slug domain.pk %}">
                             {% csrf_token %}
-                            <button class="cursor-pointer text-sm text-accent hover:underline" aria-label="{% blocktranslate with host=domain.host %}Make {{ host }} the primary domain{% endblocktranslate %}">{% translate "Make primary" %}</button>
+                            <button class="button-link" aria-label="{% blocktranslate with host=domain.host %}Make {{ host }} the primary domain{% endblocktranslate %}">{% translate "Make primary" %}</button>
                         </form>
                     {% endif %}
                     {% if not domain.is_primary or domains|length == 1 %}
                         <form method="post" action="{% url 'delete_domain' site.slug domain.pk %}">
                             {% csrf_token %}
-                            <button class="cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400" aria-label="{% blocktranslate with host=domain.host %}Remove {{ host }}{% endblocktranslate %}">{% translate "Remove" %}</button>
+                            <button class="button-danger" aria-label="{% blocktranslate with host=domain.host %}Remove {{ host }}{% endblocktranslate %}">{% translate "Remove" %}</button>
                         </form>
                     {% endif %}
                 {% endif %}

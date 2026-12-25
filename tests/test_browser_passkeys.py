@@ -1,78 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Passkey flows in Chromium with a virtual authenticator."""
 
-import base64
 import io
 
-from cryptography.hazmat.primitives import serialization
-from django.conf import settings
 from django.core.management import call_command
-from django.test import override_settings
 from ithibati.models import RecoveryCode
-from ithibati.testing import enrol
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from tests.browser import BrowserTestCase
+from tests.browser import PasskeyBrowserTestCase
 from chapisho.models import User
 
-AUTHENTICATOR = {
-    "protocol": "ctap2",
-    "transport": "internal",
-    "hasResidentKey": True,
-    "hasUserVerification": True,
-    "isUserVerified": True,
-    # Confirms every ceremony at once, as a person touching the sensor would.
-    "automaticPresenceSimulation": True,
-}
 
-
-def b64(data: bytes) -> str:
-    return base64.b64encode(data).decode()
-
-
-class PasskeyTest(BrowserTestCase):
-    host = "localhost"  # WebAuthn needs a secure context; localhost is one without TLS.
-
-    @classmethod
-    def setUpClass(cls):
-        super().setUpClass()
-        # Passkeys are bound to the origin, and the live server picks a free port.
-        origin = override_settings(ITHIBATI={**settings.ITHIBATI, "ORIGIN": cls.live_server_url})
-        origin.enable()
-        cls.addClassCleanup(origin.disable)
-
-    def setUp(self):
-        super().setUp()
-        self.cdp = self.context.new_cdp_session(self.page)
-        self.cdp.send("WebAuthn.enable")
-        self.authenticator_id = self.cdp.send(
-            "WebAuthn.addVirtualAuthenticator", {"options": AUTHENTICATOR}
-        )["authenticatorId"]
-
-    def holds_passkey_of(self, user) -> None:
-        """Puts a passkey of `user` into the browser's authenticator."""
-
-        authenticator = enrol(user)
-        key = authenticator.key.private_bytes(
-            serialization.Encoding.DER,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        )
-
-        credential = {
-            "credentialId": b64(authenticator.credential_id),
-            "isResidentCredential": True,
-            "rpId": "localhost",
-            "privateKey": b64(key),
-            "userHandle": b64(authenticator.user_handle),
-            "signCount": 0,
-        }
-        self.cdp.send(
-            "WebAuthn.addCredential",
-            {"authenticatorId": self.authenticator_id, "credential": credential},
-        )
-
+class PasskeyTest(PasskeyBrowserTestCase):
     def test_claim_register_and_sign_in_again(self):
         out = io.StringIO()
         call_command("claim", stdout=out)

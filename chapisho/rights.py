@@ -42,6 +42,10 @@ RIGHTS = {
 }
 
 
+def roles_with(right: Right) -> list[Role]:
+    return [role for role, rights in RIGHTS.items() if right in rights]
+
+
 @dataclass(frozen=True)
 class Access:
     """An account's access to one site. A superadmin needs no role."""

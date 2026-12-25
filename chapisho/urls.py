@@ -10,8 +10,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from chapisho import studio
-from chapisho.views import serve_static
+from chapisho import studio, team
+from chapisho.views import closed, serve_static
 
 urlpatterns = [
     path("", studio.home, name="home"),
@@ -22,7 +22,18 @@ urlpatterns = [
     path("sites/<slug:site>/domains/", studio.add_domain, name="add_domain"),
     path("sites/<slug:site>/domains/<int:pk>/primary/", studio.make_primary, name="make_primary"),
     path("sites/<slug:site>/domains/<int:pk>/delete/", studio.delete_domain, name="delete_domain"),
-    # Sign-in, invitations, passkeys and recovery codes; see django-ithibati's docs.
+    path("sites/<slug:site>/team/", team.team, name="team"),
+    path("sites/<slug:site>/team/<int:pk>/role/", team.change_role, name="change_role"),
+    path("sites/<slug:site>/team/<int:pk>/remove/", team.remove_member, name="remove_member"),
+    path(
+        "sites/<slug:site>/team/invitations/<int:pk>/withdraw/",
+        team.withdraw_invitation,
+        name="withdraw_invitation",
+    ),
+    path("join/", team.join_site, name="join"),
+    # Before ithibati's own pages: there, any account could invite people without a site.
+    re_path(r"^invitations/", closed),
+    # Sign-in, registration, passkeys and recovery codes; see django-ithibati's docs.
     path("", include("ithibati.urls")),
     # Admin area
     path("admin/", admin.site.urls),

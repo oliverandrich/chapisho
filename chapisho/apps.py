@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.apps import AppConfig
 from django.core.checks import register
-from django.db.models.signals import post_migrate, pre_migrate
-from ithibati.signals import signed_out_everywhere
+from django.db.models.signals import post_delete, post_migrate, post_save, pre_delete, pre_migrate
+from ithibati.signals import invitation_accepted, signed_out_everywhere
 
 
 class ProjectConfig(AppConfig):
@@ -11,7 +11,7 @@ class ProjectConfig(AppConfig):
 
     def ready(self) -> None:
         # Here, since the app registry is not ready when this module loads.
-        from chapisho import cache, checks, events, log_config, schedules
+        from chapisho import cache, checks, events, invitations, log_config, models, schedules
 
         # Here, not in settings: evaluating the settings again would replace the processor list
         # that cached loggers hold.
@@ -26,3 +26,11 @@ class ProjectConfig(AppConfig):
         pre_migrate.connect(cache.create_cache_tables, sender=self)
         post_migrate.connect(schedules.create_default_schedules, sender=self)
         signed_out_everywhere.connect(events.signed_out_everywhere, dispatch_uid="close-streams")
+
+        invitation_accepted.connect(invitations.give_role)
+        # Signals, since Django's admin changes memberships and sites too.
+        post_save.connect(invitations.withdraw_unauthorized, sender=models.Membership)
+        # After the deletion: until then the role still allows its holder to invite.
+        post_delete.connect(invitations.withdraw_unauthorized, sender=models.Membership)
+        pre_delete.connect(invitations.withdraw_addressed, sender=models.Membership)
+        pre_delete.connect(invitations.withdraw_of_site, sender=models.Site)

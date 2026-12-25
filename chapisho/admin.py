@@ -7,7 +7,7 @@ from chapisho.models import Domain, Membership, Site, User
 @admin.register(User)
 class AccountAdmin(UserAdmin):
     def has_add_permission(self, request) -> bool:
-        # Accounts join through an invitation, which gives them a passkey; see /invitations/.
+        # Accounts join through an invitation, which gives them a passkey; see team.py.
         return False
 
 

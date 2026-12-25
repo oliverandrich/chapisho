@@ -3,8 +3,14 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 
 from asgiref.sync import sync_to_async
 from django.contrib.staticfiles.views import serve
-from django.http import HttpRequest, HttpResponseBase, StreamingHttpResponse
+from django.http import Http404, HttpRequest, HttpResponseBase, StreamingHttpResponse
 from django.utils.cache import patch_cache_control
+
+
+def closed(request: HttpRequest) -> HttpResponseBase:
+    """Takes the place of a package's page that the project does not offer."""
+
+    raise Http404
 
 
 async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:

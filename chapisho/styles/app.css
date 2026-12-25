@@ -34,6 +34,15 @@
   @apply inline-block cursor-pointer rounded-md border border-zinc-300 px-4 py-2 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800;
 }
 
+/* Buttons that look like links, such as in the rows of a list. */
+@utility button-link {
+  @apply cursor-pointer text-sm text-accent hover:underline;
+}
+
+@utility button-danger {
+  @apply cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400;
+}
+
 /* The fields Django renders in the studio, which carry no classes. */
 @utility form-field {
   & :is(input, select, textarea) {

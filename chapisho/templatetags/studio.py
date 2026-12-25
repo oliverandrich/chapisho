@@ -27,6 +27,7 @@ def navigation(access: Access) -> list[NavigationItem]:
 
     pages = [
         (None, _("Overview"), "home", "site"),
+        (Right.MANAGE_TEAM, _("Team"), "users", "team"),
         (Right.CHANGE_SITE, _("Settings"), "cog-6-tooth", "site_settings"),
     ]
     return [

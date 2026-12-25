@@ -11,6 +11,7 @@ from django.db import models
 from django.db.models.functions import Lower
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
+from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 
 from chapisho.hosts import HostField, normalize_host
@@ -195,3 +196,29 @@ class Membership(models.Model):
 
     def __str__(self) -> str:
         return f"{self.user}, {self.site}: {self.role}"
+
+
+class SiteInvitationQuerySet(models.QuerySet):
+    def usable(self):
+        """The invitations nobody accepted or withdrew, and that have not expired."""
+
+        return self.filter(invitation__in=Invitation.objects.all().usable())
+
+
+class SiteInvitation(models.Model):
+    """The site and the role an invitation of ithibati leads to."""
+
+    invitation = models.OneToOneField(
+        Invitation, on_delete=models.CASCADE, related_name="site_invitation"
+    )
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="invitations")
+    role = models.CharField(_("role"), max_length=20, choices=Membership.Role.choices)
+
+    objects = SiteInvitationQuerySet.as_manager()
+
+    class Meta:
+        verbose_name = _("invitation")
+        verbose_name_plural = _("invitations")
+
+    def __str__(self) -> str:
+        return f"{self.invitation}, {self.site}: {self.role}"

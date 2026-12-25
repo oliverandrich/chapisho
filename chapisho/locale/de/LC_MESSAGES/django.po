@@ -253,3 +253,100 @@ msgstr "Abbrechen"
 #: chapisho/studio.py
 msgid "This did not work. Please try again."
 msgstr "Das hat nicht geklappt. Bitte versuche es erneut."
+
+#: chapisho/forms.py
+msgid "This person already belongs to the site."
+msgstr "Diese Person gehört schon zur Site."
+
+#: chapisho/team.py
+#, python-format
+msgid "%(name)s no longer belongs to the site."
+msgstr "%(name)s gehört nicht mehr zur Site."
+
+#: chapisho/team.py
+#, python-format
+msgid "Welcome to %(site)s."
+msgstr "Willkommen bei %(site)s."
+
+#: chapisho/team.py
+#, python-format
+msgid "You already belong to %(site)s."
+msgstr "Du gehörst schon zu %(site)s."
+
+#: chapisho/models.py
+msgid "invitation"
+msgstr "Einladung"
+
+#: chapisho/models.py
+msgid "invitations"
+msgstr "Einladungen"
+
+#: chapisho/forms.py
+msgid "Role"
+msgstr "Rolle"
+
+#: chapisho/templatetags/studio.py
+msgid "Team"
+msgstr "Team"
+
+#: chapisho/templates/ithibati/invite.html
+msgid "Accept the invitation"
+msgstr "Einladung annehmen"
+
+#: chapisho/templates/ithibati/invite.html
+#, python-format
+msgid "You are signed in as <strong>%(name)s</strong>."
+msgstr "Du bist als <strong>%(name)s</strong> angemeldet."
+
+#: chapisho/templates/ithibati/invite.html
+msgid "Join with this account"
+msgstr "Mit diesem Konto beitreten"
+
+#: chapisho/templates/ithibati/invite.html
+msgid "Use another account"
+msgstr "Anderes Konto verwenden"
+
+#: chapisho/templates/ithibati/invite.html
+msgid "I already have an account"
+msgstr "Ich habe schon ein Konto"
+
+#: chapisho/templates/ithibati/email/invitation_subject.txt
+#, python-format
+msgid "Your invitation to %(name)s"
+msgstr "Deine Einladung zu %(name)s"
+
+#: chapisho/templates/ithibati/email/invitation.txt
+#, python-format
+msgid "You are invited to work on %(name)s. Join here with a new or an existing account:"
+msgstr "Du bist eingeladen, an %(name)s mitzuarbeiten. Tritt hier mit einem neuen oder einem bestehenden Konto bei:"
+
+#: chapisho/templates/studio/team.html
+msgid "Invitation link"
+msgstr "Einladungslink"
+
+#: chapisho/templates/studio/team.html
+msgid "You"
+msgstr "Du"
+
+#: chapisho/templates/studio/team.html
+#, python-format
+msgid "Role of %(name)s"
+msgstr "Rolle von %(name)s"
+
+#: chapisho/templates/studio/team.html
+msgid "Change"
+msgstr "Ändern"
+
+#: chapisho/templates/studio/team.html
+#, python-format
+msgid "Change the role of %(name)s"
+msgstr "Rolle von %(name)s ändern"
+
+#: chapisho/templates/studio/team.html
+msgid "Invite a person"
+msgstr "Person einladen"
+
+#: chapisho/templates/studio/team.html
+#, python-format
+msgid "Withdraw the invitation for %(name)s"
+msgstr "Einladung für %(name)s zurückziehen"

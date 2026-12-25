@@ -43,8 +43,12 @@ One account can hold a different role on each site.
 - An editor or admin publishes a contributor's post. The contributor cannot edit it afterwards.
 - Superadmins and site admins invite people. An invitation carries a site and a role.
 - A site admin invites only to their own sites and sees only the accounts of these sites.
-- django-ithibati sends no signal for an accepted invitation and needs one for this.
 - Invitations also work for people who already have an account.
+- An invitation to an address works only for the account with this address.
+- A member who opens another invitation keeps their role.
+- Nobody changes their own role or removes themselves.
+- When a person loses the admin role of a site, their open invitations to it end.
+- Removing a member keeps the account.
 - Django's groups apply to all sites, so Chapisho does not use them.
 - The studio shows only the sites of the account.
 

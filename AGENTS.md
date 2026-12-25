@@ -314,7 +314,12 @@ Accounts sign in with passkeys only, through django-ithibati, the app `ithibati`
 Every password is unusable, and `PasskeyBackend` is the only authentication backend.
 `ITHIBATI["ORIGIN"]` is `SITE_URL`; passkeys are bound to its host.
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
-Later accounts join through an invitation from `/invitations/`; the admin adds none.
+Later accounts join through an invitation from a site's team page; the admin adds none.
+`<package>/invitations.py` adds a site and a role to ithibati's invitation, as a `SiteInvitation`.
+A new account gets its role in the receiver of `invitation_accepted`; an existing one joins at `/join/`.
+A link counts only while its sender may invite to the site; `authorized()` there checks it.
+Receivers also withdraw a person's open invitations when they lose the admin role of the site.
+`urls.py` closes ithibati's `/invitations/`, where any account could invite.
 The task `prune_account_links` in `<package>/tasks.py` deletes expired invitations and address requests hourly.
 A withdrawn invitation stops working at once, but these deletions spare it until it expires.
 Accepted invitations stay as the record of who invited whom.

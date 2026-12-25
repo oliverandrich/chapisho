@@ -1,19 +1,35 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The base of the browser tests, which run in Chromium with `mise run test-browser`."""
 
+import base64
 import os
 from importlib import import_module
 from unittest import mock
 from urllib.parse import urlsplit
 
+from cryptography.hazmat.primitives import serialization
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
 from django.test import override_settings, tag
 from django.urls import reverse
-from ithibati.testing import sign_in_confirmed
+from ithibati.testing import enrol, sign_in_confirmed
 from playwright.sync_api import Page, sync_playwright
 from chapisho.models import User
+
+AUTHENTICATOR = {
+    "protocol": "ctap2",
+    "transport": "internal",
+    "hasResidentKey": True,
+    "hasUserVerification": True,
+    "isUserVerified": True,
+    # Confirms every ceremony at once, as a person touching the sensor would.
+    "automaticPresenceSimulation": True,
+}
+
+
+def b64(data: bytes) -> str:
+    return base64.b64encode(data).decode()
 
 
 @tag("browser")
@@ -111,3 +127,48 @@ class BrowserTestCase(StaticLiveServerTestCase):
                 user_id = store.get(SESSION_KEY)
                 return User.objects.filter(pk=user_id).first()
         return None
+
+
+class PasskeyBrowserTestCase(BrowserTestCase):
+    """A page whose browser holds passkeys in a virtual authenticator."""
+
+    host = "localhost"  # WebAuthn needs a secure context; localhost is one without TLS.
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # Passkeys are bound to the origin, and the live server picks a free port.
+        origin = override_settings(ITHIBATI={**settings.ITHIBATI, "ORIGIN": cls.live_server_url})
+        origin.enable()
+        cls.addClassCleanup(origin.disable)
+
+    def setUp(self):
+        super().setUp()
+        self.cdp = self.context.new_cdp_session(self.page)
+        self.cdp.send("WebAuthn.enable")
+        self.authenticator_id = self.cdp.send(
+            "WebAuthn.addVirtualAuthenticator", {"options": AUTHENTICATOR}
+        )["authenticatorId"]
+
+    def holds_passkey_of(self, user) -> None:
+        """Puts a passkey of `user` into the browser's authenticator."""
+
+        authenticator = enrol(user)
+        key = authenticator.key.private_bytes(
+            serialization.Encoding.DER,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+
+        credential = {
+            "credentialId": b64(authenticator.credential_id),
+            "isResidentCredential": True,
+            "rpId": "localhost",
+            "privateKey": b64(key),
+            "userHandle": b64(authenticator.user_handle),
+            "signCount": 0,
+        }
+        self.cdp.send(
+            "WebAuthn.addCredential",
+            {"authenticatorId": self.authenticator_id, "credential": credential},
+        )

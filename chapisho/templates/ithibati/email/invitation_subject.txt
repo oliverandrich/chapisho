@@ -1,0 +1,1 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% autoescape off %}{% blocktranslate with name=site.name %}Your invitation to {{ name }}{% endblocktranslate %}{% endautoescape %}

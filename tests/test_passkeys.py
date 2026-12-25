@@ -70,7 +70,7 @@ class PagesTest(TestCase):
 
     def test_an_account_reaches_its_pages(self):
         sign_in_confirmed(self.client, baker.make(User))
-        for name in ("passkeys", "recovery_codes", "invitations"):
+        for name in ("passkeys", "recovery_codes"):
             with self.subTest(name):
                 response = self.client.get(reverse(f"ithibati:{name}"))
                 self.assertEqual(response.status_code, 200)
