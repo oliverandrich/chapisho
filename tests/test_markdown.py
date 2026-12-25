@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Content as Markdown. The expected texts were checked with a CommonMark parser."""
 
+import time
+
 from django.test import SimpleTestCase
 
 from chapisho.content import ContentError
@@ -28,11 +30,12 @@ class TextTest(MarkdownCase):
     def test_blocks(self):
         self.assert_writes(
             node("heading", text("Head"), tag="h1"),
+            node("heading", text("C# ##"), tag="h3"),
             paragraph("One"),
             node("paragraph"),
             node("quote", text("Two"), BREAK, text("Three")),
             {"type": "horizontalrule"},
-            expected="## Head\n\nOne\n\n> Two\\\n> Three\n\n---",
+            expected="## Head\n\n### C# \\#\\#\n\nOne\n\n> Two\\\n> Three\n\n---",
         )
         self.assertEqual(markdown({}, {}, ""), "")
 
@@ -97,6 +100,20 @@ class TextTest(MarkdownCase):
         self.assert_writes(
             node("quote", node("code", text("a\r<b>"))), expected="> ```\n> a\n> <b>\n> ```"
         )
+
+
+class LongTextTest(SimpleTestCase):
+    def test_no_text_keeps_the_server_busy(self):
+        # Each one is as long as an entry may be. Quadratic time would take minutes.
+        length = 200_000
+        for sign in ("#", "`", "*", "!", "1", " ", "\n", "&", "a b"):
+            for style in (0, 1, 16):
+                row = text(sign * length + "a", style)
+                nodes = [node("heading", row, tag="h2"), node("paragraph", row), node("code", row)]
+                with self.subTest(sign=sign, style=style):
+                    start = time.process_time()
+                    markdown(document(*nodes), {}, "")
+                    self.assertLess(time.process_time() - start, 2)
 
 
 class ListTest(MarkdownCase):

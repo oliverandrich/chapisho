@@ -77,6 +77,7 @@ A page has its slug alone. `PageAddress` holds each one it was published under, 
 `public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
 `<package>/markdown.py` writes the same content as Markdown. A new node type needs both renderers.
+`<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support.
 `AIBotMiddleware` in `<package>/bots.py` follows `Site.ai_bots`. Its bot list comes from django-bots, so update that package regularly.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.

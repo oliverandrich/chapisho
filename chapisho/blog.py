@@ -148,6 +148,11 @@ def head(
     # Neither a missing page nor a preview is one to share.
     is_public = template != "404" and "notice" not in data
     sharing = sharing_tags(request, data) if is_public else Markup("")
+    if is_public and "entry" in data and site.ai_bots == Site.AIBots.SUPPORT:
+        markdown = f"{data['entry']['url'].removesuffix('/')}.md"
+        links.append(
+            Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
+        )
     return Markup("").join([sharing, *links, video_script(data)])
 
 
@@ -213,6 +218,10 @@ def entry_path(entry: Entry) -> str:
     if not entry.address:
         return ""
     return reverse("entry", args=[entry.address], urlconf=BLOG_URLCONF)
+
+
+def markdown_path(entry: Entry) -> str:
+    return reverse("entry_markdown", args=[entry.address], urlconf=BLOG_URLCONF)
 
 
 def tag_data(tag: Tag) -> dict[str, str]:

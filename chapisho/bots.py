@@ -31,7 +31,9 @@ def refused_names() -> list[str]:
     ]
 
 
-def is_refused(user_agent: str) -> bool:
+def is_ai_bot(user_agent: str) -> bool:
+    """Whether Block and Support apply. Agents show a page to a person, so they count as readers."""
+
     names = match_ai_bots(user_agent)
     # An agent may name the assistant behind it too.
     if any(ai_bot_category(name) == "agent" for name in names):
@@ -47,7 +49,7 @@ class AIBotMiddleware(MiddlewareMixin):
         if site is None or site.ai_bots != Site.AIBots.BLOCK or request.path_info == ROBOTS_PATH:
             return None
 
-        if is_refused(request.headers.get("User-Agent", "")):
+        if is_ai_bot(request.headers.get("User-Agent", "")):
             return HttpResponse(
                 "This blog does not serve AI bots.\n", status=403, content_type="text/plain"
             )

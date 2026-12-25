@@ -3,7 +3,7 @@
 
 from django.urls import path
 
-from chapisho import blog, feeds, preview
+from chapisho import blog, feeds, markdown_pages, preview
 from chapisho.urls import static_urlpatterns
 
 handler404 = blog.not_found
@@ -28,6 +28,8 @@ urlpatterns = [
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),
     path("preview/theme/<str:token>/", preview.theme_preview, name="theme_preview"),
     path("preview/<str:token>/", preview.preview, name="preview"),
-    path("<slug:address>/", blog.entry, name="entry"),
+    path("llms.txt", markdown_pages.overview, name="llms"),
+    path("<slug:address>.md", markdown_pages.entry_markdown, name="entry_markdown"),
+    path("<slug:address>/", markdown_pages.entry, name="entry"),
     *static_urlpatterns,
 ]

@@ -134,6 +134,16 @@ def stack(blocks: list[str]) -> str:
     return text
 
 
+def heading(text: str, level: int) -> str:
+    """A heading of a line of Markdown, or nothing without a word."""
+
+    text = " ".join(text.split())
+    # A number sign at the end would belong to the marks of the heading.
+    words = text.rstrip("#")
+    signs = "\\#" * (len(text) - len(words))
+    return f"{'#' * level} {words}{signs}" if text else ""
+
+
 def indent(text: str, first: str, others: str) -> str:
     lines = text.split("\n")
     return "\n".join([first + lines[0], *(others + line if line else "" for line in lines[1:])])
@@ -270,10 +280,7 @@ class MarkdownRenderer:
         if tag is None:
             raise ContentError("Unknown heading.")
 
-        text = " ".join(self.inline(children(node), depth).split())
-        # A number sign at the end would belong to the heading's marks.
-        text = re.sub(r"#(?=#*$)", r"\\#", text)
-        return f"{'#' * int(tag[1])} {text}" if text else ""
+        return heading(self.inline(children(node), depth), int(tag[1]))
 
     def code(self, node: dict) -> str:
         code, language = NEWLINE.sub("\n", code_text(node)), node.get("language")

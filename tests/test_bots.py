@@ -5,7 +5,7 @@ from django.test import SimpleTestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho.bots import is_refused
+from chapisho.bots import is_ai_bot
 from chapisho.models import Membership, User
 from tests.test_blog import BlogCase
 
@@ -73,7 +73,7 @@ class DetectionTest(SimpleTestCase):
             "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters)",
         ):
             with self.subTest(name):
-                self.assertTrue(is_refused(name))
+                self.assertTrue(is_ai_bot(name))
 
     def test_people_search_engines_previews_and_feed_readers_pass(self):
         for name in (
@@ -97,7 +97,7 @@ class DetectionTest(SimpleTestCase):
             f"{BROWSER} Code/1.95.0",
         ):
             with self.subTest(name):
-                self.assertFalse(is_refused(name))
+                self.assertFalse(is_ai_bot(name))
 
 
 class BlockTest(BlogCase):
