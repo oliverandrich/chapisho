@@ -188,6 +188,11 @@ async function sendDetails(action) {
     return true;
 }
 
+// Enter in a field would press the first button of the form, which publishes.
+form.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
+});
+
 let isSending = false;
 form.addEventListener("submit", async (event) => {
     event.preventDefault();

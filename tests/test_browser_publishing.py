@@ -558,8 +558,6 @@ class PublishingTest(EditorCase):
         expect(hint).to_be_hidden()
         expect(link).to_contain_text("Read this")
 
-        # Enter would press the first button of the form, which publishes.
-        headline.press("Enter")
         with self.page.expect_navigation():
             self.page.get_by_role("button", name="Save the details").click()
         post.refresh_from_db()
@@ -572,6 +570,27 @@ class PublishingTest(EditorCase):
         expect(headline).to_be_visible()
         headline.fill("")
         expect(link).to_contain_text("A long title")
+
+    def test_enter_in_a_field_of_the_details_does_not_publish(self):
+        post = self.new_post()
+        self.write("Text")
+        self.page.get_by_role("button", name="Details").click()
+        self.page.get_by_text("Change the texts").click()
+        self.page.get_by_text("Reaction to another site").click()
+        sent: list[str] = []
+        self.page.on("request", lambda request: sent.append(request.method + request.url))
+        for name in ("Publication date", "Address", "Tags", "Headline", "Address of the page"):
+            with self.subTest(name):
+                field = self.page.locator("#details").get_by_label(name, exact=True)
+                field.press("Enter")
+                self.page.wait_for_timeout(300)
+                self.assertEqual([each for each in sent if each.endswith("/change/")], [])
+        post.refresh_from_db()
+        self.assertEqual(post.status, "draft")
+
+        # The buttons still work with the keyboard.
+        self.page.get_by_role("button", name="Save the details").press("Enter")
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
 
     def test_the_field_for_tags_shows_its_focus(self):
         self.new_post()

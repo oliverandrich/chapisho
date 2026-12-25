@@ -87,10 +87,6 @@ export function mountCard(section, { field, drawn, title, description, state, sa
         clearTimeout(pause);
         pause = setTimeout(showExample, 400);
     });
-    // Enter would press the first button of the form, which publishes.
-    title.addEventListener("keydown", (event) => {
-        if (event.key === "Enter") event.preventDefault();
-    });
     description.addEventListener("input", showTexts);
 
     function choose(number, isDrawn = false) {
