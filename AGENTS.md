@@ -44,6 +44,8 @@ Forms render each field with `studio/_field.html`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.
 `Post` and `Page` share the abstract model `Entry`.
 Its `title` and `content` are the working copy; readers get `public_title` and `public_content`.
+`<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
+A new kind of block needs a method there and a node in the editor.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
 

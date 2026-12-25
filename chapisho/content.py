@@ -1,0 +1,316 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The content of posts and pages: Lexical's JSON, as the editor saves it, and its HTML.
+
+The JSON comes from a browser, so nothing in it is trusted. Only the node types below are
+admitted, every text is escaped, and an image is known by its number alone.
+"""
+
+import re
+from collections.abc import Callable, Iterator, Mapping
+from dataclasses import dataclass
+from typing import Any
+
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import SafeString, mark_safe
+
+# Deeper than any list somebody writes, and far below Python's recursion limit.
+MAX_DEPTH = 30
+
+# Bits of Lexical's text format. Others, such as upper case, have no element.
+FORMATS = {1: "strong", 2: "em", 4: "s", 8: "u", 16: "code", 32: "sub", 64: "sup", 128: "mark"}
+
+# The title of the entry is the page's only h1.
+HEADINGS = {"h1": "h2", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6"}
+
+# The widths of an image, and how wide a browser shows it. "auto" lets current ones measure.
+SIZES = {
+    "regular": "auto, (min-width: 768px) 720px, 100vw",
+    "wide": "auto, (min-width: 1068px) 1020px, 100vw",
+    "full": "auto, 100vw",
+}
+
+# An allow-list from the first character on: browsers skip blanks inside "java script:".
+SAFE_URL = re.compile(r"(?:https?://|mailto:|/|#)", re.IGNORECASE)
+UNSTORABLE = re.compile("[\0\ud800-\udfff]")
+LANGUAGE = re.compile(r"[a-z0-9+#-]+")
+
+# The number of the video, and the key that an unlisted one needs.
+VIDEOS = [
+    (
+        "youtube",
+        "YouTube",
+        re.compile(
+            r"https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:\S*&)?v=|(?:shorts|live|embed)/)"
+            r"|youtu\.be/)(?P<video>[\w-]{11})(?![\w-])\S*",
+            re.ASCII,
+        ),
+    ),
+    (
+        "vimeo",
+        "Vimeo",
+        re.compile(
+            r"https?://(?:www\.)?vimeo\.com/(?:channels/[\w-]+/)?(?P<video>\d+)(?!\w)"
+            r"(?:(?:/|\?(?:\S*&)?h=)(?P<key>[0-9a-f]+))?(?!\w)\S*",
+            re.ASCII,
+        ),
+    ),
+]
+
+
+class ContentError(ValueError):
+    """The content is no state of the editor."""
+
+
+@dataclass(frozen=True)
+class Picture:
+    """What a page needs to show an uploaded image. `srcset` is empty without variants."""
+
+    src: str
+    width: int
+    height: int
+    srcset: str = ""
+
+
+def read[T](node: dict, name: str, kind: type[T], default: T) -> T:
+    value = node.get(name, default)
+    # True is an int to Python, but no number to the editor.
+    if not isinstance(value, kind) or isinstance(value, bool):
+        raise ContentError(f"{name} of {node.get('type')} is {type(value).__name__}.")
+    # Half a character pair fits neither into a page nor, like NUL, into the database.
+    if isinstance(value, str) and UNSTORABLE.search(value):
+        raise ContentError(f"{name} of {node.get('type')} holds an invalid character.")
+    return value
+
+
+def image_id(node: dict) -> int:
+    """The number of the image `node` names, or 0 while nobody chose one."""
+
+    number = read(node, "image", int, 0)
+    if not 0 <= number < 2**63:
+        raise ContentError("No image can have this number.")
+    return number
+
+
+def children(node: dict) -> list[dict]:
+    nodes = read(node, "children", list, [])
+    if not all(isinstance(child, dict) for child in nodes):
+        raise ContentError(f"{node.get('type')} holds something that is no node.")
+    return nodes
+
+
+def root_nodes(content: Any) -> list[dict]:
+    if content == {}:
+        return []
+
+    root = content.get("root") if isinstance(content, dict) else None
+    if not isinstance(root, dict) or root.get("type") != "root":
+        raise ContentError("The content has no root.")
+    return children(root)
+
+
+def join(parts: Iterator[SafeString]) -> SafeString:
+    return format_html_join("", "{}", ((part,) for part in parts))
+
+
+def element(tag: str, content: str) -> SafeString:
+    """An element around `content`. `tag` comes from this module, never from the JSON."""
+
+    return format_html("<{}>{}</{}>", mark_safe(tag), content, mark_safe(tag))
+
+
+class Renderer:
+    def __init__(self, pictures: Mapping[int, Picture]):
+        self.pictures = pictures
+        self.blocks: dict[str, Callable[[dict, int], SafeString]] = {
+            "paragraph": self.paragraph,
+            "heading": self.heading,
+            "quote": self.quote,
+            "list": self.listing,
+            "code": self.code,
+            "horizontalrule": lambda node, depth: mark_safe("<hr>"),
+            "image": self.image,
+            "gallery": self.gallery,
+            "embed": self.video,
+        }
+        self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
+            "text": self.text,
+            "tab": self.text,
+            "linebreak": lambda node, depth: mark_safe("<br>"),
+            "link": self.link,
+            "autolink": self.link,
+        }
+
+    def render(self, nodes: list[dict], admitted: dict, depth: int) -> SafeString:
+        if depth > MAX_DEPTH:
+            raise ContentError("The content is nested too deeply.")
+
+        for node in nodes:
+            if read(node, "type", str, "") not in admitted:
+                raise ContentError(f"Unexpected node {node.get('type')!r}.")
+        return join(admitted[node["type"]](node, depth + 1) for node in nodes)
+
+    def inline(self, node: dict, depth: int) -> SafeString:
+        return self.render(children(node), self.inlines, depth)
+
+    def text(self, node: dict, depth: int) -> SafeString:
+        html = format_html("{}", read(node, "text", str, ""))
+        style = read(node, "format", int, 0)
+        for bit, tag in FORMATS.items():
+            if style & bit:
+                html = element(tag, html)
+        return html
+
+    def link(self, node: dict, depth: int) -> SafeString:
+        content, url = self.inline(node, depth), read(node, "url", str, "")
+        if not SAFE_URL.match(url):
+            return content
+        return format_html('<a href="{}">{}</a>', url, content)
+
+    def paragraph(self, node: dict, depth: int) -> SafeString:
+        content = self.inline(node, depth)
+        return element("p", content) if content else content
+
+    def heading(self, node: dict, depth: int) -> SafeString:
+        tag = HEADINGS.get(read(node, "tag", str, ""))
+        if tag is None:
+            raise ContentError("Unknown heading.")
+        return element(tag, self.inline(node, depth))
+
+    def quote(self, node: dict, depth: int) -> SafeString:
+        return element("blockquote", element("p", self.inline(node, depth)))
+
+    def code(self, node: dict, depth: int) -> SafeString:
+        parts = []
+        for child in children(node):
+            match child.get("type"):
+                case "linebreak":
+                    parts.append("\n")
+                case "text" | "tab" | "code-highlight":
+                    parts.append(read(child, "text", str, ""))
+                case kind:
+                    raise ContentError(f"Unexpected node {kind!r} in code.")
+
+        language = node.get("language")
+        if isinstance(language, str) and LANGUAGE.fullmatch(language):
+            template = '<pre><code class="language-{}">{}</code></pre>'
+            return format_html(template, language, "".join(parts))
+        return format_html("<pre><code>{}</code></pre>", "".join(parts))
+
+    def listing(self, node: dict, depth: int) -> SafeString:
+        tag = read(node, "tag", str, "")
+        if tag not in {"ul", "ol"}:
+            raise ContentError("Unknown list.")
+
+        items: list[SafeString] = []
+        for item in children(node):
+            if item.get("type") != "listitem":
+                raise ContentError(f"Unexpected node {item.get('type')!r} in a list.")
+
+            inner = children(item)
+            content = self.render(inner, self.inlines | {"list": self.listing}, depth)
+            # Lexical puts a nested list into an item of its own, which would show two markers.
+            if items and inner and all(child["type"] == "list" for child in inner):
+                items[-1] = format_html("{}{}", items[-1], content)
+            else:
+                items.append(content)
+
+        html = join(element("li", item) for item in items)
+        start = read(node, "start", int, 1)
+        if tag == "ol" and start != 1:
+            return format_html('<ol start="{}">{}</ol>', str(start), html)
+        return element(tag, html)
+
+    def picture(self, node: dict, size: str) -> SafeString | None:
+        """The image `node` names, or None if the site has none with this number."""
+
+        picture = self.pictures.get(image_id(node))
+        alt = read(node, "alt", str, "")
+        if picture is None:
+            return None
+
+        image = format_html(
+            '<img src="{}" width="{}" height="{}" alt="{}" loading="lazy" decoding="async">',
+            picture.src,
+            str(picture.width),
+            str(picture.height),
+            alt,
+        )
+        if not picture.srcset:
+            return image
+        return format_html(
+            '<picture><source type="image/avif" srcset="{}" sizes="{}">{}</picture>',
+            picture.srcset,
+            SIZES[size],
+            image,
+        )
+
+    def figure(self, classes: str, content: SafeString, caption: str) -> SafeString:
+        if caption:
+            content = format_html("{}<figcaption>{}</figcaption>", content, caption)
+        return format_html('<figure class="{}">{}</figure>', classes, content)
+
+    def image(self, node: dict, depth: int) -> SafeString:
+        size, caption = read(node, "size", str, "regular"), read(node, "caption", str, "")
+        if size not in SIZES:
+            raise ContentError("Unknown image size.")
+
+        picture = self.picture(node, size)
+        if picture is None:
+            return mark_safe("")
+        return self.figure("image" if size == "regular" else f"image {size}", picture, caption)
+
+    def gallery(self, node: dict, depth: int) -> SafeString:
+        caption = read(node, "caption", str, "")
+        pictures = [self.picture(item, "regular") for item in gallery_items(node)]
+        found = [picture for picture in pictures if picture is not None]
+        if not found:
+            return mark_safe("")
+        return self.figure("gallery wide", element("div", join(iter(found))), caption)
+
+    def video(self, node: dict, depth: int) -> SafeString:
+        url = read(node, "url", str, "")
+        for provider, name, pattern in VIDEOS:
+            if match := pattern.fullmatch(url):
+                key = match.groupdict().get("key")
+                # A link until the reader plays the video, so nothing loads from the provider.
+                link = format_html(
+                    '<a href="{}" data-provider="{}" data-video="{}"{}>{}: {}</a>',
+                    url,
+                    provider,
+                    match["video"],
+                    format_html(' data-key="{}"', key) if key else "",
+                    name,
+                    url,
+                )
+                return self.figure("video", link, "")
+
+        if SAFE_URL.match(url):
+            return format_html('<p><a href="{}">{}</a></p>', url, url)
+        return mark_safe("")
+
+
+def gallery_items(node: dict) -> list[dict]:
+    items = read(node, "images", list, [])
+    if not all(isinstance(item, dict) for item in items):
+        raise ContentError("A gallery holds something that is no image.")
+    return items
+
+
+def render(content: Any, pictures: Mapping[int, Picture]) -> SafeString:
+    """The HTML of an editor state. Raises ContentError for anything else."""
+
+    renderer = Renderer(pictures)
+    return renderer.render(root_nodes(content), renderer.blocks, 0)
+
+
+def image_ids(content: Any) -> set[int]:
+    """The numbers of the images that the content shows."""
+
+    ids = set()
+    # Images stand at the top level only; render() refuses them elsewhere.
+    for node in root_nodes(content):
+        if node.get("type") == "image":
+            ids.add(image_id(node))
+        elif node.get("type") == "gallery":
+            ids.update(image_id(item) for item in gallery_items(node))
+    return ids - {0}
