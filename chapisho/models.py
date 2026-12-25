@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import secrets
 from collections.abc import Iterable
+from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -10,6 +11,7 @@ from django.conf import global_settings, settings
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
+from django.core.validators import RegexValidator
 from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -254,8 +256,15 @@ class SiteInvitation(models.Model):
 class Tag(models.Model):
     """A subject of posts on one site."""
 
+    NAME_LENGTH = 60
+
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="tags")
-    name = models.CharField(_("name"), max_length=60)
+    name = models.CharField(
+        _("name"),
+        max_length=NAME_LENGTH,
+        # The studio separates tags with commas.
+        validators=[RegexValidator(",", _("A tag has no comma."), inverse_match=True)],
+    )
     slug = models.SlugField(_("address"), max_length=100)
 
     class Meta:
@@ -370,6 +379,18 @@ class Entry(models.Model):
         return self.status == self.Status.PUBLISHED and (
             (self.title, self.content) != (self.public_title, self.public_content)
         )
+
+    def publish(self, date: datetime | None = None) -> None:
+        """Show the working copy to readers, from `date` on or at once. Needs an address."""
+
+        # An update keeps the date, unless readers still wait for a planned entry.
+        is_new = self.status != self.Status.PUBLISHED or self.is_scheduled
+        if date or is_new or not self.published_at:
+            self.published_at = date or timezone.now()
+
+        self.status = self.Status.PUBLISHED
+        self.public_title, self.public_content = self.title, self.content
+        self.save()
 
     @property
     def slug_fallback(self) -> str:

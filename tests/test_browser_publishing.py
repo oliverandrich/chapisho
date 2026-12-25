@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import json
+import re
+
+from playwright.sync_api import expect
+
+from chapisho.models import Post
+from tests.test_browser_editor import EditorCase
+
+
+class PublishingTest(EditorCase):
+    def write(self, text: str) -> None:
+        # A page after a form loads its scripts anew.
+        expect(self.text).to_have_attribute("contenteditable", "true")
+        self.text.click()
+        self.page.keyboard.press("ControlOrMeta+End")
+        self.page.keyboard.type(text)
+
+    def test_the_last_words_are_published_too(self):
+        post = self.new_post()
+        self.page.get_by_label("Title").fill("Hello")
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_label("Tags").fill("Sea, Travel")
+        self.page.keyboard.press("Escape")
+
+        # Nothing waits for the autosave between the last key and the button.
+        self.write("last words")
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.slug, post.tags.count()), ("published", "hello", 2))
+        self.assertIn("last words", json.dumps(post.public_content))
+
+        # The text returns with the page, and one press publishes the next change.
+        self.write(" and more")
+        self.page.get_by_role("banner").get_by_role("button", name="Update").click()
+        expect(self.page.locator("p[role=status]")).to_contain_text("Updated")
+        post.refresh_from_db()
+        self.assertIn("and more", json.dumps(post.public_content))
+
+    def test_a_refused_detail_opens_the_panel_with_its_reason(self):
+        Post.objects.create(site=self.site, author=self.user, slug="taken", revision=1)
+        self.new_post()
+        self.write("Text")
+        self.page.get_by_role("button", name="Details").click()
+        self.page.get_by_label("Address", exact=True).fill("taken")
+        self.page.get_by_role("button", name="Save the details").click()
+
+        panel = self.page.get_by_role("complementary", name="Details")
+        expect(panel).to_contain_text("Another post or page has this address.")
+        expect(self.page.get_by_label("Address", exact=True)).to_have_value("taken")
+        expect(self.text).to_have_text("Text")
+
+    def test_an_unsaved_text_is_not_published(self):
+        post = self.new_post()
+        self.page.route("**/save/", lambda route: route.abort())
+        self.write("Text")
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+
+        expect(self.page.locator("#save-problem")).to_contain_text("Not saved yet")
+        expect(panel).to_be_hidden()
+        post.refresh_from_db()
+        self.assertEqual(post.status, "draft")
+
+    def test_deleting_asks_once_more(self):
+        post = self.new_post()
+        self.write("Text")
+        self.page.get_by_role("button", name="Details").click()
+        expect(self.page.get_by_role("button", name="Delete for good")).to_be_hidden()
+        self.page.get_by_text("Delete", exact=True).click()
+        self.page.get_by_role("button", name="Delete for good").click()
+        self.page.wait_for_url(self.url("/sites/ada/posts/"))
+        self.assertFalse(Post.objects.filter(pk=post.pk).exists())
+
+    def test_the_browser_draws_its_own_controls_dark(self):
+        self.page.emulate_media(color_scheme="dark")
+        self.new_post()
+        self.page.get_by_role("button", name="Details").click()
+
+        # CanvasText is the browser's text colour in the scheme of the element.
+        colour = self.page.get_by_label("Publication date").evaluate("""(field) => {
+            field.style.color = "CanvasText";
+            return getComputedStyle(field).color;
+        }""")
+        # Firefox uses a white with a little blue.
+        self.assertGreater(min(int(part) for part in re.findall(r"\d+", colour)), 240)
+
+    def open_details(self) -> None:
+        self.page.get_by_role("button", name="Details").click()
+
+    def test_enter_in_a_field_sends_nothing(self):
+        post = self.new_post()
+        self.write("Text")
+        self.open_details()
+        self.page.get_by_label("Tags").fill("Sea")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_timeout(300)
+
+        expect(self.page.get_by_label("Tags")).to_have_value("Sea")
+        post.refresh_from_db()
+        self.assertEqual(post.status, "draft")
+
+    def test_a_double_click_sends_the_form_once(self):
+        self.new_post()
+        self.write("Text")
+        self.open_details()
+        sent = []
+        self.page.on("request", lambda request: sent.append(request.url))
+        self.page.get_by_role("button", name="Save the details").dblclick()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.assertEqual(len([url for url in sent if url.endswith("/change/")]), 1)
+
+    def test_the_details_survive_a_new_login_in_another_tab(self):
+        post = self.new_post()
+        self.write("Text")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        self.open_details()
+        self.page.get_by_label("Tags").fill("Sea")
+
+        self.context.clear_cookies()
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("#save-problem")).to_contain_text("You are signed out")
+
+        # A login changes the CSRF token too.
+        self.sign_in(self.user)
+        other = self.context.new_page()
+        other.goto(self.url("/sites/ada/posts/"))
+        other.close()
+        self.open_details()
+        expect(self.page.get_by_label("Tags")).to_have_value("Sea")
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.assertEqual(post.tags.count(), 1)

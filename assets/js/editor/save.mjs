@@ -19,6 +19,16 @@ function reason(status) {
     return gettext("Not saved yet. The next attempt follows in a moment.");
 }
 
+/** Why the server would not take a form now, or "". A login page would replace what it holds. */
+export async function formProblem() {
+    try {
+        const response = await fetch(data.urls.edit, { method: "HEAD", redirect: "manual" });
+        return response.type === "opaqueredirect" ? reason(401) : "";
+    } catch {
+        return gettext("The server does not answer. Please try again in a moment.");
+    }
+}
+
 /**
  * Save what read() returns, a second after a change at the latest.
  *
@@ -34,13 +44,14 @@ export function startSaving({ read, show, problem, isBusy }) {
     let unanswered = null;
     let timer = null;
     let running = false;
+    let current = Promise.resolve();
     let stopped = false;
 
     const isDirty = () => unanswered !== null || JSON.stringify(read()) !== saved;
 
     function plan(delay) {
         if (stopped || running || timer !== null) return;
-        timer = setTimeout(send, delay);
+        timer = setTimeout(() => send(), delay);
     }
 
     async function answerOf(state, keepalive) {
@@ -61,10 +72,15 @@ export function startSaving({ read, show, problem, isBusy }) {
         return { status: response.status, ...(isJson ? await response.json() : {}) };
     }
 
-    async function send({ keepalive = false } = {}) {
+    function send(options) {
+        if (!running) current = attempt(options);
+        return current;
+    }
+
+    async function attempt({ keepalive = false } = {}) {
         clearTimeout(timer);
         timer = null;
-        if (running || stopped) return;
+        if (stopped) return;
 
         const state = unanswered ?? JSON.stringify(read());
         if (state === saved) {
@@ -122,5 +138,18 @@ export function startSaving({ read, show, problem, isBusy }) {
         true,
     );
 
-    return { changed: () => plan(PAUSE) };
+    /** Save everything, and return the revision it got, or null if something is not saved. */
+    async function flush() {
+        // Somebody may write on during a request.
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+            await current;
+            if (stopped) return null;
+            if (!isDirty()) return revision;
+
+            await send();
+        }
+        return null;
+    }
+
+    return { changed: () => plan(PAUSE), flush };
 }

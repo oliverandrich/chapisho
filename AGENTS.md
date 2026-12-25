@@ -50,6 +50,8 @@ It accepts the nestings that Lexical creates from pasted pages, since a refused 
 `<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
+`<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, delete.
+Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

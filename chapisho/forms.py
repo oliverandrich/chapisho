@@ -1,12 +1,18 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import hashlib
+import json
+from datetime import datetime
+from typing import Any, cast
+
 from django import forms
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
 from chapisho.invitations import open_invitations
-from chapisho.models import Domain, Membership, Site, User
+from chapisho.models import Domain, Entry, Membership, Post, Site, Tag, User
 
 
 class SiteForm(forms.ModelForm):
@@ -77,3 +83,73 @@ class RoleForm(forms.ModelForm):
     class Meta:
         model = Membership
         fields = ("role",)
+
+
+def details_version(entry: Entry) -> str:
+    """A key of the stored details. It changes when somebody else changes one of them."""
+
+    tags = sorted(tag.pk for tag in entry.tags.all()) if isinstance(entry, Post) else []
+    details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags])
+    return hashlib.sha256(details.encode()).hexdigest()[:16]
+
+
+class PublicationDateField(forms.DateTimeField):
+    """A date in minutes. Sent back unchanged, it stays the stored date."""
+
+    FORMAT = "%Y-%m-%dT%H:%M"
+    widget = forms.DateTimeInput(attrs={"type": "datetime-local"}, format=FORMAT)
+    stored: datetime | None = None
+
+    def to_python(self, value: Any) -> datetime | None:
+        # Parsing would drop the seconds, and refuse the repeated hour when summer time ends.
+        if self.stored and value == timezone.localtime(self.stored).strftime(self.FORMAT):
+            return self.stored
+
+        date = super().to_python(value)
+        # Python cannot load every date that PostgreSQL stores.
+        if date and not 1900 <= date.year <= 2999:
+            raise ValidationError(_("Choose a date between 1900 and 2999."))
+        return date
+
+
+class DetailsForm(forms.Form):
+    """The address, the tags and the date of an entry. The editor saves its text."""
+
+    slug = forms.SlugField(
+        label=_("Address"),
+        max_length=100,
+        required=False,
+        help_text=_("Leave it empty to make one from the title."),
+    )
+    tags = forms.CharField(
+        label=_("Tags"), required=False, help_text=_("Separate them with commas.")
+    )
+    published_at = PublicationDateField(
+        label=_("Publication date"),
+        required=False,
+        help_text=_("Leave it empty to publish at once. A later date plans the publication."),
+    )
+
+    def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):
+        initial = {"slug": entry.slug, "published_at": entry.published_at}
+        if isinstance(entry, Post):
+            initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
+        super().__init__(*args, initial=initial, **kwargs)
+
+        self.entry = entry
+        if not isinstance(entry, Post):
+            del self.fields["tags"]
+        if may_publish:
+            cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
+        else:
+            del self.fields["published_at"]
+
+    def clean_tags(self) -> list[str]:
+        names = [name.strip() for name in self.cleaned_data["tags"].split(",")]
+        limit = Tag.NAME_LENGTH
+        for name in names:
+            if len(name) > limit:
+                raise ValidationError(
+                    _("A tag can have up to %(limit)d characters.") % {"limit": limit}
+                )
+        return names

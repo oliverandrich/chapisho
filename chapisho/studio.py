@@ -14,6 +14,7 @@ from django.db.models import QuerySet
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -36,7 +37,9 @@ def last_site(request: HttpRequest) -> Site | None:
 def site_page(request: HttpRequest, access: Access, template: str, context: dict) -> HttpResponse:
     if request.session.get(LAST_SITE_KEY) != access.site.slug:
         request.session[LAST_SITE_KEY] = access.site.slug
-    return render(request, template, {"access": access, "site": access.site} | context)
+    # Every date in the studio is one of the site.
+    with timezone.override(access.site.time_zone):
+        return render(request, template, {"access": access, "site": access.site} | context)
 
 
 def blog_address(domain: Domain) -> str:

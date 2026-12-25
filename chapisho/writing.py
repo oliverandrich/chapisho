@@ -22,6 +22,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chapisho import content, images
+from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
@@ -31,6 +32,7 @@ PER_PAGE = 50
 # Every text of assets/js/editor. The page hands their translations to the editor.
 EDITOR_TEXTS = [
     gettext_noop("Add images"),
+    gettext_noop("An image is still uploading. Please try again in a moment."),
     gettext_noop("Apply link"),
     gettext_noop("Block"),
     gettext_noop("Bold"),
@@ -69,6 +71,7 @@ EDITOR_TEXTS = [
     gettext_noop("Saving …"),
     gettext_noop("Start writing, or type / to insert a block"),
     gettext_noop("Subheading"),
+    gettext_noop("The server does not answer. Please try again in a moment."),
     gettext_noop("The upload failed. Please try again."),
     gettext_noop("This image no longer exists."),
     gettext_noop("This link is not supported."),
@@ -110,9 +113,17 @@ def entry_url(name: str, entry: Entry) -> str:
 @entry_view
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
     found = entries(access, model).written().select_related("author", "site")
+    status = request.GET.get("status", "")
+    if status in Entry.Status:
+        found = found.filter(status=status)
+    else:
+        status = ""
+
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context = {
         "is_posts": model is Post,
+        "status": status,
+        "statuses": [("", _("All")), *Entry.Status.choices],
         "page": page,
         # An entry the account may not edit has no address.
         "rows": [
@@ -136,7 +147,14 @@ def new_entry(request: HttpRequest, access: Access, model: type[Entry]) -> HttpR
 # The Back button would otherwise show the text of the first visit, with an outdated revision.
 @never_cache
 def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
-    entry = editable(access, entries(access, model), pk)
+    return editor_page(request, access, editable(access, entries(access, model), pk))
+
+
+def editor_page(
+    request: HttpRequest, access: Access, entry: Entry, form: DetailsForm | None = None
+) -> HttpResponse:
+    """The editor. `form` holds details that were refused."""
+
     shown = images.pictures(access.site, entry.content)
     data = {
         "title": entry.title,
@@ -149,14 +167,20 @@ def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> H
         ],
         "urls": {
             "save": entry_url("save", entry),
+            "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
         },
         "texts": {text: _(text) for text in EDITOR_TEXTS},
     }
+    may_publish = access.may_publish(entry)
     context = {
         "entry": entry,
-        "is_post": model is Post,
-        "back_url": reverse(f"{model._meta.model_name}s", args=[access.site.slug]),
+        "is_post": isinstance(entry, Post),
+        "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
+        "change_url": entry_url("change", entry),
+        "form": form or DetailsForm(entry=entry, may_publish=may_publish),
+        "details_version": details_version(entry),
+        "may_publish": may_publish,
         "data": data,
     }
     return site_page(request, access, "studio/editor.html", context)

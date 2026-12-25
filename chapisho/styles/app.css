@@ -12,6 +12,11 @@
   --color-on-accent: var(--color-white);
 }
 
+/* The browser draws its own controls, such as the calendar button, in the scheme of the page. */
+:root {
+  color-scheme: light dark;
+}
+
 @media (prefers-color-scheme: dark) {
   :root {
     --color-accent: var(--color-pink-400);

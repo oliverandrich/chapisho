@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The way of a post or page to its readers: details, review, publication and back."""
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied, ValidationError
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.shortcuts import redirect
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.translation import gettext as _
+
+from chapisho import content
+from chapisho.forms import DetailsForm, details_version
+from chapisho.models import Entry, Post
+from chapisho.rights import Access
+from chapisho.writing import editable, editor_page, entries, entry_url, entry_view
+
+Status = Entry.Status
+
+
+def possible_actions(access: Access, entry: Entry) -> set[str]:
+    """What the account may do with an entry it may edit."""
+
+    actions = {"save", "delete"}
+    if entry.status == Status.DRAFT:
+        actions.add("submit")
+    if entry.status == Status.REVIEW or access.may_publish(entry):
+        actions.add("draft")
+    if access.may_publish(entry):
+        actions.add("publish")
+    return actions
+
+
+@transaction.atomic
+def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
+    """Apply the details and the action, and return a message about it.
+
+    Raises ValidationError and changes nothing if a detail or the text does not admit it.
+    """
+
+    if action in {"publish", "submit"} and not entry.title and content.is_empty(entry.content):
+        raise ValidationError(_("There is nothing to publish yet."))
+
+    details = form.cleaned_data
+    # Missing for those who may not publish.
+    date = details.get("published_at")
+    is_first = entry.status != Status.PUBLISHED
+    if isinstance(entry, Post):
+        entry.set_tags(details["tags"])
+    if details["slug"] or action == "publish":
+        entry.take_address(details["slug"])
+    elif is_first:
+        entry.slug = ""
+
+    if access.may_publish(entry) and (is_first or date):
+        entry.published_at = date
+
+    # The lists hide entries with revision 0, and a task deletes them.
+    entry.revision = max(entry.revision, 1)
+
+    match action:
+        case "publish":
+            entry.publish(date)
+            if entry.is_scheduled:
+                return _("The publication is planned.")
+            return _("Published.") if is_first else _("Updated. Readers see the new text.")
+        case "submit":
+            entry.status = Status.REVIEW
+            entry.save()
+            return _("Submitted for review. You can go on writing.")
+        case "draft":
+            entry.status = Status.DRAFT
+            entry.save()
+            return _("This is a draft again.")
+        case _other:
+            entry.save()
+            return _("Saved.")
+
+
+@entry_view
+@transaction.atomic
+def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    """The buttons of the editor's panel. The editor saves the text before it sends the form."""
+
+    if request.method != "POST":
+        # The login returns here with GET, and so does the address bar after a refused form.
+        return redirect("edit_" + str(model._meta.model_name), access.site.slug, pk)
+
+    entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
+    action = request.POST.get("action", "")
+    if action not in {"save", "submit", "draft", "publish", "delete"}:
+        return HttpResponseBadRequest("Unknown action.")
+    if action not in possible_actions(access, entry):
+        raise PermissionDenied
+
+    if action == "delete":
+        entry.delete()
+        messages.success(request, _("Deleted."))
+        return redirect(reverse(f"{model._meta.model_name}s", args=[access.site.slug]))
+
+    shown = (request.POST.get("revision"), request.POST.get("version"))
+    if shown != (str(entry.revision), details_version(entry)):
+        # The form would publish a text or replace details that this person has not seen.
+        message = _("Somebody changed this in another window. Here is the newer version.")
+        messages.error(request, message)
+        return redirect(entry_url("edit", entry))
+
+    with timezone.override(access.site.time_zone):
+        form = DetailsForm(request.POST, entry=entry, may_publish=access.may_publish(entry))
+        if form.is_valid():
+            try:
+                message = change(access, entry, form, action)
+            except ValidationError as error:
+                form.add_error(None, error)
+            else:
+                messages.success(request, message)
+                return redirect(entry_url("edit", entry))
+
+        # The refused change may have altered the instance.
+        entry.refresh_from_db()
+        return editor_page(request, access, entry, form)

@@ -12,8 +12,14 @@
         </form>
     </div>
 
+    <nav class="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="{% translate 'Status' %}">
+        {% for value, label in statuses %}
+            <a href="{% querystring page=None status=value|default:None %}" class="text-zinc-600 hover:text-accent aria-[current=true]:font-semibold aria-[current=true]:text-accent dark:text-zinc-400" {% if value == status %}aria-current="true"{% endif %}>{{ label }}</a>
+        {% endfor %}
+    </nav>
+
     {% if rows %}
-        <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {% for entry, url in rows %}
                 <li class="relative px-4 py-3 has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
                     <p class="font-medium wrap-anywhere">
@@ -32,14 +38,16 @@
                 </li>
             {% endfor %}
         </ul>
+    {% elif status %}
+        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "Nothing here right now." %}</p>
     {% else %}
         <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% if is_posts %}{% translate "Nothing here yet. Write the first post." %}{% else %}{% translate "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint." %}{% endif %}</p>
     {% endif %}
 
     {% if page.has_other_pages %}
         <nav class="mt-6 flex items-center justify-between text-sm" aria-label="{% translate 'More entries' %}">
-            <span>{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}" class="button-link">{% translate "Newer" %}</a>{% endif %}</span>
-            <span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}" class="button-link">{% translate "Older" %}</a>{% endif %}</span>
+            <span>{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" class="button-link">{% translate "Newer" %}</a>{% endif %}</span>
+            <span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" class="button-link">{% translate "Older" %}</a>{% endif %}</span>
         </nav>
     {% endif %}
 {% endblock page %}

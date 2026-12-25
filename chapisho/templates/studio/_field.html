@@ -1,5 +1,6 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<div class="form-field flex flex-col gap-1.5">
     <label for="{{ field.id_for_label }}" class="text-sm font-medium">{{ field.label }}</label>
     {{ field }}
+    {% if field.help_text %}<p id="{{ field.id_for_label }}_helptext" class="text-sm text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</p>{% endif %}
     {% for error in field.errors %}<p id="{{ field.id_for_label }}_error" class="error-message">{{ error }}</p>{% endfor %}
 </div>

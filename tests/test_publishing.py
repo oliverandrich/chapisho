@@ -1,0 +1,345 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+from datetime import UTC, datetime, timedelta
+from typing import cast
+
+from django.core.exceptions import ValidationError
+from django.urls import reverse
+from django.utils import timezone
+from model_bakery import baker
+
+from chapisho.forms import details_version
+from chapisho.models import Entry, Image, Page, Post, Tag, User
+from tests.test_writing import Role, WritingCase, written
+
+Status = Entry.Status
+
+
+class PublishingCase(WritingCase):
+    def draft(self, author: User | None = None, **fields) -> Post | Page:
+        return self.entry(author=author, content=written("Text"), **fields)
+
+    def act(self, entry: Post | Page, action: str, **fields):
+        # What the page of the editor shows now.
+        shown = type(entry).objects.get(pk=entry.pk)
+        data = {"action": action, "revision": shown.revision, "version": details_version(shown)}
+        data |= fields
+        return self.client.post(self.url("change", entry), data)
+
+    def published(self, author: User | None = None, **fields) -> Post | Page:
+        entry = self.draft(author, slug="hello", **fields)
+        entry.publish(timezone.now())
+        return entry
+
+
+class PublishTest(PublishingCase):
+    def test_publishing_shows_the_working_copy_to_readers(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        response = self.act(post, "publish", tags="Sea, sea ,Travel")
+        self.assertRedirects(response, self.url("edit", post))
+
+        post = Post.objects.all().public().get()
+        self.assertEqual((post.public_title, post.public_content), ("Hello", written("Text")))
+        self.assertEqual(post.slug, "hello")
+        self.assertEqual({tag.name for tag in post.tags.all()}, {"Sea", "Travel"})
+
+    def test_an_update_keeps_the_date_and_shows_the_changes(self):
+        date = timezone.now() - timedelta(days=9)
+        post = self.draft(self.sign_in(Role.AUTHOR), slug="hello")
+        post.publish(date)
+        self.save(post, title="Changed", content=written("More"))
+        post.refresh_from_db()
+        self.assertTrue(post.has_changes)
+
+        self.act(post, "publish", slug="hello")
+        post.refresh_from_db()
+        self.assertFalse(post.has_changes)
+        self.assertEqual((post.public_title, post.published_at), ("Changed", date))
+
+    def test_the_date_of_the_form_keeps_its_seconds(self):
+        date = datetime(2026, 1, 2, 3, 4, 5, 678, tzinfo=UTC)
+        post = self.draft(self.sign_in(Role.AUTHOR), slug="hello")
+        post.publish(date)
+
+        # The field shows minutes only.
+        self.act(post, "publish", slug="hello", published_at="2026-01-02T03:04")
+        post.refresh_from_db()
+        self.assertEqual(post.published_at, date)
+
+    def test_a_refused_update_shows_the_stored_state(self):
+        post = self.published(self.sign_in(Role.AUTHOR))
+        self.save(post, title="", content={})
+        post.refresh_from_db()
+
+        response = self.act(post, "publish", slug="hello", published_at="2090-01-02T09:30")
+        self.assertContains(response, "nothing to publish")
+        self.assertContains(response, "Unpublish")
+        self.assertNotContains(response, "Cancel the publication")
+
+    def test_a_later_date_plans_the_publication(self):
+        self.site.time_zone = "Asia/Tokyo"
+        self.site.save()
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        self.act(post, "publish", published_at="2090-01-02T09:30")
+
+        post.refresh_from_db()
+        # The form means the time of the site, nine hours before UTC.
+        self.assertEqual(post.published_at, datetime(2090, 1, 2, 0, 30, tzinfo=UTC))
+        self.assertTrue(post.is_scheduled)
+        self.assertFalse(Post.objects.all().public().exists())
+        self.assertContains(self.client.get(self.url("edit", post)), "2090-01-02T09:30")
+
+        # An empty date publishes a planned post now.
+        self.act(post, "publish", published_at="", slug=post.slug)
+        self.assertTrue(Post.objects.all().public().exists())
+
+    def test_nothing_to_publish(self):
+        user = self.sign_in(Role.AUTHOR)
+        empty_heading = {"type": "heading", "tag": "h2", "children": []}
+        divider = {"type": "horizontalrule"}
+        contents = [
+            {},
+            written(" \u00a0"),
+            {"root": {"type": "root", "children": [empty_heading, divider]}},
+        ]
+        for content in contents:
+            with self.subTest(content):
+                post = self.entry(author=user, title="", content=content)
+                response = self.act(post, "publish")
+                self.assertContains(response, "nothing to publish")
+                post.refresh_from_db()
+                self.assertEqual(post.status, Status.DRAFT)
+
+    def test_a_video_or_an_image_is_enough(self):
+        user = self.sign_in(Role.AUTHOR)
+        image = baker.make(Image, site=self.site, uploaded_by=user, file="images/x.jpg")
+        video = {"type": "embed", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
+        for block in (video, {"type": "image", "image": image.pk}):
+            with self.subTest(block["type"]):
+                content = {"root": {"type": "root", "children": [block]}}
+                post = self.entry(author=user, title="", content=content)
+                self.assertEqual(self.act(post, "publish").status_code, 302)
+
+    def test_outdated_details_change_nothing(self):
+        post = cast(Post, self.draft(self.sign_in(Role.CONTRIBUTOR)))
+        opened = details_version(post)
+        self.act(post, "save", slug="summer", tags="Sea")
+
+        response = self.act(post, "submit", version=opened)
+        self.assertRedirects(response, self.url("edit", post), fetch_redirect_response=False)
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.slug, post.tags.count()), (Status.DRAFT, "summer", 1))
+
+    def test_the_page_names_the_version_of_its_details(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        page = self.client.get(self.url("edit", post))
+        self.assertContains(page, f'name="version" value="{details_version(post)}"')
+
+    def test_the_address_of_the_form_leads_to_the_editor(self):
+        # A login returns with GET.
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        self.assertRedirects(self.client.get(self.url("change", post)), self.url("edit", post))
+
+    def test_a_date_in_the_repeated_hour_can_be_sent_back(self):
+        self.site.time_zone = "Europe/Berlin"
+        self.site.save()
+        date = datetime(2026, 10, 25, 1, 30, tzinfo=UTC)
+        post = self.draft(self.sign_in(Role.AUTHOR), slug="hello")
+        post.publish(date)
+
+        response = self.act(post, "publish", slug="hello", published_at="2026-10-25T02:30")
+        self.assertEqual(response.status_code, 302)
+        post.refresh_from_db()
+        self.assertEqual(post.published_at, date)
+
+    def test_a_date_beyond_the_calendar_is_refused(self):
+        self.site.time_zone = "America/New_York"
+        self.site.save()
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        for date in ("9999-12-31T23:59", "0001-01-01T00:00"):
+            with self.subTest(date):
+                response = self.act(post, "save", published_at=date)
+                self.assertContains(response, "between 1900 and 2999")
+
+    def test_a_tag_has_no_comma(self):
+        # The field of the studio separates tags with commas.
+        with self.assertRaises(ValidationError):
+            Tag(site=self.site, name="Rock, Pop", slug="rock").full_clean()
+
+    def test_a_refused_address_changes_nothing(self):
+        author = self.sign_in(Role.EDITOR)
+        self.entry(Page, slug="taken")
+        post = self.draft(author)
+        for slug, reason in (("taken", "Another post or page"), ("no blanks", "valid")):
+            with self.subTest(slug):
+                response = self.act(post, "publish", slug=slug, tags="New")
+                self.assertContains(response, reason)
+                # What somebody typed stays in the form.
+                self.assertContains(response, f'value="{slug}"')
+                # The version belongs to the stored details, so the next attempt is no conflict.
+                self.assertContains(response, f'value="{details_version(post)}"')
+
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.slug), (Status.DRAFT, ""))
+        self.assertFalse(Tag.objects.exists())
+
+    def test_a_text_changed_elsewhere_is_not_published(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        for revision in (0, 2, "", "x"):
+            with self.subTest(revision):
+                response = self.act(post, "publish", revision=revision)
+                # Reloading the answer to a form would send the outdated revision again.
+                self.assertRedirects(
+                    response, self.url("edit", post), fetch_redirect_response=False
+                )
+                self.assertContains(self.client.get(response.url), "newer version")
+        post.refresh_from_db()
+        self.assertEqual(post.status, Status.DRAFT)
+
+    def test_details_are_saved_without_publishing(self):
+        post = cast(Post, self.draft(self.sign_in(Role.CONTRIBUTOR)))
+        self.act(post, "save", slug="mine", tags="Sea")
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.slug, post.tags.count()), (Status.DRAFT, "mine", 1))
+
+        # A draft without an address gets one with its publication.
+        self.act(post, "save", slug="", tags="")
+        post.refresh_from_db()
+        self.assertEqual((post.slug, post.tags.count()), ("", 0))
+
+    def test_a_tag_has_a_limit(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        self.assertContains(self.act(post, "save", tags="x" * 61), "60")
+
+    def test_pages_have_no_tags(self):
+        self.sign_in(Role.EDITOR)
+        page = self.entry(Page, content=written("Text"))
+        self.assertNotContains(self.client.get(self.url("edit", page)), 'name="tags"')
+        self.act(page, "publish")
+        self.assertTrue(Page.objects.all().public().exists())
+
+
+class ReviewTest(PublishingCase):
+    def test_the_way_of_a_contributors_post(self):
+        contributor = self.sign_in(Role.CONTRIBUTOR)
+        post = self.draft(contributor)
+
+        def state() -> str:
+            post.refresh_from_db()
+            return post.status
+
+        self.act(post, "submit")
+        self.assertEqual(state(), Status.REVIEW)
+        # The contributor writes on, and may take the post back.
+        self.assertEqual(self.save(post).status_code, 200)
+        post.refresh_from_db()
+        self.act(post, "draft")
+        self.assertEqual(state(), Status.DRAFT)
+        self.act(post, "submit")
+
+        self.sign_in(Role.EDITOR)
+        self.assertContains(
+            self.client.get(f"{reverse('posts', args=['ada'])}?status=review"), "New"
+        )
+        self.act(post, "draft")
+        self.assertEqual(state(), Status.DRAFT)
+
+        self.sign_in(Role.CONTRIBUTOR)
+        self.act(post, "submit")
+        self.sign_in(Role.EDITOR)
+        post.refresh_from_db()
+        self.act(post, "publish")
+        self.assertEqual(state(), Status.PUBLISHED)
+        self.assertEqual(post.author, contributor)
+
+    def test_an_empty_post_is_not_submitted(self):
+        post = self.entry(author=self.sign_in(Role.CONTRIBUTOR), title="", content={}, revision=0)
+        self.assertContains(self.act(post, "submit"), "nothing to publish")
+        post.refresh_from_db()
+        self.assertEqual(post.status, Status.DRAFT)
+
+    def test_an_entry_with_saved_details_is_in_the_list(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR), title="", content={}, revision=0)
+        self.act(post, "save", slug="mine")
+        self.assertTrue(Post.objects.all().written().filter(pk=post.pk).exists())
+
+    def test_who_may_do_what(self):
+        everything = {"save", "submit", "draft", "publish", "delete"}
+        writing = {"save", "submit", "delete"}
+        cases = {
+            (Role.CONTRIBUTOR, "own", Status.DRAFT): writing,
+            (Role.CONTRIBUTOR, "own", Status.PUBLISHED): set(),
+            (Role.CONTRIBUTOR, "other", Status.DRAFT): set(),
+            (Role.AUTHOR, "own", Status.DRAFT): everything,
+            (Role.AUTHOR, "own", Status.PUBLISHED): everything - {"submit"},
+            (Role.AUTHOR, "other", Status.PUBLISHED): set(),
+            (Role.EDITOR, "other", Status.PUBLISHED): everything - {"submit"},
+            (Role.ADMIN, "other", Status.DRAFT): everything,
+        }
+        for (role, owner, status), allowed in cases.items():
+            user = self.sign_in(role)
+            author = user if owner == "own" else None
+            for action in everything:
+                with self.subTest(role, owner=owner, status=status, action=action):
+                    Post.objects.all().delete()
+                    post = self.published(author) if status == "published" else self.draft(author)
+                    response = self.act(post, action, slug=post.slug)
+                    self.assertEqual(response.status_code == 302, action in allowed)
+
+    def test_the_editor_offers_only_what_is_possible(self):
+        def actions(entry) -> set[str]:
+            page = self.client.get(self.url("edit", entry)).content.decode()
+            names = ("save", "submit", "draft", "publish", "delete")
+            return {name for name in names if f'name="action" value="{name}"' in page}
+
+        contributor = self.sign_in(Role.CONTRIBUTOR)
+        self.assertEqual(actions(self.draft(contributor)), {"save", "submit", "delete"})
+        in_review = self.draft(contributor, status="review")
+        self.assertEqual(actions(in_review), {"save", "draft", "delete"})
+
+        author = self.sign_in(Role.AUTHOR)
+        self.assertEqual(actions(self.draft(author)), {"save", "publish", "delete"})
+        self.assertEqual(actions(self.published(author)), {"draft", "publish", "delete"})
+        self.sign_in(Role.EDITOR)
+        self.assertEqual(actions(in_review), {"save", "draft", "publish", "delete"})
+
+    def test_an_unknown_action_is_refused(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        self.assertEqual(self.act(post, "explode").status_code, 400)
+
+
+class WithdrawTest(PublishingCase):
+    def test_a_post_taken_back_is_gone_for_readers_and_keeps_its_address(self):
+        post = self.published(self.sign_in(Role.AUTHOR))
+        self.act(post, "draft")
+        post.refresh_from_db()
+        self.assertEqual((post.status, post.slug), (Status.DRAFT, "hello"))
+        self.assertFalse(Post.objects.all().public().exists())
+
+    def test_deleting(self):
+        post = self.published(self.sign_in(Role.AUTHOR))
+        response = self.act(post, "delete")
+        self.assertRedirects(response, reverse("posts", args=["ada"]))
+        self.assertFalse(Post.objects.exists())
+
+    def test_the_list_filters_by_status(self):
+        self.sign_in(Role.EDITOR)
+        self.draft(title="Raw")
+        self.draft(title="Waiting", status="review")
+        self.published(title="Live")
+        url = reverse("posts", args=["ada"])
+        for status, title in (("draft", "Raw"), ("review", "Waiting"), ("published", "Live")):
+            with self.subTest(status):
+                response = self.client.get(f"{url}?status={status}")
+                shown = {name for name in ("Raw", "Waiting", "Live") if name in response.text}
+                self.assertEqual(shown, {title})
+        self.assertContains(self.client.get(f"{url}?status=x"), "Live")
+
+    def test_times_are_those_of_the_site(self):
+        self.site.time_zone = "Asia/Tokyo"
+        self.site.save()
+        self.sign_in(Role.EDITOR)
+        post = self.draft()
+        moment = datetime(2026, 1, 1, 20, tzinfo=UTC)
+        Post.objects.filter(pk=post.pk).update(updated_at=moment)
+        response = self.client.get(reverse("posts", args=["ada"]))
+        self.assertContains(response, "01/02/2026 5 a.m.")

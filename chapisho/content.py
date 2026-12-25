@@ -11,7 +11,7 @@ from dataclasses import dataclass
 from itertools import groupby
 from typing import Any
 
-from django.utils.html import format_html, format_html_join
+from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 
 # Deeper than any list somebody writes, and far below Python's recursion limit.
@@ -359,3 +359,10 @@ def image_ids(content: Any) -> set[int]:
         elif node.get("type") == "gallery":
             ids.update(image_id(item) for item in gallery_items(node))
     return ids - {0}
+
+
+def is_empty(content: Any) -> bool:
+    """Whether the content shows neither words nor images nor videos, but at most a divider."""
+
+    # The HTML of a video contains its link.
+    return not image_ids(content) and not strip_tags(render(content, {})).strip()

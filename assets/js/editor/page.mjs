@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Starts the editor on its page.
 import { hasUploads } from "./blocks.mjs";
-import { data } from "./data.mjs";
+import { csrfToken, data } from "./data.mjs";
+import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
-import { startSaving } from "./save.mjs";
+import { formProblem, startSaving } from "./save.mjs";
 
 const title = document.querySelector("[data-editor] .title");
 const problem = document.querySelector("#save-problem");
@@ -51,4 +52,55 @@ title.addEventListener("keydown", (event) => {
 
     event.preventDefault();
     editor.focus();
+});
+
+const details = document.querySelector("#details");
+const form = document.querySelector("#details-form");
+if (details.hasAttribute("data-open")) details.showPopover();
+
+// Enter would press the first button, which publishes.
+form.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
+});
+
+/** Save the text and send the form. Returns false if the page stays, with a message on it. */
+async function sendDetails(action) {
+    if (hasUploads()) {
+        problem.textContent = gettext("An image is still uploading. Please try again in a moment.");
+        return false;
+    }
+
+    const revision = await saving.flush();
+    // save.mjs has shown the reason. A text to delete needs no saving.
+    if (revision === null && action !== "delete") return false;
+
+    const refusal = await formProblem();
+    if (refusal) {
+        problem.textContent = refusal;
+        return false;
+    }
+
+    form.elements.revision.value = revision ?? form.elements.revision.value;
+    // A login in another tab has changed the token.
+    form.elements.csrfmiddlewaretoken.value = csrfToken();
+    // submit() sends no button.
+    document.querySelector("#details-action").value = action;
+    form.submit();
+    return true;
+}
+
+let isSending = false;
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // The second click of a double click.
+    if (isSending) return;
+
+    isSending = true;
+    isSending = await sendDetails(event.submitter.value);
+    // The message is on the page behind the panel.
+    if (!isSending) details.hidePopover();
+});
+// The Back button may show this page again as it was left.
+addEventListener("pageshow", () => {
+    isSending = false;
 });

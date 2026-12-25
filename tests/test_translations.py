@@ -17,7 +17,7 @@ SOURCES = Path(settings.BASE_DIR, PACKAGE)
 CATALOGUE = Path("locale", "de", "LC_MESSAGES", "django.po")
 
 # Texts that are the same in German.
-SAME = {"Admin", "Superadmin", "Passkeys", "Name", "Domain", "Domains", "Team"}
+SAME = {"Admin", "Superadmin", "Passkeys", "Name", "Domain", "Domains", "Team", "Status", "Details"}
 
 
 def messages(source: Path) -> dict[str, str]:

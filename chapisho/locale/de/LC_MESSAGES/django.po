@@ -724,3 +724,136 @@ msgstr "Titel"
 #: chapisho/templates/studio/entries.html
 msgid "More entries"
 msgstr "Weitere Einträge"
+
+#: chapisho/publishing.py
+msgid "There is nothing to publish yet."
+msgstr "Es gibt noch nichts zu veröffentlichen."
+
+#: chapisho/publishing.py
+msgid "Published."
+msgstr "Veröffentlicht."
+
+#: chapisho/writing.py
+msgid "An image is still uploading. Please try again in a moment."
+msgstr "Ein Bild wird noch hochgeladen. Bitte versuch es gleich noch einmal."
+
+#: chapisho/publishing.py
+msgid "Updated. Readers see the new text."
+msgstr "Aktualisiert. Alle sehen jetzt den neuen Text."
+
+#: chapisho/publishing.py
+msgid "The publication is planned."
+msgstr "Die Veröffentlichung ist geplant."
+
+#: chapisho/publishing.py
+msgid "Submitted for review. You can go on writing."
+msgstr "Zur Prüfung eingereicht. Du kannst weiterschreiben."
+
+#: chapisho/publishing.py
+msgid "This is a draft again."
+msgstr "Das ist wieder ein Entwurf."
+
+#: chapisho/publishing.py
+msgid "Deleted."
+msgstr "Gelöscht."
+
+#: chapisho/publishing.py
+msgid "Somebody changed this in another window. Here is the newer version."
+msgstr "Das wurde in einem anderen Fenster geändert. Hier ist die neuere Version."
+
+#: chapisho/forms.py
+msgid "Address"
+msgstr "Adresse"
+
+#: chapisho/forms.py
+msgid "Tags"
+msgstr "Schlagwörter"
+
+#: chapisho/forms.py
+msgid "Leave it empty to make one from the title."
+msgstr "Leer entsteht sie aus dem Titel."
+
+#: chapisho/forms.py
+msgid "Separate them with commas."
+msgstr "Trenne sie mit Kommas."
+
+#: chapisho/forms.py
+msgid "Publication date"
+msgstr "Datum der Veröffentlichung"
+
+#: chapisho/forms.py
+msgid "Leave it empty to publish at once. A later date plans the publication."
+msgstr "Leer erscheint der Text sofort. Ein späteres Datum plant die Veröffentlichung."
+
+#: chapisho/forms.py
+#, python-format
+msgid "A tag can have up to %(limit)d characters."
+msgstr "Ein Schlagwort kann bis zu %(limit)d Zeichen haben."
+
+#: chapisho/writing.py
+msgid "All"
+msgstr "Alle"
+
+#: chapisho/writing.py
+msgid "Status"
+msgstr "Status"
+
+#: chapisho/templates/studio/entries.html
+msgid "Nothing here right now."
+msgstr "Hier ist gerade nichts."
+
+#: chapisho/writing.py
+msgid "Details"
+msgstr "Details"
+
+#: chapisho/templates/studio/editor.html
+msgid "Submit for review"
+msgstr "Zur Prüfung geben"
+
+#: chapisho/publishing.py
+msgid "Update"
+msgstr "Aktualisieren"
+
+#: chapisho/publishing.py
+msgid "Publish"
+msgstr "Veröffentlichen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Close"
+msgstr "Schließen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Save the details"
+msgstr "Details speichern"
+
+#: chapisho/templates/studio/_details.html
+msgid "Take back"
+msgstr "Zurückholen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Return to the author"
+msgstr "Zurückgeben"
+
+#: chapisho/templates/studio/_details.html
+msgid "Cancel the publication"
+msgstr "Veröffentlichung abbrechen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Unpublish"
+msgstr "Zurückziehen"
+
+#: chapisho/templates/studio/_details.html
+msgid "The text is gone for good. This cannot be undone."
+msgstr "Der Text ist dann endgültig weg. Das lässt sich nicht rückgängig machen."
+
+#: chapisho/forms.py
+msgid "Choose a date between 1900 and 2999."
+msgstr "Wähle ein Datum zwischen 1900 und 2999."
+
+#: chapisho/models.py
+msgid "A tag has no comma."
+msgstr "Ein Schlagwort enthält kein Komma."
+
+#: chapisho/writing.py
+msgid "The server does not answer. Please try again in a moment."
+msgstr "Der Server antwortet nicht. Bitte versuch es gleich noch einmal."
