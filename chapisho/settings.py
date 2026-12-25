@@ -81,6 +81,8 @@ CONTENT_SECURITY_POLICY = {
     "style-src": [CSP.SELF],
     # The editor previews an image from memory while it uploads.
     "img-src": [CSP.SELF, "data:", "blob:"],
+    # The players of videos on the blogs, which load after a click.
+    "frame-src": ["https://www.youtube-nocookie.com", "https://player.vimeo.com"],
     "object-src": [CSP.NONE],
     "base-uri": [CSP.SELF],
     "form-action": [CSP.SELF],

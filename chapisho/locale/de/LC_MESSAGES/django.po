@@ -1066,3 +1066,7 @@ msgid "%(number)s post"
 msgid_plural "%(number)s posts"
 msgstr[0] "%(number)s Beitrag"
 msgstr[1] "%(number)s Beiträge"
+
+#: chapisho/blog.py
+msgid "A click loads the video from {name}."
+msgstr "Ein Klick lädt das Video von {name}."

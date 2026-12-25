@@ -10,6 +10,7 @@ from model_bakery import baker
 from chapisho import blog
 from chapisho.content import MAX_HTML
 from chapisho.models import Domain, Image, Page, Post, Site
+from tests.test_media import showing
 from tests.test_writing import written
 
 DAY = datetime(2026, 5, 4, 12, tzinfo=UTC)
@@ -139,6 +140,24 @@ class EntryPageTest(BlogCase):
         response = self.get("/about/")
         self.assertContains(response, "Who I am")
         self.assertNotContains(response, "<time")
+
+    def test_only_pages_with_a_video_load_its_script(self):
+        def loads(path: str) -> bool:
+            return "js/videos.mjs" in self.get(path).content.decode()
+
+        self.site.language = "de"
+        self.site.save()
+        plain = self.published(text='data-provider="youtube"')
+        self.assertFalse(loads(f"/{plain.address}/"))
+        self.assertFalse(loads("/"))
+
+        note = Post(site=self.site, kind="note")
+        note.content = showing({"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ"})
+        note.publish()
+        self.assertTrue(loads(f"/{note.address}/"))
+        self.assertTrue(loads("/"))
+        self.assertContains(self.get(), "Ein Klick lädt das Video von {name}.")
+        self.assertFalse(loads("/archive/"))
 
     def test_a_missing_slash_is_added(self):
         post = self.published()

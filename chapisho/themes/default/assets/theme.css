@@ -106,4 +106,8 @@ figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-s
 .gallery > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; }
 .gallery > div:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gallery img { height: 100%; object-fit: cover; }
-.video a { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 1rem 1.25rem; }
+.video a { display: flex; align-items: center; gap: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1.25rem; color: var(--strong); text-decoration: none; overflow-wrap: anywhere; }
+.video a::before { flex-shrink: 0; width: 0; border-block: 0.6rem solid transparent; border-inline-start: 1rem solid var(--accent); content: ""; }
+.video a:hover { border-color: var(--accent); }
+.video small { display: block; margin-top: 0.5rem; color: var(--quiet); font-size: 0.875rem; }
+.video iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; }

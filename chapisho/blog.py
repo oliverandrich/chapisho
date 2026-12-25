@@ -11,8 +11,10 @@ from zoneinfo import ZoneInfo
 from django.core.paginator import EmptyPage, Paginator
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
+from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
@@ -49,6 +51,19 @@ def site_data(site: Site) -> dict[str, Any]:
     }
 
 
+def head(data: dict[str, Any]) -> Markup:
+    """What Chapisho itself adds to the head of a page, whatever its theme is."""
+
+    shown = [data["entry"]] if "entry" in data else data.get("posts", [])
+    # Only content.py writes this attribute. The quotes of a text are escaped.
+    if not any(' data-provider="' in each["content"] for each in shown):
+        return Markup("")
+
+    script = '<script type="module" src="{}" data-video-hint="{}"></script>'
+    hint = _("A click loads the video from {name}.")
+    return Markup(script).format(static("js/videos.mjs"), hint)
+
+
 def blog_page(
     request: SiteRequest, template: str, data: dict[str, Any], status: int = 200
 ) -> HttpResponse:
@@ -60,6 +75,7 @@ def blog_page(
     site = request.current_site
     data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
+        data["content_for_head"] = head(data)
         html = theme.default().render(template, data)
 
     response = HttpResponse(html, status=status)
