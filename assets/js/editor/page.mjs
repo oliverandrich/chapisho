@@ -6,6 +6,7 @@ import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
 import { forget } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
+import { mountTags } from "./tags.mjs";
 
 const title = document.querySelector("[data-editor] .title");
 const problem = document.querySelector("#save-problem");
@@ -29,6 +30,8 @@ address.addEventListener("focusout", () => {
     if (isFollowing) address.value = suggestion;
 });
 showAddress();
+
+if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
 // Lexical reports the first state as a change, before anything can save it.
 let saving;

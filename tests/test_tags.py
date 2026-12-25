@@ -207,3 +207,18 @@ class TagManagementTest(WritingCase):
         self.assertEqual(self.rename(foreign, "Mine").status_code, 404)
         self.assertEqual(self.client.post(f"/sites/ada/tags/{foreign.pk}/delete/").status_code, 404)
         self.assertTrue(Tag.objects.filter(name="Foreign").exists())
+
+    def test_the_editor_suggests_only_tags_that_the_person_can_see(self):
+        self.post.publish()
+        hidden = Post.objects.create(site=self.site, title="Draft")
+        hidden.set_tags(["Secret"])
+
+        author = self.sign_in(Membership.Role.AUTHOR)
+        own = Post.objects.create(site=self.site, author=author, title="Own")
+        own.set_tags(["Mine", "Sun"])
+        response = self.client.get(self.url("edit", own))
+        self.assertEqual(response.context["data"]["tags"], ["Sun", "Mine", "Sea"])
+
+        self.sign_in(Membership.Role.EDITOR)
+        response = self.client.get(self.url("edit", own))
+        self.assertEqual(response.context["data"]["tags"], ["Sun", "Mine", "Sea", "Secret"])

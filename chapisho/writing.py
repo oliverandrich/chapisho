@@ -13,6 +13,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -24,13 +25,16 @@ from django.views.decorators.http import require_POST
 from chapisho import content, images
 from chapisho.blog import entry_path
 from chapisho.forms import DetailsForm, details_version
-from chapisho.models import Entry, EntryQuerySet, Image, Page, Post
+from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
 
 PER_PAGE = 50
 
 # Every text of assets/js/editor. The page hands their translations to the editor.
+# The page of the editor holds them all.
+MAX_TAGS = 1000
+
 EDITOR_TEXTS = [
     gettext_noop("Add images"),
     gettext_noop("An image is still uploading. Please try again in a moment."),
@@ -70,10 +74,12 @@ EDITOR_TEXTS = [
     gettext_noop("Quote"),
     gettext_noop("Remove image"),
     gettext_noop("Remove link"),
+    gettext_noop("Remove tag"),
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
     gettext_noop("Start writing, or type / to insert a block"),
     gettext_noop("Subheading"),
+    gettext_noop("Suggestions"),
     gettext_noop("The server does not answer. Please try again in a moment."),
     gettext_noop("The upload failed. Please try again."),
     gettext_noop("This image no longer exists."),
@@ -160,6 +166,21 @@ def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> H
     return editor_page(request, access, editable(access, entries(access, model), pk))
 
 
+def suggested_tags(access: Access) -> list[str]:
+    """The names of tags in use, the most used one first.
+
+    The tag of a draft that the account may not open would tell about its text.
+    """
+
+    seen = (
+        access.posts()
+        .values("pk")
+        .union(Post.objects.filter(site=access.site).public().values("pk"))
+    )
+    found = Tag.objects.filter(site=access.site, posts__in=seen).annotate(uses=Count("posts"))
+    return list(found.order_by("-uses", "name").values_list("name", flat=True)[:MAX_TAGS])
+
+
 def editor_page(
     request: HttpRequest, access: Access, entry: Entry, form: DetailsForm | None = None
 ) -> HttpResponse:
@@ -173,6 +194,7 @@ def editor_page(
         "revision": entry.revision,
         "slug": entry.free_slug(),
         "shown": sign_images(entry),
+        "tags": suggested_tags(access) if isinstance(entry, Post) else [],
         "images": {number: images.block_data(picture) for number, picture in shown.items()},
         "videos": [
             {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS

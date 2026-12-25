@@ -786,8 +786,8 @@ msgid "Open on the blog"
 msgstr "Im Blog öffnen"
 
 #: chapisho/forms.py
-msgid "Separate them with commas."
-msgstr "Trenne sie mit Kommas."
+msgid "Enter or a comma adds a tag."
+msgstr "Enter oder ein Komma fügt ein Schlagwort hinzu."
 
 #: chapisho/forms.py
 msgid "Publication date"
@@ -1316,3 +1316,11 @@ msgstr "Geteilt: {page}"
 #: chapisho/templates/studio/_details.html
 msgid "Reaction to another site"
 msgstr "Reaktion auf eine andere Seite"
+
+#: chapisho/writing.py
+msgid "Remove tag"
+msgstr "Schlagwort entfernen"
+
+#: chapisho/writing.py
+msgid "Suggestions"
+msgstr "Vorschläge"

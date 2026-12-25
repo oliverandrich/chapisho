@@ -231,7 +231,11 @@ class DetailsForm(forms.Form):
         help_text=_("Follows the title until you change it. Clear it to follow again."),
     )
     tags = forms.CharField(
-        label=_("Tags"), required=False, help_text=_("Separate them with commas.")
+        label=_("Tags"),
+        required=False,
+        # The browser would restore names that nobody saved.
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text=_("Enter or a comma adds a tag."),
     )
     published_at = PublicationDateField(
         label=_("Publication date"),

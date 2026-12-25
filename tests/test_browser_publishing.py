@@ -132,6 +132,57 @@ class PublishingTest(EditorCase):
         post.refresh_from_db()
         self.assertEqual(post.slug, "hello-again")
 
+    def test_tags_are_suggested(self):
+        for number, name in enumerate(["Travel", "Sea", "Undersea", "Café"]):
+            for _count in range(4 - number):
+                Post.objects.create(site=self.site, author=self.user).set_tags([name])
+        post = self.new_post()
+        self.write("Text")
+        self.open_details()
+        tags = self.page.get_by_label("Tags", exact=True)
+        options = self.page.get_by_role("option")
+        keys = self.page.keyboard
+
+        # The most used one comes first, and a part of a word counts too.
+        tags.press("ArrowDown")
+        expect(options).to_have_text(["Travel", "Sea", "Undersea", "Café"])
+        tags.fill("se")
+        expect(options).to_have_text(["Sea", "Undersea"])
+        keys.press("ArrowDown")
+        expect(options.first).to_have_attribute("aria-selected", "true")
+        keys.press("Enter")
+        expect(options).to_have_count(0)
+
+        tags.fill("cafe")
+        options.click()
+        # The spelling of the site wins, and a tag counts once.
+        keys.type("TRAVEL,sea,")
+        keys.type("New one")
+        keys.press("Enter")
+        chips = self.page.get_by_role("button", name="Remove tag")
+        expect(chips).to_have_count(4)
+
+        self.page.get_by_role("button", name="Remove tag: Café").click()
+        expect(tags).to_be_focused()
+        keys.press("Backspace")
+        expect(chips).to_have_count(2)
+
+        # Another window takes the focus, but the field keeps its place.
+        keys.type("Un")
+        tags.evaluate("(field) => field.dispatchEvent(new FocusEvent('focusout'))")
+        expect(tags).to_have_value("Un")
+        tags.fill("")
+
+        # Escape closes the suggestions first. An unfinished name is not lost.
+        keys.type("Und")
+        expect(options).to_have_count(1)
+        keys.press("Escape")
+        expect(options).to_have_count(0)
+        expect(tags).to_be_visible()
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.assertEqual({tag.name for tag in post.tags.all()}, {"Sea", "Travel", "Und"})
+
     def test_the_details_are_grouped(self):
         self.page.set_viewport_size({"width": 1000, "height": 420})
         self.new_post()
@@ -159,11 +210,11 @@ class PublishingTest(EditorCase):
         self.open_details()
         self.page.get_by_text("Reaction to another site").click()
         self.page.get_by_label("Address of the page").fill("https://eve.example/")
-        tags, kind = (
+        address, kind = (
             self.page.get_by_label(label, exact=True).evaluate("(field) => field.offsetHeight")
-            for label in ("Tags", "Kind")
+            for label in ("Address", "Kind")
         )
-        self.assertAlmostEqual(tags, kind, delta=1)
+        self.assertAlmostEqual(address, kind, delta=1)
 
     def test_enter_in_a_field_sends_nothing(self):
         post = self.new_post()
@@ -173,7 +224,7 @@ class PublishingTest(EditorCase):
         self.page.keyboard.press("Enter")
         self.page.wait_for_timeout(300)
 
-        expect(self.page.get_by_label("Tags")).to_have_value("Sea")
+        expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
         post.refresh_from_db()
         self.assertEqual(post.status, "draft")
 
@@ -221,7 +272,7 @@ class PublishingTest(EditorCase):
         other.goto(self.url("/sites/ada/posts/"))
         other.close()
         self.open_details()
-        expect(self.page.get_by_label("Tags")).to_have_value("Sea")
+        expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
         self.assertEqual(post.tags.count(), 1)

@@ -514,3 +514,83 @@
     opacity: 0.45;
   }
 }
+
+/* The field for tags in the details. tags.mjs creates its elements. */
+.tag-field {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 7px;
+  border: 1px solid light-dark(var(--color-zinc-300), var(--color-zinc-700));
+  border-radius: 6px;
+  cursor: text;
+  &:has(input:focus) {
+    /* As the browser draws it around the other fields. */
+    outline: auto;
+    outline-color: -webkit-focus-ring-color;
+  }
+  [hidden] {
+    display: none;
+  }
+  input {
+    flex: 1 1 6rem;
+    width: 6rem;
+    min-width: 0;
+    padding: 1px 5px;
+    border: 0;
+    background: none;
+    outline: 0;
+  }
+  .chips {
+    display: contents;
+  }
+  .chips li {
+    display: flex;
+    align-items: center;
+    max-width: 100%;
+    padding-left: 9px;
+    border-radius: 5px;
+    background: light-dark(var(--color-zinc-100), var(--color-zinc-800));
+    font-size: 0.875rem;
+    overflow-wrap: anywhere;
+  }
+  .chips button {
+    padding: 6px;
+    cursor: pointer;
+    color: light-dark(var(--color-zinc-600), var(--color-zinc-400));
+  }
+  .chips button:hover {
+    color: inherit;
+  }
+  svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2;
+    stroke-linecap: round;
+  }
+  .options {
+    position: absolute;
+    z-index: 10;
+    inset: calc(100% + 5px) 0 auto;
+    padding: 5px;
+    border-radius: 8px;
+    background: light-dark(var(--color-white), var(--color-zinc-800));
+    box-shadow:
+      0 0 0 1px light-dark(var(--color-zinc-200), var(--color-zinc-700)),
+      0 12px 32px -8px #0005;
+    /* The buttons of the panel cover its lower edge. */
+    scroll-margin-bottom: 90px;
+  }
+  .options li {
+    padding: 7px 9px;
+    border-radius: 5px;
+    cursor: pointer;
+    scroll-margin-bottom: 90px;
+  }
+  .options li:is(:hover, [aria-selected="true"]) {
+    background: light-dark(var(--color-zinc-100), var(--color-zinc-700));
+  }
+}
