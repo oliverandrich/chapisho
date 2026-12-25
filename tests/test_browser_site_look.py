@@ -102,7 +102,7 @@ class SiteLookTest(BrowserTestCase):
         preview.close()
 
         page.goto(f"{self.blog}/")
-        expect(page.locator("body")).to_have_css("font-family", "system-ui, sans-serif")
+        expect(page.locator("body")).to_have_css("font-family", "Mulish, system-ui, sans-serif")
 
         page.goto(self.url("/sites/ada/settings/"))
         themes.get_by_role("button", name="Use Plain").click()

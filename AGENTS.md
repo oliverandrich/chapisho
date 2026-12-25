@@ -60,6 +60,7 @@ Its templates are Liquid, since a theme may come from anybody. They get plain va
 The settings of a site hold its tagline, its picture and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
+Its font, Mulish, lies in its assets. A blog loads no font from another server, which would learn about the readers.
 Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/videos.mjs`.
 That script replaces the link to a video by its player after a click. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src` of the settings.

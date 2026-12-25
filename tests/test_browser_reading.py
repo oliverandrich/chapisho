@@ -93,3 +93,21 @@ class ReadingTest(EditorCase):
         updated = newest()
         self.assertIn("and gulls", updated.findtext(f"{ATOM}content") or "")
         self.assertEqual(updated.findtext(f"{ATOM}id"), entry.findtext(f"{ATOM}id"))
+
+    def test_the_default_theme_brings_its_font(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        page = self.page
+        requested = []
+        page.on("request", lambda request: requested.append(request.url))
+        page.goto(f"http://ada.localhost:{urlsplit(self.live_server_url).port}/")
+
+        family = page.locator("body").evaluate("""async (body) => {
+            await document.fonts.ready;
+            return [...document.fonts].filter((font) => font.status === "loaded")
+                .map((font) => `${font.family} ${font.style}`);
+        }""")
+        self.assertEqual(family, ["Mulish normal"])
+        # The page has Latin letters alone, and no other server learns about its readers.
+        fonts = [url for url in requested if ".woff2" in url]
+        self.assertEqual(len(fonts), 1)
+        self.assertEqual({urlsplit(url).hostname for url in requested}, {"ada.localhost"})

@@ -18,7 +18,7 @@ body {
   margin: 0;
   background: var(--back);
   color: var(--text);
-  font: 1.0625rem/1.75 system-ui, sans-serif;
+  font: 1.0625rem/1.75 Mulish, system-ui, sans-serif;
   -webkit-text-size-adjust: 100%;
 }
 main { flex: 1; }
