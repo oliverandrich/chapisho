@@ -9,8 +9,8 @@ import { forget } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
 
-const title = document.querySelector("[data-editor] .title");
-const excerpt = document.querySelector("[data-editor] .excerpt textarea");
+const title = document.querySelector("[data-title]");
+const excerpt = document.querySelector("[data-excerpt]");
 const problem = document.querySelector("#save-problem");
 const UPLOADING = gettext("An image is still uploading. Please try again in a moment.");
 const newer = document.querySelector("#newer-version");

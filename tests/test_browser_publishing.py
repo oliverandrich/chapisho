@@ -177,7 +177,7 @@ class PublishingTest(EditorCase):
     def test_the_end_of_an_excerpt_comes_into_sight(self):
         self.new_post()
         excerpt = self.page.get_by_label("Excerpt")
-        count = self.page.locator(".excerpt span")
+        count = self.page.locator("[data-excerpt] + span")
         excerpt.fill("x" * 240)
         expect(count).to_be_empty()
         excerpt.fill("x" * 241)
@@ -354,7 +354,7 @@ class PublishingTest(EditorCase):
         self.insert("image")
         self.page.route("**/images/", lambda route: None)
         self.upload("a.jpg")
-        expect(self.page.locator(".block.busy")).to_be_visible()
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
 
         self.page.get_by_role("link", name="Preview").click()
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
@@ -367,7 +367,7 @@ class PublishingTest(EditorCase):
         held = []
         self.page.route("**/images/", held.append)
         self.upload("a.jpg")
-        expect(self.page.locator(".block.busy")).to_be_visible()
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
         self.page.get_by_label("Title").fill("Hello")
         self.open_details()
         self.page.get_by_role("button", name="Save the details").click()
@@ -376,7 +376,7 @@ class PublishingTest(EditorCase):
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
         held[0].continue_()
-        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         expect(self.page.locator("#save-problem")).to_be_empty()
 
     def test_the_panel_shows_and_chooses_the_preview_image(self):

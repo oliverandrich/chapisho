@@ -62,6 +62,25 @@
   @apply bg-zinc-100 dark:bg-zinc-700;
 }
 
+/* The frame around a selected block of the editor. It is always there and transparent, since
+   Safari draws one that appears later only in part. */
+@utility block-frame {
+  outline: 2px solid transparent;
+  outline-offset: 3px;
+
+  /* Forced colors replace the transparent one, so every block would have a frame. */
+  @media (forced-colors: active) {
+    outline-style: none;
+  }
+
+  &.selected,
+  .selected > &,
+  &:focus-visible {
+    outline-color: var(--color-accent);
+    outline-style: solid;
+  }
+}
+
 /* A button of a toolbar. Fingers need a larger one than the mouse. */
 @utility tool-button {
   @apply grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:popup-active focus-visible:outline-2 focus-visible:outline-accent aria-pressed:text-accent pointer-coarse:h-11 pointer-coarse:min-w-10;

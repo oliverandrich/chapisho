@@ -20,6 +20,12 @@ import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, loadVideo, lookUp, sendImage } from "./images.mjs";
 
+const SOFT = "bg-zinc-100 dark:bg-zinc-800";
+const CAPTION = "block w-full px-6 pt-2 text-center text-base outline-none select-text";
+const ALT =
+    "hidden w-full text-[0.8125rem] text-muted outline-none select-text focus:block group-[.selected]/block:block";
+const ERROR = "block text-sm text-red-700 empty:hidden dark:text-red-300";
+
 const picture = objectValue({ image: numberValue(), alt: stringValue() });
 
 /** Uploads in progress and failed ones, by node key. They are no part of the stored document. */
@@ -40,7 +46,11 @@ class Block extends DecoratorNode {
     }
 
     createDOM(config, editor) {
-        const dom = el("figure", { className: `group/block block block-${this.getType()}` });
+        const dom = el("figure", {
+            className:
+                "group/block relative select-none data-[size=full]:col-[full] data-[size=wide]:col-[wide]",
+        });
+        dom.dataset.block = this.getType();
         dom.sync = this.build(dom, editor, this.getKey());
         dom.sync(this);
         return dom;
@@ -189,13 +199,19 @@ function chooser(dom, editor, key, multiple, label, done) {
         uploadInto(editor, key, input.files, done);
         input.value = "";
     });
-    const error = el("span", { className: "error", role: "alert" });
+    const error = el("span", { className: ERROR, role: "alert" });
     const zone = el(
         "button",
-        { type: "button", className: "zone", onclick: () => input.click() },
+        {
+            type: "button",
+            className: `block-frame flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg text-base text-muted hover:text-inherit ${SOFT}`,
+            onclick: () => input.click(),
+        },
         icon(multiple ? "gallery" : "image", "size-8"),
         el("span", {}, label),
     );
+
+    zone.dataset.zone = "";
 
     // A gallery takes more files at any time, an image only while it is empty.
     const takes = (event) =>
@@ -272,12 +288,16 @@ export class ImageNode extends Block {
             gettext("Choose an image or drop it here"),
             setPicture,
         );
-        const image = el("img", { draggable: false });
+        const image = el("img", {
+            className:
+                "block-frame block h-auto w-full rounded-md group-aria-busy/block:animate-pulse group-data-[size=full]/block:rounded-none",
+            draggable: false,
+        });
         const alt = field(
             editor,
             key,
             gettext("Describe the image for people who cannot see it"),
-            "alt",
+            `${ALT} px-6 pt-0.5 text-center`,
             (node, value) => {
                 node.__alt = value;
             },
@@ -286,7 +306,7 @@ export class ImageNode extends Block {
             editor,
             key,
             gettext("Caption (optional)"),
-            "caption",
+            CAPTION,
             (node, value) => {
                 node.__caption = value;
             },
@@ -298,7 +318,7 @@ export class ImageNode extends Block {
             const stored = details(editor, key, node.__image);
             const src = pending?.previews[0] ?? stored?.src ?? "";
             markSize(node.__size);
-            dom.classList.toggle("busy", Boolean(pending?.previews.length));
+            dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
             image.hidden = caption.hidden = alt.hidden = !src;
             if (src && image.getAttribute("src") !== src) image.src = src;
@@ -341,12 +361,12 @@ export class GalleryNode extends Block {
             gettext("Choose images or drop them here"),
             addPictures,
         );
-        const rows = el("div", { className: "rows" });
+        const rows = el("div", { className: "block-frame flex flex-wrap gap-2 rounded-md" });
         const caption = field(
             editor,
             key,
             gettext("Caption (optional)"),
-            "caption",
+            CAPTION,
             (node, value) => {
                 node.__caption = value;
             },
@@ -365,38 +385,59 @@ export class GalleryNode extends Block {
                 node.__images = images;
             });
         const tile = (item, index, last) => {
-            const image = el("img", { src: item.src, draggable: !item.isPreview });
+            const image = el("img", {
+                className: "block h-full min-h-30 w-full cursor-grab rounded-md object-cover",
+                src: item.src,
+                draggable: !item.isPreview,
+            });
+            const cell = el(
+                "div",
+                {
+                    className:
+                        "group/tile relative min-w-30 group-aria-busy/block:animate-pulse",
+                },
+                image,
+            );
+            cell.dataset.tile = "";
             // Until the upload ends, the document has no image that a control could change.
-            if (item.isPreview) return el("div", { className: "tile" }, image);
+            if (item.isPreview) return cell;
 
             const alt = field(
                 editor,
                 key,
                 gettext("Describe the image for people who cannot see it"),
-                "alt",
+                `${ALT} pt-1`,
                 (node, value) => {
                     node.__images = node.__images.map((other, position) =>
                         position === index ? { ...other, alt: value } : other,
                     );
                 },
             );
-            const cell = el(
-                "div",
-                { className: "tile" },
-                image,
+            const TILE_BUTTON = {
+                className: "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-base text-white",
+            };
+            cell.append(
                 el(
                     "div",
-                    { className: "tile-bar" },
+                    {
+                        className:
+                            "absolute top-2 right-2 flex gap-1 opacity-0 transition-opacity group-focus-within/tile:opacity-100 " +
+                            "group-hover/tile:opacity-100 pointer-coarse:opacity-100",
+                    },
                     ...(index
-                        ? [button(gettext("Move left"), "←", () => reorder(index, index - 1))]
+                        ? [button(gettext("Move left"), "←", () => reorder(index, index - 1), TILE_BUTTON)]
                         : []),
                     ...(last
                         ? []
-                        : [button(gettext("Move right"), "→", () => reorder(index, index + 1))]),
-                    button(gettext("Remove image"), icon("close"), () =>
-                        change(editor, key, (node) => {
-                            node.__images = node.__images.filter((_, other) => other !== index);
-                        }),
+                        : [button(gettext("Move right"), "→", () => reorder(index, index + 1), TILE_BUTTON)]),
+                    button(
+                        gettext("Remove image"),
+                        icon("close"),
+                        () =>
+                            change(editor, key, (node) => {
+                                node.__images = node.__images.filter((_, other) => other !== index);
+                            }),
+                        TILE_BUTTON,
                     ),
                 ),
                 alt,
@@ -444,10 +485,10 @@ export class GalleryNode extends Block {
             drawn = state;
             // Apart from the tiles, whose fields would lose the cursor if they were built anew.
             node.__images.forEach(({ alt }, index) => {
-                show(rows.children[index].querySelector(".alt"), alt);
+                show(rows.children[index].querySelector("input"), alt);
                 rows.children[index].querySelector("img").alt = alt;
             });
-            dom.classList.toggle("busy", Boolean(pending?.previews.length));
+            dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = images.length > 0;
             rows.hidden = caption.hidden = !images.length;
             error.textContent = pending?.error ?? "";
@@ -519,34 +560,52 @@ export class EmbedNode extends Block {
     }
 
     build(dom, editor, key) {
+        dom.classList.add("block-frame", "rounded-lg");
         const [sizes, markSize] = sizeButtons(dom, editor, key);
-        const poster = el("img", { draggable: false, alt: "" });
+        const poster = el("img", {
+            className:
+                "block aspect-video h-auto w-full rounded-t-lg object-cover group-data-[size=full]/block:rounded-none",
+            draggable: false,
+            alt: "",
+        });
         const name = el("strong");
-        const address = el("span", { className: "address" });
-        const state = el("span", { className: "address", role: "status" });
-        const problem = el("span", { className: "error", role: "alert" });
+        const address = el("span", { className: "block text-sm break-all text-muted" });
+        const state = el("span", { className: "block text-sm break-all text-muted", role: "status" });
+        const problem = el("span", { className: ERROR, role: "alert" });
         let shown = "";
-        const load = button(gettext("Load preview image"), gettext("Load preview image"), () =>
-            loadPreview(editor, key, shown),
+        const LINK = { className: "mt-1.5 text-sm text-accent" };
+        const load = button(
+            gettext("Load preview image"),
+            gettext("Load preview image"),
+            () => loadPreview(editor, key, shown),
+            LINK,
         );
-        const remove = button(gettext("Remove image"), gettext("Remove image"), () =>
-            change(editor, key, (node) => {
-                node.__image = 0;
-            }),
+        const remove = button(
+            gettext("Remove image"),
+            gettext("Remove image"),
+            () =>
+                change(editor, key, (node) => {
+                    node.__image = 0;
+                }),
+            LINK,
         );
         const card = el(
             "div",
-            { className: "card" },
+            {
+                className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
+            },
             icon("embed", "size-8 flex-none text-accent"),
             el("div", {}, name, address, state, problem, load, remove),
         );
-        const error = el("span", { className: "error", role: "alert" });
+        card.dataset.card = "";
+        const error = el("span", { className: ERROR, role: "alert" });
         const input = el("input", {
             type: "url",
+            className: "w-full text-base outline-none",
             placeholder: gettext("Paste a YouTube or Vimeo link"),
             "aria-label": gettext("Link to the video"),
         });
-        const form = el("div", { className: "embed-form" }, input, error);
+        const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
         for (const type of ["keydown", "beforeinput", "input", "paste", "cut", "copy"])
             input.addEventListener(type, (event) => event.stopPropagation());
 

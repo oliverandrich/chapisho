@@ -32,7 +32,7 @@ class ReadingTest(EditorCase):
         self.text.click()
         self.insert("image")
         self.upload("a.jpg")
-        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         self.type("Salt & wind")
         self.press_publish("Publish")
         panel = self.page.get_by_role("complementary", name="Details")

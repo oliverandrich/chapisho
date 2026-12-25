@@ -81,7 +81,7 @@ class EditorCase(BrowserTestCase):
             for name in names
         ]
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator(".block .zone").click()
+            self.page.locator("[data-zone]").click()
         chooser.value.set_files(files)
 
     def insert(self, name: str) -> None:
@@ -263,15 +263,17 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("image")
         # The block holds one image, so it takes the first one.
-        self.drop(".block-image .zone", "PNG", "JPEG")
-        expect(self.page.locator(".block-image > img")).to_have_js_property("naturalWidth", 600)
+        self.drop("[data-block=image] [data-zone]", "PNG", "JPEG")
+        expect(self.page.locator("[data-block=image] > img")).to_have_js_property(
+            "naturalWidth", 600
+        )
 
         self.page.locator("#text > p").last.click()
         self.insert("gallery")
-        self.drop(".block-gallery .zone", "PNG")
-        expect(self.page.locator(".tile .alt")).to_have_count(1)
-        self.drop(".block-gallery .tile img", "PNG", "JPEG")
-        expect(self.page.locator(".tile .alt")).to_have_count(3)
+        self.drop("[data-block=gallery] [data-zone]", "PNG")
+        expect(self.page.locator("[data-tile] input")).to_have_count(1)
+        self.drop("[data-tile] img", "PNG", "JPEG")
+        expect(self.page.locator("[data-tile] input")).to_have_count(3)
         self.assertEqual(Image.objects.count(), 4)
 
         self.saved(post)
@@ -283,15 +285,15 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("gallery")
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator(".block .zone").click()
+            self.page.locator("[data-zone]").click()
         good: FilePayload = {
             "name": "a.jpg",
             "mimeType": "image/jpeg",
             "buffer": image_file((600, 400)).read(),
         }
         chooser.value.set_files([good, {**good, "buffer": b"no image"}])
-        expect(self.page.locator(".tile .alt")).to_have_count(1)
-        expect(self.page.locator(".block").get_by_role("alert")).to_contain_text("JPEG")
+        expect(self.page.locator("[data-tile] input")).to_have_count(1)
+        expect(self.page.locator("[data-block]").get_by_role("alert")).to_contain_text("JPEG")
 
     def test_many_images_do_not_all_travel_at_once(self):
         self.new_post()
@@ -310,7 +312,7 @@ class BlockTest(EditorCase):
         self.page.on("request", lambda request: count(is_upload(request)))
         self.page.on("requestfinished", lambda request: count(-is_upload(request)))
         self.upload(*(f"{number}.jpg" for number in range(8)))
-        expect(self.page.locator(".tile .alt")).to_have_count(8)
+        expect(self.page.locator("[data-tile] input")).to_have_count(8)
         self.assertLessEqual(most, 2)
 
     def test_a_video_link_leaves_the_cursor_where_somebody_clicked(self):
@@ -342,7 +344,7 @@ class BlockTest(EditorCase):
         self.assertNotIn("/media/", json.dumps(post.content))
 
         self.open(post)
-        shown = self.page.locator(".block-image > img")
+        shown = self.page.locator("[data-block=image] > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
     def test_a_gallery(self):
@@ -350,16 +352,16 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("gallery")
         self.upload("a.jpg", "b.jpg", "c.jpg")
-        expect(self.page.locator(".tile .alt")).to_have_count(3)
+        expect(self.page.locator("[data-tile] input")).to_have_count(3)
 
-        first = self.page.locator(".tile").first
+        first = self.page.locator("[data-tile]").first
         first.get_by_label("Describe the image").click()
         self.page.keyboard.type("the first")
         first.hover()
         first.get_by_role("button", name="Move right").click()
-        self.page.locator(".tile").last.hover()
-        self.page.locator(".tile").last.get_by_role("button", name="Remove image").click()
-        expect(self.page.locator(".tile")).to_have_count(2)
+        self.page.locator("[data-tile]").last.hover()
+        self.page.locator("[data-tile]").last.get_by_role("button", name="Remove image").click()
+        expect(self.page.locator("[data-tile]")).to_have_count(2)
 
         self.saved(post)
         gallery = post.content["root"]["children"][0]
@@ -370,9 +372,9 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("image")
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator(".block .zone").click()
+            self.page.locator("[data-zone]").click()
         chooser.value.set_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"no image"})
-        expect(self.page.locator(".block").get_by_role("alert")).to_contain_text("JPEG")
+        expect(self.page.locator("[data-block]").get_by_role("alert")).to_contain_text("JPEG")
 
     def test_an_image_copied_from_another_post(self):
         source = image_file((600, 400))
@@ -390,7 +392,7 @@ class BlockTest(EditorCase):
         if self.browser.browser_type.name == "firefox":
             self.skipTest("Firefox gives a page's own paste event no data.")
         self.page.evaluate(script, block)
-        shown = self.page.locator(".block-image > img")
+        shown = self.page.locator("[data-block=image] > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
     def test_a_video(self):
@@ -399,7 +401,7 @@ class BlockTest(EditorCase):
         self.insert("video")
         self.page.keyboard.type("https://a.example/")
         self.page.keyboard.press("Enter")
-        expect(self.page.locator(".block").get_by_role("alert")).to_have_text(
+        expect(self.page.locator("[data-block]").get_by_role("alert")).to_have_text(
             "This link is not supported."
         )
         field = self.page.get_by_label("Link to the video")
@@ -423,7 +425,7 @@ class BlockTest(EditorCase):
         self.text.click()
         self.has_preview = False
         self.paste("https://youtu.be/dQw4w9WgXcQ")
-        block = self.page.locator(".block-embed")
+        block = self.page.locator("[data-block=embed]")
         expect(block.get_by_role("alert").last).to_have_text(
             "The preview image could not be loaded."
         )
@@ -444,7 +446,7 @@ class BlockTest(EditorCase):
         # The page knows the image after a reload too.
         self.open(post)
         expect(poster).to_have_js_property("naturalWidth", 640)
-        block.locator(".card strong").click()
+        block.locator("[data-card] strong").click()
         block.get_by_role("button", name="Remove image").click()
         expect(poster).to_be_hidden()
         expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
@@ -473,11 +475,11 @@ class BlockTest(EditorCase):
         node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345", "image": 999}
         post = Post.objects.create(site=self.site, author=self.user, content=document(node))
         self.open(post)
-        block = self.page.locator(".block-embed")
+        block = self.page.locator("[data-block=embed]")
         expect(block.get_by_role("alert").last).to_have_text("This image no longer exists.")
         expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
         block.get_by_role("button", name="Remove image").click()
-        expect(block.locator(".card .error")).to_be_empty()
+        expect(block.locator("[data-card] [role=alert]")).to_be_empty()
         self.saved(post)
         self.assertEqual(post.content["root"]["children"][0]["image"], 0)
 
@@ -485,7 +487,7 @@ class BlockTest(EditorCase):
         node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345"}
         post = Post.objects.create(site=self.site, author=self.user, content=document(node))
         self.open(post)
-        block = self.page.locator(".block-embed")
+        block = self.page.locator("[data-block=embed]")
         block.get_by_role("button", name="Load preview image").click()
         expect(block).to_contain_text("Sea and sun")
         self.assertIn('data-video="12345"', self.saved(post))
@@ -602,7 +604,7 @@ class SavingTest(EditorCase):
         held = []
         self.page.route("**/images/", held.append)
         self.upload("a.jpg")
-        expect(self.page.locator(".block.busy")).to_be_visible()
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
         expect(self.page.locator("#save-state")).to_have_text("Saved")
 
         prevented = """() => {
@@ -613,7 +615,7 @@ class SavingTest(EditorCase):
         while not held:
             self.page.wait_for_timeout(20)
         held[0].continue_()
-        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         self.page.keyboard.press("ControlOrMeta+s")
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         self.assertFalse(self.page.evaluate(prevented))
@@ -636,7 +638,7 @@ class KindTest(EditorCase):
 
     def test_a_note_starts_with_its_text(self):
         self.start("New note")
-        expect(self.page.locator(".title")).to_be_hidden()
+        expect(self.page.locator("[data-title]")).to_be_hidden()
         self.page.keyboard.type("Just a thought")
 
         self.assertIn("<p>Just a thought</p>", self.saved(Post.objects.get()))
@@ -651,7 +653,7 @@ class KindTest(EditorCase):
         self.assertEqual(post.revision, 0)
 
         self.upload("a.jpg", "b.jpg")
-        expect(self.page.locator(".tile .alt")).to_have_count(2)
+        expect(self.page.locator("[data-tile] input")).to_have_count(2)
         self.assertEqual(self.saved(post).count("<img"), 2)
 
         self.page.goto(self.url("/sites/ada/media/"))
@@ -673,7 +675,7 @@ class KindTest(EditorCase):
         self.text.click()
         self.insert("image")
         self.upload("a.jpg")
-        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         self.assertIn("<img", self.saved(post))
         self.page.get_by_role("toolbar", name="Block").get_by_role("button", name="Delete").click()
         self.assertNotIn("<img", self.saved(post))
@@ -681,9 +683,11 @@ class KindTest(EditorCase):
         Image.objects.all().delete()
         self.text.focus()
         self.page.keyboard.press("ControlOrMeta+z")
-        expect(self.page.locator(".block-image")).to_have_count(1)
+        expect(self.page.locator("[data-block=image]")).to_have_count(1)
         self.saved(post)
-        expect(self.page.locator(".block-image")).to_contain_text("This image no longer exists.")
+        expect(self.page.locator("[data-block=image]")).to_contain_text(
+            "This image no longer exists."
+        )
 
 
 class BlockPositionTest(EditorCase):
@@ -697,7 +701,7 @@ class BlockPositionTest(EditorCase):
         )
         post.save()
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
-        shown = self.text.locator(".block > img")
+        shown = self.text.locator("[data-block] > img")
         expect(shown).to_have_count(2)
 
         def top(number: int) -> float:
@@ -721,7 +725,7 @@ class BlockPositionTest(EditorCase):
         post.save()
         self.open(post)
         caret = self.text.locator(".block-caret")
-        expect(self.text.locator(".block > img")).to_be_visible()
+        expect(self.text.locator("[data-block] > img")).to_be_visible()
         expect(caret).to_have_count(0)
 
         self.text.focus()
@@ -743,7 +747,7 @@ class BlockPositionTest(EditorCase):
         post.save()
         self.page.emulate_media(forced_colors="active")
         self.open(post)
-        shown = self.text.locator(".block > img")
+        shown = self.text.locator("[data-block] > img")
         expect(shown).to_have_css("outline-style", "none")
 
         shown.click()

@@ -255,7 +255,9 @@ Its source is `<package>/styles/app.css`, which defines the accent colour once f
 Templates use `accent`, `accent-strong` and `on-accent`, never a palette colour, for buttons and links.
 Error messages use the class `error-message`. Menus and toolbars above a page use `popup`.
 Tailwind also reads `assets/js/editor`, so its scripts give their elements classes as templates do.
-`assets/css/editor.css` holds only what classes cannot reach, such as the elements that Lexical creates.
+The elements that Lexical creates get theirs from `theme` in `editor.mjs`.
+`assets/css/editor.css` holds only what classes express badly, such as the columns of the text and its caret.
+Browser tests find the parts of the editor by role, label or attributes such as `data-block`, never by a class.
 `base.html` enables `hx-boost` for the whole page.
 `assets/favicon.svg` is a generic icon that `base.html` links; replace it with the project's own.
 

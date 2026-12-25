@@ -119,11 +119,34 @@ export function mountEditor(root, { state, kind, onChange }) {
             nodes: [ImageNode, GalleryNode, EmbedNode],
             theme: {
                 blockCursor: "block-caret",
+                heading: {
+                    h2: "mt-[0.7em] mb-[0.45em] text-[1.7rem]/tight font-bold tracking-tight",
+                    h3: "mt-[0.6em] mb-[0.4em] text-[1.32rem]/tight font-bold",
+                },
+                quote: "border-l-3 border-accent pl-5 italic",
+                list: {
+                    ul: "list-disc pl-6",
+                    ol: "list-decimal pl-6",
+                    listitem: "my-1",
+                    nested: { listitem: "list-none" },
+                },
+                link: "text-accent underline underline-offset-3",
+                // The first lines of the code flow around its label.
+                code:
+                    "block rounded-lg bg-zinc-100 px-4.5 py-4 font-mono text-[15px]/relaxed whitespace-pre-wrap " +
+                    "before:pointer-events-none before:float-right before:-mt-0.5 before:-mr-2 before:ml-2 " +
+                    "before:min-w-20 before:px-2 before:py-0.5 before:text-right before:font-sans " +
+                    "before:text-[0.8125rem]/normal before:text-muted before:content-[attr(data-label)] " +
+                    "data-[label='']:before:hidden dark:bg-zinc-800",
+                hr:
+                    "relative h-8 w-full cursor-pointer rounded-lg border-0 after:absolute after:inset-x-0 " +
+                    "after:top-1/2 after:border-t after:border-zinc-200 dark:after:border-zinc-700 " +
+                    "[&.selected]:outline-2 [&.selected]:outline-accent",
                 text: {
-                    bold: "bold",
+                    bold: "font-bold",
                     italic: "italic",
-                    code: "inline-code",
-                    strikethrough: "strike",
+                    code: "rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[0.88em] dark:bg-zinc-800",
+                    strikethrough: "line-through",
                     underline: "underline",
                 },
             },
@@ -153,14 +176,14 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["image", "photo"],
             icon: "image",
             run: (at) => $place(at, $image()),
-            after: inBlock(".zone"),
+            after: inBlock("[data-zone]"),
         },
         {
             label: gettext("Gallery"),
             words: ["gallery"],
             icon: "gallery",
             run: (at) => $place(at, $gallery()),
-            after: inBlock(".zone"),
+            after: inBlock("[data-zone]"),
         },
         {
             label: gettext("Video"),

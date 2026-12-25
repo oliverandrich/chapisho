@@ -45,11 +45,11 @@ class ContributorToReaderTest(BrowserTestCase):
         self.page.keyboard.press("Enter")
 
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator(".block .zone").click()
+            self.page.locator("[data-zone]").click()
         photo = image_file((600, 400)).read()
         chooser.value.set_files({"name": "sea.jpg", "mimeType": "image/jpeg", "buffer": photo})
         self.page.get_by_label("Describe the image").fill("The sea at noon")
-        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
 
         expect(self.banner_button("Publish")).to_have_count(0)
         self.banner_button("Submit for review").click()
