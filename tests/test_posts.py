@@ -141,6 +141,26 @@ class EntryTest(TestCase):
                 self.assertEqual(Page(site=self.site, title=title).free_slug(), page_slug)
                 self.assertEqual(Post(site=self.site, title=title).free_slug(), post_slug)
 
+    def test_a_german_site_spells_umlauts_out(self):
+        old = Post.objects.create(site=self.site, title="Old")
+        old.set_tags(["Bücher"])
+        self.site.language = "de"
+        self.site.save()
+
+        # The second one holds a u and a combining mark, as macOS writes file names.
+        for title, slug in (
+            ("Über Öl, Äpfel & Maß", "ueber-oel-aepfel-mass"),
+            ("U\u0308bung für Zoë", "uebung-fuer-zoe"),
+        ):
+            with self.subTest(title):
+                self.assertEqual(Page(site=self.site, title=title).free_slug(), slug)
+                self.assertEqual(Post(site=self.site, title=title).free_slug(), slug)
+
+        # A tag that exists keeps its address.
+        old.set_tags(["Bücher", "Gemüse"])
+        slugs = set(old.tags.values_list("slug", flat=True))
+        self.assertEqual(slugs, {"bucher", "gemuese"})
+
     def test_an_entry_keeps_its_own_address(self):
         page = Page.objects.create(site=self.site, title="Hello", slug="hello")
         self.assertEqual(page.free_slug(), "hello")

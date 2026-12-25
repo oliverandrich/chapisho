@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import secrets
+import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import datetime
 from pathlib import Path
@@ -26,8 +27,15 @@ from chapisho.content import excerpt
 from chapisho.hosts import HostField, normalize_host
 
 
-def make_slug(text: str, fallback: str) -> str:
+GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
+
+
+def make_slug(text: str, fallback: str, language: str) -> str:
     """An address made from `text`, which may hold no ASCII letter at all."""
+
+    if language.partition("-")[0] == "de":
+        # Other languages write the same letters, but do not spell them out like this.
+        text = unicodedata.normalize("NFC", text).lower().translate(GERMAN_LETTERS)
 
     # slugify() drops the ß, which has no decomposition. The cut leaves room for a number.
     return slugify(text.replace("ß", "ss"))[:80].strip("-_") or fallback
@@ -526,7 +534,7 @@ class Post(Entry):
         return Page.objects.filter(site=self.site_id, slug=self.address_with(slug)).exists()
 
     def free_slug(self) -> str:
-        return make_slug(self.title, "")
+        return make_slug(self.title, "", self.site.language)
 
     @transaction.atomic
     def set_tags(self, names: Iterable[str]) -> None:
@@ -545,7 +553,7 @@ class Post(Entry):
             # The database compares, as in the constraint. Python lowers some letters differently.
             tag = tags.alias(key=Lower("name")).filter(key=Lower(models.Value(name))).first()
             if tag is None:
-                base = make_slug(name, "tag")
+                base = make_slug(name, "tag", self.site.language)
                 taken = set(tags.filter(slug__startswith=base).values_list("slug", flat=True))
                 slug = number_until_free(base, taken.__contains__)
                 tag = Tag(site=self.site, name=name, slug=slug)
@@ -597,7 +605,8 @@ class Page(Entry):
         return post is not None and post.address == slug
 
     def free_slug(self) -> str:
-        return number_until_free(make_slug(self.title, "page"), self.is_taken)
+        base = make_slug(self.title, "page", self.site.language)
+        return number_until_free(base, self.is_taken)
 
 
 class PageAddress(models.Model):
