@@ -69,6 +69,8 @@ class EditorCase(BrowserTestCase):
     def saved(self, post: Post) -> str:
         """The HTML that readers would get, after the page reported the state as saved."""
 
+        # The text holds an image only after its upload.
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         # The state goes out up to a second after the change.
         self.page.keyboard.press("ControlOrMeta+s")
         expect(self.page.locator("#save-state")).to_have_text("Saved")
