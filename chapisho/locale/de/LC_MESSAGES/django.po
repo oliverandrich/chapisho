@@ -1125,3 +1125,36 @@ msgstr "Erneut versuchen"
 #: chapisho/templates/studio/settings.html
 msgid "Use"
 msgstr "Verwenden"
+
+#: chapisho/models.py
+msgid "AI bots"
+msgstr "KI-Bots"
+
+#: chapisho/models.py
+msgid "Ignore"
+msgstr "Ignorieren"
+
+#: chapisho/models.py
+msgid "Support"
+msgstr "Unterstützen"
+
+#: chapisho/forms.py
+msgid "AI bots get the same pages as everybody else."
+msgstr "KI-Bots bekommen dieselben Seiten wie alle anderen."
+
+#: chapisho/forms.py
+msgid "Bots that train AI models, feed AI search engines or fetch pages for assistants get nothing. A bot that hides what it is still gets through."
+msgstr "Bots, die KI-Modelle trainieren, KI-Suchmaschinen füttern oder Seiten für Assistenten abrufen, bekommen nichts. Ein Bot, der sich nicht zu erkennen gibt, kommt trotzdem durch."
+
+#: chapisho/forms.py
+msgid "AI bots get your texts as Markdown, which they read more easily."
+msgstr "KI-Bots bekommen deine Texte als Markdown, das sie leichter lesen können."
+
+#: chapisho/templates/studio/settings.html
+msgid "Save the choice"
+msgstr "Auswahl speichern"
+
+#: chapisho/models.py
+msgctxt "choice about AI bots"
+msgid "Block"
+msgstr "Blockieren"

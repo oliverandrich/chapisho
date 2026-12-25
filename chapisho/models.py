@@ -19,6 +19,7 @@ from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
@@ -175,6 +176,12 @@ class SiteQuerySet(models.QuerySet):
 class Site(models.Model):
     """A blog with domains, people and content of its own."""
 
+    class AIBots(models.TextChoices):
+        IGNORE = "ignore", _("Ignore")
+        # The editor has blocks too, which are another word in other languages.
+        BLOCK = "block", pgettext_lazy("choice about AI bots", "Block")
+        SUPPORT = "support", _("Support")
+
     name = models.CharField(_("name"), max_length=100)
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
@@ -194,6 +201,9 @@ class Site(models.Model):
     )
     language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
     time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
+    ai_bots = models.CharField(
+        _("AI bots"), max_length=10, choices=AIBots.choices, default=AIBots.IGNORE
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.

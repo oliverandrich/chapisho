@@ -14,8 +14,8 @@ class AccountAdmin(UserAdmin):
 @admin.register(Site)
 class SiteAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "language")
-    # The studio offers the images of the site alone.
-    exclude = ("picture",)
+    # The studio offers the images of the site alone, and explains the choices about AI bots.
+    exclude = ("picture", "ai_bots")
     prepopulated_fields = {"slug": ("name",)}  # noqa: RUF012
 
 

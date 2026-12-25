@@ -22,7 +22,7 @@ from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
 from chapisho import images, theme
-from chapisho.forms import DeleteSiteForm, DomainForm, LinkForm, PictureForm, SiteForm
+from chapisho.forms import AIBotsForm, DeleteSiteForm, DomainForm, LinkForm, PictureForm, SiteForm
 from chapisho.models import Domain, Link, Membership, Site, User
 from chapisho.rights import Access, Right, site_view
 
@@ -129,6 +129,7 @@ def settings_page(request: HttpRequest, access: Access, **refused: BaseForm) -> 
     ]
     context = {
         "site_form": refused.get("site") or SiteForm(instance=site),
+        "ai_bots_form": refused.get("ai_bots") or AIBotsForm(instance=site),
         "picture_form": refused.get("picture") or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
         "themes": [theme.describe(name) for name in theme.names()],
@@ -159,6 +160,18 @@ def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
         return settings_page(request, access, site=form)
 
     # Only these, since another request may have changed the picture meanwhile.
+    form.instance.save(update_fields=form.Meta.fields)
+    messages.success(request, _("Saved."))
+    return redirect(settings_url(access.site))
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_ai_bots(request: HttpRequest, access: Access) -> HttpResponse:
+    form = AIBotsForm(request.POST, instance=copy(access.site))
+    if not form.is_valid():
+        return settings_page(request, access, ai_bots=form)
+
     form.instance.save(update_fields=form.Meta.fields)
     messages.success(request, _("Saved."))
     return redirect(settings_url(access.site))

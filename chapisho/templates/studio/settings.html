@@ -65,6 +65,24 @@
         {% include "studio/_links.html" %}
     {% endfor %}
 
+    <section class="mt-12 max-w-xl" aria-labelledby="ai-bots-heading">
+        <h2 id="ai-bots-heading" class="text-lg font-semibold">{% translate "AI bots" %}</h2>
+        <form method="post" action="{% url 'change_ai_bots' site.slug %}" class="mt-4 flex flex-col gap-4" novalidate>
+            {% csrf_token %}
+            <div role="radiogroup" aria-labelledby="ai-bots-heading" class="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for radio, explanation in ai_bots_form.explained %}
+                <label class="flex cursor-pointer gap-3 px-4 py-3">
+                    <input type="radio" name="ai_bots" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
+                    <span>
+                        <span class="block font-medium">{{ radio.choice_label }}</span>
+                        <span class="block text-sm text-zinc-600 dark:text-zinc-400">{{ explanation }}</span>
+                    </span>
+                </label>
+            {% endfor %}</div>
+            {% for error in ai_bots_form.ai_bots.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
+            <div><button class="button-plain">{% translate "Save the choice" %}</button></div>
+        </form>
+    </section>
+
     <section class="mt-12 max-w-xl" aria-labelledby="domains-heading">
         <h2 id="domains-heading" class="text-lg font-semibold">{% translate "Domains" %}</h2>
         <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "The primary domain serves the blog. The others redirect to it." %}</p>

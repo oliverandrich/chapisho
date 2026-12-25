@@ -100,6 +100,14 @@ One account can hold a different role on each site.
 - There is no comment form.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 
+## AI bots
+
+- Each site ignores AI bots, blocks them, or supports them with Markdown. A new site ignores them.
+- Blocking covers bots for training, search and assistants. Agents that act for a person stay allowed.
+- Link previews and Applebot stay allowed too.
+- Only the user agent tells what a bot is, so a bot under another name gets through.
+- Drafts, scheduled posts and previews never reach a bot, whatever the choice is.
+
 ## Steps
 
 1. Sites, roles and studio

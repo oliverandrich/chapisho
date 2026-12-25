@@ -27,6 +27,7 @@ urlpatterns = [
         preview.open_theme_preview,
         name="preview_theme",
     ),
+    path("sites/<slug:site>/ai-bots/", studio.change_ai_bots, name="change_ai_bots"),
     path("sites/<slug:site>/picture/", studio.change_picture, name="change_picture"),
     path("sites/<slug:site>/picture/remove/", studio.remove_picture, name="remove_picture"),
     path("sites/<slug:site>/links/<slug:place>/", studio.add_link, name="add_link"),

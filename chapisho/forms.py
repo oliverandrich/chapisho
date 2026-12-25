@@ -25,6 +25,27 @@ class SiteForm(forms.ModelForm):
         fields = ("name", "tagline", "language", "time_zone")
 
 
+class AIBotsForm(forms.ModelForm):
+    EXPLANATIONS = {  # noqa: RUF012
+        Site.AIBots.IGNORE: _("AI bots get the same pages as everybody else."),
+        Site.AIBots.BLOCK: _(
+            "Bots that train AI models, feed AI search engines or fetch pages for assistants "
+            "get nothing. A bot that hides what it is still gets through."
+        ),
+        Site.AIBots.SUPPORT: _("AI bots get your texts as Markdown, which they read more easily."),
+    }
+
+    class Meta:
+        model = Site
+        fields = ("ai_bots",)
+        widgets = {"ai_bots": forms.RadioSelect}  # noqa: RUF012
+
+    def explained(self) -> list[tuple[Any, Any]]:
+        """Each radio button with a sentence about what it does."""
+
+        return [(radio, self.EXPLANATIONS[radio.data["value"]]) for radio in self["ai_bots"]]
+
+
 class PictureForm(forms.Form):
     picture = forms.FileField(
         label=_("Picture"),
