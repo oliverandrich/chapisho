@@ -15,7 +15,12 @@ export function el(tag, props = {}, ...children) {
         else node.setAttribute(key, value);
     }
 
-    node.append(...children);
+    // Content blockers such as Wipr wrap append() and fail for a string.
+    node.append(
+        ...children.map((child) =>
+            typeof child === "string" ? document.createTextNode(child) : child,
+        ),
+    );
     return node;
 }
 

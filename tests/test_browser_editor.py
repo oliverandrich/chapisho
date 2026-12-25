@@ -99,6 +99,26 @@ class WritingTest(EditorCase):
         expect(self.page.get_by_label("Title")).to_have_value("Hello")
         expect(self.text).to_have_text("First line")
 
+    def test_the_editor_starts_next_to_a_content_blocker(self):
+        # Wipr for Safari takes the first argument of these functions for an element.
+        self.context.add_init_script("""
+            for (const [type, name] of [[Node, "appendChild"], [Element, "append"]]) {
+                type.prototype[name] = new Proxy(type.prototype[name], {
+                    apply(target, self, args) {
+                        if (args[0]) args[0].nodeName.toLowerCase();
+                        return Reflect.apply(target, self, args);
+                    },
+                });
+            }
+        """)
+        post = self.new_post()
+        expect(self.text).to_have_attribute("contenteditable", "true")
+        self.text.click()
+        expect(self.page.locator(".plus")).to_be_visible()
+        self.insert("quote")
+        self.page.keyboard.type("Hello")
+        self.assertIn("<blockquote><p>Hello</p></blockquote>", self.saved(post))
+
     def test_a_title_typed_before_the_scripts_arrive_is_saved(self):
         post = Post.objects.create(site=self.site, author=self.user)
         held = []
