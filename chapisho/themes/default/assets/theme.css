@@ -47,8 +47,8 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .timeline h2 a { color: inherit; text-decoration: none; }
 .timeline h2 a:hover { color: var(--accent); }
 .timeline .text { overflow-wrap: anywhere; }
-.timeline .text > :last-child { margin-bottom: 0; }
-.timeline .text > * { margin-block: 0 0.9rem; }
+.timeline .text > :last-child, .timeline .e-content > :last-child { margin-bottom: 0; }
+.timeline :is(.text, .e-content) > * { margin-block: 0 0.9rem; }
 .date { margin: 0; color: var(--accent); font-size: 0.8125rem; font-weight: 600; line-height: 1.75rem; }
 .date a { color: inherit; text-decoration: none; }
 .date a:hover { text-decoration: underline; }
@@ -73,9 +73,11 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 
 /* A post or page. */
 .entry { display: grid; grid-template-columns: [full-start] minmax(24px, 1fr) [wide-start] minmax(0, 150px) [text-start] min(100% - 48px, 720px) [text-end] minmax(0, 150px) [wide-end] minmax(24px, 1fr) [full-end]; padding-top: clamp(1rem, 5vw, 3rem); font-size: 1.125rem; }
-.entry > * { grid-column: text; margin: 0 0 1.4rem; min-width: 0; overflow-wrap: anywhere; }
-.entry > .wide { grid-column: wide; }
-.entry > .full { grid-column: full; }
+/* Its blocks take part in the grid, so that an image can be wider than the text. */
+.entry > .e-content { display: contents; }
+.entry > *, .e-content > * { grid-column: text; margin: 0 0 1.4rem; min-width: 0; overflow-wrap: anywhere; }
+.entry > .wide, .e-content > .wide { grid-column: wide; }
+.entry > .full, .e-content > .full { grid-column: full; }
 .entry > .date { margin-bottom: 0.75rem; font-size: 0.9375rem; }
 .entry .minutes { font-size: inherit; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
@@ -99,7 +101,7 @@ mark { border-radius: 3px; background: light-dark(#fce7f3, #831843); padding-inl
 mark :is(strong, code) { background: none; color: inherit; }
 hr { width: 100%; margin-block: 1.5rem 2.9rem; border: 0; border-top: 1px solid var(--line); }
 figure { margin: 0; }
-.entry > figure { margin-block: 0.8rem 2.2rem; }
+.e-content > figure { margin-block: 0.8rem 2.2rem; }
 figure img { width: 100%; border-radius: 12px; }
 .full img { border-radius: 0; }
 figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-size: 0.875rem; }

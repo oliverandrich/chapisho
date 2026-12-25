@@ -12,17 +12,19 @@
         {% if site.tagline != blank %}<p>{{ site.tagline }}</p>{% endif %}
     </div>
 {% endif %}{% endif %}
-<div class="timeline">
+<div class="timeline h-feed">
+<data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
+{% render 'author', site: site %}
 {% for post in posts %}
-    <article class="{{ post.kind }}">
-        <p class="date"><a href="{{ post.url }}"><time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
+    <article class="{{ post.kind }} h-entry">
+        <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
         <div class="text">
-            {% if post.title != blank %}<h2><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
+            {% if post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
             {% if post.kind == 'article' and post.title != blank %}
-                <p>{{ post.excerpt }}</p>
+                <p class="p-summary">{{ post.excerpt }}</p>
                 <p class="minutes">{{ 'minutes' | t: count: post.minutes }}</p>
             {% else %}
-                {{ post.content }}
+                <div class="e-content">{{ post.content }}</div>
             {% endif %}
         </div>
     </article>

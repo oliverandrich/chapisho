@@ -25,7 +25,9 @@ class TagPageTest(BlogCase):
         self.tagged("Travel", title="Mountain")
 
         response = self.get(f"/{post.address}/")
-        self.assertContains(response, '<a href="/tag/sea-sun/" rel="tag">Sea &amp; Sun</a>')
+        self.assertContains(
+            response, '<a href="/tag/sea-sun/" class="p-category" rel="tag">Sea &amp; Sun</a>'
+        )
         response = self.get("/tag/sea-sun/")
         self.assertContains(response, "<h1>Sea &amp; Sun</h1>")
         self.assertContains(response, "<title>Sea &amp; Sun – ada</title>")

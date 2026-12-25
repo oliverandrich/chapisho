@@ -1,11 +1,13 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-<article class="entry {{ entry.kind }}">
+<article class="entry {{ entry.kind }} h-entry">
     {% if entry.kind != 'page' %}
-        <p class="date"><time datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="minutes">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
+        <p class="date"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="minutes">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
     {% endif %}
-    {% if entry.title != blank %}<h1>{{ entry.title }}</h1>{% endif %}
-    {{ entry.content }}
+    {% if entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
+    <div class="e-content">{{ entry.content }}</div>
     {% if entry.tags.size > 0 %}
-        <p class="tags">{% for tag in entry.tags %}<a href="{{ tag.url }}" rel="tag">{{ tag.name }}</a> {% endfor %}</p>
+        <p class="tags">{% for tag in entry.tags %}<a href="{{ tag.url }}" class="p-category" rel="tag">{{ tag.name }}</a> {% endfor %}</p>
     {% endif %}
+    <a class="u-url" href="{{ entry.url }}" hidden></a>
+    {% render 'author', site: site %}
 </article>

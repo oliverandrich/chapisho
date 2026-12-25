@@ -1,12 +1,16 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
 {% if tag %}<h1>{{ tag.name }}</h1>{% endif %}
+<div class="h-feed">
+<data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
+{% render 'author', site: site %}
 {% for post in posts %}
-    <article>
-        {% if post.title != blank %}<h2><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
-        {% if post.kind == 'article' and post.title != blank %}<p>{{ post.excerpt }}</p>{% else %}{{ post.content }}{% endif %}
-        <p class="date"><a href="{{ post.url }}"><time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
+    <article class="h-entry">
+        {% if post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
+        {% if post.kind == 'article' and post.title != blank %}<p class="p-summary">{{ post.excerpt }}</p>{% else %}<div class="e-content">{{ post.content }}</div>{% endif %}
+        <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
     </article>
 {% else %}
     <p>{{ 'nothing_yet' | t }}</p>
 {% endfor %}
+</div>
 {% render 'pages', newer_url: newer_url, older_url: older_url, archive_url: archive_url %}
