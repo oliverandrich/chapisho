@@ -186,6 +186,10 @@ class Site(models.Model):
     )
     language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
     time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
+    # The name of a folder, chosen in the studio, which offers the installed ones.
+    theme = models.CharField(max_length=50, default="default", editable=False)
+    # The first failure of the theme since somebody chose it.
+    theme_error = models.CharField(max_length=500, blank=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = SiteQuerySet.as_manager()

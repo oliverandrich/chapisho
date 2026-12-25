@@ -13,6 +13,36 @@
         <div><button class="button-main">{% translate "Save changes" %}</button></div>
     </form>
 
+    <section class="mt-12 max-w-xl" aria-labelledby="theme-heading">
+        <h2 id="theme-heading" class="text-lg font-semibold">{% translate "Theme" %}</h2>
+        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "It gives the blog its looks. Your texts and pictures stay as they are." %}</p>
+        {% if site.theme_error %}
+            <div class="mt-4 rounded-xl border border-red-300 px-4 py-3 text-sm dark:border-red-900" role="alert">
+                <p class="font-medium">{% translate "The chosen theme failed, so readers see the default theme on the pages concerned." %}</p>
+                <p class="mt-1 text-zinc-600 wrap-anywhere dark:text-zinc-400">{{ site.theme_error }}</p>
+            </div>
+        {% endif %}
+        <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for theme in themes %}
+            <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
+                    <p class="font-medium">{{ theme.title }}</p>
+                    <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>
+                </div>
+                {% if theme.name == site.theme %}
+                    <span class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-800">{% translate "In use" %}</span>
+                {% elif domains %}
+                    <a href="{% url 'preview_theme' site.slug theme.name %}" target="_blank" class="button-link" aria-label="{% blocktranslate with title=theme.title %}Preview of {{ title }}{% endblocktranslate %}">{% translate "Preview" %}</a>
+                {% endif %}
+                {% if theme.name != site.theme or site.theme_error %}
+                    <form method="post" action="{% url 'choose_theme' site.slug theme.name %}">
+                        {% csrf_token %}
+                        <button class="button-link" aria-label="{% if theme.name == site.theme %}{% blocktranslate with title=theme.title %}Try {{ title }} again{% endblocktranslate %}{% else %}{% blocktranslate with title=theme.title %}Use {{ title }}{% endblocktranslate %}{% endif %}">{% if theme.name == site.theme %}{% translate "Try again" %}{% else %}{% translate "Use" %}{% endif %}</button>
+                    </form>
+                {% endif %}
+            </li>
+        {% endfor %}</ul>
+    </section>
+
     <section class="mt-12 max-w-xl" aria-labelledby="picture-heading">
         <h2 id="picture-heading" class="text-lg font-semibold">{% translate "Picture of the site" %}</h2>
         {% if picture %}

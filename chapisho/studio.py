@@ -21,7 +21,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import images
+from chapisho import images, theme
 from chapisho.forms import DeleteSiteForm, DomainForm, LinkForm, PictureForm, SiteForm
 from chapisho.models import Domain, Link, Membership, Site, User
 from chapisho.rights import Access, Right, site_view
@@ -131,6 +131,7 @@ def settings_page(request: HttpRequest, access: Access, **refused: BaseForm) -> 
         "site_form": refused.get("site") or SiteForm(instance=site),
         "picture_form": refused.get("picture") or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
+        "themes": [theme.describe(name) for name in theme.names()],
         "places": places,
         "domain_form": refused.get("domain") or DomainForm(),
         "domains": Domain.objects.filter(site=access.site),
@@ -160,6 +161,17 @@ def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
     # Only these, since another request may have changed the picture meanwhile.
     form.instance.save(update_fields=form.Meta.fields)
     messages.success(request, _("Saved."))
+    return redirect(settings_url(access.site))
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpResponse:
+    if name not in theme.names():
+        raise Http404
+
+    # The same theme again gives it another chance after a failure.
+    Site.objects.filter(pk=access.site.pk).update(theme=name, theme_error="")
     return redirect(settings_url(access.site))
 
 

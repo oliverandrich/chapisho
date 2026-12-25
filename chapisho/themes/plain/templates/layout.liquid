@@ -1,0 +1,28 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
+        {{ content_for_head }}
+    </head>
+    <body>
+        {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
+        <header>
+            <p><a href="/">{{ site.name }}</a></p>
+            {% if site.tagline != blank %}<p>{{ site.tagline }}</p>{% endif %}
+        </header>
+        <main>
+{{ content_for_layout }}
+        </main>
+        <footer>
+            <nav aria-label="{{ 'menu' | t }}">
+                {% for item in site.menu %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
+                {% for item in site.footer %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
+                <a href="{{ site.feed_url }}">{{ 'feed' | t }}</a>
+            </nav>
+        </footer>
+    </body>
+</html>

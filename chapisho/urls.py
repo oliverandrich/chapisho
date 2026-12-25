@@ -21,6 +21,12 @@ urlpatterns = [
     path("sites/<slug:site>/", studio.overview, name="site"),
     path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),
     path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),
+    path("sites/<slug:site>/themes/<slug:name>/", studio.choose_theme, name="choose_theme"),
+    path(
+        "sites/<slug:site>/themes/<slug:name>/preview/",
+        preview.open_theme_preview,
+        name="preview_theme",
+    ),
     path("sites/<slug:site>/picture/", studio.change_picture, name="change_picture"),
     path("sites/<slug:site>/picture/remove/", studio.remove_picture, name="remove_picture"),
     path("sites/<slug:site>/links/<slug:place>/", studio.add_link, name="add_link"),

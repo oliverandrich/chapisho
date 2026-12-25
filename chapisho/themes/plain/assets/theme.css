@@ -1,0 +1,24 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+:root { color-scheme: light dark; }
+body { max-width: 38rem; margin: 0 auto; padding: 1.5rem; font: 1.125rem/1.6 Georgia, serif; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+h1, h2, h3 { line-height: 1.25; }
+h1 { font-size: 1.75rem; }
+h2 { font-size: 1.35rem; }
+h3 { font-size: 1.125rem; }
+header { margin-bottom: 3rem; }
+header p { margin: 0; }
+header a { font-weight: bold; }
+article { margin-bottom: 3rem; }
+footer { margin-top: 3rem; border-top: 1px solid; padding-top: 1rem; }
+nav a { display: inline-block; margin-right: 1rem; }
+.date, .notice, figcaption, small { font-size: 0.9rem; }
+.notice { border: 1px solid; padding: 0.5rem 1rem; }
+
+/* What the editor writes. */
+img { display: block; max-width: 100%; height: auto; }
+figure { margin: 1.5rem 0; }
+.gallery img { margin-bottom: 0.5rem; }
+blockquote { margin-inline: 0; border-left: 2px solid; padding-left: 1rem; }
+pre { overflow-x: auto; font-size: 0.9rem; }
+.video small { display: block; }
+.video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }

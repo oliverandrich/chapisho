@@ -64,7 +64,9 @@ Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapi
 That script replaces the link to a video by its player after a click. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src` of the settings.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
+`Site.theme` names the folder. `render()` in `blog.py` shows the default theme if another one fails, and keeps the error for the studio.
 `locales/<language>.json` holds the texts of the theme for the filter `t`; English is the fallback.
+`theme_name` and `theme_description` there describe the theme in the studio.
 Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.
 A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.

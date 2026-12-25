@@ -9,12 +9,13 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from django.conf import global_settings, settings
+from django.contrib.staticfiles import finders
 from django.test import SimpleTestCase
 from django.utils import timezone, translation
 from liquid.exceptions import LiquidError
 from markupsafe import Markup
 
-from chapisho.theme import Theme, default
+from chapisho.theme import Theme, load, names
 
 LOCALES = {
     "en": {
@@ -125,13 +126,20 @@ class LanguageTest(ThemeCase):
                 self.assertIn("2", html)
 
 
-class DefaultThemeTest(SimpleTestCase):
-    def test_every_language_has_every_text(self):
-        texts = default().texts
-        self.assertLessEqual({language for language, _name in settings.LANGUAGES}, set(texts))
-        for language, own in texts.items():
-            with self.subTest(language):
-                self.assertEqual(own.keys(), texts["en"].keys())
+class InstalledThemesTest(SimpleTestCase):
+    def test_the_default_theme_comes_first(self):
+        self.assertEqual(names(), ["default", "plain"])
+
+    def test_every_theme_is_complete(self):
+        languages = {language for language, _name in settings.LANGUAGES}
+        for name in names():
+            self.assertTrue(finders.find(f"themes/{name}/theme.css"))
+            texts = load(name).texts
+            self.assertLessEqual(languages, set(texts))
+            self.assertLessEqual({"theme_name", "theme_description"}, set(texts["en"]))
+            for language, own in texts.items():
+                with self.subTest(theme=name, language=language):
+                    self.assertEqual(own.keys(), texts["en"].keys())
 
 
 class HostileThemeTest(ThemeCase):

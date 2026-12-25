@@ -276,7 +276,10 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = (
     str(BASE_DIR / "assets"),
     # theme.py builds these addresses.
-    ("themes/default", str(BASE_DIR / "chapisho/themes/default/assets")),
+    *(
+        (f"themes/{folder.parent.name}", str(folder))
+        for folder in sorted((BASE_DIR / "chapisho/themes").glob("*/assets"))
+    ),
 )
 STORAGES = {
     "default": {

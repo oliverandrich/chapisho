@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A link to the working copy of an entry, on the domain of the blog.
+"""Links to the working copy of an entry and to the blog in another theme, on the blog's domain.
 
 The studio's session does not exist there.
-Whoever has the link sees the text without signing in, until the link expires
-or its creator may no longer edit the entry.
+Whoever has a link sees the page without signing in, until the link expires
+or its creator loses the right behind it.
 """
 
 from datetime import timedelta
@@ -16,16 +16,17 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
-from chapisho import images
-from chapisho.blog import blog_page, entry_data
+from chapisho import images, theme
+from chapisho.blog import blog_page, entry_data, home_data
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, User
-from chapisho.rights import Access, find_access
+from chapisho.rights import Access, Right, find_access, site_view
 from chapisho.studio import blog_url
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)
 SALT = "chapisho.preview"
+THEME_SALT = "chapisho.preview.theme"
 MODELS: dict[str, type[Entry]] = {"post": Post, "page": Page}
 
 
@@ -65,6 +66,46 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     data = entry_data(entry, entry.title, entry.content, images.pictures(site, entry.content))
     with translation.override(site.language):
         notice = _("Preview. Everyone with this link can read the text for a week.")
-    response = blog_page(request, "entry", {"entry": data, "notice": notice})
+    return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))
+
+
+def unlisted(response: HttpResponse) -> HttpResponse:
     response["X-Robots-Tag"] = "noindex, nofollow"
     return response
+
+
+@site_view(Right.CHANGE_SITE)
+@never_cache
+def open_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
+    token = signing.dumps([access.site.pk, name, access.user_id], salt=THEME_SALT)
+    url = blog_url(access.site, reverse("theme_preview", args=[token], urlconf=BLOG_URLCONF))
+    if url is None or name not in theme.names():
+        raise Http404
+    return redirect(url)
+
+
+@never_cache
+def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
+    """The start page of the blog in a theme that nobody has to choose first."""
+
+    site = request.current_site
+    try:
+        site_pk, name, user_pk = signing.loads(token, salt=THEME_SALT, max_age=LIFETIME)
+    except signing.BadSignature as error:
+        raise Http404 from error
+
+    creator = User.objects.filter(pk=user_pk, is_active=True).first()
+    access = find_access(creator, site.slug) if creator else None
+    if site_pk != site.pk or access is None or not access.may(Right.CHANGE_SITE):
+        raise Http404
+
+    # Only for this request.
+    site.theme, site.theme_error = name, ""
+    with translation.override(site.language):
+        notice = _("Preview of the start page. Its links lead to the blog as it is now.")
+        failure = _("This theme does not work. The page shows the default theme instead.")
+    data = home_data(request)
+    response = blog_page(request, "timeline", data | {"notice": notice})
+    if site.theme_error:
+        response = blog_page(request, "timeline", data | {"notice": failure})
+    return unlisted(response)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The public pages of a site: the timeline, posts and pages. A theme gives them their looks."""
 
+import logging
 import re
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -22,6 +23,8 @@ from markupsafe import Markup
 from chapisho import content, images, theme
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
 from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Page, Post, Site, Tag
+
+logger = logging.getLogger(__name__)
 
 PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
@@ -158,6 +161,25 @@ def video_script(data: dict[str, Any]) -> Markup:
     return Markup(script).format(static("js/videos.mjs"), hint)
 
 
+def render(site: Site, template: str, data: dict[str, Any]) -> str:
+    """The page in the theme of the site, or in the default theme if that one fails."""
+
+    try:
+        return theme.load(site.theme).render(template, data)
+    except Exception as error:
+        # A theme may come from anybody, so its templates can cause any error.
+        if site.theme == theme.DEFAULT:
+            raise
+
+        logger.exception("The theme %s of the site %s failed.", site.theme, site.slug)
+        site.theme_error = content.UNSTORABLE.sub("", f"{template}: {error}")[:500]
+        # The filter leaves out a preview of another theme, and every failure after the first.
+        chosen = Site.objects.filter(pk=site.pk, theme=site.theme, theme_error="")
+        chosen.update(theme_error=site.theme_error)
+
+    return theme.load(theme.DEFAULT).render(template, data)
+
+
 def blog_page(
     request: SiteRequest,
     template: str,
@@ -176,7 +198,7 @@ def blog_page(
     data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
         data["content_for_head"] = head(request, template, data, feeds)
-        html = theme.default().render(template, data)
+        html = render(site, template, data)
 
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
@@ -257,13 +279,14 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
     if number == 1:
         return short_redirect(list_url("home", 1))
 
+    return blog_page(request, "timeline", home_data(request, number), feeds=list(Post.Kind))
+
+
+def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
     posts = Post.objects.filter(site=request.current_site).public().prefetch_related("tags")
     found, urls = list_page(posts, PER_PAGE, number, "home")
-    data = {
-        "posts": public_data(request, found),
-        "archive_url": list_url("archive", 1) if found else None,
-    }
-    return blog_page(request, "timeline", data | urls, feeds=list(Post.Kind))
+    archive_url = list_url("archive", 1) if found else None
+    return {"posts": public_data(request, found), "archive_url": archive_url, **urls}
 
 
 @require_safe

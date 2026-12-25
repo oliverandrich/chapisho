@@ -1,0 +1,8 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+{% if newer_url or older_url or archive_url %}
+    <nav class="pages" aria-label="{{ 'more_posts' | t }}">
+        {% if newer_url %}<a href="{{ newer_url }}" rel="prev">{{ 'newer' | t }}</a>{% endif %}
+        {% if older_url %}<a href="{{ older_url }}" rel="next">{{ 'older' | t }}</a>{% endif %}
+        {% if archive_url %}<a href="{{ archive_url }}">{{ 'archive' | t }}</a>{% endif %}
+    </nav>
+{% endif %}

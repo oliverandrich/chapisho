@@ -26,6 +26,7 @@ urlpatterns = [
     path("robots.txt", blog.robots, name="robots"),
     path("archive/", blog.archive, name="archive"),
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),
+    path("preview/theme/<str:token>/", preview.theme_preview, name="theme_preview"),
     path("preview/<str:token>/", preview.preview, name="preview"),
     path("<slug:address>/", blog.entry, name="entry"),
     *static_urlpatterns,

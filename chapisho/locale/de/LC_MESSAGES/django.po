@@ -1082,3 +1082,46 @@ msgstr "Notizen"
 #: chapisho/blog.py
 msgid "Photos"
 msgstr "Fotos"
+
+#: chapisho/preview.py
+msgid "Preview of the start page. Its links lead to the blog as it is now."
+msgstr "Vorschau der Startseite. Ihre Links führen zum Blog, wie er jetzt ist."
+
+#: chapisho/preview.py
+msgid "This theme does not work. The page shows the default theme instead."
+msgstr "Dieses Theme funktioniert nicht. Die Seite zeigt stattdessen das Standard-Theme."
+
+#: chapisho/templates/studio/settings.html
+msgid "Theme"
+msgstr "Theme"
+
+#: chapisho/templates/studio/settings.html
+msgid "It gives the blog its looks. Your texts and pictures stay as they are."
+msgstr "Es bestimmt, wie der Blog aussieht. Texte und Bilder bleiben, wie sie sind."
+
+#: chapisho/templates/studio/settings.html
+msgid "The chosen theme failed, so readers see the default theme on the pages concerned."
+msgstr "Das gewählte Theme ist fehlgeschlagen. Auf den betroffenen Seiten sehen Leser das Standard-Theme."
+
+#: chapisho/templates/studio/settings.html
+#, python-format
+msgid "Preview of %(title)s"
+msgstr "Vorschau von %(title)s"
+
+#: chapisho/templates/studio/settings.html
+#, python-format
+msgid "Try %(title)s again"
+msgstr "%(title)s erneut versuchen"
+
+#: chapisho/templates/studio/settings.html
+#, python-format
+msgid "Use %(title)s"
+msgstr "%(title)s verwenden"
+
+#: chapisho/templates/studio/settings.html
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+#: chapisho/templates/studio/settings.html
+msgid "Use"
+msgstr "Verwenden"

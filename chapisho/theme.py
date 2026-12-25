@@ -6,11 +6,11 @@ Every page has a budget of steps, so no template keeps the server busy or fills 
 """
 
 import json
+import logging
 import re
 from collections.abc import Callable, Collection, Mapping
 from contextvars import ContextVar
 from datetime import datetime
-from functools import cache
 from pathlib import Path
 from typing import Any, cast
 
@@ -37,7 +37,12 @@ from liquid.tags import ForTag
 from liquid.tokens import TOKEN_EOI
 from markupsafe import Markup
 
+THEMES = settings.BASE_DIR / "chapisho/themes"
+# It also takes over for a theme that fails.
+DEFAULT = "default"
 FALLBACK = "en"
+
+logger = logging.getLogger(__name__)
 
 # Characters of one template.
 MAX_SOURCE = 100_000
@@ -65,6 +70,12 @@ FILTERS = {
     "prepend", "remove", "replace", "reverse", "round", "size", "slice", "sort", "split", "strip",
     "times", "truncate", "truncatewords", "upcase", "url_encode", "where",
 }  # fmt: skip
+
+# The studio's addresses and Site.theme hold the name.
+NAME = re.compile(r"[-a-zA-Z0-9_]{1,50}")
+
+# Each theme that was read, with the state of its files.
+loaded: dict[Path, tuple[list[tuple[Path, int, int]], Theme]] = {}
 
 steps: ContextVar[list[int]] = ContextVar("steps")
 
@@ -262,6 +273,9 @@ class Theme:
         return static(f"themes/{self.name}/{file}")
 
     def translate(self, _context: FilterContext, key: object, **values: Any) -> str:
+        return self.text(key, **values)
+
+    def text(self, key: object, **values: Any) -> str:
         """The text `key` in the active language, or else in English."""
 
         language = get_language() or FALLBACK
@@ -296,14 +310,38 @@ class Theme:
             steps.reset(token)
 
 
-@cache
-def _load(folder: Path) -> Theme:
-    return Theme(folder)
+def names() -> list[str]:
+    """The installed themes, the default one first."""
+
+    found = [
+        folder.name
+        for folder in THEMES.iterdir()
+        if NAME.fullmatch(folder.name) and (folder / "templates").is_dir()
+    ]
+    return sorted(found, key=lambda name: (name != DEFAULT, name))
 
 
-def default() -> Theme:
-    """The theme that Chapisho brings along."""
+def load(name: str) -> Theme:
+    if name not in names():
+        raise LookupError(f"The theme {name} is not installed.")
 
-    folder = settings.BASE_DIR / "chapisho/themes/default"
-    # In development, a changed template shows without a restart.
-    return Theme(folder) if settings.DEBUG else _load(folder)
+    # A repaired theme works without a restart, in every process.
+    folder = THEMES / name
+    files = sorted(path for part in ("templates", "locales") for path in (folder / part).rglob("*"))
+    version = [(path, path.stat().st_mtime_ns, path.stat().st_size) for path in files]
+    if folder not in loaded or loaded[folder][0] != version:
+        loaded[folder] = version, Theme(folder)
+    return loaded[folder][1]
+
+
+def describe(name: str) -> dict[str, str]:
+    """What the studio shows about a theme, in the active language."""
+
+    try:
+        found = load(name)
+        title, description = (found.text(f"theme_{key}") for key in ("name", "description"))
+    except Exception:
+        # The files of a theme may come from anybody. The choice of another one still works.
+        logger.exception("The theme %s cannot be read.", name)
+        title, description = name, ""
+    return {"name": name, "title": title, "description": description}

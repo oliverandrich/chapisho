@@ -81,6 +81,41 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("link", name="About me").click()
         expect(page.get_by_role("heading", name="About me")).to_be_visible()
 
+    def test_an_admin_previews_and_chooses_a_theme(self):
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
+        photo = {"type": "image", "image": image.pk, "size": "full"}
+        post = Post(site=self.site, title="A day " + "x" * 80, slug="day")
+        post.content = showing(photo, {"type": "gallery", "images": [{"image": image.pk}] * 3})
+        post.publish()
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+
+        page = self.page
+        page.goto(self.url("/sites/ada/settings/"))
+        themes = page.get_by_role("region", name="Theme")
+        with page.expect_popup() as popup:
+            themes.get_by_role("link", name="Preview of Plain").click()
+        preview = popup.value
+        expect(preview.get_by_text("Preview of the start page.")).to_be_visible()
+        expect(preview.locator("body")).to_have_css("font-family", "Georgia, serif")
+        preview.close()
+
+        page.goto(f"{self.blog}/")
+        expect(page.locator("body")).to_have_css("font-family", "system-ui, sans-serif")
+
+        page.goto(self.url("/sites/ada/settings/"))
+        themes.get_by_role("button", name="Use Plain").click()
+        expect(themes.get_by_role("listitem").filter(has_text="Plain")).to_contain_text("In use")
+
+        page.set_viewport_size({"width": 390, "height": 800})
+        for path in ("/", f"/{post.address}/", "/archive/", "/nothing/"):
+            with self.subTest(path=path):
+                page.goto(f"{self.blog}{path}")
+                expect(page.locator("body")).to_have_css("font-family", "Georgia, serif")
+                found = page.evaluate("document.documentElement.scrollWidth")
+                self.assertLessEqual(found, 390)
+
     def test_an_editor_renames_a_tag(self):
         post = Post(site=self.site, title="Beach", content=written("Sand"))
         post.publish()
