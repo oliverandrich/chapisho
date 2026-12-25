@@ -11,6 +11,25 @@ const title = document.querySelector("[data-editor] .title");
 const problem = document.querySelector("#save-problem");
 const UPLOADING = gettext("An image is still uploading. Please try again in a moment.");
 const newer = document.querySelector("#newer-version");
+const details = document.querySelector("#details");
+const form = document.querySelector("#details-form");
+
+// An empty address follows the title. The field shows what comes of it.
+const address = form.elements.slug;
+let suggestion = data.slug;
+let isFollowing = address.value === "";
+const showAddress = () => {
+    // Nothing changes under the fingers of somebody who types there.
+    if (isFollowing && document.activeElement !== address) address.value = suggestion;
+};
+address.addEventListener("input", () => {
+    isFollowing = address.value === "";
+});
+address.addEventListener("focusout", () => {
+    if (isFollowing) address.value = suggestion;
+});
+showAddress();
+
 // Lexical reports the first state as a change, before anything can save it.
 let saving;
 const editor = mountEditor(document.querySelector("#text"), {
@@ -21,6 +40,10 @@ const editor = mountEditor(document.querySelector("#text"), {
 
 saving = startSaving({
     isBusy: hasUploads,
+    suggest: (slug) => {
+        suggestion = slug;
+        showAddress();
+    },
     missing: (numbers) => {
         forget(numbers);
         editor.redrawImages();
@@ -65,8 +88,6 @@ title.addEventListener("keydown", (event) => {
     editor.focus();
 });
 
-const details = document.querySelector("#details");
-const form = document.querySelector("#details-form");
 if (details.hasAttribute("data-open")) details.showPopover();
 
 /** Whether an upload is unfinished, with a message about it. The text would lack the image. */
@@ -94,6 +115,7 @@ async function sendDetails(action) {
     form.elements.revision.value = revision ?? form.elements.revision.value;
     // A login in another tab has changed the token.
     form.elements.csrfmiddlewaretoken.value = csrfToken();
+    if (isFollowing) address.value = "";
     // submit() sends no button.
     document.querySelector("#details-action").value = action;
     form.submit();
@@ -114,6 +136,7 @@ form.addEventListener("submit", async (event) => {
 // The Back button may show this page again as it was left.
 addEventListener("pageshow", () => {
     isSending = false;
+    showAddress();
 });
 
 document.querySelector("#preview")?.addEventListener("click", async (event) => {

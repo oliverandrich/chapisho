@@ -94,6 +94,44 @@ class PublishingTest(EditorCase):
     def open_details(self) -> None:
         self.page.get_by_role("button", name="Details").click()
 
+    def test_the_address_follows_the_title_until_somebody_changes_it(self):
+        post = self.new_post()
+        title = self.page.get_by_label("Title")
+        address = self.page.get_by_label("Address", exact=True)
+        panel = self.page.get_by_role("complementary", name="Details")
+
+        title.fill("Schöne Grüße")
+        expect(address).to_have_value("schone-grusse")
+        self.open_details()
+        expect(panel).to_contain_text(f"-{post.code}")
+
+        # Saved details do not fix the address.
+        panel.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        title.fill("Hello")
+        expect(address).to_have_value("hello")
+
+        self.open_details()
+        address.fill("mine")
+        self.page.keyboard.press("Escape")
+        title.fill("Hello again")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        expect(address).to_have_value("mine")
+
+        self.open_details()
+        address.fill("")
+        panel.get_by_label("Tags").focus()
+        expect(address).to_have_value("hello-again")
+
+        # Readers know the address of a published post.
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+        title.fill("Other")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        expect(address).to_have_value("hello-again")
+        post.refresh_from_db()
+        self.assertEqual(post.slug, "hello-again")
+
     def test_the_details_are_grouped(self):
         self.page.set_viewport_size({"width": 1000, "height": 420})
         self.new_post()

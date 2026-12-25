@@ -220,7 +220,7 @@ class PublishTest(PublishingCase):
     def test_the_editor_shows_the_address_on_the_blog(self):
         author = self.sign_in(Role.AUTHOR)
         draft = self.client.get(self.url("edit", self.draft(author, code="aaa2")))
-        self.assertContains(draft, "-aaa2")
+        self.assertContains(draft, ">-</span>aaa2")
         self.assertNotContains(draft, "Open on the blog")
 
         post = self.published(author)

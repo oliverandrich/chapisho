@@ -225,7 +225,10 @@ class DetailsForm(forms.Form):
         label=_("Address"),
         max_length=100,
         required=False,
-        help_text=_("Leave it empty to make one from the title."),
+        # The browser would restore the suggestion, which then looks like a choice.
+        # The template asks whether the placeholder shows.
+        widget=forms.TextInput(attrs={"autocomplete": "off", "placeholder": " "}),
+        help_text=_("Follows the title until you change it. Clear it to follow again."),
     )
     tags = forms.CharField(
         label=_("Tags"), required=False, help_text=_("Separate them with commas.")
@@ -260,11 +263,9 @@ class DetailsForm(forms.Form):
         super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
-        if isinstance(entry, Post):
-            self.fields["slug"].help_text = _(
-                "Leave it empty to make one from the title. The address ends with %(code)s."
-            ) % {"code": f"-{entry.code}"}
-        else:
+        if entry.status == Entry.Status.PUBLISHED:
+            self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
+        if not isinstance(entry, Post):
             for name in ("tags", "reference", "reference_kind"):
                 del self.fields[name]
         if may_publish:

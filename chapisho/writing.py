@@ -171,6 +171,7 @@ def editor_page(
         "title": entry.title,
         "content": entry.content,
         "revision": entry.revision,
+        "slug": entry.free_slug(),
         "shown": sign_images(entry),
         "images": {number: images.block_data(picture) for number, picture in shown.items()},
         "videos": [
@@ -277,7 +278,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     if revision != entry.revision:
         # The same state again: the answer to the first request got lost.
         if (title, state) == (entry.title, entry.content):
-            return JsonResponse({"revision": entry.revision})
+            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -293,7 +294,8 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     entry.title, entry.content = title, state
     entry.revision += 1
     entry.save(update_fields=["title", "content", "revision", "updated_at"])
-    answer: dict[str, object] = {"revision": entry.revision}
+    # The address follows the title, and only the server knows how.
+    answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:
         # Such as an image deleted on the media page, which the browser's undo brings back.
         answer["missing"] = sorted(missing)

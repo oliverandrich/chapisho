@@ -770,14 +770,12 @@ msgid "Tags"
 msgstr "Schlagwörter"
 
 #: chapisho/forms.py
-msgid "Leave it empty to make one from the title."
-msgstr "Leer entsteht sie aus dem Titel."
+msgid "Follows the title until you change it. Clear it to follow again."
+msgstr "Folgt dem Titel, bis du sie änderst. Leere das Feld, damit sie wieder folgt."
 
 #: chapisho/forms.py
-#, python-format
-msgid ""
-"Leave it empty to make one from the title. The address ends with %(code)s."
-msgstr "Leer entsteht sie aus dem Titel. Die Adresse endet mit %(code)s."
+msgid "Clear it to make a new one from the title."
+msgstr "Leere das Feld für eine neue aus dem Titel."
 
 #: chapisho/models.py
 msgid "code"
