@@ -364,6 +364,9 @@ Test a change to a template, CSS or JavaScript there; the test client sees no ht
 The live server speaks WSGI, where the stream view refuses, so `BrowserTestCase` aborts requests to `/events/`.
 A test of a stream runs against `manage.py runprodserver` and sets `block_streams = False`.
 
+`tests/test_translations.py` fails while a text of the project has no German translation.
+It needs the gettext tools and names the texts that are the same in both languages.
+
 Tests of the page infrastructure, such as htmx, CSRF, the CSP and the login, use `tests/urls.py`.
 It adds a page at `/` that renders `base.html`, so the project may serve anything at its own `/`.
 `tests/test_views.py` tests the project's own start page.

@@ -46,6 +46,9 @@ jobs:
           key: pre-commit-${{ hashFiles('.pre-commit-config.yaml') }}
       - name: Lint
         run: mise run lint
+      # tests/test_translations.py runs makemessages.
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
       - name: Test
         run: mise run test
       # uv.lock pins Playwright, which pins its Chromium build.
