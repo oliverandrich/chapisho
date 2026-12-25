@@ -4,6 +4,7 @@
         <p class="date"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="minutes">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
     {% endif %}
     {% if entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
+    {% render 'reference', page: entry.reference %}
     <div class="e-content">{{ entry.content }}</div>
     {% if entry.tags.size > 0 %}
         <p class="tags">{% for tag in entry.tags %}<a href="{{ tag.url }}" class="p-category" rel="tag">{{ tag.name }}</a> {% endfor %}</p>
@@ -11,4 +12,4 @@
     <a class="u-url" href="{{ entry.url }}" hidden></a>
     {% render 'author', site: site %}
 </article>
-{% render 'mentions', mentions: mentions %}
+{% render 'mentions', found: mentions %}

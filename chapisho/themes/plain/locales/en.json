@@ -1,6 +1,8 @@
 {
     "archive": "All posts",
     "feed": "Feed",
+    "in_reply_to": "In reply to",
+    "liked": "Liked:",
     "liked_by": "Liked by",
     "menu": "Menu",
     "more_posts": "More posts",
@@ -9,6 +11,7 @@
     "nothing_yet": "Nothing here yet.",
     "older": "Older",
     "reactions": "Reactions",
+    "shared": "Shared:",
     "shared_by": "Shared by",
     "theme_description": "Only text and pictures in one column, almost without design.",
     "theme_name": "Plain",

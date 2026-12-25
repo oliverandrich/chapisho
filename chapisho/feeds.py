@@ -11,6 +11,8 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import translation
 from django.utils.feedgenerator import Atom1Feed
+from django.utils.html import format_html
+from django.utils.translation import pgettext
 from django.views.decorators.http import conditional_page, require_safe
 
 from chapisho import content, images
@@ -33,6 +35,8 @@ class Item:
     id: str
     url: str
     title: str
+    # The title, or else the first words.
+    name: str
     html: str
     published: datetime
     updated: datetime
@@ -49,6 +53,18 @@ def clean(text: str) -> str:
     return FORBIDDEN.sub("", text)
 
 
+def reference_line(post: Post, language: str) -> str:
+    """The page that the post answers or shares, which its text may not mention."""
+
+    with translation.override(language):
+        if post.reference_kind == Post.Reference.REPLY:
+            text = pgettext("feed", "In reply to {page}")
+        else:
+            text = pgettext("feed", "Shared: {page}")
+    link = format_html('<a href="{}">{}</a>', post.reference, post.reference_name)
+    return format_html("<p>{}</p>", format_html(text, page=link))
+
+
 def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
     found = images.pictures(request.current_site, *(post.public_content for post in posts))
     # Few feed readers choose between the sizes of an image.
@@ -63,6 +79,9 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
         html = content.render(post.public_content, pictures)
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
         html = LOCAL_URL.sub(lambda match, starts=starts: match[1] + starts[match[2]], html)
+        name = post.public_title or content.excerpt_of(content.plain_text(html), 80)
+        if post.reference:
+            html = reference_line(post, request.current_site.language) + html
         # A public post has a date.
         published = cast(datetime, post.published_at)
         feed.append(
@@ -70,6 +89,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
                 id=post_id(post),
                 url=url,
                 title=clean(post.public_title),
+                name=clean(name or content.excerpt_of(content.plain_text(html), 80)),
                 html=clean(html),
                 published=published,
                 updated=post.public_updated_at or published,
@@ -93,7 +113,7 @@ def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> H
     )
     for item in found:
         feed.add_item(
-            title=item.title or content.excerpt_of(content.plain_text(item.html), 80),
+            title=item.name,
             link=item.url,
             # An empty text would become an empty summary.
             description=None,  # ty: ignore[invalid-argument-type]
@@ -137,7 +157,7 @@ def feed(
     request: SiteRequest, form: str, kind: str | None = None, slug: str | None = None
 ) -> HttpResponse:
     site = request.current_site
-    posts = Post.objects.filter(site=site).public()
+    posts = Post.objects.filter(site=site).public().listed()
     choice: FeedChoice = None
     home = list_url("home", 1)
     if kind:

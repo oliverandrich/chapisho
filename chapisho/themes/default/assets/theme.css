@@ -88,6 +88,9 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .tags a { border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.8rem; color: var(--quiet); font-size: 0.875rem; text-decoration: none; }
 .tags a:hover { border-color: var(--accent); color: var(--accent); }
 
+/* The page that a post answers, likes or shares. */
+.reference { color: var(--quiet); font-size: 0.9375rem; overflow-wrap: anywhere; }
+
 /* What other sites say about it. */
 .mentions { width: var(--column); margin: 3rem auto 0; border-top: 1px solid var(--line); padding-top: 2rem; overflow-wrap: anywhere; }
 .mentions h2 { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 700; }

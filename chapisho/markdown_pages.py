@@ -70,6 +70,7 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
         "url": url,
         "site": site.name,
         "language": site.language,
+        **reference(entry),
         "published": iso(entry.published_at),
         "updated": iso(entry.public_updated_at),
         "tags": [tag.name for tag in entry.tags.all()] if isinstance(entry, Post) else [],
@@ -88,6 +89,19 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     # Search engines list the page itself.
     response["Link"] = f'<{url}>; rel="canonical"'
     return response
+
+
+def reference(entry: Entry) -> dict[str, str]:
+    """The page that a post answers, likes or shares, under the name that microformats use."""
+
+    if not isinstance(entry, Post):
+        return {}
+    names = {
+        Post.Reference.REPLY: "in-reply-to",
+        Post.Reference.LIKE: "like-of",
+        Post.Reference.REPOST: "repost-of",
+    }
+    return {names[Post.Reference(entry.reference_kind)]: entry.reference}
 
 
 def iso(date: datetime | None) -> str:
@@ -123,7 +137,7 @@ def overview(request: SiteRequest) -> HttpResponse:
         )
 
     pages = links(list(Page.objects.filter(site=site).public().defer("content").order_by("slug")))
-    latest = Post.objects.filter(site=site).public().defer("content")
+    latest = Post.objects.filter(site=site).public().listed().defer("content")
     posts = links(list(latest.order_by("-published_at", "-pk")[:LATEST]))
     parts = [
         heading(escape(site.name), 1),
@@ -135,4 +149,6 @@ def overview(request: SiteRequest) -> HttpResponse:
 
 
 def entry_name(entry: Entry) -> str:
-    return entry.public_title or content.excerpt(entry.public_content, 80) or entry.address
+    reference = entry.reference_name if isinstance(entry, Post) else ""
+    words = entry.public_title or content.excerpt(entry.public_content, 80)
+    return words or reference or entry.address

@@ -348,6 +348,11 @@ class EntryQuerySet(models.QuerySet):
 
         return self.filter(status=Entry.Status.PUBLISHED, published_at__lte=timezone.now())
 
+    def listed(self):
+        """Posts without likes, which would fill every list. They have their own address alone."""
+
+        return self.exclude(~models.Q(reference=""), reference_kind=Post.Reference.LIKE)
+
     def written(self):
         """Without those that somebody opened in the editor and left empty."""
 
@@ -553,10 +558,20 @@ class Post(Entry):
         return bool(self.reference) and self.reference_kind in kinds
 
     @property
+    def is_listed(self) -> bool:
+        """Whether lists show the post, as EntryQuerySet.listed() finds it."""
+
+        return not self.reference or self.reference_kind != self.Reference.LIKE
+
+    @property
+    def reference_name(self) -> str:
+        return self.reference_title or urlsplit(self.reference).hostname or ""
+
+    @property
     def label(self) -> str:
         if self.is_reaction and not self.title and is_empty(self.content):
             kind = self.Reference(self.reference_kind).label
-            return f"{kind}: {urlsplit(self.reference).hostname}"
+            return f"{kind}: {self.reference_name}"
         return super().label
 
     def _free_code(self) -> str:

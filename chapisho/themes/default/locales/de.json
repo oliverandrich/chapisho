@@ -1,6 +1,8 @@
 {
     "archive": "Archiv",
     "footer": "Fußzeile",
+    "in_reply_to": "Antwort auf",
+    "liked": "Gefällt mir:",
     "liked_by": "Gefällt",
     "menu": "Menü",
     "minutes": {
@@ -14,6 +16,7 @@
     "older": "Ältere Beiträge",
     "photo": "Foto",
     "reactions": "Reaktionen",
+    "shared": "Geteilt:",
     "shared_by": "Geteilt von",
     "theme_description": "Klar und ruhig, mit viel Platz für Bilder.",
     "theme_name": "Standard",

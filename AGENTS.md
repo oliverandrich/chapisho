@@ -68,6 +68,7 @@ A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src`
 `announcing.py` sends webmentions. Its schedule compares what readers see with `SentMention`.
 Requests to addresses from strangers go through `outbound.request()`, which refuses private networks.
 Foreign HTML may be built to take long to parse. `microformats.py` stays linear, which mf2py, Beautiful Soup and html5lib do not.
+In a theme, no argument of `render` may have the name of the rendered file, since Liquid drops it.
 A theme marks its pages up with [microformats2](https://microformats.org/wiki/microformats2), which other sites read after a webmention.
 `Site.theme` names the folder. `render()` in `blog.py` shows the default theme if another one fails, and keeps the error for the studio.
 `locales/<language>.json` holds the texts of the theme for the filter `t`; English is the fallback.

@@ -115,7 +115,9 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
     images_shown = [(site["picture"], "summary")] if site["picture"] else []
     if entry:
         tags["description"] = Truncator(entry["excerpt"]).chars(DESCRIPTION_LENGTH)
-        tags["og:title"] = entry["title"] or Truncator(entry["excerpt"]).chars(60) or site["name"]
+        words = entry["title"] or Truncator(entry["excerpt"]).chars(60)
+        reference = entry["reference"] or {"title": ""}
+        tags["og:title"] = words or reference["title"] or site["name"]
         if entry["kind"] != "page":
             tags["og:type"] = "article"
             tags["article:published_time"] = entry["date"].isoformat()
@@ -255,6 +257,7 @@ def entry_data(
         "kind": entry.kind if isinstance(entry, Post) else "page",
         "title": title,
         "url": entry_path(entry),
+        "reference": reference_data(entry),
         "date": entry.published_at or timezone.now(),
         "updated": entry.public_updated_at or entry.published_at,
         "images": [
@@ -263,7 +266,22 @@ def entry_data(
         "content": Markup(html),
         "excerpt": content.excerpt_of(text, EXCERPT_LENGTH),
         "minutes": content.reading_minutes(text),
-        "tags": [tag_data(tag) for tag in entry.tags.all()] if isinstance(entry, Post) else [],
+        # No list shows a like, so the page of its tag may be missing.
+        "tags": [tag_data(tag) for tag in entry.tags.all()]
+        if isinstance(entry, Post) and entry.is_listed
+        else [],
+    }
+
+
+def reference_data(entry: Entry) -> dict[str, str] | None:
+    """The page that a post answers, likes or shares. Its title comes from there."""
+
+    if not isinstance(entry, Post) or not entry.reference:
+        return None
+    return {
+        "kind": entry.reference_kind,
+        "url": entry.reference,
+        "title": entry.reference_name,
     }
 
 
@@ -332,7 +350,9 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
 
 
 def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
-    posts = Post.objects.filter(site=request.current_site).public().prefetch_related("tags")
+    posts = (
+        Post.objects.filter(site=request.current_site).public().listed().prefetch_related("tags")
+    )
     found, urls = list_page(posts, PER_PAGE, number, "home")
     archive_url = list_url("archive", 1) if found else None
     return {"posts": public_data(request, found), "archive_url": archive_url, **urls}
@@ -344,7 +364,7 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         return short_redirect(list_url("tag", 1, slug))
 
     found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
-    posts = Post.objects.filter(tags=found_tag).public().prefetch_related("tags")
+    posts = Post.objects.filter(tags=found_tag).public().listed().prefetch_related("tags")
     found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
     if not found:
         # Its name may belong to a draft alone.
@@ -362,7 +382,7 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
         return short_redirect(list_url("archive", 1))
 
     site = request.current_site
-    posts = Post.objects.filter(site=site).public()
+    posts = Post.objects.filter(site=site).public().listed()
     found, urls = list_page(posts, PER_ARCHIVE_PAGE, number, "archive")
 
     def year(post: Post) -> int:
@@ -377,7 +397,7 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
 
 def archive_data(post: Post) -> dict[str, Any]:
     # Notes have no title, and photos may have no words at all.
-    title = post.public_title or content.excerpt(post.public_content, 80)
+    title = post.public_title or content.excerpt(post.public_content, 80) or post.reference_name
     return {
         "kind": post.kind,
         "title": title,
@@ -428,6 +448,8 @@ def sitemap(request: SiteRequest) -> HttpResponse:
     urls = [start]
     for model in (Page, Post):
         entries = model.objects.filter(site=request.current_site).public()
+        if model is Post:
+            entries = entries.listed()
         entries = entries.defer("content", "public_content").order_by("-published_at")
         urls += [
             Markup("<url><loc>{}</loc><lastmod>{}</lastmod></url>").format(

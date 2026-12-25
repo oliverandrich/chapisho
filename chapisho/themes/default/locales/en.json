@@ -1,6 +1,8 @@
 {
     "archive": "Archive",
     "footer": "Footer",
+    "in_reply_to": "In reply to",
+    "liked": "Liked:",
     "liked_by": "Liked by",
     "menu": "Menu",
     "minutes": {
@@ -14,6 +16,7 @@
     "older": "Older posts",
     "photo": "Photo",
     "reactions": "Reactions",
+    "shared": "Shared:",
     "shared_by": "Shared by",
     "theme_description": "Clear and calm, with much room for pictures.",
     "theme_name": "Default",

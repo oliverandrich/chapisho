@@ -247,7 +247,10 @@ class DetailsForm(forms.Form):
         label=_("As"),
         choices=Post.Reference.choices,
         required=False,
-        help_text=_("A like or a share needs no text of its own."),
+        help_text=_(
+            "A like or a share needs no text of its own. "
+            "A like has its own address, but the start page and the feeds leave it out."
+        ),
     )
 
     def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):

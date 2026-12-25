@@ -1300,5 +1300,17 @@ msgid "The address of a page on another site. That site learns about your post."
 msgstr "Die Adresse einer Seite auf einer anderen Website. Diese Website erfährt von deinem Beitrag."
 
 #: chapisho/models.py chapisho/forms.py
-msgid "A like or a share needs no text of its own."
-msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen eigenen Text."
+msgid "A like or a share needs no text of its own. A like has its own address, but the start page and the feeds leave it out."
+msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen eigenen Text. Ein „Gefällt mir“ hat eine eigene Adresse, fehlt aber auf der Startseite und in den Feeds."
+
+#: chapisho/feeds.py
+#, python-brace-format
+msgctxt "feed"
+msgid "In reply to {page}"
+msgstr "Antwort auf {page}"
+
+#: chapisho/feeds.py
+#, python-brace-format
+msgctxt "feed"
+msgid "Shared: {page}"
+msgstr "Geteilt: {page}"

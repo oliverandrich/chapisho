@@ -1,6 +1,8 @@
 {
     "archive": "Alle Beiträge",
     "feed": "Feed",
+    "in_reply_to": "Antwort auf",
+    "liked": "Gefällt mir:",
     "liked_by": "Gefällt",
     "menu": "Menü",
     "more_posts": "Weitere Beiträge",
@@ -9,6 +11,7 @@
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere",
     "reactions": "Reaktionen",
+    "shared": "Geteilt:",
     "shared_by": "Geteilt von",
     "theme_description": "Nur Text und Bilder in einer Spalte, fast ohne Gestaltung.",
     "theme_name": "Pur",
