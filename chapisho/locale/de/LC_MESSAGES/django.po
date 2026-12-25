@@ -857,3 +857,11 @@ msgstr "Ein Schlagwort enthält kein Komma."
 #: chapisho/writing.py
 msgid "The server does not answer. Please try again in a moment."
 msgstr "Der Server antwortet nicht. Bitte versuch es gleich noch einmal."
+
+#: chapisho/templates/studio/editor.html
+msgid "Preview"
+msgstr "Vorschau"
+
+#: chapisho/templates/blog/preview.html
+msgid "Preview. Everyone with this link can read the text for a week."
+msgstr "Vorschau. Wer diesen Link hat, kann den Text eine Woche lang lesen."

@@ -41,6 +41,7 @@ OPEN_TO_CONTRIBUTORS = {
     "edit_post",
     "save_post",
     "change_post",
+    "preview_post",
     "upload_image",
     "image",
 }

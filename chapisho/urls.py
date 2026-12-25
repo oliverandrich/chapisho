@@ -10,7 +10,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from chapisho import images, publishing, studio, team, writing
+from chapisho import images, preview, publishing, studio, team, writing
 from chapisho.models import Page, Post
 from chapisho.views import closed, serve_static
 
@@ -41,6 +41,12 @@ urlpatterns = [
         {"model": Post},
         name="change_post",
     ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/preview/",
+        preview.open_preview,
+        {"model": Post},
+        name="preview_post",
+    ),
     path("sites/<slug:site>/pages/", writing.listing, {"model": Page}, name="pages"),
     path("sites/<slug:site>/pages/new/", writing.new_entry, {"model": Page}, name="new_page"),
     path("sites/<slug:site>/pages/<int:pk>/", writing.edit, {"model": Page}, name="edit_page"),
@@ -50,6 +56,12 @@ urlpatterns = [
         publishing.change_entry,
         {"model": Page},
         name="change_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/preview/",
+        preview.open_preview,
+        {"model": Page},
+        name="preview_page",
     ),
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
     path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),

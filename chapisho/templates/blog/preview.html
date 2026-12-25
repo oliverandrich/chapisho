@@ -1,0 +1,20 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% load i18n static tailwind_cli %}
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{{ title|default:_("Untitled") }} – {{ site.name }}</title>
+        {% tailwind_css %}
+        <link rel="stylesheet" href="{% static 'css/blog.css' %}">
+    </head>
+    <body class="bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <p class="bg-zinc-100 px-4 py-2 text-center text-sm dark:bg-zinc-800">{% translate "Preview. Everyone with this link can read the text for a week." %}</p>
+        <main>
+            <article class="entry">
+                {% if title %}<h1>{{ title }}</h1>{% endif %}
+                {{ content }}
+            </article>
+        </main>
+    </body>
+</html>

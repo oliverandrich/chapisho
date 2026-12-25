@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import re
+from urllib.parse import urlsplit
 
 from playwright.sync_api import expect
 
-from chapisho.models import Post
+from chapisho.models import Domain, Post
 from tests.test_browser_editor import EditorCase
 
 
@@ -136,3 +137,29 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
         self.assertEqual(post.tags.count(), 1)
+
+    def test_the_preview_shows_the_last_words_on_the_domain_of_the_blog(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        self.new_post()
+        self.write("last words")
+        with self.context.expect_page() as opened:
+            self.page.get_by_role("link", name="Preview").click()
+
+        preview = opened.value
+        expect(preview.get_by_role("article")).to_have_text("last words")
+        self.assertEqual(urlsplit(preview.url).hostname, "ada.localhost")
+        # The studio stays as it is.
+        expect(self.text).to_have_text("last words")
+
+    def test_the_preview_waits_for_an_upload(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        self.page.route("**/images/", lambda route: None)
+        self.upload("a.jpg")
+        expect(self.page.locator(".block.busy")).to_be_visible()
+
+        self.page.get_by_role("link", name="Preview").click()
+        expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
+        self.assertEqual(len(self.context.pages), 1)

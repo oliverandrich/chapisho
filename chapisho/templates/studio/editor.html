@@ -16,6 +16,11 @@
             </a>
             <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ entry.state }}</p>
             <p id="save-state" class="ml-auto text-sm text-zinc-600 dark:text-zinc-400"></p>
+            {% if preview_url %}
+                <a id="preview" href="{{ preview_url }}" target="_blank" aria-label="{% translate 'Preview' %}" class="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                    {% heroicon_outline "eye" size=20 aria_hidden="true" %}
+                </a>
+            {% endif %}
             <button type="button" popovertarget="details" aria-label="{% translate 'Details' %}" class="cursor-pointer rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 {% heroicon_outline "adjustments-horizontal" size=20 aria_hidden="true" %}
             </button>

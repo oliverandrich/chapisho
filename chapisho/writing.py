@@ -23,7 +23,7 @@ from django.views.decorators.http import require_POST
 
 from chapisho import content, images
 from chapisho.forms import DetailsForm, details_version
-from chapisho.models import Entry, EntryQuerySet, Image, Page, Post
+from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
 
@@ -173,12 +173,14 @@ def editor_page(
         "texts": {text: _(text) for text in EDITOR_TEXTS},
     }
     may_publish = access.may_publish(entry)
+    has_domain = Domain.objects.filter(site=access.site, is_primary=True).exists()
     context = {
         "entry": entry,
         "is_post": isinstance(entry, Post),
         "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
         "change_url": entry_url("change", entry),
         "form": form or DetailsForm(entry=entry, may_publish=may_publish),
+        "preview_url": entry_url("preview", entry) if has_domain else "",
         "details_version": details_version(entry),
         "may_publish": may_publish,
         "data": data,

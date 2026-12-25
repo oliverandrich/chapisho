@@ -52,6 +52,7 @@ A save names the `revision` it started from; any other revision answers 409 and 
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
 `<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, delete.
 Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
+`<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

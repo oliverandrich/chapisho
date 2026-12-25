@@ -1,0 +1,106 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The text of a post or page as chapisho/content.py renders it. Themes will replace this file. */
+.entry {
+  --line: var(--color-zinc-300);
+  --soft: var(--color-zinc-100);
+  display: grid;
+  grid-template-columns:
+    [full-start] minmax(24px, 1fr) [wide-start] minmax(0, 150px) [text-start] min(100% - 48px, 720px)
+    [text-end] minmax(0, 150px) [wide-end] minmax(24px, 1fr) [full-end];
+  padding: 3rem 0 6rem;
+  font-size: 1.19rem;
+  line-height: 1.7;
+  @media (prefers-color-scheme: dark) {
+    --line: var(--color-zinc-700);
+    --soft: var(--color-zinc-800);
+  }
+  > * {
+    grid-column: text;
+    margin: 0 0 1.15em;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  > .wide {
+    grid-column: wide;
+  }
+  > .full {
+    grid-column: full;
+  }
+  h1 {
+    margin-bottom: 0.7em;
+    font-size: clamp(2rem, 5vw, 2.8rem);
+    font-weight: 750;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+  }
+  h2 {
+    margin: 0.7em 0 0.45em;
+    font-size: 1.7rem;
+    font-weight: 700;
+    line-height: 1.25;
+  }
+  h3 {
+    margin: 0.6em 0 0.4em;
+    font-size: 1.32rem;
+    font-weight: 700;
+    line-height: 1.3;
+  }
+  a {
+    color: var(--color-accent);
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+  blockquote {
+    border-left: 3px solid var(--color-accent);
+    padding-left: 1.1em;
+    font-style: italic;
+  }
+  ul,
+  ol {
+    padding-left: 1.4em;
+  }
+  ul {
+    list-style: disc;
+  }
+  ol {
+    list-style: decimal;
+  }
+  pre {
+    overflow-x: auto;
+    border-radius: 10px;
+    background: var(--soft);
+    padding: 16px 18px;
+    font-size: 0.95rem;
+    line-height: 1.6;
+  }
+  hr {
+    margin-block: 1.5em;
+    border-color: var(--line);
+  }
+  img {
+    width: 100%;
+    height: auto;
+  }
+  figcaption {
+    margin-top: 0.6em;
+    padding-inline: 24px;
+    text-align: center;
+    font-size: 0.95rem;
+  }
+  .gallery > div {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+    gap: 10px;
+  }
+  .gallery img {
+    height: 100%;
+    object-fit: cover;
+  }
+  .video a {
+    display: block;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px 18px;
+  }
+}

@@ -63,12 +63,17 @@ form.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
 });
 
+/** Whether an upload is unfinished, with a message about it. The text would lack the image. */
+function isUploading() {
+    if (!hasUploads()) return false;
+
+    problem.textContent = gettext("An image is still uploading. Please try again in a moment.");
+    return true;
+}
+
 /** Save the text and send the form. Returns false if the page stays, with a message on it. */
 async function sendDetails(action) {
-    if (hasUploads()) {
-        problem.textContent = gettext("An image is still uploading. Please try again in a moment.");
-        return false;
-    }
+    if (isUploading()) return false;
 
     const revision = await saving.flush();
     // save.mjs has shown the reason. A text to delete needs no saving.
@@ -103,4 +108,18 @@ form.addEventListener("submit", async (event) => {
 // The Back button may show this page again as it was left.
 addEventListener("pageshow", () => {
     isSending = false;
+});
+
+document.querySelector("#preview")?.addEventListener("click", async (event) => {
+    event.preventDefault();
+    if (isUploading()) return;
+
+    const url = event.currentTarget.href;
+    // Browsers block a window that opens after a request, so it opens before.
+    const tab = open("", "_blank");
+    const revision = await saving.flush();
+    if (revision === null) return void tab?.close();
+
+    if (tab) tab.location = url;
+    else location.assign(url);
 });

@@ -3,7 +3,11 @@
 
 from django.urls import path
 
-from chapisho import blog
+from chapisho import blog, preview
 from chapisho.urls import static_urlpatterns
 
-urlpatterns = [path("", blog.home, name="home"), *static_urlpatterns]
+urlpatterns = [
+    path("", blog.home, name="home"),
+    path("preview/<str:token>/", preview.preview, name="preview"),
+    *static_urlpatterns,
+]
