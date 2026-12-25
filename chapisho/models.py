@@ -451,6 +451,8 @@ class Entry(models.Model):
         related_name="+",
         verbose_name=_("preview image"),
     )
+    # The card with the title, although the text has an image.
+    card_is_drawn = models.BooleanField(default=False, editable=False)
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
     revision = models.PositiveIntegerField(default=0, editable=False)
 

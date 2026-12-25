@@ -17,11 +17,12 @@ const isLarge = ({ width, height }) => width >= data.card.width && height >= dat
 /**
  * Fill the section.
  *
- * `field` holds the number of the chosen image, or nothing for the automatic one.
+ * `field` holds the number of the chosen image, and `drawn` is "on" for the title card.
+ * Both are empty for the automatic choice.
  * `state` returns the text, and `save` stores it, since the server draws what is stored.
  * `uploadEnded` runs after every upload, also after one that failed.
  */
-export function mountCard(section, { field, state, save, uploadEnded }) {
+export function mountCard(section, { field, drawn, state, save, uploadEnded }) {
     const example = section.querySelector("img");
     const choices = section.querySelector("[data-choices]");
     const problem = section.querySelector("[data-problem]");
@@ -36,30 +37,37 @@ export function mountCard(section, { field, state, save, uploadEnded }) {
         // Somebody chose another image meanwhile.
         if (mine !== latest) return;
 
-        example.src = `${data.urls.card}?${new URLSearchParams({ image: field.value, at: Date.now() })}`;
+        example.src = `${data.urls.card}?${new URLSearchParams({ image: field.value, drawn: drawn.value, at: Date.now() })}`;
     }
 
-    function choose(number) {
+    function choose(number, isDrawn = false) {
         field.value = number;
+        drawn.value = isDrawn ? "on" : "";
         problem.textContent = "";
         showChoices();
         showExample();
     }
 
-    function choice(label, content, number) {
-        const isChosen = field.value === String(number);
-        return button(label, content, () => choose(number), { "aria-pressed": String(isChosen) });
+    function choice(label, content, number, isDrawn = false) {
+        const isChosen = field.value === String(number) && Boolean(drawn.value) === isDrawn;
+        return button(label, content, () => choose(number, isDrawn), {
+            "aria-pressed": String(isChosen),
+        });
     }
 
     function showChoices() {
         // The chosen one may have left the text.
         const chosen = field.value ? [Number(field.value)] : [];
-        const numbers = new Set([...chosen, ...uploaded, ...numbersIn(state())]);
-        const known = [...numbers].filter((number) => imageData(number)?.src);
-        const usable = known.filter((number) => isLarge(imageData(number)));
+        const isUsable = (number) => imageData(number)?.src && isLarge(imageData(number));
+        const inText = [...numbersIn(state())].filter(isUsable);
+        const usable = [...new Set([...chosen, ...uploaded, ...inText])].filter(isUsable);
+        // Without an image in the text, the automatic choice is the title card.
+        const card = gettext("Title card");
+        const cards = inText.length || drawn.value ? [choice(card, card, "", true)] : [];
         const focused = [...choices.children].indexOf(document.activeElement);
         choices.replaceChildren(
             choice(gettext("Automatic"), gettext("Automatic"), ""),
+            ...cards,
             ...usable.map((number, index) =>
                 choice(
                     `${gettext("Image")} ${index + 1}`,

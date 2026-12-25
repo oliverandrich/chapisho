@@ -492,3 +492,35 @@ class PublishingTest(EditorCase):
         expect(self.text.locator("img")).to_have_count(0)
         self.page.get_by_role("button", name="Details").click()
         expect(chosen).to_have_attribute("aria-pressed", "true")
+
+    def test_the_title_card_although_the_text_has_an_image(self):
+        post = self.new_post()
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="Preview image")
+        card = section.get_by_role("button", name="Title card")
+        expect(section.get_by_role("button", name="Automatic")).to_be_visible()
+        # Automatic draws the same without an image.
+        expect(card).to_have_count(0)
+
+        post.content = single(images.store(self.site, self.user, image_file((900, 600))))
+        post.save()
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.get_by_role("button", name="Details").click()
+        example = section.get_by_role("img", name="What other sites show")
+        expect(example).to_have_js_property("naturalWidth", 1200)
+        photo = example.get_attribute("src") or ""
+        card.click()
+        expect(card).to_have_attribute("aria-pressed", "true")
+        expect(example).not_to_have_attribute("src", photo)
+
+        for button, is_drawn in (("Title card", True), ("Image 1", False), ("Automatic", False)):
+            with self.subTest(button=button):
+                section.get_by_role("button", name=button).click()
+                with self.page.expect_navigation():
+                    self.page.get_by_role("button", name="Save the details").click()
+                post.refresh_from_db()
+                self.assertEqual(post.card_is_drawn, is_drawn)
+                self.assertEqual(post.card_image is not None, button == "Image 1")
+                self.page.get_by_role("button", name="Details").click()
+                pressed = section.get_by_role("button", pressed=True)
+                expect(pressed).to_have_accessible_name(button)

@@ -55,7 +55,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     if action in {"publish", "submit"} and says_nothing:
         raise ValidationError(_("There is nothing to publish yet."))
 
-    entry.card_image = details["card_image"]
+    entry.card_is_drawn = details["card_is_drawn"]
+    entry.card_image = None if entry.card_is_drawn else details["card_image"]
 
     # Missing for those who may not publish.
     date = details.get("published_at")

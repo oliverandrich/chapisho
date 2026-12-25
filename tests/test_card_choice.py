@@ -46,6 +46,33 @@ class CardChoiceTest(PublishingCase):
                 self.assertIsNone(self.chosen(entry))
                 self.assertEqual(sharing.entry_card(self.site, entry).image, first.file.name)
 
+    def test_the_title_card_comes_before_the_images_of_the_text(self):
+        self.sign_in(Role.EDITOR)
+        for model in (Post, Page):
+            with self.subTest(model=model):
+                image = self.image()
+                entry = self.entry(model, content=single(image), slug=f"b-{model.__name__}".lower())
+                self.act(entry, "publish", card_is_drawn="on")
+                entry.refresh_from_db()
+                self.assertEqual(sharing.entry_card(self.site, entry).image, "")
+
+                # An image and the title card exclude each other.
+                self.act(entry, "publish", card_image=image.pk, card_is_drawn="on")
+                self.assertIsNone(self.chosen(entry))
+                self.act(entry, "publish")
+                entry.refresh_from_db()
+                self.assertEqual(sharing.entry_card(self.site, entry).image, image.file.name)
+
+    def test_the_example_shows_the_title_card(self):
+        self.sign_in(Role.EDITOR)
+        post = self.draft()
+        post.content = single(self.image())
+        post.save()
+        automatic, drawn = self.example(post)[1], self.example(post, drawn="on")[1]
+        assert automatic and drawn
+        self.assertEqual(automatic.getpixel((600, 300)), (254, 0, 0))
+        self.assertNotEqual(automatic.tobytes(), drawn.tobytes())
+
     def test_only_images_that_the_account_may_use(self):
         author = self.sign_in(Role.AUTHOR)
         own, foreign = self.image(uploaded_by=author), self.image()

@@ -271,7 +271,7 @@ def details_version(entry: Entry) -> str:
     details = json.dumps(
         [
             *(entry.status, entry.slug, str(entry.published_at)),
-            *(tags, reference, entry.card_image_id),
+            *(tags, reference, entry.card_image_id, entry.card_is_drawn),
         ]
     )
     return hashlib.sha256(details.encode()).hexdigest()[:16]
@@ -340,6 +340,7 @@ class DetailsForm(forms.Form):
         widget=forms.HiddenInput,
         error_messages={"invalid_choice": _("This image no longer exists.")},
     )
+    card_is_drawn = forms.BooleanField(required=False, widget=forms.HiddenInput)
 
     reference = PageURLField(
         label=_("Address of the page"),
@@ -363,6 +364,8 @@ class DetailsForm(forms.Form):
             "slug": entry.slug,
             "published_at": entry.published_at,
             "card_image": entry.card_image_id,
+            # A hidden field would send False as a word.
+            "card_is_drawn": "on" if entry.card_is_drawn else "",
         }
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())

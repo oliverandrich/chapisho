@@ -61,7 +61,7 @@ def example_card(site: Site) -> Card:
 
 
 def entry_card(site: Site, entry: Entry) -> Card:
-    """The chosen image, the first one that readers see, or else a card with the title."""
+    """What somebody chose, the first image that readers see, or else a card with the title."""
 
     return card_for(site, entry, entry.public_title, entry.public_content)
 
@@ -79,6 +79,9 @@ def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
     # A page has no code, but its number stays too.
     seed = entry.code if isinstance(entry, Post) else f"page-{entry.pk}"
     card = titled_card(site, title, seed, entry.author)
+
+    if entry.card_is_drawn:
+        return card
 
     shown = list(content.shown_image_ids(state))
     if image := entry.card_image:

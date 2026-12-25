@@ -1503,5 +1503,9 @@ msgid "What other sites show with a link"
 msgstr "Was andere Seiten zu einem Link zeigen"
 
 #: chapisho/templates/studio/_details.html
-msgid "Other sites show it with a link. Automatic takes the first image of the text, or else draws one with the title."
-msgstr "Andere Seiten zeigen es zu einem Link. „Automatisch“ nimmt das erste Bild im Text oder zeichnet sonst eins mit dem Titel."
+msgid "Other sites show it with a link. Automatic takes the first image of the text, or else the title card."
+msgstr "Andere Seiten zeigen es zu einem Link. „Automatisch“ nimmt das erste Bild im Text, sonst die Titelkarte."
+
+#: chapisho/writing.py
+msgid "Title card"
+msgstr "Titelkarte"

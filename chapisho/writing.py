@@ -93,6 +93,7 @@ EDITOR_TEXTS = [
     gettext_noop("This image is too small."),
     gettext_noop("This image no longer exists."),
     gettext_noop("This link is not supported."),
+    gettext_noop("Title card"),
     gettext_noop("Upload an image"),
     gettext_noop("Video"),
     gettext_noop("Wide"),
@@ -271,6 +272,7 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
     if number and not number.isdecimal():
         raise Http404
     entry.card_image = get_object_or_404(usable, pk=number) if number else None
+    entry.card_is_drawn = bool(request.GET.get("drawn"))
 
     card = sharing.draft_card(access.site, entry)
     return HttpResponse(sharing.made(card, cards.render), content_type="image/jpeg")
