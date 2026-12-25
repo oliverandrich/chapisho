@@ -50,15 +50,28 @@ export async function sendImage(file) {
     }
 }
 
-/** Send a file and return the number of the stored image. The message of an error is for people. */
-async function send(file) {
-    const body = new FormData();
-    body.append("file", file);
+function send(file) {
     const failure = gettext("The upload failed. Please try again.");
+    return post(data.urls.images, "file", file, failure).then(({ image }) => image);
+}
+
+/** Let the server fetch the preview image of a video. Returns its number and the title. */
+export const loadVideo = (url) =>
+    post(
+        data.urls.videos,
+        "url",
+        url,
+        gettext("The server does not answer. Please try again in a moment."),
+    );
+
+/** Send a value and return the stored image. The message of an error is for people. */
+async function post(address, name, value, failure) {
+    const body = new FormData();
+    body.append(name, value);
 
     let response;
     try {
-        response = await fetch(data.urls.images, {
+        response = await fetch(address, {
             method: "POST",
             body,
             headers: { "X-CSRFToken": csrfToken() },
@@ -71,7 +84,7 @@ async function send(file) {
     const answer = isJson ? await response.json() : {};
     if (!response.ok || !answer.image) throw new Error(answer.message ?? failure);
 
-    const { image, ...details } = answer;
+    const { image, title, ...details } = answer;
     known.set(image, details);
-    return image;
+    return { image, title };
 }

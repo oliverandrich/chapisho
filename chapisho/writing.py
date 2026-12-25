@@ -56,6 +56,8 @@ EDITOR_TEXTS = [
     gettext_noop("Link address"),
     gettext_noop("Link to the video"),
     gettext_noop("List"),
+    gettext_noop("Load preview image"),
+    gettext_noop("Loading the preview image …"),
     gettext_noop("Move down"),
     gettext_noop("Move left"),
     gettext_noop("Move right"),
@@ -178,6 +180,7 @@ def editor_page(
             "save": entry_url("save", entry),
             "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
+            "videos": reverse("load_video", args=[access.site.slug]),
         },
         "texts": {text: _(text) for text in EDITOR_TEXTS},
     }

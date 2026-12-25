@@ -18,7 +18,7 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
-import { imageData, lookUp, sendImage } from "./images.mjs";
+import { imageData, loadVideo, lookUp, sendImage } from "./images.mjs";
 
 const picture = objectValue({ image: numberValue(), alt: stringValue() });
 
@@ -211,6 +211,29 @@ function chooser(dom, editor, key, multiple, label, done) {
 
 const SIZES = ["regular", "wide", "full"];
 
+/** The buttons that choose the size of a block, and a function that marks the chosen one. */
+function sizeButtons(dom, editor, key) {
+    const names = {
+        regular: gettext("Normal"),
+        wide: gettext("Wide"),
+        full: gettext("Full width"),
+    };
+    const sizes = SIZES.map((size) =>
+        button(names[size], names[size], () =>
+            change(editor, key, (node) => {
+                node.__size = size;
+            }),
+        ),
+    );
+    const mark = (chosen) => {
+        dom.dataset.size = chosen;
+        sizes.forEach((control, index) =>
+            control.setAttribute("aria-pressed", SIZES[index] === chosen),
+        );
+    };
+    return [sizes, mark];
+}
+
 export class ImageNode extends Block {
     __image = 0;
     __alt = "";
@@ -230,18 +253,7 @@ export class ImageNode extends Block {
     }
 
     build(dom, editor, key) {
-        const names = {
-            regular: gettext("Normal"),
-            wide: gettext("Wide"),
-            full: gettext("Full width"),
-        };
-        const sizes = SIZES.map((size) =>
-            button(names[size], names[size], () =>
-                change(editor, key, (node) => {
-                    node.__size = size;
-                }),
-            ),
-        );
+        const [sizes, markSize] = sizeButtons(dom, editor, key);
         const { input, zone, error } = chooser(
             dom,
             editor,
@@ -275,7 +287,7 @@ export class ImageNode extends Block {
             const pending = uploads.get(key);
             const stored = details(editor, key, node.__image);
             const src = pending?.previews[0] ?? stored?.src ?? "";
-            dom.dataset.size = node.__size;
+            markSize(node.__size);
             dom.classList.toggle("busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
             image.hidden = caption.hidden = alt.hidden = !src;
@@ -286,9 +298,6 @@ export class ImageNode extends Block {
             image.alt = node.__alt;
             error.textContent =
                 pending?.error ?? (stored?.missing ? gettext("This image no longer exists.") : "");
-            sizes.forEach((control, index) =>
-                control.setAttribute("aria-pressed", SIZES[index] === node.__size),
-            );
             show(alt, node.__alt);
             show(caption, node.__caption);
         };
@@ -446,20 +455,79 @@ const VIDEOS = data.videos.map(({ name, pattern }) => [
 ]);
 export const provider = (url) => VIDEOS.find(([, pattern]) => pattern.test(url))?.[0];
 
+/** Let the server fetch the preview image. Publishing waits for it, as it does for an upload. */
+async function loadPreview(editor, key, url) {
+    if (uploads.get(key)?.url === url) return;
+
+    const state = { url, previews: [url], error: "" };
+    // An undo may have made room for another link, whose request replaces this one.
+    const isCurrent = () => uploads.get(key) === state;
+    uploads.set(key, state);
+    refresh(editor, key);
+    try {
+        const { image, title } = await loadVideo(url);
+        if (!isCurrent()) return;
+
+        uploads.delete(key);
+        change(
+            editor,
+            key,
+            (node) => {
+                if (node.__url !== url) return;
+                node.__image = image;
+                node.__title = title;
+            },
+            HISTORY_MERGE_TAG,
+        );
+    } catch (error) {
+        if (isCurrent()) uploads.set(key, { previews: [], error: error.message });
+    }
+    refresh(editor, key);
+}
+
+/** The keys of new blocks that already have a link, such as a pasted one. */
+const pasted = new Set();
+
 export class EmbedNode extends Block {
     __url = "";
+    __image = 0;
+    __title = "";
+    __size = "regular";
 
     $config() {
         return this.config("embed", {
             extends: DecoratorNode,
-            json: nodeSchema()({ url: withField(stringValue(), { field: "__url" }) }),
+            json: nodeSchema()({
+                url: withField(stringValue(), { field: "__url" }),
+                image: withField(numberValue(), { field: "__image" }),
+                title: withField(stringValue(), { field: "__title" }),
+                size: withField(enumValue(SIZES), { field: "__size" }),
+            }),
         });
     }
 
     build(dom, editor, key) {
+        const [sizes, markSize] = sizeButtons(dom, editor, key);
+        const poster = el("img", { draggable: false, alt: "" });
         const name = el("strong");
         const address = el("span", { className: "address" });
-        const card = el("div", { className: "card" }, icon("embed"), el("div", {}, name, address));
+        const state = el("span", { className: "address", role: "status" });
+        const problem = el("span", { className: "error", role: "alert" });
+        let shown = "";
+        const load = button(gettext("Load preview image"), gettext("Load preview image"), () =>
+            loadPreview(editor, key, shown),
+        );
+        const remove = button(gettext("Remove image"), gettext("Remove image"), () =>
+            change(editor, key, (node) => {
+                node.__image = 0;
+            }),
+        );
+        const card = el(
+            "div",
+            { className: "card" },
+            icon("embed"),
+            el("div", {}, name, address, state, problem, load, remove),
+        );
         const error = el("span", { className: "error", role: "alert" });
         const input = el("input", {
             type: "url",
@@ -479,6 +547,7 @@ export class EmbedNode extends Block {
                 change(editor, key, (node) => {
                     node.__url = url;
                 });
+                loadPreview(editor, key, url);
             }
             return isSupported;
         };
@@ -493,13 +562,29 @@ export class EmbedNode extends Block {
                 (node.getNextSibling() ?? node.insertAfter($createParagraphNode())).selectStart();
             });
         });
-        dom.append(bar(editor, key), form, card);
+        dom.append(bar(editor, key, ...sizes), form, poster, card);
+        // Not before Lexical has finished drawing.
+        if (pasted.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown));
 
         return (node) => {
+            const pending = uploads.get(key);
+            const isLoading = Boolean(pending?.previews.length);
+            const image = details(editor, key, node.__image);
+            const src = image?.src ?? "";
+            shown = node.__url;
+            markSize(node.__size);
             form.hidden = Boolean(node.__url);
             card.hidden = !node.__url;
-            name.textContent = provider(node.__url) ?? "";
+            poster.hidden = !src;
+            if (src && poster.getAttribute("src") !== src) poster.src = src;
+            name.textContent = node.__title || (provider(node.__url) ?? "");
             address.textContent = node.__url;
+            state.textContent = isLoading ? gettext("Loading the preview image …") : "";
+            problem.textContent =
+                pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
+            // An image can be missing, such as one deleted among the media.
+            load.hidden = isLoading || (node.__image > 0 && !image?.missing);
+            remove.hidden = !node.__image;
         };
     }
 }
@@ -509,6 +594,7 @@ export const $gallery = () => $applyNodeReplacement(new GalleryNode());
 export const $embed = (url = "") => {
     const node = $applyNodeReplacement(new EmbedNode());
     node.__url = url;
+    if (url) pasted.add(node.getKey());
     return node;
 };
 export const isBlock = (node) => node instanceof Block;

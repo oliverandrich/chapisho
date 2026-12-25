@@ -10,7 +10,7 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from chapisho import images, media, preview, publishing, studio, tags, team, writing
+from chapisho import images, media, preview, publishing, studio, tags, team, videos, writing
 from chapisho.models import Page, Post
 from chapisho.views import closed, serve_static, studio_robots
 
@@ -76,6 +76,7 @@ urlpatterns = [
         {"model": Page},
         name="preview_page",
     ),
+    path("sites/<slug:site>/videos/", videos.load_video, name="load_video"),
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
     path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
     path("sites/<slug:site>/media/", media.media, name="media"),

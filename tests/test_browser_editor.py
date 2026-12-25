@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import base64
 import json
+from unittest import mock
 
 from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, expect
 
-from chapisho import content, images
+from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
+from tests.test_content import document
 from tests.utils import image_file
 
 DROP = """([selector, files]) => {
@@ -43,6 +45,17 @@ class EditorCase(BrowserTestCase):
         baker.make(Membership, user=self.user, site=self.site, role="author")
         self.sign_in(self.user)
         self.text = self.page.locator("#text")
+
+        # No test asks a real provider.
+        video = mock.patch.object(videos, "fetch", side_effect=self.video)
+        video.start()
+        self.addCleanup(video.stop)
+        self.has_preview = True
+
+    def video(self, url: str) -> tuple[str, bytes]:
+        if not self.has_preview:
+            raise OSError("The provider does not answer.")
+        return "Sea and sun", image_file((640, 480)).read()
 
     def open(self, post: Post) -> None:
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
@@ -379,17 +392,6 @@ class BlockTest(EditorCase):
         shown = self.page.locator(".block-image > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
-    def test_writing_goes_on_below_a_video(self):
-        post = self.new_post()
-        self.text.click()
-        self.insert("video")
-        self.page.keyboard.type("https://youtu.be/dQw4w9WgXcQ")
-        self.page.keyboard.press("Enter")
-        self.page.keyboard.type("Below")
-
-        html = self.saved(post)
-        self.assertLess(html.index("data-video"), html.index("Below"))
-
     def test_a_video(self):
         post = self.new_post()
         self.text.click()
@@ -403,6 +405,89 @@ class BlockTest(EditorCase):
         field.fill("https://www.youtube.com/live/dQw4w9WgXcQ")
         field.press("Enter")
         self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
+
+    def test_writing_goes_on_below_a_video(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("video")
+        self.page.keyboard.type("https://youtu.be/dQw4w9WgXcQ")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("Below")
+
+        html = self.saved(post)
+        self.assertLess(html.index("data-video"), html.index("Below"))
+
+    def test_a_video_gets_its_preview_image_and_a_size(self):
+        post = self.new_post()
+        self.text.click()
+        self.has_preview = False
+        self.paste("https://youtu.be/dQw4w9WgXcQ")
+        block = self.page.locator(".block-embed")
+        expect(block.get_by_role("alert").last).to_have_text(
+            "The preview image could not be loaded."
+        )
+
+        self.has_preview = True
+        block.get_by_role("button", name="Load preview image").click()
+        expect(block).to_contain_text("Sea and sun")
+        poster = block.locator("> img")
+        expect(poster).to_have_js_property("naturalWidth", 640)
+        block.get_by_role("button", name="Wide").click()
+        self.saved(post)
+        image = Image.objects.get()
+        (node,) = [n for n in post.content["root"]["children"] if n["type"] == "embed"]
+        self.assertEqual(
+            (node["image"], node["title"], node["size"]), (image.pk, "Sea and sun", "wide")
+        )
+
+        # The page knows the image after a reload too.
+        self.open(post)
+        expect(poster).to_have_js_property("naturalWidth", 640)
+        block.locator(".card strong").click()
+        block.get_by_role("button", name="Remove image").click()
+        expect(poster).to_be_hidden()
+        expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
+
+    def test_a_late_answer_for_another_link_changes_nothing(self):
+        post = self.new_post()
+        self.text.click()
+        held = []
+        self.page.route("**/videos/", held.append)
+        self.insert("video")
+        field = self.page.get_by_label("Link to the video")
+        field.fill("https://youtu.be/dQw4w9WgXcQ")
+        field.press("Enter")
+        while not held:
+            self.page.wait_for_timeout(20)
+
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(field).to_be_visible()
+        with self.page.expect_response("**/videos/"):
+            held[0].continue_()
+        self.saved(post)
+        embed = [n for n in post.content["root"]["children"] if n["type"] == "embed"]
+        self.assertEqual([(n["url"], n["image"], n["title"]) for n in embed], [("", 0, "")])
+
+    def test_a_missing_preview_image_can_be_removed_and_loaded(self):
+        node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345", "image": 999}
+        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        self.open(post)
+        block = self.page.locator(".block-embed")
+        expect(block.get_by_role("alert").last).to_have_text("This image no longer exists.")
+        expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
+        block.get_by_role("button", name="Remove image").click()
+        expect(block.locator(".card .error")).to_be_empty()
+        self.saved(post)
+        self.assertEqual(post.content["root"]["children"][0]["image"], 0)
+
+    def test_a_video_from_before_the_preview_images(self):
+        node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345"}
+        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        self.open(post)
+        block = self.page.locator(".block-embed")
+        block.get_by_role("button", name="Load preview image").click()
+        expect(block).to_contain_text("Sea and sun")
+        self.assertIn('data-video="12345"', self.saved(post))
 
 
 class SavingTest(EditorCase):

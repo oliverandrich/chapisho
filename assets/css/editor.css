@@ -186,11 +186,10 @@
   .block[data-size="full"] > img {
     border-radius: 0;
   }
-  .block.selected > img,
+  .block-image.selected > img,
   .block.selected > .rows,
   .block.selected > .zone,
-  .block.selected > .card,
-  .block.selected > .embed-form {
+  .block-embed.selected {
     outline: 2px solid var(--accent);
     outline-offset: 3px;
   }
@@ -359,6 +358,22 @@
     color: var(--muted);
     font-size: 0.9rem;
     word-break: break-all;
+  }
+  .block-embed {
+    border-radius: 10px;
+  }
+  .block-embed > img {
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: 10px 10px 0 0;
+  }
+  .block-embed > img:not([hidden]) + .card {
+    border-radius: 0 0 10px 10px;
+  }
+  .card button {
+    margin-top: 6px;
+    color: var(--accent);
+    font-size: 0.9rem;
   }
   .embed-form input {
     width: 100%;

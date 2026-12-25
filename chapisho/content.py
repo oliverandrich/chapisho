@@ -323,6 +323,11 @@ class Renderer:
 
     def video(self, node: dict, depth: int) -> SafeString:
         url = read(node, "url", str, "")
+        read(node, "title", str, "")
+        image_id(node)
+        if read(node, "size", str, "regular") not in SIZES:
+            raise ContentError("Unknown video size.")
+
         for provider, name, pattern in VIDEOS:
             if match := pattern.fullmatch(url):
                 key = match.groupdict().get("key")
@@ -363,7 +368,7 @@ def image_ids(content: Any) -> set[int]:
     ids = set()
     # Images stand at the top level only; render() refuses them elsewhere.
     for node in root_nodes(content):
-        if node.get("type") == "image":
+        if node.get("type") in {"image", "embed"}:
             ids.add(image_id(node))
         elif node.get("type") == "gallery":
             ids.update(image_id(item) for item in gallery_items(node))

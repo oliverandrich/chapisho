@@ -43,6 +43,7 @@ OPEN_TO_CONTRIBUTORS = {
     "change_post",
     "preview_post",
     "upload_image",
+    "load_video",
     "image",
     "media",
     "delete_image",
