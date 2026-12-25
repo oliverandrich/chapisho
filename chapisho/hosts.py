@@ -9,6 +9,7 @@ from django.utils.translation import gettext_lazy as _
 
 def normalize_host(value: str) -> str:
     """Lower case, in Punycode, without the root dot. The validator refuses an invalid name."""
+
     host = value.strip().lower()
     try:
         # The root dot goes last, since the encoding turns other full stops into dots.

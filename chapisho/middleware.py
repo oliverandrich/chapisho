@@ -56,19 +56,23 @@ class HostMiddleware(MiddlewareMixin):
         if request.path_info == CERTIFICATE_PATH:
             # Before the host check: Caddy asks under the container's name.
             return may_have_certificate(request.GET.get("domain", ""))
+
         # Raises DisallowedHost, a 400, for a malformed host.
         host, port = split_domain_port(request.get_host())
         if is_studio(host):
             return None
+
         domain = find_domain(host)
         if domain is None:
             if settings.DEBUG and host in LOOPBACK:
                 return HttpResponseRedirect(f"{settings.SITE_URL}{request.get_full_path()}")
             return HttpResponseNotFound("Unknown host.", content_type="text/plain")
+
         if not domain.is_primary:
             primary = Domain.objects.filter(site=domain.site, is_primary=True).first()
             if primary:
                 return redirect_to(primary, request, port)
+
         cast(SiteRequest, request).current_site = domain.site
         request.urlconf = BLOG_URLCONF
         return None
@@ -77,6 +81,7 @@ class HostMiddleware(MiddlewareMixin):
 def redirect_to(primary: Domain, request: HttpRequest, port: str) -> HttpResponse:
     scheme = "https" if settings.SECURE_SSL_REDIRECT else request.scheme
     host = f"{primary.host}:{port}" if port else primary.host
+
     response = HttpResponsePermanentRedirect(
         f"{scheme}://{host}{request.get_full_path()}", preserve_request=True
     )
@@ -86,6 +91,7 @@ def redirect_to(primary: Domain, request: HttpRequest, port: str) -> HttpRespons
 
 def may_have_certificate(host: str) -> HttpResponse:
     """Caddy's on_demand_tls asks here and requests a certificate only after a 200."""
+
     known = bool(host) and (is_studio(host) or find_domain(host) is not None)
     response = HttpResponse(status=200 if known else 404)
     patch_cache_control(response, no_store=True)

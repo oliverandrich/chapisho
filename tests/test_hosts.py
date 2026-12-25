@@ -11,6 +11,7 @@ class HostCase(TestCase):
         cls.site = Site.objects.create(name="Ada's Notes", slug="ada", language="sw")
         Domain.objects.create(site=cls.site, host="ada.example", is_primary=True)
         Domain.objects.create(site=cls.site, host="www.ada.example")
+
         other = Site.objects.create(name="Grace's Log", slug="grace")
         Domain.objects.create(site=other, host="grace.example", is_primary=True)
 

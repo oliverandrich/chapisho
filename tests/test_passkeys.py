@@ -21,6 +21,7 @@ from chapisho import checks
 
 def identifier(name: str) -> str:
     """An identifier of the form USERNAME_FIELD names."""
+
     return f"{name}@example.org" if User.USERNAME_FIELD == "email" else name
 
 
@@ -38,8 +39,10 @@ class StaticModulesTest(SimpleTestCase):
         storages = evaluate_settings()["STORAGES"]
         with override_settings(DEBUG=False, STATIC_ROOT=static_root, STORAGES=storages):
             call_command("collectstatic", interactive=False, verbosity=0)
+
         [entry] = (static_root / "ithibati").glob("ithibati.*.mjs")
         imports = re.findall(r'from "(\./[^"]+)"', entry.read_text())
+
         self.assertTrue(imports)
         for name in imports:
             self.assertRegex(name, r"\.[0-9a-f]{12}\.mjs$")
@@ -109,6 +112,8 @@ class AccountIdentityTest(TestCase):
         for value in ("username", "email"):
             with self.subTest(value), override_settings(ACCOUNT_IDENTITY=value):
                 self.assertEqual(checks.check_account_identity(None), [])
+
         with override_settings(ACCOUNT_IDENTITY="phone"):
             [error] = checks.check_account_identity(None)
+
         self.assertEqual(error.id, "settings.E005")

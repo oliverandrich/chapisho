@@ -28,22 +28,27 @@ class AccentTest(BrowserTestCase):
                 self.page.emulate_media(color_scheme=scheme)
                 self.page.goto(self.url("/login/"))
                 button = self.page.locator("[data-passkey-button]")
+
                 # A copy: passkeys.mjs writes into the original whenever a ceremony fails.
                 self.page.locator("[data-passkey-message]").evaluate(
                     "(element) => { const copy = document.createElement('p');"
                     " copy.id = 'copy'; copy.className = element.className; element.after(copy); }"
                 )
                 message = self.page.locator("#copy")
+
                 accent = self.page.evaluate(
                     "getComputedStyle(document.documentElement).getPropertyValue('--color-accent')"
                 )
                 self.assertTrue(accent)
                 expect(message).to_be_hidden()
+
                 message.evaluate("(element) => { element.textContent = 'Refused.'; }")
                 expect(message).to_be_visible()
+
                 for element in (button, message):
                     self.assertGreaterEqual(element.evaluate(CONTRAST), 4.5)
                     backgrounds.add(
                         element.evaluate("(element) => getComputedStyle(element).backgroundColor")
                     )
+
         self.assertEqual(len(backgrounds), 4)

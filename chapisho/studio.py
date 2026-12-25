@@ -28,6 +28,7 @@ LAST_SITE_KEY = "studio.last_site"
 
 def last_site(request: HttpRequest) -> Site | None:
     """The site the session used last, or the first one the account may see."""
+
     sites = Site.objects.all().visible_to(cast(User, request.user))
     return sites.filter(slug=request.session.get(LAST_SITE_KEY, "")).first() or sites.first()
 
@@ -40,6 +41,7 @@ def site_page(request: HttpRequest, access: Access, template: str, context: dict
 
 def blog_address(domain: Domain) -> str:
     """The blog's URL. In development it shares the scheme and the port of the studio."""
+
     studio = urlsplit(settings.SITE_URL)
     port = f":{studio.port}" if studio.port else ""
     return f"{studio.scheme}://{domain.host}{port}/"
@@ -56,6 +58,7 @@ def home(request: HttpRequest) -> HttpResponse:
 def create_site(site_form: SiteForm, domain_form: DomainForm) -> Site:
     site_form.instance.slug = Site.objects.all().free_slug(site_form.instance.name)
     site = site_form.save()
+
     domain_form.instance.site = site
     domain_form.instance.is_primary = True
     domain_form.save()
@@ -66,9 +69,11 @@ def create_site(site_form: SiteForm, domain_form: DomainForm) -> Site:
 def new_site(request: HttpRequest) -> HttpResponse:
     if not cast(User, request.user).is_superuser:
         raise PermissionDenied
+
     initial = {"language": get_language(), "time_zone": settings.TIME_ZONE}
     site_form = SiteForm(request.POST or None, initial=initial)
     domain_form = DomainForm(request.POST or None)
+
     # Both, so the page names every error at once.
     if all([site_form.is_valid(), domain_form.is_valid()]):
         try:
@@ -78,6 +83,7 @@ def new_site(request: HttpRequest) -> HttpResponse:
             site_form.add_error("name", _("This did not work. Please try again."))
         else:
             return redirect("site", site=site.slug)
+
     context = {"site_form": site_form, "domain_form": domain_form}
     return render(request, "studio/new_site.html", context)
 
@@ -115,10 +121,12 @@ def settings_page(
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
     if request.method != "POST":
         return settings_page(request, access)
+
     # A copy, since validation writes refused values into the instance the page shows.
     form = SiteForm(request.POST, instance=copy(access.site))
     if not form.is_valid():
         return settings_page(request, access, site_form=form)
+
     form.save()
     messages.success(request, _("Saved."))
     return redirect("site_settings", site=access.site.slug)
@@ -126,6 +134,7 @@ def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
 
 def locked_domains(site: Site) -> QuerySet[Domain]:
     """The site's domains, inside a transaction that other changes to them wait for."""
+
     Site.objects.select_for_update().get(pk=site.pk)
     return Domain.objects.filter(site=site)
 
@@ -136,6 +145,7 @@ def add_domain(request: HttpRequest, access: Access) -> HttpResponse:
     if request.method != "POST":
         # A reload after a refused domain.
         return redirect(settings_url)
+
     form = DomainForm(request.POST)
     if form.is_valid():
         form.instance.site = access.site
@@ -149,6 +159,7 @@ def add_domain(request: HttpRequest, access: Access) -> HttpResponse:
             form.add_error("host", _("This domain already belongs to a site."))
         else:
             return redirect(settings_url)
+
     response = settings_page(request, access, domain_form=form)
     response["HX-Push-Url"] = settings_url
     return response
@@ -160,10 +171,12 @@ def add_domain(request: HttpRequest, access: Access) -> HttpResponse:
 def make_primary(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     domains = locked_domains(access.site)
     domain = get_object_or_404(domains, pk=pk)
+
     # First, since the database admits one primary domain per site at any time.
     domains.update(is_primary=False)
     domain.is_primary = True
     domain.save()
+
     return redirect("site_settings", site=access.site.slug)
 
 
@@ -177,6 +190,7 @@ def delete_domain(request: HttpRequest, access: Access, pk: int) -> HttpResponse
         messages.error(request, _("Make another domain the primary one first."))
     else:
         domain.delete()
+
     return redirect("site_settings", site=access.site.slug)
 
 

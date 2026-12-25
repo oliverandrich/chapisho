@@ -19,12 +19,14 @@ from django.core.validators import URLValidator
 def check_secret_key(app_configs, **kwargs) -> list[checks.CheckMessage]:
     if settings.DEBUG:
         return []
+
     try:
         # Django refuses to return an empty SECRET_KEY.
         if settings.SECRET_KEY:
             return []
     except ImproperlyConfigured:
         pass
+
     return [
         checks.Error(
             "SECRET_KEY is empty.",
@@ -36,8 +38,10 @@ def check_secret_key(app_configs, **kwargs) -> list[checks.CheckMessage]:
 
 def check_site_url(app_configs, **kwargs) -> list[checks.CheckMessage]:
     """SITE_URL is an HTTPS origin: a valid URL without credentials, path, query or fragment."""
+
     if settings.DEBUG:
         return []
+
     try:
         # Rejects a missing host, a bad port, whitespace and malformed IPv6 addresses.
         URLValidator(schemes=["https"])(settings.SITE_URL)
@@ -47,6 +51,7 @@ def check_site_url(app_configs, **kwargs) -> list[checks.CheckMessage]:
         url = urlsplit(settings.SITE_URL)
         if not (url.username or url.path or url.query or url.fragment):
             return []
+
     return [
         checks.Error(
             f"SITE_URL must be the public HTTPS origin, not {settings.SITE_URL!r}.",
@@ -59,6 +64,7 @@ def check_site_url(app_configs, **kwargs) -> list[checks.CheckMessage]:
 def check_account_identity(app_configs, **kwargs) -> list[checks.CheckMessage]:
     if settings.ACCOUNT_IDENTITY in ("username", "email"):
         return []
+
     return [
         checks.Error(
             f"ACCOUNT_IDENTITY must be username or email, not {settings.ACCOUNT_IDENTITY!r}.",

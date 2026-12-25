@@ -72,6 +72,7 @@ class User(AbstractUser):
 
     def clean(self):
         super().clean()
+
         # AbstractUser.clean() turns a missing address into "", which a second account repeats.
         self.email = self.normalize_username(self.email)
         if not self.get_username():
@@ -86,6 +87,7 @@ class User(AbstractUser):
 
 def languages() -> list[tuple[str, Any]]:
     """Every language Django knows. A blog may use one that the studio is not translated into."""
+
     return [(code, _(name)) for code, name in global_settings.LANGUAGES]
 
 
@@ -96,6 +98,7 @@ def time_zones() -> list[tuple[str, str]]:
 class SiteQuerySet(models.QuerySet):
     def visible_to(self, user):
         """The sites `user` has a role on; every site for a superadmin."""
+
         if not user.is_active:
             # Visitors too: AnonymousUser is inactive.
             return self.none()
@@ -105,6 +108,7 @@ class SiteQuerySet(models.QuerySet):
 
     def free_slug(self, name: str) -> str:
         """An unused short name made from `name`, which may hold no ASCII letter at all."""
+
         # Shorter than the field, so a number fits behind it.
         base = slugify(name)[:40].strip("-_") or "site"
         slug, number = base, 1

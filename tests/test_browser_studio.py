@@ -21,6 +21,7 @@ class StudioTest(BrowserTestCase):
     def test_the_switcher_leads_to_another_site(self):
         self.page.goto(self.url("/"))
         expect(self.page.get_by_role("link", name="Bob")).to_be_hidden()
+
         self.page.get_by_role("button", name="Ada").click()
         self.page.get_by_role("link", name="Bob").click()
         self.page.wait_for_url(self.url("/sites/bob/"))
@@ -33,11 +34,14 @@ class StudioTest(BrowserTestCase):
         self.page.goto(self.url("/sites/ada/"))
         navigation = self.page.get_by_role("navigation")
         expect(navigation).to_be_hidden()
+
         self.page.get_by_role("button", name="Menu").click()
         expect(navigation).to_be_visible()
+
         # The switcher opens inside the navigation without closing it.
         self.page.get_by_role("button", name="Ada").click()
         expect(self.page.get_by_role("link", name="Bob")).to_be_visible()
+
         width = self.page.evaluate("document.documentElement.scrollWidth")
         self.assertLessEqual(width, 390)
 
@@ -65,9 +69,11 @@ class SiteLifeTest(BrowserTestCase):
         page.get_by_label("Domain", exact=True).fill("Bücher.localhost")
         page.get_by_role("button", name="Add the domain").click()
         page.get_by_role("button", name="Make xn--bcher-kva.localhost the primary").click()
+
         # The domain that lost the place offers to take it back.
         button = page.get_by_role("button", name="Make ada.localhost the primary")
         expect(button).to_be_visible()
+
         page.get_by_label("Name").fill("Ada")
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
@@ -76,6 +82,7 @@ class SiteLifeTest(BrowserTestCase):
         page.get_by_role("button", name="Account").click()
         page.get_by_role("link", name="Passkeys").click()
         page.get_by_role("link", name="Settings").click()
+
         page.get_by_role("link", name="Delete the site").click()
         page.get_by_label("Name of the site").fill("Ada")
         page.get_by_role("button", name="Delete for good").click()

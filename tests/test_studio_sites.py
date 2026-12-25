@@ -21,8 +21,10 @@ class SiteCase(TestCase):
         cls.site = Site.objects.create(name="Bob", slug="bob")
         cls.primary = Domain.objects.create(site=cls.site, host="bob.example", is_primary=True)
         cls.other = Domain.objects.create(site=cls.site, host="www.bob.example")
+
         cls.foreign = Site.objects.create(name="Cleo", slug="cleo")
         cls.foreign_domain = Domain.objects.create(site=cls.foreign, host="cleo.example")
+
         cls.superadmin = baker.make(User, is_superuser=True)
         cls.members = {role: baker.make(User) for role in Membership.Role.values}
         for role, user in cls.members.items():
@@ -65,6 +67,7 @@ class RightsTest(SiteCase):
         self.assertContains(page, "www.bob.example")
         for path in ("/new-site/", "/sites/bob/delete/", "/sites/bob/domains/"):
             self.assertNotContains(page, path)
+
         self.client.force_login(self.members["editor"])
         self.assertNotContains(self.client.get("/sites/bob/"), "/sites/bob/settings/")
 
@@ -72,10 +75,13 @@ class RightsTest(SiteCase):
 class NewSiteTest(SiteCase):
     def test_a_site_starts_with_its_primary_domain(self):
         self.assertContains(self.client.get("/sites/bob/"), 'href="/new-site/"')
+
         response = self.client.post("/new-site/", NEW)
         self.assertRedirects(response, "/sites/adas-notes/")
+
         site = Site.objects.get(slug="adas-notes")
         self.assertEqual((site.language, site.time_zone), ("de", "Europe/Berlin"))
+
         domain = site.domains.get()
         self.assertEqual((domain.host, domain.is_primary), ("ada.example", True))
 
@@ -98,6 +104,7 @@ class NewSiteTest(SiteCase):
             with self.subTest(host=host):
                 response = self.client.post("/new-site/", {**NEW, "host": host})
                 self.assertContains(response, message)
+
         self.assertEqual(Site.objects.count(), 2)
 
     def test_a_name_or_domain_taken_at_the_same_moment_is_refused(self):
@@ -119,6 +126,7 @@ class SettingsTest(SiteCase):
         response = self.client.post("/sites/bob/settings/", data, follow=True)
         self.assertRedirects(response, "/sites/bob/settings/")
         self.assertContains(response, "Saved")
+
         self.site.refresh_from_db()
         self.assertEqual(
             (self.site.name, self.site.language, self.site.time_zone, self.site.slug),
@@ -203,9 +211,12 @@ class DeleteSiteTest(SiteCase):
         for name in ("", "bob", "Cleo"):
             with self.subTest(name=name):
                 self.assertEqual(self.client.post(self.url, {"name": name}).status_code, 200)
+
         self.assertTrue(Site.objects.filter(slug="bob").exists())
+
         self.client.get("/sites/bob/")
         response = self.client.post(self.url, {"name": "Bob"}, follow=True)
+
         self.assertRedirects(response, "/sites/cleo/")
         self.assertFalse(Domain.objects.filter(host="bob.example").exists())
         self.assertFalse(Membership.objects.exists())
@@ -232,6 +243,7 @@ class DeleteSiteTest(SiteCase):
                     f"{reverse('ithibati:confirm')}?next={self.url}",
                     fetch_redirect_response=False,
                 )
+
         self.assertTrue(Site.objects.filter(slug="bob").exists())
 
 
@@ -239,6 +251,7 @@ class AccountPagesTest(SiteCase):
     def test_they_lead_back_to_the_last_site(self):
         sign_in_confirmed(self.client, self.members["admin"])
         self.client.get("/sites/bob/")
+
         for name in ("passkeys", "recovery_codes"):
             with self.subTest(name=name):
                 page = self.client.get(reverse(f"ithibati:{name}"))

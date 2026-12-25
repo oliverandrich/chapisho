@@ -24,6 +24,7 @@ class NavigationItem:
 
 def navigation(access: Access) -> list[NavigationItem]:
     """The pages of a site that the account may open."""
+
     pages = [
         (None, _("Overview"), "home", "site"),
         (Right.CHANGE_SITE, _("Settings"), "cog-6-tooth", "site_settings"),
@@ -41,11 +42,13 @@ def studio_frame(context) -> dict:
 
     A page about no site, such as the passkeys, shows the site used last.
     """
+
     request = context["request"]
     user = cast(User, request.user)
     access = context.get("access")
     if access is None and (site := last_site(request)):
         access = find_access(user, site.slug)
+
     return {
         "site": access.site if access else None,
         "sites": Site.objects.all().visible_to(user),

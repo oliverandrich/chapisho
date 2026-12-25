@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import timedelta
-from importlib import import_module
 
 from environs import EnvValidationError
 from django.conf import settings
@@ -13,12 +12,15 @@ from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 from model_bakery import baker
 
-from tests.utils import PACKAGE, evaluate_settings
-
-project_tasks = import_module(f"{PACKAGE}.tasks")
-prune_task_results = project_tasks.prune_task_results
-fail_stale_tasks = project_tasks.fail_stale_tasks
-suite_settings = import_module(f"{PACKAGE}.test_runner").suite_settings
+from chapisho.tasks import (
+    StaleTaskError,
+    fail_stale_tasks,
+    prune_account_links,
+    prune_stream_events,
+    prune_task_results,
+)
+from chapisho.test_runner import suite_settings
+from tests.utils import evaluate_settings
 
 IMMEDIATE = "django.tasks.backends.immediate.ImmediateBackend"
 DATABASE = "django_tasks_db.DatabaseBackend"
@@ -84,8 +86,10 @@ class PruneTaskResultsTest(TestCase):
     def test_deletes_results_older_than_two_weeks_in_every_queue(self):
         old = self.make_result(age=timedelta(days=15))
         recent = self.make_result(age=timedelta(days=1))
+
         prune_task_results.call()
         remaining = DBTaskResult.objects.values_list("id", flat=True)
+
         self.assertNotIn(old.id, remaining)
         self.assertIn(recent.id, remaining)
 
@@ -100,6 +104,7 @@ class FailStaleTasksTest(TestCase):
         self, status: TaskResultStatus, *, started: timedelta, backend: str = "default"
     ) -> str:
         """Enqueue a task and move it to `status`, started `started` ago."""
+
         result = prune_task_results.enqueue()
         DBTaskResult.objects.filter(id=result.id).update(
             status=status, started_at=timezone.now() - started, backend_name=backend
@@ -113,9 +118,10 @@ class FailStaleTasksTest(TestCase):
         stale = self.make_result(TaskResultStatus.RUNNING, started=timedelta(minutes=61))
         fail_stale_tasks.call()
         result = prune_task_results.get_result(stale)
+
         self.assertEqual(result.status, TaskResultStatus.FAILED)
         self.assertIsNotNone(result.finished_at)
-        self.assertIs(result.errors[0].exception_class, project_tasks.StaleTaskError)
+        self.assertIs(result.errors[0].exception_class, StaleTaskError)
 
     def test_leaves_a_task_running_within_the_limit(self):
         running = self.make_result(TaskResultStatus.RUNNING, started=timedelta(minutes=59))
@@ -149,9 +155,6 @@ class FailStaleTasksTest(TestCase):
         self.assertEqual(self.status(stale), TaskResultStatus.RUNNING)
 
 
-prune_stream_events = import_module(f"{PACKAGE}.tasks").prune_stream_events
-
-
 @override_settings(PG_SSE={**settings.PG_SSE, "RETENTION_HOURS": 24})
 class PruneStreamEventsTest(TestCase):
     def make_event(self, *, age: timedelta):
@@ -164,6 +167,7 @@ class PruneStreamEventsTest(TestCase):
         recent = self.make_event(age=timedelta(hours=1))
         prune_stream_events.call()
         remaining = StreamEvent.objects.values_list("id", flat=True)
+
         self.assertNotIn(old.id, remaining)
         self.assertIn(recent.id, remaining)
 
@@ -172,13 +176,17 @@ class PruneAccountLinksTest(TestCase):
     def test_deletes_what_expired_unused_and_keeps_the_rest(self):
         past = timezone.now() - timedelta(minutes=1)
         future = timezone.now() + timedelta(days=1)
+
         baker.make(Invitation, expires_at=past)
         baker.make(Invitation, expires_at=past, withdrawn_at=past)
         baker.make(AddressRequest, expires_at=past)
+
         # An accepted invitation records who invited whom.
         accepted = baker.make(Invitation, expires_at=past, accepted_at=past)
         pending = baker.make(Invitation, expires_at=future)
         request = baker.make(AddressRequest, expires_at=future)
-        project_tasks.prune_account_links.call()
+
+        prune_account_links.call()
+
         self.assertCountEqual(Invitation.objects.all(), [accepted, pending])
         self.assertCountEqual(AddressRequest.objects.all(), [request])

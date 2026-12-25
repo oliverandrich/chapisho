@@ -16,6 +16,7 @@ def can_subscribe(request: HttpRequest, topic: str) -> bool:
     Every other kind stays closed. Add a case for each kind of topic the project adds.
     It runs when a stream opens; call close_streams() after taking access away.
     """
+
     # kind, _, key = topic.partition(":")
     # if kind == "room":
     #     return Membership.objects.filter(room=key, user=request.user.pk).exists()
@@ -27,4 +28,5 @@ def signed_out_everywhere(sender, user, **kwargs) -> None:
 
     django-pg-sse closes streams on user_logged_out, which covers the current session alone.
     """
+
     close_streams(user=user)

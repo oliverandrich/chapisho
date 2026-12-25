@@ -18,6 +18,7 @@ class SiteTest(TestCase):
     def test_language_and_time_zone_are_known_ones(self):
         site = Site(name="One", slug="one", language="sw", time_zone="Africa/Nairobi")
         site.full_clean()
+
         for field, value in (("language", "xx"), ("time_zone", "Mars/Olympus")):
             with self.subTest(field), self.assertRaises(ValidationError) as raised:
                 wrong = Site(name="Two", slug="two")
@@ -53,6 +54,7 @@ class DomainTest(TestCase):
             # Browsers keep the ß; the older standard in Python's codec turns it into ss.
             "straße.example": "xn--strae-oqa.example",
         }
+
         for typed, stored in hosts.items():
             with self.subTest(typed):
                 domain = Domain(site=self.site, host=typed)
@@ -76,6 +78,7 @@ class DomainTest(TestCase):
             "blog.123",
             "blog.example..",
         )
+
         for host in wrong:
             with self.subTest(host), self.assertRaises(ValidationError) as raised:
                 Domain(site=self.site, host=host).full_clean()
@@ -103,8 +106,10 @@ class DomainTest(TestCase):
         Domain.objects.create(site=self.site, host="a.example", is_primary=True)
         for host in ("b.example", "c.example"):
             Domain.objects.create(site=self.site, host=host)
+
         with self.assertRaises(IntegrityError), transaction.atomic():
             Domain.objects.create(site=self.site, host="d.example", is_primary=True)
+
         other = Site.objects.create(name="Two", slug="two")
         Domain.objects.create(site=other, host="e.example", is_primary=True)
 
@@ -115,6 +120,7 @@ class MembershipTest(TestCase):
         user = baker.make(User)
         Membership.objects.create(user=user, site=first, role=Membership.Role.ADMIN)
         Membership.objects.create(user=user, site=second, role=Membership.Role.AUTHOR)
+
         with self.assertRaises(IntegrityError):
             Membership.objects.create(user=user, site=first, role=Membership.Role.EDITOR)
 

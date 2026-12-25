@@ -9,6 +9,7 @@ from chapisho.models import Domain, Membership, Site, User
 
 def site_patterns(resolver: URLResolver, prefix: str = ""):
     """The studio's URL patterns that name a site."""
+
     for pattern in resolver.url_patterns:
         route = prefix + str(pattern.pattern)
         if isinstance(pattern, URLResolver):
@@ -23,6 +24,7 @@ class StudioCase(TestCase):
         cls.ada, cls.bob, cls.cleo = (
             Site.objects.create(name=name, slug=name.lower()) for name in ("Ada", "Bob", "Cleo")
         )
+
         cls.member = baker.make(User)
         for site, role in ((cls.ada, "admin"), (cls.bob, "author")):
             baker.make(Membership, user=cls.member, site=site, role=role)
@@ -69,12 +71,14 @@ class OverviewTest(StudioCase):
         for path in ("/sites/ada/", "/sites/bob/"):
             self.assertContains(response, f'href="{path}"')
         self.assertNotContains(response, "Cleo")
+
         self.client.force_login(baker.make(User, is_superuser=True))
         self.assertContains(self.client.get("/sites/ada/"), 'href="/sites/cleo/"')
 
     def test_it_links_to_the_blog(self):
         Domain.objects.create(site=self.ada, host="www.ada.example")
         Domain.objects.create(site=self.ada, host="ada.example", is_primary=True)
+
         for origin, address in (
             ("https://studio.example", "https://ada.example/"),
             # In development the blogs share the studio's port.
@@ -106,6 +110,7 @@ class TechnicalAdminTest(TestCase):
         data = {"name": "Ada", "slug": "ada", "language": "en", "time_zone": "UTC"}
         response = self.client.post(reverse("admin:chapisho_site_add"), data)
         self.assertRedirects(response, reverse("admin:chapisho_site_changelist"))
+
         site = Site.objects.get()
         url = reverse("admin:chapisho_domain_add")
         for host, status in (("ada.example", 302), ("other.example", 200)):
@@ -113,4 +118,5 @@ class TechnicalAdminTest(TestCase):
             with self.subTest(host=host):
                 data = {"site": site.pk, "host": host, "is_primary": "on"}
                 self.assertEqual(self.client.post(url, data).status_code, status)
+
         self.assertRedirects(self.client.get("/"), "/sites/ada/")

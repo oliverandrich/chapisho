@@ -1,8 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from importlib import import_module
-
 from django.apps import AppConfig
-from django.core import checks
+from django.core.checks import register
 from django.db.models.signals import post_migrate, pre_migrate
 from ithibati.signals import signed_out_everywhere
 
@@ -12,19 +10,19 @@ class ProjectConfig(AppConfig):
     name = __name__.rpartition(".")[0]
 
     def ready(self) -> None:
-        log_config = import_module(f"{self.name}.log_config")
+        # Here, since the app registry is not ready when this module loads.
+        from chapisho import cache, checks, events, log_config, schedules
+
         # Here, not in settings: evaluating the settings again would replace the processor list
         # that cached loggers hold.
         log_config.configure()
         log_config.connect()
-        project_checks = import_module(f"{self.name}.checks")
-        checks.register(project_checks.check_secret_key)
+
+        register(checks.check_secret_key)
+        register(checks.check_account_identity)
         # A deploy check: the test runner sets DEBUG to False and would trip it.
-        checks.register(project_checks.check_site_url, deploy=True)
-        checks.register(project_checks.check_account_identity)
-        events = import_module(f"{self.name}.events")
-        signed_out_everywhere.connect(events.signed_out_everywhere, dispatch_uid="close-streams")
-        cache = import_module(f"{self.name}.cache")
+        register(checks.check_site_url, deploy=True)
+
         pre_migrate.connect(cache.create_cache_tables, sender=self)
-        schedules = import_module(f"{self.name}.schedules")
         post_migrate.connect(schedules.create_default_schedules, sender=self)
+        signed_out_everywhere.connect(events.signed_out_everywhere, dispatch_uid="close-streams")

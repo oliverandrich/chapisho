@@ -1,15 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from importlib import import_module
-
 from django.apps.registry import Apps
 from django.core.management import call_command
 from django.test import TestCase, override_settings
 from django_periodic_tasks.models import ScheduledTask
 
-from tests.utils import PACKAGE
-
-schedules = import_module(f"{PACKAGE}.schedules")
-project_tasks = import_module(f"{PACKAGE}.tasks")
+from chapisho import schedules
+from chapisho import tasks as project_tasks
 
 
 class NoMigrations:
@@ -61,8 +57,10 @@ class DefaultSchedulesTest(TestCase):
         schedule.cron_expression = "30 4 * * *"
         schedule.enabled = False
         schedule.save()
+
         call_command("migrate", verbosity=0)
         schedule.refresh_from_db()
+
         self.assertEqual(schedule.cron_expression, "30 4 * * *")
         self.assertFalse(schedule.enabled)
 
@@ -78,8 +76,10 @@ class DefaultSchedulesTest(TestCase):
         other = self.schedule(project_tasks.prune_task_results)
         other.name = project_tasks.fail_stale_tasks.module_path
         other.save()
+
         schedules.create_default_schedules(using="default")
         task_path = project_tasks.fail_stale_tasks.module_path
+
         self.assertFalse(ScheduledTask.objects.filter(task_path=task_path).exists())
 
     @override_settings(DATABASE_ROUTERS=[f"{__name__}.NoMigrations"])

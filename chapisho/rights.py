@@ -62,9 +62,11 @@ class Access:
 
 def find_access(user: User, slug: str) -> Access | None:
     """The account's access to the site `slug`, or None for a site it may not see."""
+
     site = Site.objects.all().visible_to(user).filter(slug=slug).first()
     if site is None:
         return None
+
     membership = Membership.objects.filter(site=site, user=user).first()
     role = membership.role if membership else None
     return Access(site=site, role=role, is_superadmin=user.is_superuser)

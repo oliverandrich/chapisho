@@ -7,11 +7,8 @@ from django.core import checks
 from django.core.management import call_command
 from django.core.signals import setting_changed
 from django.test import SimpleTestCase, override_settings
-from django.utils.module_loading import import_string
 
-from tests.utils import PACKAGE
-
-check_secret_key = import_string(f"{PACKAGE}.checks.check_secret_key")
+from chapisho.checks import check_secret_key
 
 
 def ids(messages: list[checks.CheckMessage]) -> list[str | None]:

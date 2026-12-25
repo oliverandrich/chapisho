@@ -20,6 +20,7 @@ class RoleTest(SimpleTestCase):
             Role.EDITOR: {"write", "publish", "edit_others"},
             Role.ADMIN: {"write", "publish", "edit_others", "change_site", "manage_team"},
         }
+
         self.assertEqual(set(expected), set(Role))
         for role, rights in expected.items():
             with self.subTest(role=role):
@@ -27,6 +28,7 @@ class RoleTest(SimpleTestCase):
 
     def test_domains_and_deletion_are_left_to_superadmins(self):
         superadmin = Access(site=Site(), role=None, is_superadmin=True)
+
         self.assertEqual(superadmin.rights, set(Right))
         for role in Role:
             with self.subTest(role=role):
@@ -84,6 +86,7 @@ class SiteViewTest(SiteCase):
             with self.subTest(slug=slug), self.assertRaises(Http404) as raised:
                 self.call(self.member, slug)
             messages.add(str(raised.exception))
+
         self.assertEqual(len(messages), 1)
 
     def test_a_missing_right_is_refused(self):
