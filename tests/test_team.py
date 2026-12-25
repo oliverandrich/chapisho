@@ -62,13 +62,13 @@ class TeamCase(TestCase):
 class TeamPageTest(TeamCase):
     def test_it_shows_the_people_and_invitations_of_this_site_only(self):
         self.invite(note="Joan")
-        self.invite(site=self.bob, invited_by=self.stranger, note="Ken")
+        self.invite(site=self.bob, invited_by=self.stranger, note="Ken Thompson")
 
         response = self.client.get(self.url)
 
         for text in ("grace", "linus", "Joan"):
             self.assertContains(response, text)
-        for text in ("mallory", "Ken"):
+        for text in ("mallory", "Ken Thompson"):
             self.assertNotContains(response, text)
 
     def test_the_navigation_leads_there_for_admins_only(self):
