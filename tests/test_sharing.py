@@ -10,7 +10,7 @@ from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
 from tests.test_blog import DAY, BlogCase
-from tests.test_media import showing, single
+from tests.test_media import showing
 from tests.test_writing import written
 
 
@@ -27,13 +27,15 @@ class MetaParser(HTMLParser):
             self.found["canonical"] = values.get("href")
 
 
-class MetaTest(BlogCase):
+class MetaCase(BlogCase):
     def meta(self, path: str) -> dict[str, str | None]:
         parser = MetaParser()
         parser.feed(self.get(path).content.decode())
         parser.found.pop("viewport")
         return parser.found
 
+
+class MetaTest(MetaCase):
     def image(self, name="x.jpg") -> Image:
         return Image.objects.create(site=self.site, file=f"images/{name}", width=1600, height=900)
 
@@ -56,34 +58,8 @@ class MetaTest(BlogCase):
         self.assertEqual(meta["og:description"], meta["description"])
         self.assertTrue(100 < len(str(meta["description"])) <= 200)
         self.assertEqual(meta["article:published_time"], "2026-05-04T12:00:00+00:00")
-        self.assertEqual(meta["og:image"], "http://ada.example/media/images/x.jpg")
-        self.assertEqual((meta["og:image:width"], meta["og:image:alt"]), ("1600", "Waves"))
+        self.assertEqual((meta["og:image:width"], meta["og:image:alt"]), ("1200", "Waves"))
         self.assertEqual(meta["twitter:card"], "summary_large_image")
-
-    def test_a_post_without_an_image_shows_the_picture_of_the_site(self):
-        self.site.picture = self.image("me.png")
-        self.site.save()
-        post = self.published()
-        meta = self.meta(f"/{post.address}/")
-        self.assertEqual(meta["og:image"], "http://ada.example/media/images/me.png")
-        # A portrait would be cut to a wide strip.
-        self.assertEqual(meta["twitter:card"], "summary")
-
-    def test_an_image_that_other_sites_cannot_show_is_passed_over(self):
-        post = Post(site=self.site, title="AVIF", content=single(self.image("x.avif")))
-        post.publish()
-        self.assertNotIn("og:image", self.meta(f"/{post.address}/"))
-
-        self.site.picture = self.image("me.png")
-        self.site.save()
-        meta = self.meta(f"/{post.address}/")
-        self.assertEqual(meta["og:image"], "http://ada.example/media/images/me.png")
-
-        later = {"type": "image", "image": self.image("later.jpg").pk}
-        post.content["root"]["children"].append(later)
-        post.publish()
-        meta = self.meta(f"/{post.address}/")
-        self.assertEqual(meta["og:image"], "http://ada.example/media/images/later.jpg")
 
     def test_a_note_without_a_title_has_one_for_others(self):
         note = self.published(title="", slug="", kind="note", text="Just a thought")

@@ -81,9 +81,15 @@ class VideoTest(BrowserTestCase):
                 self.assertGreater(shown["width"], least)
                 self.assertAlmostEqual(shown["width"] / shown["height"], 16 / 9, places=1)
                 # A shared link shows the image too.
-                expect(self.page.locator('meta[property="og:image"]')).to_have_attribute(
-                    "content", f"{self.blog}{image.file.url}"
+                size_of_card = self.page.evaluate(
+                    """async () => {
+                        const image = new Image();
+                        image.src = document.querySelector('meta[property="og:image"]').content;
+                        await image.decode();
+                        return [image.naturalWidth, image.naturalHeight];
+                    }"""
                 )
+                self.assertEqual(size_of_card, [1200, 630])
                 self.assertEqual(self.requests, [])
 
                 poster.click()

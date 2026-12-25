@@ -385,8 +385,8 @@ def image_ids(content: Any) -> set[int]:
     return ids - {0}
 
 
-def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tuple[Picture, str]]:
-    """The images that a page shows, in order, with their alternative texts."""
+def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
+    """The numbers of the images in a content, in order, with their alternative texts."""
 
     for node in root_nodes(content):
         # The title of a video describes its preview image.
@@ -395,8 +395,15 @@ def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tupl
         if kind == "gallery":
             items = gallery_items(node)
         for item in items:
-            if picture := pictures.get(image_id(item)):
-                yield picture, read(item, text, str, "")
+            yield image_id(item), read(item, text, str, "")
+
+
+def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tuple[Picture, str]]:
+    """The images that a page shows, in order, with their alternative texts."""
+
+    for number, alt in shown_image_ids(content):
+        if picture := pictures.get(number):
+            yield picture, alt
 
 
 def links(content: Any) -> Iterator[str]:

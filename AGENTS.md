@@ -64,6 +64,9 @@ Its font, Mulish, lies in its assets. A blog loads no font from another server, 
 Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/videos.mjs`.
 That script replaces the link to a video by its player after a click. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src` of the settings.
+`sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
+Its address contains a hash of everything visible. After a change of the drawing, raise `cards.VERSION`.
+White or black words must stay readable on every palette, which `tests/test_cards.py` measures.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
 `mentions.py` receives webmentions, and its task checks them. `microformats.py` reads the foreign page.
 `announcing.py` sends webmentions. Its schedule compares what readers see with `SentMention`.

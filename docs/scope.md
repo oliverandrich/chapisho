@@ -108,6 +108,9 @@ One account can hold a different role on each site.
 - The address of a withdrawn post answers with 410, so that other sites delete their mention.
 - Deleting a mention removes all personal data in it. Pictures of its author are not stored.
 - There is no comment form.
+- A shared link shows the first image of the post, cropped, or else a drawn card with the title.
+- Each post has its own pattern on the card, which stays the same when the title changes.
+- The picture of the site never stands for a post.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 
 ## AI bots

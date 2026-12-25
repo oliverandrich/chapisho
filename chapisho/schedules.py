@@ -25,6 +25,7 @@ DEFAULT_SCHEDULES = [
     (tasks.prune_unwritten_entries, "0 4 * * *"),
     (announcing.announce_links, "*/5 * * * *"),
     (tasks.prune_unchecked_mentions, "20 4 * * *"),
+    (tasks.prune_cards, "40 4 * * *"),
 ]
 
 

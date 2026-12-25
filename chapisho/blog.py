@@ -5,7 +5,7 @@ import logging
 import re
 from collections.abc import Sequence
 from dataclasses import asdict
-from itertools import groupby, islice
+from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
@@ -20,7 +20,8 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
-from chapisho import content, images, theme
+from chapisho import cards, content, images, sharing, theme
+from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
 from chapisho.models import (
@@ -98,7 +99,7 @@ def feed_title(site: Site, choice: FeedChoice = None) -> str:
     return f"{site.name} – {choice.name if isinstance(choice, Tag) else names[choice]}"
 
 
-def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
+def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) -> Markup:
     """What search engines and other sites show about a page."""
 
     site, entry = data["site"], data.get("entry")
@@ -111,7 +112,6 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
         "og:title": data["tag"]["name"] if "tag" in data else site["name"],
         "description": site["tagline"],
     }
-    images_shown = [(site["picture"], "summary")] if site["picture"] else []
     if entry:
         tags["description"] = entry["description"]
         words = entry["title"] or Truncator(entry["excerpt"]).chars(60)
@@ -121,20 +121,13 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
             tags["og:type"] = "article"
             tags["article:published_time"] = entry["date"].isoformat()
             tags["article:modified_time"] = entry["updated"].isoformat()
-        images_shown = [
-            *((image, "summary_large_image") for image in entry["images"]),
-            *images_shown,
-        ]
 
     tags["og:description"] = tags["description"]
-    # Few other sites can show the remaining format, AVIF.
-    endings = (".jpg", ".png", ".gif", ".webp")
-    usable = ((image, card) for image, card in images_shown if image["src"].endswith(endings))
-    for image, card in islice(usable, 1):
-        tags["og:image"] = request.build_absolute_uri(image["src"])
-        tags["og:image:width"], tags["og:image:height"] = image["width"], image["height"]
-        tags["og:image:alt"] = image.get("alt", "")
-        tags["twitter:card"] = card
+    if card:
+        tags["og:image"] = request.build_absolute_uri(card_url(card, data))
+        tags["og:image:width"], tags["og:image:height"] = cards.SIZE
+        tags["og:image:alt"] = card.alt
+        tags["twitter:card"] = "summary_large_image"
 
     metas = [
         # Open Graph names its values in another attribute.
@@ -147,8 +140,24 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
     return Markup("").join([Markup('<link rel="canonical" href="{}">').format(url), *metas])
 
 
+def card_url(card: Card, data: dict[str, Any]) -> str:
+    """The path of the image for the page that `data` describes."""
+
+    if "entry" in data:
+        address = data["entry"]["url"].strip("/")
+        return reverse("entry_card", args=[address, card.key], urlconf=BLOG_URLCONF)
+    if "tag" in data:
+        slug = data["tag"]["url"].strip("/").rpartition("/")[2]
+        return reverse("tag_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
+    return reverse("site_card", args=[card.key], urlconf=BLOG_URLCONF)
+
+
 def head(
-    request: SiteRequest, template: str, data: dict[str, Any], feeds: Sequence[FeedChoice]
+    request: SiteRequest,
+    template: str,
+    data: dict[str, Any],
+    feeds: Sequence[FeedChoice],
+    card: Card | None,
 ) -> Markup:
     """What Chapisho itself adds to the head of a page, whatever its theme is."""
 
@@ -161,7 +170,7 @@ def head(
     ]
     # Neither a missing page nor a preview is one to share.
     is_public = template != "404" and "notice" not in data
-    sharing = sharing_tags(request, data) if is_public else Markup("")
+    metas = sharing_tags(request, data, card) if is_public else Markup("")
     if is_public and "entry" in data:
         endpoint = reverse("webmention", urlconf=BLOG_URLCONF)
         links.append(Markup('<link rel="webmention" href="{}">').format(endpoint))
@@ -170,7 +179,7 @@ def head(
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
-    return Markup("").join([sharing, *links, video_script(data)])
+    return Markup("").join([metas, *links, video_script(data)])
 
 
 def video_script(data: dict[str, Any]) -> Markup:
@@ -209,18 +218,19 @@ def blog_page(
     data: dict[str, Any],
     *,
     feeds: Sequence[FeedChoice] = (),
+    card: Card | None = None,
     status: int = 200,
 ) -> HttpResponse:
     """A page of the theme, in the language and the time zone of the site.
 
-    Its head names `feeds` next to the feed of the whole site.
+    Its head names `feeds` next to the feed of the whole site, and `card` as its image.
     `data` holds plain values, never a model or the request, since a theme may come from anybody.
     """
 
     site = request.current_site
     data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
-        data["content_for_head"] = head(request, template, data, feeds)
+        data["content_for_head"] = head(request, template, data, feeds, card)
         html = render(site, template, data)
 
     response = HttpResponse(html, status=status)
@@ -353,7 +363,9 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
     if number == 1:
         return short_redirect(list_url("home", 1))
 
-    return blog_page(request, "timeline", home_data(request, number), feeds=list(Post.Kind))
+    card = sharing.site_card(request.current_site)
+    data = home_data(request, number)
+    return blog_page(request, "timeline", data, feeds=list(Post.Kind), card=card)
 
 
 def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
@@ -378,7 +390,8 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         raise Http404
 
     data = {"tag": tag_data(found_tag), "posts": public_data(request, found)}
-    return blog_page(request, "timeline", data | urls, feeds=[found_tag])
+    card = sharing.tag_card(found_tag)
+    return blog_page(request, "timeline", data | urls, feeds=[found_tag], card=card)
 
 
 @require_safe
@@ -399,7 +412,7 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
         {"year": each, "posts": [archive_data(post) for post in group]}
         for each, group in groupby(found, year)
     ]
-    return blog_page(request, "archive", {"years": years} | urls)
+    return blog_page(request, "archive", {"years": years} | urls, card=sharing.site_card(site))
 
 
 def archive_data(post: Post) -> dict[str, Any]:
@@ -446,7 +459,33 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
         return short_redirect(entry_path(found))
 
     data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
-    return blog_page(request, "entry", data)
+    return blog_page(request, "entry", data, card=sharing.entry_card(found))
+
+
+@require_safe
+def site_card(request: SiteRequest, key: str) -> HttpResponse:
+    card = sharing.site_card(request.current_site)
+    return sharing.card_response(card, key, card_url(card, {}))
+
+
+@require_safe
+def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
+    found = get_object_or_404(Tag, site=request.current_site, slug=slug)
+    if not Post.objects.filter(tags=found).public().listed().exists():
+        raise Http404
+
+    card = sharing.tag_card(found)
+    return sharing.card_response(card, key, card_url(card, {"tag": tag_data(found)}))
+
+
+@require_safe
+def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
+    found = find_entry(request.current_site, address)
+    if found is None:
+        raise Http404
+
+    card = sharing.entry_card(found)
+    return sharing.card_response(card, key, card_url(card, {"entry": {"url": entry_path(found)}}))
 
 
 @require_safe
