@@ -1,0 +1,60 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Webmentions" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Webmentions" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Other sites tell your blog when they link to a post or page. The first mention from a site waits for your approval. Later ones from there appear at once." %}</p>
+
+    <nav class="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="{% translate 'Status' %}">
+        {% for value, label, count in statuses %}
+            <a href="{% querystring page=None status=value %}" class="text-zinc-600 hover:text-accent aria-[current=true]:font-semibold aria-[current=true]:text-accent dark:text-zinc-400" {% if value == status %}aria-current="true"{% endif %}>{{ label }} ({{ count }})</a>
+        {% endfor %}
+    </nav>
+
+    {% if page.object_list %}
+        <ul class="mt-4 max-w-3xl divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            {% for mention in page %}
+                <li class="px-4 py-3">
+                    <p class="flex flex-wrap items-baseline gap-x-2">
+                        <span id="mention-{{ mention.pk }}" class="font-medium wrap-anywhere">{{ mention.author_name|default:mention.host }}</span>
+                        <span class="text-sm text-zinc-600 dark:text-zinc-400">{{ mention.get_kind_display }}</span>
+                    </p>
+                    {% if mention.title %}<p class="mt-1 font-medium wrap-anywhere">{{ mention.title }}</p>{% endif %}
+                    {% if mention.text %}<p class="mt-1 wrap-anywhere">{{ mention.text }}</p>{% endif %}
+                    <p class="mt-1 flex flex-wrap gap-x-3 text-sm text-zinc-600 dark:text-zinc-400">
+                        <a href="{{ mention.url|default:mention.source }}" class="button-link wrap-anywhere" target="_blank" rel="nofollow ugc noopener noreferrer">{{ mention.host }}</a>
+                        <span class="wrap-anywhere">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</span>
+                        <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+                    </p>
+                    <div class="mt-2 flex flex-wrap items-baseline gap-x-4 gap-y-2">
+                        {% if mention.url and mention.status != "shown" %}
+                            <form method="post" action="{% url 'change_mention' site.slug mention.pk %}">
+                                {% csrf_token %}
+                                <button name="action" value="show" aria-describedby="mention-{{ mention.pk }}" class="button-link">{% if mention.status == "waiting" %}{% translate "Approve" %}{% else %}{% translate "Show again" %}{% endif %}</button>
+                            </form>
+                        {% endif %}
+                        {% if mention.status != "hidden" %}
+                            <form method="post" action="{% url 'change_mention' site.slug mention.pk %}">
+                                {% csrf_token %}
+                                <button name="action" value="hide" aria-describedby="mention-{{ mention.pk }}" class="button-link">{% translate "Hide" %}</button>
+                            </form>
+                        {% endif %}
+                        <details class="open:basis-full">
+                            <summary class="button-danger" aria-describedby="mention-{{ mention.pk }}">{% translate "Delete" %}</summary>
+                            <form method="post" action="{% url 'change_mention' site.slug mention.pk %}" class="my-3">
+                                {% csrf_token %}
+                                <p class="mb-3 text-sm">{% translate "This removes everything stored about it. The other site may send it again; to keep it away, hide it." %}</p>
+                                <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-plain text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
+                            </form>
+                        </details>
+                    </div>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "Nothing here right now." %}</p>
+    {% endif %}
+
+    {% include "studio/_pages.html" %}
+{% endblock page %}

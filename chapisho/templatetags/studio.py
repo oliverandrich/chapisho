@@ -30,6 +30,7 @@ def navigation(access: Access) -> list[NavigationItem]:
         (Right.WRITE, _("Posts"), "pencil-square", "posts"),
         (Right.EDIT_OTHERS, _("Pages"), "document-text", "pages"),
         (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
+        (Right.EDIT_OTHERS, _("Webmentions"), "chat-bubble-left-right", "mentions"),
         (Right.WRITE, _("Media"), "photo", "media"),
         (Right.MANAGE_TEAM, _("Team"), "users", "team"),
         (Right.CHANGE_SITE, _("Settings"), "cog-6-tooth", "site_settings"),

@@ -1218,3 +1218,52 @@ msgstr "Webmention"
 #: chapisho/models.py
 msgid "webmentions"
 msgstr "Webmentions"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Webmentions"
+msgstr "Webmentions"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Other sites tell your blog when they link to a post or page. The first mention from a site waits for your approval. Later ones from there appear at once."
+msgstr "Andere Websites melden deinem Blog, wenn sie auf einen Beitrag oder eine Seite verlinken. Die erste Erwähnung einer Website wartet auf deine Freigabe. Weitere von dort erscheinen sofort."
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+#, python-format
+msgid "about “%(entry)s”"
+msgstr "zu „%(entry)s“"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Approve"
+msgstr "Freigeben"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Show again"
+msgstr "Wieder anzeigen"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Hide"
+msgstr "Ausblenden"
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "This removes everything stored about it. The other site may send it again; to keep it away, hide it."
+msgstr "Damit verschwindet alles, was darüber gespeichert ist. Die andere Website kann sie erneut senden. Soll sie wegbleiben, blende sie aus."
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+#, python-format
+msgid "Readers see it now. New mentions from %(host)s appear at once."
+msgstr "Leser sehen sie jetzt. Neue Erwähnungen von %(host)s erscheinen sofort."
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Readers see it now."
+msgstr "Leser sehen sie jetzt."
+
+#: chapisho/moderation.py chapisho/templates/studio/mentions.html
+msgid "Hidden. Readers do not see it any more."
+msgstr "Ausgeblendet. Leser sehen sie nicht mehr."
+
+#: chapisho/templates/studio/overview.html
+#, python-format
+msgid "%(number)s webmention waits for approval"
+msgid_plural "%(number)s webmentions wait for approval"
+msgstr[0] "%(number)s Webmention wartet auf Freigabe"
+msgstr[1] "%(number)s Webmentions warten auf Freigabe"

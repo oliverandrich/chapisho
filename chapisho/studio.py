@@ -23,7 +23,7 @@ from ithibati.confirmation import confirmation_required
 
 from chapisho import images, theme
 from chapisho.forms import AIBotsForm, DeleteSiteForm, DomainForm, LinkForm, PictureForm, SiteForm
-from chapisho.models import Domain, Link, Membership, Site, User
+from chapisho.models import Domain, Link, Membership, Mention, Site, User
 from chapisho.rights import Access, Right, site_view
 
 LAST_SITE_KEY = "studio.last_site"
@@ -104,11 +104,13 @@ def new_site(request: HttpRequest) -> HttpResponse:
 def overview(request: HttpRequest, access: Access) -> HttpResponse:
     # The primary domain comes first.
     domain = Domain.objects.filter(site=access.site).first()
+    waiting = Mention.objects.filter(site=access.site, status=Mention.Status.WAITING)
     context = {
         "domain": domain,
         "address": blog_address(domain) if domain else "",
         "role": Membership.Role(access.role).label if access.role else _("Superadmin"),
         "team_size": Membership.objects.filter(site=access.site).count(),
+        "waiting_mentions": waiting.count() if access.may(Right.EDIT_OTHERS) else 0,
     }
     return site_page(request, access, "studio/overview.html", context)
 
