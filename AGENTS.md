@@ -65,7 +65,8 @@ Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapi
 That script replaces the link to a video by its player after a click. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src` of the settings.
 `sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
-`assets/js/editor/card.mjs` shows the same image in the details panel, for the working copy.
+`assets/js/editor/card.mjs` shows the same image and texts in the details panel, for the working copy.
+`share_title` and `share_description` replace the texts of a shared link, never those on the page.
 Its address contains a hash of everything visible. After a change of the drawing, raise `cards.VERSION`.
 White or black words must stay readable on every palette, which `tests/test_cards.py` measures.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.

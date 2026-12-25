@@ -61,6 +61,22 @@ class MetaTest(MetaCase):
         self.assertEqual((meta["og:image:width"], meta["og:image:alt"]), ("1200", "Waves"))
         self.assertEqual(meta["twitter:card"], "summary_large_image")
 
+    def test_the_author_may_write_the_texts_for_others(self):
+        for model, title in ((Post, "Hello"), (Post, ""), (Page, "Hello")):
+            with self.subTest(model=model, title=title):
+                texts = {"share_title": "Look here", "share_description": "A <short> one"}
+                entry = self.published(model, title=title, slug="own", excerpt="Long", **texts)
+                meta = self.meta(f"/{entry.address}/")
+                self.assertEqual((meta["og:title"], meta["og:image:alt"]), ("Look here",) * 2)
+                self.assertEqual(meta["description"], "A <short> one")
+                self.assertEqual(meta["og:description"], "A <short> one")
+
+                # The page itself keeps its own words.
+                page = self.get(f"/{entry.address}/").content.decode().partition("</head>")[2]
+                self.assertNotIn("Look here", page)
+                self.assertNotIn("&lt;short&gt;", page)
+                self.assertIn("Long", page)
+
     def test_a_note_without_a_title_has_one_for_others(self):
         note = self.published(title="", slug="", kind="note", text="Just a thought")
         meta = self.meta(f"/{note.address}/")

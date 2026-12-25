@@ -5,6 +5,7 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 """
 
 import json
+from base64 import b64encode
 from collections.abc import Callable
 from functools import wraps
 from http import HTTPStatus
@@ -30,7 +31,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chapisho import cards, content, highlighting, images, sharing
-from chapisho.blog import entry_path
+from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
 from chapisho.rights import Access, Right, site_view
@@ -268,8 +269,11 @@ def details_form(access: Access, entry: Entry, data: QueryDict | None = None) ->
 
 @entry_view
 @never_cache
-def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
-    """What other sites would show with a link to the working copy, for a choice nobody saved."""
+def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
+    """What other sites would show with a link to the working copy, for a choice nobody saved.
+
+    The texts are those that stand there without a title and a description of their own.
+    """
 
     entry = editable(access, entries(access, model), pk)
     number, usable = request.GET.get("image", ""), usable_images(access, entry)
@@ -278,8 +282,20 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
     entry.card_image = get_object_or_404(usable, pk=number) if number else None
     entry.card_is_drawn = bool(request.GET.get("drawn"))
 
+    entry.share_title = request.GET.get("title", "")[: Entry.TITLE_LENGTH]
     card = sharing.draft_card(access.site, entry)
-    return HttpResponse(sharing.made(card, cards.render), content_type="image/jpeg")
+    image = b64encode(sharing.made(card, cards.render)).decode()
+
+    entry.share_title = entry.share_description = ""
+    pictures = images.pictures(access.site, entry.content)
+    data = entry_data(entry, entry.title, entry.content, entry.excerpt, pictures)
+    return JsonResponse(
+        {
+            "image": f"data:image/jpeg;base64,{image}",
+            "title": link_title(data) or access.site.name,
+            "description": data["description"],
+        }
+    )
 
 
 def entry_key(entry: Entry) -> str:

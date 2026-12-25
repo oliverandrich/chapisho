@@ -57,6 +57,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
 
     entry.card_is_drawn = details["card_is_drawn"]
     entry.card_image = None if entry.card_is_drawn else details["card_image"]
+    entry.share_title = details["share_title"]
+    entry.share_description = details["share_description"]
 
     # Missing for those who may not publish.
     date = details.get("published_at")

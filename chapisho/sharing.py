@@ -56,7 +56,8 @@ def example_card(site: Site) -> Card:
 
     posts = Post.objects.filter(site=site).public().listed().exclude(public_title="")
     if post := posts.order_by("-published_at", "-pk").first():
-        return titled_card(site, post.public_title, post.code, post.author)
+        title = post.share_title or post.public_title
+        return titled_card(site, title, post.code, post.author)
     return titled_card(site, _("The first walk of the year"), "example")
 
 
@@ -73,7 +74,7 @@ def draft_card(site: Site, entry: Entry) -> Card:
 
 
 def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
-    title = title or content.excerpt(state, 120)
+    title = entry.share_title or title or content.excerpt(state, 120)
     if isinstance(entry, Post):
         title = title or entry.reference_name
     # A page has no code, but its number stays too.

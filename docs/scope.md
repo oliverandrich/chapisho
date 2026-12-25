@@ -110,6 +110,7 @@ One account can hold a different role on each site.
 - Deleting a mention removes all personal data in it. Pictures of its author are not stored.
 - There is no comment form.
 - A shared link shows the image chosen for the post, or else its first one, cropped.
+- Its title and description come from the post. Authors may write other ones for shared links.
 - Without an image, the link shows a drawn card with the title. An author may prefer the card anyway.
 - Each post has its own pattern on the card, which stays the same when the title changes.
 - Each site picks the style of its cards: lines, a gradient, shapes or a background of its own.

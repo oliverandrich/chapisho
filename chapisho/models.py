@@ -453,6 +453,11 @@ class Entry(models.Model):
     )
     # The card with the title, although the text has an image.
     card_is_drawn = models.BooleanField(default=False, editable=False)
+    # What other sites show with a link. Empty stands for the words of the entry itself.
+    share_title = models.CharField(_("title when shared"), max_length=TITLE_LENGTH, blank=True)
+    share_description = models.CharField(
+        _("description when shared"), max_length=EXCERPT_LENGTH, blank=True
+    )
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
     revision = models.PositiveIntegerField(default=0, editable=False)
 

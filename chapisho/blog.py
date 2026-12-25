@@ -114,9 +114,7 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
     }
     if entry:
         tags["description"] = entry["description"]
-        words = entry["title"] or Truncator(entry["excerpt"]).chars(60)
-        reference = entry["reference"] or {"title": ""}
-        tags["og:title"] = words or reference["title"] or site["name"]
+        tags["og:title"] = link_title(entry) or site["name"]
         if entry["kind"] != "page":
             tags["og:type"] = "article"
             tags["article:published_time"] = entry["date"].isoformat()
@@ -138,6 +136,13 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         if value
     ]
     return Markup("").join([Markup('<link rel="canonical" href="{}">').format(url), *metas])
+
+
+def link_title(entry: dict[str, Any]) -> str:
+    """What other sites call the entry that entry_data() describes."""
+
+    words = entry["share_title"] or entry["title"] or Truncator(entry["excerpt"]).chars(60)
+    return words or (entry["reference"] or {"title": ""})["title"]
 
 
 def card_url(card: Card, data: dict[str, Any]) -> str:
@@ -280,7 +285,10 @@ def entry_data(
         "lead": excerpt,
         "excerpt": excerpt or content.teaser(html, Entry.EXCERPT_LENGTH),
         # Search engines cut a longer one, but that of the author stays whole.
-        "description": excerpt or content.teaser(html, DESCRIPTION_LENGTH),
+        "description": entry.share_description
+        or excerpt
+        or content.teaser(html, DESCRIPTION_LENGTH),
+        "share_title": entry.share_title,
         "minutes": content.reading_minutes(text),
         # No list shows a like, so the page of its tag may be missing.
         "tags": [tag_data(tag) for tag in entry.tags.all()]

@@ -140,6 +140,8 @@ excerpt.addEventListener("keydown", (event) => {
 card = mountCard(document.querySelector("#card"), {
     field: form.elements.card_image,
     drawn: form.elements.card_is_drawn,
+    title: form.elements.share_title,
+    description: form.elements.share_description,
     state: () => editor.state(),
     save: () => saving.flush(),
     uploadEnded: () => {

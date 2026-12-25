@@ -272,6 +272,7 @@ def details_version(entry: Entry) -> str:
         [
             *(entry.status, entry.slug, str(entry.published_at)),
             *(tags, reference, entry.card_image_id, entry.card_is_drawn),
+            *(entry.share_title, entry.share_description),
         ]
     )
     return hashlib.sha256(details.encode()).hexdigest()[:16]
@@ -309,6 +310,13 @@ class CardImageField(forms.ModelChoiceField):
         return image
 
 
+class LineField(forms.CharField):
+    """Text without line breaks, whatever its field in the browser accepts."""
+
+    def to_python(self, value: Any) -> str:
+        return " ".join((super().to_python(value) or "").split())
+
+
 class DetailsForm(forms.Form):
     """The address, the tags and the date of an entry. The editor saves its text."""
 
@@ -341,6 +349,19 @@ class DetailsForm(forms.Form):
         error_messages={"invalid_choice": _("This image no longer exists.")},
     )
     card_is_drawn = forms.BooleanField(required=False, widget=forms.HiddenInput)
+    # card.mjs shows as placeholders what stands there without them.
+    share_title = LineField(
+        label=_("Headline"),
+        max_length=Entry.TITLE_LENGTH,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+    )
+    share_description = LineField(
+        label=_("Description"),
+        max_length=Entry.EXCERPT_LENGTH,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3}),
+    )
 
     reference = PageURLField(
         label=_("Address of the page"),
@@ -366,6 +387,8 @@ class DetailsForm(forms.Form):
             "card_image": entry.card_image_id,
             # A hidden field would send False as a word.
             "card_is_drawn": "on" if entry.card_is_drawn else "",
+            "share_title": entry.share_title,
+            "share_description": entry.share_description,
         }
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())

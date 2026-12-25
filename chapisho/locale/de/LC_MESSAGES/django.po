@@ -1515,8 +1515,36 @@ msgid "What other sites show with a link"
 msgstr "Was andere Seiten zu einem Link zeigen"
 
 #: chapisho/templates/studio/_details.html
-msgid "Other sites show it with a link. Automatic takes the first image of the text, or else the title card."
-msgstr "Andere Seiten zeigen es zu einem Link. „Automatisch“ nimmt das erste Bild im Text, sonst die Titelkarte."
+msgid "Automatic takes the first image of the text, or else the title card."
+msgstr "„Automatisch“ nimmt das erste Bild im Text, sonst die Titelkarte."
+
+#: chapisho/templates/studio/_details.html
+msgid "When shared"
+msgstr "Beim Teilen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Change the texts"
+msgstr "Texte anpassen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Many sites shorten it after about 160 characters."
+msgstr "Viele Seiten kürzen nach etwa 160 Zeichen."
+
+#: chapisho/forms.py
+msgid "Headline"
+msgstr "Titel"
+
+#: chapisho/forms.py
+msgid "Description"
+msgstr "Beschreibung"
+
+#: chapisho/models.py
+msgid "title when shared"
+msgstr "Titel beim Teilen"
+
+#: chapisho/models.py
+msgid "description when shared"
+msgstr "Beschreibung beim Teilen"
 
 #: chapisho/writing.py
 msgid "Title card"

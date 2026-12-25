@@ -383,8 +383,8 @@ class PublishingTest(EditorCase):
         post = self.new_post()
         self.page.get_by_label("Title").fill("Fog")
         self.page.get_by_role("button", name="Details").click()
-        section = self.page.get_by_role("region", name="Preview image")
-        example = section.get_by_role("img", name="What other sites show")
+        section = self.page.get_by_role("region", name="When shared")
+        example = section.get_by_role("img", name="Preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
         expect(section.get_by_role("button", name="Automatic")).to_have_attribute(
             "aria-pressed", "true"
@@ -439,7 +439,7 @@ class PublishingTest(EditorCase):
         held: list[Route] = []
         self.page.route("**/images/", held.append)
         self.page.get_by_role("button", name="Details").click()
-        section = self.page.get_by_role("region", name="Preview image")
+        section = self.page.get_by_role("region", name="When shared")
         self.upload_card(section)
         expect(section).to_have_attribute("aria-busy", "true")
 
@@ -461,7 +461,7 @@ class PublishingTest(EditorCase):
         Page.objects.create(site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
         self.page.get_by_role("button", name="Details").click()
-        section = self.page.get_by_role("region", name="Preview image")
+        section = self.page.get_by_role("region", name="When shared")
         self.upload_card(section)
         chosen = section.get_by_role("button", name="Image 1")
         expect(chosen).to_have_attribute("aria-pressed", "true")
@@ -481,7 +481,7 @@ class PublishingTest(EditorCase):
         self.page.route("**/card.mjs", lambda route: (sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
         self.page.get_by_role("button", name="Details").click()
-        section = self.page.get_by_role("region", name="Preview image")
+        section = self.page.get_by_role("region", name="When shared")
         chosen = section.get_by_role("button", name="Image 1")
         chosen.click()
         self.page.keyboard.press("Escape")
@@ -496,7 +496,7 @@ class PublishingTest(EditorCase):
     def test_the_title_card_although_the_text_has_an_image(self):
         post = self.new_post()
         self.page.get_by_role("button", name="Details").click()
-        section = self.page.get_by_role("region", name="Preview image")
+        section = self.page.get_by_role("region", name="When shared")
         card = section.get_by_role("button", name="Title card")
         expect(section.get_by_role("button", name="Automatic")).to_be_visible()
         # Automatic draws the same without an image.
@@ -506,7 +506,7 @@ class PublishingTest(EditorCase):
         post.save()
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
         self.page.get_by_role("button", name="Details").click()
-        example = section.get_by_role("img", name="What other sites show")
+        example = section.get_by_role("img", name="Preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
         photo = example.get_attribute("src") or ""
         card.click()
@@ -524,6 +524,54 @@ class PublishingTest(EditorCase):
                 self.page.get_by_role("button", name="Details").click()
                 pressed = section.get_by_role("button", pressed=True)
                 expect(pressed).to_have_accessible_name(button)
+
+    def test_the_texts_of_a_shared_link(self):
+        post = self.new_post()
+        self.page.get_by_label("Title").fill("A long title")
+        self.write("The text begins here")
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="When shared")
+        link = section.get_by_role("figure")
+        expect(link).to_contain_text("A long title")
+        expect(link).to_contain_text("The text begins here")
+
+        image = link.get_by_role("img")
+        expect(image).to_have_js_property("naturalWidth", 1200)
+        before = image.get_attribute("src") or ""
+        section.get_by_text("Change the texts").click()
+        headline = section.get_by_label("Headline")
+        expect(headline).to_have_attribute("placeholder", "A long title")
+        headline.fill("Short")
+        expect(link).not_to_contain_text("A long title")
+        expect(link).to_contain_text("Short")
+        # The card shows it too.
+        expect(image).not_to_have_attribute("src", before)
+
+        description = section.get_by_label("Description")
+        expect(description).to_have_attribute("placeholder", "The text begins here")
+        hint = section.get_by_text("Many sites shorten it")
+        description.fill("x" * 160)
+        expect(hint).to_be_hidden()
+        description.fill("x" * 161)
+        expect(hint).to_contain_text("161")
+        description.fill("Read this")
+        expect(hint).to_be_hidden()
+        expect(link).to_contain_text("Read this")
+
+        # Enter would press the first button of the form, which publishes.
+        headline.press("Enter")
+        with self.page.expect_navigation():
+            self.page.get_by_role("button", name="Save the details").click()
+        post.refresh_from_db()
+        self.assertEqual((post.share_title, post.share_description), ("Short", "Read this"))
+        self.assertEqual(post.status, "draft")
+
+        # Texts that exist are not hidden.
+        self.page.get_by_role("button", name="Details").click()
+        expect(headline).to_have_value("Short")
+        expect(headline).to_be_visible()
+        headline.fill("")
+        expect(link).to_contain_text("A long title")
 
     def test_the_field_for_tags_shows_its_focus(self):
         self.new_post()

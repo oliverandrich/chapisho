@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The section of the panel that shows and chooses the image for shared links.
+// The section of the panel that shows and changes what other sites show with a link.
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
@@ -14,6 +14,9 @@ function* numbersIn(node) {
 
 const isLarge = ({ width, height }) => width >= data.card.width && height >= data.card.height;
 
+// So many characters of a description most sites show.
+const SHORT = 160;
+
 const CHOICE =
     "grid h-12 min-w-12 place-items-center overflow-hidden rounded-lg border border-zinc-300 text-sm " +
     "aria-pressed:border-accent aria-pressed:outline aria-pressed:outline-accent " +
@@ -25,16 +28,32 @@ const CHOICE =
  *
  * `field` holds the number of the chosen image, and `drawn` is "on" for the title card.
  * Both are empty for the automatic choice.
+ * `title` and `description` are the fields for the texts, which are optional.
  * `state` returns the text, and `save` stores it, since the server draws what is stored.
  * `uploadEnded` runs after every upload, also after one that failed.
  */
-export function mountCard(section, { field, drawn, state, save, uploadEnded }) {
+export function mountCard(section, { field, drawn, title, description, state, save, uploadEnded }) {
     const example = section.querySelector("img");
     const choices = section.querySelector("[data-choices]");
     const problem = section.querySelector("[data-problem]");
+    const long = section.querySelector("[data-long]");
+    const lines = [
+        [title, section.querySelector("[data-link-title]")],
+        [description, section.querySelector("[data-link-description]")],
+    ];
     const uploaded = new Set();
     let latest = 0;
     let isUploading = false;
+    let pause;
+
+    function showTexts() {
+        // The placeholder is the text that stands there without one of its own.
+        for (const [input, line] of lines) line.textContent = input.value.trim() || input.placeholder;
+
+        const { length } = description.value;
+        long.hidden = length <= SHORT;
+        long.firstElementChild.textContent = length;
+    }
 
     async function showExample() {
         latest += 1;
@@ -43,8 +62,36 @@ export function mountCard(section, { field, drawn, state, save, uploadEnded }) {
         // Somebody chose another image meanwhile.
         if (mine !== latest) return;
 
-        example.src = `${data.urls.card}?${new URLSearchParams({ image: field.value, drawn: drawn.value, at: Date.now() })}`;
+        const query = new URLSearchParams({
+            image: field.value,
+            drawn: drawn.value,
+            title: title.value.trim(),
+        });
+        let shown;
+        try {
+            shown = await (await fetch(`${data.urls.card}?${query}`)).json();
+        } catch {
+            // No connection or no session. Saving tells about both.
+            return;
+        }
+        if (mine !== latest) return;
+
+        example.src = shown.image;
+        title.placeholder = shown.title;
+        description.placeholder = shown.description;
+        showTexts();
     }
+
+    title.addEventListener("input", () => {
+        showTexts();
+        clearTimeout(pause);
+        pause = setTimeout(showExample, 400);
+    });
+    // Enter would press the first button of the form, which publishes.
+    title.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") event.preventDefault();
+    });
+    description.addEventListener("input", showTexts);
 
     function choose(number, isDrawn = false) {
         field.value = number;
