@@ -163,6 +163,9 @@ htmx 4 and its hx-sse extension are vendored in `assets/vendor/htmx`.
 `mise run update-htmx <version>` replaces them after checking the npm checksum.
 Both load without `defer`, so htmx starts at `DOMContentLoaded`, after hx-sse registered.
 Deferred, htmx starts in a timer that can run first, and a stream then never connects.
+Lexical, the base of the editor, is vendored in `assets/vendor/lexical` as one module.
+`mise run update-lexical <version>` builds it from npm with esbuild, without Node.js.
+`EXPORTS` in that task lists the names the editor may import; add a name there first.
 django-htmx provides `request.htmx` and, in `DEBUG`, shows error pages for failed htmx requests.
 Do not use its `{% htmx_script %}` tag: it loads the htmx bundled with django-htmx.
 htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in `hx-boost:inherited`.

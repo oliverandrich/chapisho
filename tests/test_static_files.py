@@ -1,8 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import json
 from collections.abc import AsyncIterable
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from django.contrib.staticfiles.finders import find
 from django.http import StreamingHttpResponse
-from django.test import AsyncClient, TestCase, override_settings
+from django.test import AsyncClient, SimpleTestCase, TestCase, override_settings
+from django_static_bundle.storage import HashedStaticFilesStorage
 
 
 class DebugStaticFilesTest(TestCase):
@@ -28,3 +33,25 @@ class DebugStaticFilesTest(TestCase):
 
     def test_outside_debug_django_serves_no_static_files(self):
         self.assertEqual(self.client.get("/static/vendor/htmx/htmx.min.js").status_code, 404)
+
+
+class VendoredLexicalTest(SimpleTestCase):
+    def test_the_hashed_storage_leaves_the_module_unchanged(self):
+        # The storage rewrites imports. The minified code holds strings that look like some.
+        name = "vendor/lexical/lexical.mjs"
+        source = find(name)
+        assert isinstance(source, str)
+
+        with TemporaryDirectory() as directory:
+            storage = HashedStaticFilesStorage(location=directory, base_url="/static/")
+            with open(source, "rb") as file:
+                storage.save(name, file)
+            errors = [
+                error
+                for *_, error in storage.post_process({name: (storage, name)})
+                if isinstance(error, Exception)
+            ]
+            hashed = json.loads(Path(directory, "staticfiles.json").read_text())["paths"][name]
+
+            self.assertEqual(errors, [])
+            self.assertEqual(Path(directory, hashed).read_bytes(), Path(source).read_bytes())

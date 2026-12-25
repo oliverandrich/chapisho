@@ -41,6 +41,7 @@ One account can hold a different role on each site.
 
 - The roles follow WordPress.
 - An editor or admin publishes a contributor's post. The contributor cannot edit it afterwards.
+- A contributor keeps writing during the review. An editor can return the post.
 - Superadmins and site admins invite people. An invitation carries a site and a role.
 - A site admin invites only to their own sites and sees only the accounts of these sites.
 - Invitations also work for people who already have an account.
@@ -60,15 +61,21 @@ One account can hold a different role on each site.
 - Posts and pages are drafts, in review, scheduled or published.
 - Posts have tags. Permalinks stay stable; a changed slug redirects.
 - Uploaded images get smaller variants and lose their location data.
+- The address of an image cannot be guessed, but opens without a sign-in, also for a draft.
+- Whoever writes may upload images and delete their own. Editors delete every image.
+- An image in use cannot be deleted.
 
 ## Editor
 
-- The editor is a visual one with blocks for images, galleries and embeds.
-- Posts are stored as Markdown. Loading and saving a post must not change it.
+- The editor is a visual one, built on [Lexical](https://lexical.dev) without React.
+- It has blocks for images, galleries, videos, quotes, lists, code and dividers.
+- Its interface is Chapisho's own, in every language of the studio.
+- A post is stored as Lexical's JSON. Loading and saving it must not change it.
+- Python renders the HTML from the JSON and admits only known blocks and safe links.
 - Images are uploaded by drag and drop.
-- The rendered HTML is sanitized and stored next to the Markdown.
-- *Open*: a spike checks the round trip, the strict policy and a build without Node.js.
-  If it fails, the editor is a Markdown editor with a live preview.
+- Everything saves itself. Readers of a published post see changes only after an update.
+- An older browser tab never overwrites a newer state.
+- A video loads from its provider only after the reader clicks it.
 
 ## Themes
 

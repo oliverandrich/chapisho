@@ -1,0 +1,161 @@
+#!/usr/bin/env -S uv run --quiet --script
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# MISE description="Vendor a Lexical release from npm as one module: mise run update-lexical 0.54.0"
+# /// script
+# requires-python = ">=3.12"
+# dependencies = ["esbuild-bin==0.28.*"]
+# ///
+"""Bundle the parts of Lexical that the editor uses into assets/vendor/lexical/lexical.mjs.
+
+Lexical consists of npm packages that import each other by name, which browsers cannot resolve.
+esbuild joins them here, once per release, so neither development nor a deployment needs Node.js.
+Every download must match the checksum of the npm registry.
+"""
+
+import base64
+import hashlib
+import io
+import json
+import re
+import subprocess
+import sys
+import tarfile
+import tempfile
+import urllib.request
+from pathlib import Path
+
+from esbuild_bin import find_esbuild_bin
+
+TARGET = Path(__file__).resolve().parents[2] / "assets/vendor/lexical"
+REGISTRY = "https://registry.npmjs.org"
+
+# What assets/js/editor/ imports. esbuild leaves out everything these names do not reach.
+EXPORTS = {
+    "lexical": """
+        $applyNodeReplacement $createNodeSelection $createParagraphNode $getNearestNodeFromDOMNode
+        $getNodeByKey $getRoot $getSelection $insertNodes $isNodeSelection $isParagraphNode
+        $isRangeSelection $setSelection CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
+        COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode
+        FORMAT_TEXT_COMMAND HISTORY_MERGE_TAG KEY_ARROW_DOWN_COMMAND KEY_ARROW_UP_COMMAND
+        KEY_DOWN_COMMAND KEY_ENTER_COMMAND KEY_ESCAPE_COMMAND KEY_TAB_COMMAND PASTE_COMMAND
+        SKIP_DOM_SELECTION_TAG arrayValue enumValue mergeRegister nodeSchema numberValue
+        objectValue stringValue withField
+    """,
+    "@lexical/code-core": "$createCodeNode $isCodeNode CodeExtension",
+    "@lexical/extension": """
+        $createHorizontalRuleNode ClickAfterLastBlockExtension HorizontalRuleExtension
+        HorizontalRuleNode buildEditorFromExtensions configExtension defineExtension
+    """,
+    "@lexical/history": "HistoryExtension",
+    "@lexical/link": "$isLinkNode LinkExtension TOGGLE_LINK_COMMAND",
+    "@lexical/list": "INSERT_ORDERED_LIST_COMMAND INSERT_UNORDERED_LIST_COMMAND ListExtension",
+    "@lexical/markdown": "TRANSFORMERS registerMarkdownShortcuts",
+    "@lexical/rich-text": """
+        $createHeadingNode $createQuoteNode $isHeadingNode $isQuoteNode DRAG_DROP_PASTE
+        RichTextExtension
+    """,
+    "@lexical/selection": "$setBlocksType",
+}
+
+
+def fetch(url: str) -> bytes:
+    with urllib.request.urlopen(url, timeout=60) as response:
+        return response.read()
+
+
+def release_key(version: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in version.split("."))
+
+
+def resolve(name: str, wanted: str, versions: dict) -> str:
+    """The version to download: `wanted` itself, or the newest one a caret range admits."""
+
+    if wanted in versions:
+        return wanted
+
+    match = re.fullmatch(r"\^([1-9]\d*)\.\d+\.\d+", wanted)
+    if match is None:
+        # Lexical pins its own packages; a new kind of range needs a look, not a guess.
+        raise SystemExit(f"Cannot resolve {name}@{wanted}.")
+
+    releases = [v for v in versions if re.fullmatch(rf"{match[1]}\.\d+\.\d+", v)]
+    newest = max(releases, key=release_key)
+    if release_key(newest) < release_key(wanted[1:]):
+        raise SystemExit(f"No release of {name} satisfies {wanted}.")
+    return newest
+
+
+def download(name: str, wanted: str, modules: Path) -> tuple[str, dict[str, str]]:
+    """Unpack a package below `modules`. Returns its version and its dependencies."""
+
+    package = json.loads(fetch(f"{REGISTRY}/{name.replace('/', '%2f')}"))
+    version = resolve(name, wanted, package["versions"])
+    release = package["versions"][version]
+
+    tarball = fetch(release["dist"]["tarball"])
+    checksum = base64.b64encode(hashlib.sha512(tarball).digest()).decode()
+    if release["dist"]["integrity"] != f"sha512-{checksum}":
+        raise SystemExit(f"Checksum mismatch for {name}@{version}.")
+
+    with tarfile.open(fileobj=io.BytesIO(tarball)) as archive:
+        for member in archive.getmembers():
+            if member.isfile():
+                # npm puts every file below one directory, usually "package".
+                member.name = member.name.partition("/")[2]
+                archive.extract(member, modules / name, filter="data")
+
+    return version, release.get("dependencies", {})
+
+
+def main() -> None:
+    if len(sys.argv) != 2 or not re.fullmatch(r"\d+\.\d+\.\d+", sys.argv[1]):
+        raise SystemExit("Usage: mise run update-lexical <version>, such as 0.54.0.")
+
+    with tempfile.TemporaryDirectory() as directory:
+        modules = Path(directory, "node_modules")
+        pending = dict.fromkeys(EXPORTS, sys.argv[1])
+        packages: dict[str, str] = {}
+        while pending:
+            name, wanted = pending.popitem()
+            packages[name], dependencies = download(name, wanted, modules)
+            # Packages below @types hold no code.
+            pending |= {
+                other: version
+                for other, version in dependencies.items()
+                if other not in packages and not other.startswith("@types/")
+            }
+
+        entry = Path(directory, "entry.mjs")
+        lines = [
+            f'export {{ {", ".join(names.split())} }} from "{name}";'
+            for name, names in EXPORTS.items()
+        ]
+        entry.write_text("\n".join(lines))
+
+        TARGET.mkdir(parents=True, exist_ok=True)
+        command = [
+            find_esbuild_bin(),
+            str(entry),
+            "--bundle",
+            "--minify",
+            "--format=esm",
+            "--target=es2022",
+            # Without the condition, the packages bring their development builds along.
+            "--conditions=production",
+            "--legal-comments=none",
+            "--log-level=warning",
+            f"--outfile={TARGET / 'lexical.mjs'}",
+        ]
+        subprocess.run(command, check=True)
+
+        # The MIT license asks for its text next to every copy.
+        licenses = {(modules / name / "LICENSE").read_text().strip() for name in packages}
+        (TARGET / "LICENSE").write_text("\n\n----\n\n".join(sorted(licenses)) + "\n")
+
+    versions = [f"{name}@{version}" for name, version in sorted(packages.items())]
+    (TARGET / "VERSION").write_text("\n".join(versions) + "\n")
+    print(f"Vendored Lexical {sys.argv[1]} into {TARGET}.")
+
+
+if __name__ == "__main__":
+    main()
