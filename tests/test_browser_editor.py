@@ -204,6 +204,54 @@ class WritingTest(EditorCase):
             "<blockquote><p>wise</p></blockquote><hr><p>end</p>",
         )
 
+    def test_the_block_menu_opens_at_its_line_without_moving_the_page(self):
+        post = Post(site=self.site, author=self.user)
+        lines = [{"type": "paragraph", "children": []}]
+        lines += [
+            {"type": "paragraph", "children": [{"type": "text", "text": "x", "format": 0}]}
+            for _number in range(40)
+        ]
+        post.content = showing(*lines, {"type": "paragraph", "children": []})
+        post.save()
+        self.open(post)
+        menu = self.page.get_by_role("listbox", name="Insert a block")
+
+        # The menu has stood at the last line before it opens at the first one.
+        for number in (-1, 0):
+            with self.subTest(number):
+                line = self.text.locator("> p").nth(number)
+                line.click()
+                self.page.wait_for_timeout(200)
+                before = self.page.evaluate("scrollY")
+                self.page.keyboard.type("/")
+                expect(menu).to_be_visible()
+                box, around = menu.bounding_box(), line.bounding_box()
+                assert box and around
+                below = box["y"] - around["y"] - around["height"]
+                above = around["y"] - box["y"] - box["height"]
+                self.assertAlmostEqual(max(below, above), 8, delta=1)
+                self.assertEqual(self.page.evaluate("scrollY"), before)
+
+                # The last option scrolls the menu alone.
+                self.page.keyboard.press("ArrowUp")
+                last = self.page.get_by_role("option", name="Divider")
+                expect(last).to_be_in_viewport(ratio=1)
+                self.assertEqual(self.page.evaluate("scrollY"), before)
+                self.page.keyboard.press("Escape")
+                self.page.keyboard.press("Backspace")
+
+    def test_the_block_menu_fits_into_a_low_window(self):
+        self.page.set_viewport_size({"width": 900, "height": 560})
+        self.new_post()
+        self.text.click()
+        for _number in range(3):
+            self.page.keyboard.press("Enter")
+        self.page.keyboard.type("/")
+        menu = self.page.get_by_role("listbox", name="Insert a block")
+        expect(menu).to_be_in_viewport(ratio=1)
+        self.page.keyboard.press("ArrowUp")
+        expect(self.page.get_by_role("option", name="Divider")).to_be_in_viewport(ratio=1)
+
     def test_the_toolbar_formats_selected_text(self):
         post = self.new_post()
         self.text.click()

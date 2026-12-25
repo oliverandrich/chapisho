@@ -9,13 +9,11 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { $codeWithCursor } from "./code.mjs";
 import { data } from "./data.mjs";
-import { button, el, gettext, icon } from "./dom.mjs";
+import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
 import { matching } from "./tags.mjs";
 
-// In pixels: the menu at its largest, the space around it and the bar that covers the page.
+// In pixels: the menu at its largest.
 const HEIGHT = 310;
-const GAP = 6;
-const BAR = 56;
 // So many languages a page key passes.
 const PAGE = 7;
 
@@ -116,11 +114,7 @@ export function registerLanguages(editor, shell) {
         [...list.children].forEach((option, position) =>
             option.setAttribute("aria-selected", position === active),
         );
-        // scrollIntoView() would move the page as well.
-        const { offsetTop, offsetHeight } = list.children[active];
-        const lowest = offsetTop - GAP,
-            highest = offsetTop + offsetHeight + GAP - list.clientHeight;
-        list.scrollTop = Math.min(lowest, Math.max(highest, list.scrollTop));
+        showOption(list, list.children[active]);
         search.setAttribute("aria-activedescendant", `code-language-${active}`);
     }
 
@@ -159,11 +153,7 @@ export function registerLanguages(editor, shell) {
 
         menu.hidden = false;
         opener.setAttribute("aria-expanded", "true");
-        const { top, bottom } = opener.getBoundingClientRect();
-        const below = innerHeight - bottom - 2 * GAP,
-            above = top - BAR - 2 * GAP;
-        const isAbove = below < HEIGHT && above > below;
-        const room = Math.min(HEIGHT, isAbove ? above : below);
+        const { isAbove, room } = roomFor(HEIGHT, opener.getBoundingClientRect());
         list.style.maxHeight = `${Math.max(room - search.offsetHeight, 120)}px`;
         menu.classList.toggle("bottom-[calc(100%+4px)]", isAbove);
         menu.classList.toggle("top-[calc(100%+4px)]", !isAbove);

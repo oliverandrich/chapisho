@@ -12,7 +12,10 @@ import {
     KEY_TAB_COMMAND,
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
-import { button, el, gettext, icon } from "./dom.mjs";
+import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
+
+// In pixels: the menu at its largest.
+const HEIGHT = 360;
 
 /** The empty or "/..." paragraph the cursor is in, or null. */
 function $line() {
@@ -26,7 +29,7 @@ function $line() {
 /** The slash menu and the plus button that opens it. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
-        className: "popup absolute z-10 max-h-90 w-68 overflow-y-auto rounded-xl p-1.5",
+        className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1.5",
         id: "block-menu",
         role: "listbox",
         "aria-label": gettext("Insert a block"),
@@ -74,7 +77,7 @@ export function registerMenu(editor, shell, items) {
         [...list.querySelectorAll("[role=option]")].forEach((option, position) =>
             option.setAttribute("aria-selected", position === active),
         );
-        list.querySelector("[aria-selected=true]").scrollIntoView({ block: "nearest" });
+        showOption(list, list.children[active]);
         root().setAttribute("aria-activedescendant", `block-menu-${active}`);
     }
 
@@ -94,7 +97,7 @@ export function registerMenu(editor, shell, items) {
         );
     }
 
-    function render(query, box) {
+    function render(query, line) {
         found = items.filter((item) =>
             [item.label, ...item.words].some((word) => word.toLowerCase().includes(query)),
         );
@@ -108,7 +111,7 @@ export function registerMenu(editor, shell, items) {
                         id: `block-menu-${index}`,
                         role: "option",
                         className:
-                            "group flex cursor-pointer scroll-m-1.5 items-center gap-3 rounded-lg px-3 py-2 aria-selected:popup-active",
+                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 aria-selected:popup-active",
                         onclick: () => choose(index),
                         onmousemove: () => {
                             if (active !== index) mark(index);
@@ -122,13 +125,16 @@ export function registerMenu(editor, shell, items) {
         );
         list.hidden = false;
         root().setAttribute("aria-controls", "block-menu");
-        mark(0);
 
-        const shellBox = shell.getBoundingClientRect();
-        const above =
-            box.bottom + list.offsetHeight + 16 > innerHeight && box.top > list.offsetHeight;
+        const box = line.getBoundingClientRect(),
+            shellBox = shell.getBoundingClientRect();
+        list.style.maxHeight = `${HEIGHT}px`;
+        const { isAbove, room } = roomFor(list.offsetHeight, box);
+        list.style.maxHeight = `${Math.max(room, 120)}px`;
+        const top = isAbove ? box.top - list.offsetHeight - 8 : box.bottom + 8;
         list.style.left = `${box.left - shellBox.left}px`;
-        list.style.top = `${(above ? box.top - list.offsetHeight - 8 : box.bottom + 8) - shellBox.top}px`;
+        list.style.top = `${top - shellBox.top}px`;
+        mark(0);
     }
 
     function update({ editorState }) {
@@ -137,16 +143,15 @@ export function registerMenu(editor, shell, items) {
             return block && { key: block.getKey(), text: block.getTextContent() };
         });
         const element = line && editor.getElementByKey(line.key);
-        const box = element?.getBoundingClientRect();
         if (line?.key !== lineKey || !line?.text.startsWith("/")) dismissed = null;
         lineKey = line?.key ?? null;
 
         plus.hidden = !line || line.text !== "" || !editor.isEditable();
-        if (!plus.hidden) plus.style.top = `${box.top - shell.getBoundingClientRect().top}px`;
+        if (!plus.hidden) plus.style.top = `${element.getBoundingClientRect().top - shell.getBoundingClientRect().top}px`;
 
         const query = line?.text.match(/^\/([^\s/]*(?: [^\s/]+)?)$/)?.[1];
         if (query === undefined || dismissed) close();
-        else render(query.toLowerCase(), box);
+        else render(query.toLowerCase(), element);
     }
 
     const key = (command, action) =>

@@ -64,6 +64,25 @@ export function icon(name, classes = "size-5") {
     return svg;
 }
 
+// In pixels: the space around a menu and its options, and the bar that covers the page.
+const GAP = 6;
+const BAR = 56;
+
+/** Where a menu of this height fits beside a box, and how high it may be there. */
+export function roomFor(height, { top, bottom }) {
+    const below = innerHeight - bottom - 2 * GAP,
+        above = top - BAR - 2 * GAP;
+    const isAbove = below < height && above > below;
+    return { isAbove, room: Math.min(height, isAbove ? above : below) };
+}
+
+/** Scroll a list to one of its options. scrollIntoView() would move the page as well. */
+export function showOption(list, option) {
+    const lowest = option.offsetTop - GAP;
+    const highest = option.offsetTop + option.offsetHeight + GAP - list.clientHeight;
+    list.scrollTop = Math.min(lowest, Math.max(highest, list.scrollTop));
+}
+
 export function button(label, content, onclick, { className = "", ...props } = {}) {
     return el(
         "button",
