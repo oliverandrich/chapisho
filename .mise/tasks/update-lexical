@@ -36,8 +36,10 @@ EXPORTS = {
         $getNodeByKey $getRoot $getSelection $insertNodes $isNodeSelection $isParagraphNode
         $isRangeSelection $setSelection CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
         COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode
-        FORMAT_TEXT_COMMAND HISTORY_MERGE_TAG KEY_ARROW_DOWN_COMMAND KEY_ARROW_UP_COMMAND
-        KEY_DOWN_COMMAND KEY_ENTER_COMMAND KEY_ESCAPE_COMMAND KEY_TAB_COMMAND PASTE_COMMAND
+        FORMAT_TEXT_COMMAND HISTORY_MERGE_TAG
+        INDENT_CONTENT_COMMAND KEY_ARROW_DOWN_COMMAND KEY_ARROW_UP_COMMAND
+        KEY_DOWN_COMMAND KEY_ENTER_COMMAND KEY_ESCAPE_COMMAND KEY_TAB_COMMAND
+        OUTDENT_CONTENT_COMMAND PASTE_COMMAND
         SKIP_DOM_SELECTION_TAG arrayValue enumValue mergeRegister nodeSchema numberValue
         objectValue stringValue withField
     """,
@@ -48,7 +50,7 @@ EXPORTS = {
     """,
     "@lexical/history": "HistoryExtension",
     "@lexical/link": "$isLinkNode LinkExtension TOGGLE_LINK_COMMAND",
-    "@lexical/list": "INSERT_ORDERED_LIST_COMMAND INSERT_UNORDERED_LIST_COMMAND ListExtension",
+    "@lexical/list": "$isListItemNode INSERT_ORDERED_LIST_COMMAND INSERT_UNORDERED_LIST_COMMAND ListExtension",
     "@lexical/markdown": "TRANSFORMERS registerMarkdownShortcuts",
     "@lexical/rich-text": """
         $createHeadingNode $createQuoteNode $isHeadingNode $isQuoteNode DRAG_DROP_PASTE

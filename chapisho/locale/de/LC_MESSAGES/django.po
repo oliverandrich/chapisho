@@ -472,3 +472,255 @@ msgstr "Bilder"
 #, python-format
 msgid "An animation can have up to %(limit)d pixels on each side."
 msgstr "Eine Animation kann auf jeder Seite bis zu %(limit)d Pixel haben."
+
+#: chapisho/writing.py
+msgid "Block"
+msgstr "Block"
+
+#: chapisho/writing.py
+msgid "Move up"
+msgstr "Nach oben"
+
+#: chapisho/writing.py
+msgid "Move down"
+msgstr "Nach unten"
+
+#: chapisho/writing.py
+msgid "Delete"
+msgstr "Löschen"
+
+#: chapisho/writing.py
+msgid "The upload failed. Please try again."
+msgstr "Der Upload hat nicht geklappt. Bitte versuch es noch einmal."
+
+#: chapisho/writing.py
+msgid "Normal"
+msgstr "Normal"
+
+#: chapisho/writing.py
+msgid "Wide"
+msgstr "Breit"
+
+#: chapisho/writing.py
+msgid "Full width"
+msgstr "Volle Breite"
+
+#: chapisho/writing.py
+msgid "Choose an image or drop it here"
+msgstr "Bild auswählen oder hier ablegen"
+
+#: chapisho/writing.py
+msgid "Describe the image for people who cannot see it"
+msgstr "Beschreibe das Bild für alle, die es nicht sehen können"
+
+#: chapisho/writing.py
+msgid "Caption (optional)"
+msgstr "Bildunterschrift (optional)"
+
+#: chapisho/writing.py
+msgid "Choose images or drop them here"
+msgstr "Bilder auswählen oder hier ablegen"
+
+#: chapisho/writing.py
+msgid "Add images"
+msgstr "Bilder hinzufügen"
+
+#: chapisho/writing.py
+msgid "Move left"
+msgstr "Nach links"
+
+#: chapisho/writing.py
+msgid "Move right"
+msgstr "Nach rechts"
+
+#: chapisho/writing.py
+msgid "Remove image"
+msgstr "Bild entfernen"
+
+#: chapisho/writing.py
+msgid "Paste a YouTube or Vimeo link"
+msgstr "Link von YouTube oder Vimeo einfügen"
+
+#: chapisho/writing.py
+msgid "Link to the video"
+msgstr "Link zum Video"
+
+#: chapisho/writing.py
+msgid "This link is not supported."
+msgstr "Dieser Link wird nicht unterstützt."
+
+#: chapisho/writing.py
+msgid "Image"
+msgstr "Bild"
+
+#: chapisho/writing.py
+msgid "Gallery"
+msgstr "Galerie"
+
+#: chapisho/writing.py
+msgid "Video"
+msgstr "Video"
+
+#: chapisho/writing.py
+msgid "Quote"
+msgstr "Zitat"
+
+#: chapisho/writing.py
+msgid "List"
+msgstr "Liste"
+
+#: chapisho/writing.py
+msgid "Numbered list"
+msgstr "Nummerierte Liste"
+
+#: chapisho/writing.py
+msgid "Code"
+msgstr "Code"
+
+#: chapisho/writing.py
+msgid "Divider"
+msgstr "Trennlinie"
+
+#: chapisho/writing.py
+msgid "Start writing, or type / to insert a block"
+msgstr "Schreib los oder tippe / für einen Block"
+
+#: chapisho/writing.py
+msgid "Content"
+msgstr "Inhalt"
+
+#: chapisho/writing.py
+msgid "Insert a block"
+msgstr "Block einfügen"
+
+#: chapisho/writing.py
+msgid "Bold"
+msgstr "Fett"
+
+#: chapisho/writing.py
+msgid "Italic"
+msgstr "Kursiv"
+
+#: chapisho/writing.py
+msgid "Heading"
+msgstr "Überschrift"
+
+#: chapisho/writing.py
+msgid "Subheading"
+msgstr "Zwischenüberschrift"
+
+#: chapisho/writing.py
+msgid "Link"
+msgstr "Link"
+
+#: chapisho/writing.py
+msgid "Paste or type a link"
+msgstr "Link einfügen oder eintippen"
+
+#: chapisho/writing.py
+msgid "Link address"
+msgstr "Adresse des Links"
+
+#: chapisho/writing.py
+msgid "Apply link"
+msgstr "Link übernehmen"
+
+#: chapisho/writing.py
+msgid "Remove link"
+msgstr "Link entfernen"
+
+#: chapisho/writing.py
+msgid "Format text"
+msgstr "Text formatieren"
+
+#: chapisho/writing.py
+msgid "Not saved yet. The next attempt follows in a moment."
+msgstr "Noch nicht gespeichert. Gleich folgt der nächste Versuch."
+
+#: chapisho/writing.py
+msgid "Saved"
+msgstr "Gespeichert"
+
+#: chapisho/writing.py
+msgid "Saving …"
+msgstr "Speichert …"
+
+#: chapisho/writing.py
+msgid "This image no longer exists."
+msgstr "Dieses Bild gibt es nicht mehr."
+
+#: chapisho/writing.py
+msgid "You are signed out. Sign in again in another tab, then go on here."
+msgstr "Du bist abgemeldet. Melde dich in einem anderen Tab wieder an und mach dann hier weiter."
+
+#: chapisho/writing.py
+msgid "You may no longer change this text."
+msgstr "Du darfst diesen Text nicht mehr ändern."
+
+#: chapisho/writing.py
+msgid "This text could not be saved. Please copy it and reload the page."
+msgstr "Dieser Text ließ sich nicht speichern. Bitte kopiere ihn und lade die Seite neu."
+
+#: chapisho/writing.py
+msgid "Somebody changed this text in another window. Your changes are not saved."
+msgstr "Der Text wurde in einem anderen Fenster geändert. Deine Änderungen sind nicht gespeichert."
+
+#: chapisho/models.py
+msgid "An image in this text belongs to somebody else. Please upload your own."
+msgstr "Ein Bild in diesem Text gehört jemand anderem. Bitte lade ein eigenes hoch."
+
+#: chapisho/models.py
+msgid "Scheduled"
+msgstr "Geplant"
+
+#: chapisho/templatetags/studio.py
+msgid "Posts"
+msgstr "Beiträge"
+
+#: chapisho/templatetags/studio.py
+msgid "Pages"
+msgstr "Seiten"
+
+#: chapisho/templates/studio/entries.html
+msgid "New post"
+msgstr "Neuer Beitrag"
+
+#: chapisho/templates/studio/entries.html
+msgid "New page"
+msgstr "Neue Seite"
+
+#: chapisho/templates/studio/entries.html
+msgid "Untitled"
+msgstr "Ohne Titel"
+
+#: chapisho/templates/studio/entries.html
+msgid "Unpublished changes"
+msgstr "Unveröffentlichte Änderungen"
+
+#: chapisho/templates/studio/entries.html
+msgid "Nothing here yet. Write the first post."
+msgstr "Hier ist noch nichts. Schreib den ersten Beitrag."
+
+#: chapisho/templates/studio/entries.html
+msgid "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint."
+msgstr "Hier ist noch nichts. Auf Seiten steht, was nicht in die Zeitleiste gehört, etwa ein Impressum."
+
+#: chapisho/templates/studio/entries.html
+msgid "Newer"
+msgstr "Neuere"
+
+#: chapisho/templates/studio/entries.html
+msgid "Older"
+msgstr "Ältere"
+
+#: chapisho/templates/studio/editor.html
+msgid "Open the newer version in another tab"
+msgstr "Neuere Version in einem anderen Tab öffnen"
+
+#: chapisho/templates/studio/editor.html
+msgid "Title"
+msgstr "Titel"
+
+#: chapisho/templates/studio/entries.html
+msgid "More entries"
+msgstr "Weitere Einträge"

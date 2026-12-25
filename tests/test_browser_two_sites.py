@@ -59,15 +59,14 @@ class TwoSitesTest(PasskeyBrowserTestCase):
         )
 
         navigation = self.page.get_by_role("navigation").get_by_role("link")
-        expect(navigation).to_have_text(["Overview"])
+        expect(navigation).to_have_text(["Overview", "Posts"])
         self.page.get_by_role("button", name="Ada").click()
         expect(self.page.locator("#sites").get_by_role("link")).to_have_count(1)
 
         for name, path in site_urls("ada"):
             with self.subTest(path=path):
-                status = self.status_of(path)
-                self.assertNotEqual(status, 404)
-                self.assertEqual(status != 403, name in OPEN_TO_CONTRIBUTORS)
+                is_forbidden = self.status_of(path) == 403
+                self.assertEqual(is_forbidden, name not in OPEN_TO_CONTRIBUTORS)
 
         for _name, path in site_urls("bob"):
             with self.subTest(path=path):

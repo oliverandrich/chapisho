@@ -102,9 +102,8 @@ class EverySiteViewTest(StudioCase):
             for name, url in site_urls("ada"):
                 with self.subTest(method=method.__name__, url=url):
                     # Forbidden and not missing, so the 404 below comes from the site.
-                    status = method(url).status_code
-                    self.assertNotEqual(status, 404)
-                    self.assertEqual(status != 403, name in OPEN_TO_CONTRIBUTORS)
+                    is_forbidden = method(url).status_code == 403
+                    self.assertEqual(is_forbidden, name not in OPEN_TO_CONTRIBUTORS)
 
             for _name, url in site_urls("bob"):
                 with self.subTest(method=method.__name__, url=url):

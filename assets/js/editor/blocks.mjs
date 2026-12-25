@@ -1,0 +1,503 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Images, galleries and videos in the text.
+import {
+    $applyNodeReplacement,
+    $createParagraphNode,
+    $getNodeByKey,
+    arrayValue,
+    DecoratorNode,
+    enumValue,
+    HISTORY_MERGE_TAG,
+    nodeSchema,
+    numberValue,
+    objectValue,
+    SKIP_DOM_SELECTION_TAG,
+    stringValue,
+    withField,
+} from "../../vendor/lexical/lexical.mjs";
+import { data } from "./data.mjs";
+import { button, el, gettext, icon } from "./dom.mjs";
+import { imageData, lookUp, sendImage } from "./images.mjs";
+
+const picture = objectValue({ image: numberValue(), alt: stringValue() });
+
+/** Uploads in progress and failed ones, by node key. They are no part of the stored document. */
+const uploads = new Map();
+
+export const hasUploads = () => [...uploads.values()].some(({ previews }) => previews.length > 0);
+
+/** A block the editor draws itself. A subclass builds its DOM once and brings it up to date in sync(). */
+class Block extends DecoratorNode {
+    isInline() {
+        return false;
+    }
+    isKeyboardSelectable() {
+        return true;
+    }
+    getTextContent() {
+        return "\n";
+    }
+
+    createDOM(config, editor) {
+        const dom = el("figure", { className: `block block-${this.getType()}` });
+        dom.sync = this.build(dom, editor, this.getKey());
+        dom.sync(this);
+        return dom;
+    }
+
+    updateDOM(previous, dom) {
+        dom.sync(this);
+        return false;
+    }
+}
+
+function change(editor, key, callback, ...tags) {
+    editor.update(
+        () => {
+            const node = $getNodeByKey(key);
+            if (node) callback(node.getWritable());
+        },
+        { tag: [SKIP_DOM_SELECTION_TAG, ...tags] },
+    );
+}
+
+/** Go back from a control inside a block to the text. Lexical sets no cursor while a field has the focus. */
+function leave(editor, callback) {
+    editor.getRootElement().focus({ preventScroll: true });
+    editor.update(callback);
+}
+
+function refresh(editor, key) {
+    editor.getEditorState().read(() => {
+        const node = $getNodeByKey(key);
+        if (node) editor.getElementByKey(key)?.sync(node);
+    });
+}
+
+/** The bar above a selected block: own buttons, then move and delete. */
+function bar(editor, key, ...own) {
+    const move = (forward) => (event) => {
+        const pressed = event.currentTarget;
+        editor.update(
+            () => {
+                const node = $getNodeByKey(key);
+                const other = forward ? node.getNextSibling() : node.getPreviousSibling();
+                if (other) forward ? other.insertAfter(node) : other.insertBefore(node);
+            },
+            { tag: SKIP_DOM_SELECTION_TAG, onUpdate: () => pressed.focus() },
+        );
+    };
+    const remove = () =>
+        leave(editor, () => {
+            const node = $getNodeByKey(key);
+            const paragraph = $createParagraphNode();
+            node.replace(paragraph);
+            paragraph.select();
+        });
+
+    return el(
+        "div",
+        { className: "bar", role: "toolbar", "aria-label": gettext("Block") },
+        ...own,
+        button(gettext("Move up"), icon("up"), move(false)),
+        button(gettext("Move down"), icon("down"), move(true)),
+        button(gettext("Delete"), icon("trash"), remove),
+    );
+}
+
+/** A text field inside a block. Its events stay away from Lexical, which would edit the block. */
+function field(editor, key, label, className, set) {
+    const input = el("input", { type: "text", className, placeholder: label, "aria-label": label });
+    for (const type of ["keydown", "beforeinput", "input", "paste", "cut", "copy", "drop"])
+        input.addEventListener(type, (event) => event.stopPropagation());
+
+    input.addEventListener("input", () => change(editor, key, (node) => set(node, input.value)));
+    input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+
+        event.preventDefault();
+        leave(editor, () => {
+            const paragraph = $createParagraphNode();
+            $getNodeByKey(key).insertAfter(paragraph);
+            paragraph.select();
+        });
+    });
+    return input;
+}
+
+function show(input, value) {
+    if (input.value !== value) input.value = value;
+}
+
+/** Upload files for a block; done() stores the numbers of the finished images in the node. */
+export async function uploadInto(editor, key, files, done) {
+    const pictures = [...files].filter((file) => file.type.startsWith("image/"));
+    if (!pictures.length) return;
+
+    const previews = pictures.map((file) => URL.createObjectURL(file));
+    // More files may arrive for the same block while these are under way.
+    const state = uploads.get(key) ?? { previews: [] };
+    state.previews.push(...previews);
+    state.error = "";
+    uploads.set(key, state);
+    refresh(editor, key);
+
+    const results = await Promise.allSettled(pictures.map(sendImage));
+    const stored = results
+        .filter((result) => result.status === "fulfilled")
+        .map((result) => result.value);
+    state.previews = state.previews.filter((url) => !previews.includes(url));
+    state.error =
+        results.find((result) => result.status === "rejected")?.reason.message ?? state.error;
+    if (!state.previews.length && !state.error) uploads.delete(key);
+
+    if (stored.length) change(editor, key, (node) => done(node, stored), HISTORY_MERGE_TAG);
+    refresh(editor, key);
+    previews.forEach((url) => URL.revokeObjectURL(url));
+}
+
+/** The details of an image, or nothing yet while the block waits for them. */
+function details(editor, key, number) {
+    const image = imageData(number);
+    if (number && !image)
+        lookUp(number).then(() => {
+            if (imageData(number)) refresh(editor, key);
+        });
+    return image;
+}
+
+function chooser(dom, editor, key, multiple, label, done) {
+    const input = el("input", { type: "file", accept: "image/*", multiple, hidden: true });
+    input.addEventListener("change", () => {
+        uploadInto(editor, key, input.files, done);
+        input.value = "";
+    });
+    const error = el("span", { className: "error", role: "alert" });
+    const zone = el(
+        "button",
+        { type: "button", className: "zone", onclick: () => input.click() },
+        icon(multiple ? "gallery" : "image"),
+        el("span", {}, label),
+    );
+
+    // A gallery takes more files at any time, an image only while it is empty.
+    const takes = (event) =>
+        event.dataTransfer?.types.includes("Files") && (multiple || !zone.hidden);
+    dom.addEventListener("dragover", (event) => {
+        if (takes(event)) event.preventDefault();
+    });
+    dom.addEventListener("drop", (event) => {
+        if (!takes(event)) return;
+
+        // Lexical would put the files into a block of their own.
+        event.preventDefault();
+        event.stopPropagation();
+        const files = [...event.dataTransfer.files].filter(({ type }) => type.startsWith("image/"));
+        uploadInto(editor, key, multiple ? files : files.slice(0, 1), done);
+    });
+    return { input, zone, error };
+}
+
+const SIZES = ["regular", "wide", "full"];
+
+export class ImageNode extends Block {
+    __image = 0;
+    __alt = "";
+    __caption = "";
+    __size = "regular";
+
+    $config() {
+        return this.config("image", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                image: withField(numberValue(), { field: "__image" }),
+                alt: withField(stringValue(), { field: "__alt" }),
+                caption: withField(stringValue(), { field: "__caption" }),
+                size: withField(enumValue(SIZES), { field: "__size" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        const names = {
+            regular: gettext("Normal"),
+            wide: gettext("Wide"),
+            full: gettext("Full width"),
+        };
+        const sizes = SIZES.map((size) =>
+            button(names[size], names[size], () =>
+                change(editor, key, (node) => {
+                    node.__size = size;
+                }),
+            ),
+        );
+        const { input, zone, error } = chooser(
+            dom,
+            editor,
+            key,
+            false,
+            gettext("Choose an image or drop it here"),
+            setPicture,
+        );
+        const image = el("img", { draggable: false });
+        const alt = field(
+            editor,
+            key,
+            gettext("Describe the image for people who cannot see it"),
+            "alt",
+            (node, value) => {
+                node.__alt = value;
+            },
+        );
+        const caption = field(
+            editor,
+            key,
+            gettext("Caption (optional)"),
+            "caption",
+            (node, value) => {
+                node.__caption = value;
+            },
+        );
+        dom.append(bar(editor, key, ...sizes), input, zone, error, image, caption, alt);
+
+        return (node) => {
+            const pending = uploads.get(key);
+            const stored = details(editor, key, node.__image);
+            const src = pending?.previews[0] ?? stored?.src ?? "";
+            dom.dataset.size = node.__size;
+            dom.classList.toggle("busy", Boolean(pending?.previews.length));
+            zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
+            image.hidden = caption.hidden = alt.hidden = !src;
+            if (src && image.getAttribute("src") !== src) image.src = src;
+            // The browser reserves the space before the image arrives.
+            if (stored?.width && !pending)
+                Object.assign(image, { width: stored.width, height: stored.height });
+            image.alt = node.__alt;
+            error.textContent =
+                pending?.error ?? (stored?.missing ? gettext("This image no longer exists.") : "");
+            sizes.forEach((control, index) =>
+                control.setAttribute("aria-pressed", SIZES[index] === node.__size),
+            );
+            show(alt, node.__alt);
+            show(caption, node.__caption);
+        };
+    }
+}
+
+export function setPicture(node, [number]) {
+    node.__image = number;
+}
+
+export class GalleryNode extends Block {
+    __images = [];
+    __caption = "";
+
+    $config() {
+        return this.config("gallery", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                images: withField(arrayValue(picture), { field: "__images" }),
+                caption: withField(stringValue(), { field: "__caption" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        const { input, zone, error } = chooser(
+            dom,
+            editor,
+            key,
+            true,
+            gettext("Choose images or drop them here"),
+            addPictures,
+        );
+        const rows = el("div", { className: "rows" });
+        const caption = field(
+            editor,
+            key,
+            gettext("Caption (optional)"),
+            "caption",
+            (node, value) => {
+                node.__caption = value;
+            },
+        );
+        const add = button(gettext("Add images"), icon("plus"), () => input.click());
+        dom.dataset.size = "wide";
+        dom.append(bar(editor, key, add), input, zone, error, rows, caption);
+
+        let dragged = null;
+        const reorder = (from, to) =>
+            change(editor, key, (node) => {
+                const images = [...node.__images];
+                images.splice(to, 0, ...images.splice(from, 1));
+                node.__images = images;
+            });
+        const tile = (item, index, last) => {
+            const image = el("img", { src: item.src, draggable: !item.isPreview });
+            // Until the upload ends, the document has no image that a control could change.
+            if (item.isPreview) return el("div", { className: "tile" }, image);
+
+            const alt = field(
+                editor,
+                key,
+                gettext("Describe the image for people who cannot see it"),
+                "alt",
+                (node, value) => {
+                    node.__images = node.__images.map((other, position) =>
+                        position === index ? { ...other, alt: value } : other,
+                    );
+                },
+            );
+            const cell = el(
+                "div",
+                { className: "tile" },
+                image,
+                el(
+                    "div",
+                    { className: "tile-bar" },
+                    ...(index
+                        ? [button(gettext("Move left"), "←", () => reorder(index, index - 1))]
+                        : []),
+                    ...(last
+                        ? []
+                        : [button(gettext("Move right"), "→", () => reorder(index, index + 1))]),
+                    button(gettext("Remove image"), icon("close"), () =>
+                        change(editor, key, (node) => {
+                            node.__images = node.__images.filter((_, other) => other !== index);
+                        }),
+                    ),
+                ),
+                alt,
+            );
+            // The share of a row follows the aspect ratio, so all images of a row get the same height.
+            cell.style.flexGrow = String(item.width / item.height || 1);
+            cell.style.flexBasis = `${Math.round((item.width / item.height || 1) * 180)}px`;
+            image.addEventListener("dragstart", (event) => {
+                event.stopPropagation();
+                dragged = index;
+            });
+            image.addEventListener("dragend", () => {
+                dragged = null;
+            });
+            cell.addEventListener("dragover", (event) => {
+                if (dragged !== null) event.preventDefault();
+            });
+            cell.addEventListener("drop", (event) => {
+                if (dragged === null) return;
+                event.preventDefault();
+                event.stopPropagation();
+                reorder(dragged, index);
+                dragged = null;
+            });
+            return cell;
+        };
+
+        let drawn = null;
+        return (node) => {
+            const pending = uploads.get(key);
+            const unknown = { src: "", width: 3, height: 2 };
+            const stored = node.__images.map(({ image }) => ({
+                ...unknown,
+                ...details(editor, key, image),
+            }));
+            const images = [
+                ...stored,
+                ...(pending?.previews ?? []).map((src) => ({ ...unknown, src, isPreview: true })),
+            ];
+            const state = JSON.stringify(images);
+            if (state !== drawn)
+                rows.replaceChildren(
+                    ...images.map((item, index) => tile(item, index, index === images.length - 1)),
+                );
+            drawn = state;
+            // Apart from the tiles, whose fields would lose the cursor if they were built anew.
+            node.__images.forEach(({ alt }, index) => {
+                show(rows.children[index].querySelector(".alt"), alt);
+                rows.children[index].querySelector("img").alt = alt;
+            });
+            dom.classList.toggle("busy", Boolean(pending?.previews.length));
+            zone.hidden = images.length > 0;
+            rows.hidden = caption.hidden = !images.length;
+            error.textContent = pending?.error ?? "";
+            show(caption, node.__caption);
+        };
+    }
+}
+
+export function addPictures(node, numbers) {
+    node.__images = [...node.__images, ...numbers.map((image) => ({ image, alt: "" }))];
+}
+
+// Python writes a named group as (?P<name>…), JavaScript as (?<name>…).
+const VIDEOS = data.videos.map(({ name, pattern }) => [
+    name,
+    new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`),
+]);
+export const provider = (url) => VIDEOS.find(([, pattern]) => pattern.test(url))?.[0];
+
+export class EmbedNode extends Block {
+    __url = "";
+
+    $config() {
+        return this.config("embed", {
+            extends: DecoratorNode,
+            json: nodeSchema()({ url: withField(stringValue(), { field: "__url" }) }),
+        });
+    }
+
+    build(dom, editor, key) {
+        const name = el("strong");
+        const address = el("span", { className: "address" });
+        const card = el("div", { className: "card" }, icon("embed"), el("div", {}, name, address));
+        const error = el("span", { className: "error", role: "alert" });
+        const input = el("input", {
+            type: "url",
+            placeholder: gettext("Paste a YouTube or Vimeo link"),
+            "aria-label": gettext("Link to the video"),
+        });
+        const form = el("div", { className: "embed-form" }, input, error);
+        for (const type of ["keydown", "beforeinput", "input", "paste", "cut", "copy"])
+            input.addEventListener(type, (event) => event.stopPropagation());
+
+        /** Store a supported link, and tell whether it is one. */
+        const apply = () => {
+            const url = input.value.trim();
+            const isSupported = Boolean(provider(url));
+            error.textContent = !url || isSupported ? "" : gettext("This link is not supported.");
+            if (isSupported) {
+                change(editor, key, (node) => {
+                    node.__url = url;
+                });
+            }
+            return isSupported;
+        };
+        input.addEventListener("change", apply);
+        input.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter") return;
+
+            event.preventDefault();
+            if (!apply()) return;
+            leave(editor, () => {
+                const node = $getNodeByKey(key);
+                (node.getNextSibling() ?? node.insertAfter($createParagraphNode())).selectStart();
+            });
+        });
+        dom.append(bar(editor, key), form, card);
+
+        return (node) => {
+            form.hidden = Boolean(node.__url);
+            card.hidden = !node.__url;
+            name.textContent = provider(node.__url) ?? "";
+            address.textContent = node.__url;
+        };
+    }
+}
+
+export const $image = () => $applyNodeReplacement(new ImageNode());
+export const $gallery = () => $applyNodeReplacement(new GalleryNode());
+export const $embed = (url = "") => {
+    const node = $applyNodeReplacement(new EmbedNode());
+    node.__url = url;
+    return node;
+};
+export const isBlock = (node) => node instanceof Block;

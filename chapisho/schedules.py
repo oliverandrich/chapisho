@@ -22,6 +22,7 @@ DEFAULT_SCHEDULES = [
     (tasks.fail_stale_tasks, "*/15 * * * *"),
     (tasks.prune_stream_events, "17 * * * *"),
     (tasks.prune_account_links, "41 * * * *"),
+    (tasks.prune_unwritten_entries, "0 4 * * *"),
 ]
 
 

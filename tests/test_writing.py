@@ -1,0 +1,394 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import json
+import re
+from datetime import timedelta
+from pathlib import Path
+from typing import Any, cast
+from unittest import mock
+
+from django.conf import settings
+from django.db import connection
+from django.test import SimpleTestCase, TestCase
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+from model_bakery import baker
+
+from chapisho import tasks, writing
+from chapisho.models import Entry, Image, Membership, Page, Post, Site, User
+
+Role = Membership.Role
+
+
+def written(text: str) -> dict:
+    paragraph = {"type": "paragraph", "children": [{"type": "text", "text": text}]}
+    return {"root": {"type": "root", "children": [paragraph]}}
+
+
+class WritingCase(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.site, cls.other_site = (Site.objects.create(name=n, slug=n) for n in ("ada", "bob"))
+        cls.people = {role: baker.make(User) for role in Role}
+        for role, user in cls.people.items():
+            baker.make(Membership, user=user, site=cls.site, role=role)
+
+    def sign_in(self, role: Role) -> User:
+        self.client.force_login(self.people[role])
+        return self.people[role]
+
+    def entry(self, model: type[Post | Page] = Post, **fields: Any) -> Post | Page:
+        values: dict[str, Any] = {"site": self.site, "title": "Hello", "revision": 1} | fields
+        return cast(Post | Page, baker.make(model, **values))
+
+    def url(self, name: str, entry: Entry) -> str:
+        return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
+
+    def save(self, entry: Entry, **changes):
+        state = {"title": "New", "content": written("a"), "revision": entry.revision} | changes
+        url = self.url("save", entry)
+        return self.client.post(url, json.dumps(state), content_type="application/json")
+
+    def data(self, response) -> dict:
+        found = re.search(
+            r'<script id="editor-data" type="application/json">(.*?)</script>',
+            response.content.decode(),
+        )
+        assert found
+        return json.loads(found[1])
+
+
+class SaveTest(WritingCase):
+    def test_the_working_copy_is_saved(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        post = self.entry(author=user)
+
+        response = self.save(post, title="  A \n title ", content=written("Text"))
+        self.assertEqual(response.json(), {"revision": 2})
+
+        post.refresh_from_db()
+        self.assertEqual((post.title, post.content), ("A title", written("Text")))
+
+    def test_readers_of_a_published_post_see_nothing_of_it(self):
+        user = self.sign_in(Role.AUTHOR)
+        post = self.entry(
+            author=user,
+            title="Old",
+            status="published",
+            slug="old",
+            published_at=timezone.now(),
+            public_title="Old",
+            public_content=written("old"),
+        )
+
+        self.assertEqual(self.save(post).status_code, 200)
+        post.refresh_from_db()
+        self.assertEqual((post.title, post.public_title), ("New", "Old"))
+        self.assertEqual(post.public_content, written("old"))
+
+    def test_an_older_state_never_overwrites_a_newer_one(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR), revision=5, content=written("newer"))
+        self.assertEqual(self.save(post, revision=4).status_code, 409)
+        # A revision nobody handed out, such as after a restored backup.
+        self.assertEqual(self.save(post, revision=6).status_code, 409)
+
+        post.refresh_from_db()
+        self.assertEqual((post.revision, post.content), (5, written("newer")))
+
+    def test_a_repeated_request_is_no_conflict(self):
+        # The browser sends the same state again when the answer got lost.
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        for _attempt in range(2):
+            self.assertEqual(self.save(post, revision=1).json(), {"revision": 2})
+
+    def test_only_a_state_of_the_editor_is_saved(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        wrong = [
+            {"title": "x" * 251},
+            {"title": "a\0b"},
+            {"title": 1},
+            {"revision": "1"},
+            {"revision": None},
+            {"content": {"root": {"type": "root", "children": [{"type": "script"}]}}},
+            {"content": None},
+        ]
+        for changes in wrong:
+            with self.subTest(changes):
+                response = self.save(post, **changes)
+                self.assertEqual(response.status_code, 400)
+                self.assertTrue(response.json()["message"])
+
+        for body in ("", "[]", "{", '{"title": "\\ud800", "content": {}, "revision": 1}'):
+            with self.subTest(body):
+                url = self.url("save", post)
+                response = self.client.post(url, body, content_type="application/json")
+                self.assertEqual(response.status_code, 400)
+
+        post.refresh_from_db()
+        self.assertEqual((post.title, post.revision), ("Hello", 1))
+
+    def test_who_may_save(self):
+        mine, theirs = "mine", "theirs"
+        allowed = {
+            (Role.CONTRIBUTOR, mine),
+            (Role.AUTHOR, mine),
+            (Role.EDITOR, mine),
+            (Role.EDITOR, theirs),
+            (Role.ADMIN, mine),
+            (Role.ADMIN, theirs),
+        }
+        for role in Role:
+            for owner in (mine, theirs):
+                with self.subTest(role, owner=owner):
+                    user = self.sign_in(role)
+                    post = self.entry(author=user if owner == mine else baker.make(User))
+                    for response in (self.save(post), self.client.get(self.url("edit", post))):
+                        status = 200 if (role, owner) in allowed else 404
+                        self.assertEqual(response.status_code, status)
+
+                    page = self.entry(Page, author=user)
+                    for response in (self.save(page), self.client.get(self.url("edit", page))):
+                        status = 200 if role in {Role.EDITOR, Role.ADMIN} else 403
+                        self.assertEqual(response.status_code, status)
+
+    def test_a_contributor_loses_the_post_with_its_publication(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        for status, answer in (("review", 200), ("published", 403)):
+            with self.subTest(status):
+                post = self.entry(
+                    author=user,
+                    status=status,
+                    slug=status,
+                    published_at=timezone.now(),
+                    public_content={},
+                )
+                self.assertEqual(self.save(post).status_code, answer)
+                self.assertEqual(self.client.get(self.url("edit", post)).status_code, answer)
+
+    def test_the_entry_belongs_to_the_site_of_the_address(self):
+        self.sign_in(Role.ADMIN)
+        post = self.entry(site=self.other_site)
+        url = reverse("save_post", args=["ada", post.pk])
+        state = {"title": "x", "content": {}, "revision": 1}
+        response = self.client.post(url, json.dumps(state), content_type="application/json")
+        self.assertEqual(response.status_code, 404)
+
+
+class NewEntryTest(WritingCase):
+    def test_a_new_post_opens_in_the_editor_and_is_listed_once_written(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        response = self.client.post(reverse("new_post", args=["ada"]))
+        post = Post.objects.get()
+        self.assertRedirects(response, self.url("edit", post))
+        self.assertEqual((post.author, post.site, post.status), (user, self.site, "draft"))
+
+        listing = reverse("posts", args=["ada"])
+        self.assertNotContains(self.client.get(listing), self.url("edit", post))
+        self.save(post, title="Written")
+        self.assertContains(self.client.get(listing), "Written")
+
+    def test_opening_an_address_creates_nothing(self):
+        self.sign_in(Role.ADMIN)
+        self.assertEqual(self.client.get(reverse("new_post", args=["ada"])).status_code, 405)
+        self.assertFalse(Post.objects.exists())
+
+    def test_entries_nobody_wrote_in_are_deleted_after_a_month(self):
+        old, new = timezone.now() - timedelta(days=31), timezone.now()
+        for model in (Post, Page):
+            for revision, created_at in ((0, old), (0, new), (1, old)):
+                entry = self.entry(model, revision=revision)
+                model.objects.filter(pk=entry.pk).update(created_at=created_at)
+
+        tasks.prune_unwritten_entries.call()
+        for model in (Post, Page):
+            left = {(entry.revision, entry.created_at) for entry in model.objects.all()}
+            self.assertEqual(left, {(0, new), (1, old)})
+
+
+class ListTest(WritingCase):
+    def test_the_posts_of_a_site(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        mine = self.entry(author=user, title="Mine")
+        self.entry(author=self.people[Role.ADMIN], title="Theirs")
+        self.entry(site=self.other_site, author=user, title="Elsewhere")
+
+        response = self.client.get(reverse("posts", args=["ada"]))
+        self.assertContains(response, self.url("edit", mine))
+        self.assertNotContains(response, "Theirs")
+        self.assertNotContains(response, "Elsewhere")
+
+        self.sign_in(Role.EDITOR)
+        response = self.client.get(reverse("posts", args=["ada"]))
+        self.assertContains(response, "Mine")
+        self.assertContains(response, "Theirs")
+
+    def test_a_post_the_account_may_not_edit_is_no_link(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        post = self.entry(
+            author=user,
+            status="published",
+            slug="a",
+            published_at=timezone.now(),
+            public_content={},
+        )
+        response = self.client.get(reverse("posts", args=["ada"]))
+        self.assertContains(response, "Hello")
+        self.assertNotContains(response, self.url("edit", post))
+
+    def test_the_state_of_a_post(self):
+        self.sign_in(Role.EDITOR)
+        public = {"public_content": {}, "content": {}, "public_title": "Hello"}
+        now = timezone.now()
+        states: dict[str, dict[str, Any]] = {
+            "Draft": {},
+            "In review": {"status": "review"},
+            "Published": {"status": "published", "published_at": now} | public,
+            "Scheduled": {"status": "published", "published_at": now + timedelta(days=1)} | public,
+        }
+        for label, fields in states.items():
+            with self.subTest(label):
+                Post.objects.all().delete()
+                self.entry(slug="a", **fields)
+                response = self.client.get(reverse("posts", args=["ada"]))
+                self.assertContains(response, f">{label}<")
+                self.assertNotContains(response, "Unpublished changes")
+
+        Post.objects.update(title="Changed", published_at=now)
+        self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Unpublished changes")
+
+    def test_a_long_list_has_pages(self):
+        self.sign_in(Role.EDITOR)
+        for number in range(writing.PER_PAGE + 1):
+            self.entry(title=f"Post number {number:02}")
+
+        url = reverse("posts", args=["ada"])
+        self.assertContains(self.client.get(url), "Post number", count=writing.PER_PAGE)
+        self.assertContains(self.client.get(url), "?page=2")
+        self.assertContains(self.client.get(f"{url}?page=2"), "Post number", count=1)
+        # A page that vanished, or was never there.
+        self.assertEqual(self.client.get(f"{url}?page=x").status_code, 200)
+
+    def test_the_number_of_queries_does_not_grow(self):
+        self.sign_in(Role.EDITOR)
+        url = reverse("posts", args=["ada"])
+        self.entry(author=baker.make(User))
+        # The first request writes the site into the session.
+        self.client.get(url)
+        with CaptureQueriesContext(connection) as one:
+            self.client.get(url)
+
+        for _number in range(5):
+            self.entry(author=baker.make(User))
+        with self.assertNumQueries(len(one)):
+            self.client.get(url)
+
+
+class EditorPageTest(WritingCase):
+    def test_the_page_brings_what_the_editor_needs(self):
+        user = self.sign_in(Role.AUTHOR)
+        image, foreign = (
+            baker.make(Image, site=site, file="images/x.jpg", width=4, height=3)
+            for site in (self.site, self.other_site)
+        )
+        blocks = [{"type": "image", "image": number} for number in (image.pk, foreign.pk)]
+        content = {"root": {"type": "root", "children": blocks}}
+        post = self.entry(author=user, content=content, revision=7)
+
+        data = self.data(self.client.get(self.url("edit", post)))
+        self.assertEqual((data["content"], data["revision"]), (content, 7))
+        self.assertEqual(
+            data["images"],
+            {str(image.pk): {"src": "/media/images/x.jpg", "width": 4, "height": 3}},
+        )
+        self.assertEqual(data["urls"]["save"], self.url("save", post))
+
+    def test_the_texts_of_the_editor_are_translated(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        # Whether the catalogue is compiled depends on the machine.
+        with mock.patch.object(writing, "_", str.upper):
+            data = self.data(self.client.get(self.url("edit", post)))
+        self.assertEqual(data["texts"]["Quote"], "QUOTE")
+
+    def test_the_back_button_loads_the_saved_text_anew(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        response = self.client.get(self.url("edit", post))
+        self.assertIn("no-store", response["Cache-Control"])
+
+
+class ImageRightsTest(WritingCase):
+    """Whoever knows the address of an image can open it, so the studio names few."""
+
+    def image(self, **fields) -> Image:
+        return baker.make(Image, file="images/x.jpg", width=4, height=3, **fields)
+
+    def test_who_may_look_up_an_image(self):
+        for role in Role:
+            user = self.sign_in(role)
+            is_editor = role in {Role.EDITOR, Role.ADMIN}
+            images = {
+                "own": (self.image(site=self.site, uploaded_by=user), 200),
+                "of others": (self.image(site=self.site), 200 if is_editor else 404),
+                "elsewhere": (self.image(site=self.other_site, uploaded_by=user), 404),
+            }
+            for name, (image, status) in images.items():
+                with self.subTest(role, image=name):
+                    response = self.client.get(reverse("image", args=["ada", image.pk]))
+                    self.assertEqual(response.status_code, status)
+
+    def test_a_text_cannot_reveal_the_images_of_others(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        own = self.image(site=self.site, uploaded_by=user)
+        foreign, placed = self.image(site=self.site), self.image(site=self.site)
+
+        def showing(*images: Image) -> dict:
+            blocks = [{"type": "image", "image": image.pk} for image in images]
+            return {"root": {"type": "root", "children": blocks}}
+
+        # An editor put one of the images into the post, and the contributor writes on.
+        post = self.entry(author=user, content=showing(placed))
+        self.assertEqual(self.save(post, content=showing(placed, own)).status_code, 200)
+        response = self.save(post, content=showing(own, foreign), revision=2)
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("somebody else", response.json()["message"])
+
+        # An image that was deleted meanwhile returns with the browser's undo.
+        gone = self.image(site=self.site)
+        deleted = showing(gone)
+        gone.delete()
+        self.assertEqual(self.save(post, content=deleted, revision=2).status_code, 200)
+
+        self.sign_in(Role.EDITOR)
+        self.assertEqual(self.save(post, content=showing(foreign), revision=3).status_code, 200)
+
+    def test_an_image_of_an_editor_can_be_cut_and_put_back(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        placed, foreign = self.image(site=self.site), self.image(site=self.site)
+
+        def showing(image: Image) -> dict:
+            block = {"type": "image", "image": image.pk}
+            return {"root": {"type": "root", "children": [block]}}
+
+        post = self.entry(author=user, content=showing(placed))
+        other = self.entry(author=user, content=showing(placed))
+        data, others = (self.data(self.client.get(self.url("edit", e))) for e in (post, other))
+        self.assertEqual(self.save(post, content={}).status_code, 200)
+
+        def put_back(image: Image, shown: object) -> int:
+            state = {"content": showing(image), "revision": 2, "shown": shown}
+            return self.save(post, **state).status_code
+
+        for shown in (None, "", 1, "forged", others["shown"]):
+            with self.subTest(shown=shown):
+                self.assertEqual(put_back(placed, shown), 400)
+        self.assertEqual(put_back(foreign, data["shown"]), 400)
+        self.assertEqual(put_back(placed, data["shown"]), 200)
+
+
+class EditorTextsTest(SimpleTestCase):
+    def test_python_names_every_text_of_the_editor(self):
+        # gettext finds texts in Python only, and the page hands them to the editor.
+        used = set()
+        for source in Path(settings.BASE_DIR, "assets/js/editor").glob("*.mjs"):
+            used.update(re.findall(r'gettext\(\s*"([^"]+)"', source.read_text()))
+        self.assertGreater(len(used), 30)
+        self.assertEqual(used, set(writing.EDITOR_TEXTS))

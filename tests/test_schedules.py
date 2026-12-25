@@ -36,6 +36,9 @@ class DefaultSchedulesTest(TestCase):
     def test_prune_account_links_runs_hourly(self):
         self.assertEqual(self.cron(project_tasks.prune_account_links), "41 * * * *")
 
+    def test_prune_unwritten_entries_runs_daily_at_four(self):
+        self.assertEqual(self.cron(project_tasks.prune_unwritten_entries), "0 4 * * *")
+
     def test_each_schedule_is_due_next(self):
         # migrate writes through the historical model, which skips ScheduledTask.save().
         self.assertFalse(ScheduledTask.objects.filter(next_run_at__isnull=True).exists())

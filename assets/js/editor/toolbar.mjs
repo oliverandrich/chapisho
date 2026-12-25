@@ -1,0 +1,216 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The toolbar for selected text.
+import {
+    $createHeadingNode,
+    $createParagraphNode,
+    $createQuoteNode,
+    $getSelection,
+    $isCodeNode,
+    $isHeadingNode,
+    $isLinkNode,
+    $isQuoteNode,
+    $isRangeSelection,
+    $setBlocksType,
+    COMMAND_PRIORITY_NORMAL,
+    FORMAT_TEXT_COMMAND,
+    KEY_DOWN_COMMAND,
+    mergeRegister,
+    TOGGLE_LINK_COMMAND,
+} from "../../vendor/lexical/lexical.mjs";
+import { button, el, gettext, icon } from "./dom.mjs";
+
+export function safeUrl(text) {
+    const url = /^[a-z][a-z0-9+.-]*:/i.test(text) || /^[/#]/.test(text) ? text : `https://${text}`;
+    return /^(https?:|mailto:|\/|#)/i.test(url) ? url : null;
+}
+
+/** The toolbar over selected text. On touch screens CSS docks it to the lower edge. */
+export function registerToolbar(editor, shell) {
+    const format = (name) => () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, name);
+    const block = (kind, $create) => () =>
+        editor.update(() =>
+            $setBlocksType($getSelection(), () =>
+                current().block === kind ? $createParagraphNode() : $create(),
+            ),
+        );
+    const controls = {
+        bold: button(gettext("Bold"), "B", format("bold")),
+        italic: button(gettext("Italic"), "I", format("italic")),
+        h2: button(
+            gettext("Heading"),
+            "H2",
+            block("h2", () => $createHeadingNode("h2")),
+        ),
+        h3: button(
+            gettext("Subheading"),
+            "H3",
+            block("h3", () => $createHeadingNode("h3")),
+        ),
+        quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode)),
+        link: button(gettext("Link"), icon("link"), () => openLink()),
+    };
+    const buttons = el("div", { className: "buttons" }, ...Object.values(controls));
+    const address = el("input", {
+        type: "text",
+        inputMode: "url",
+        placeholder: gettext("Paste or type a link"),
+        "aria-label": gettext("Link address"),
+    });
+    const form = el(
+        "div",
+        { className: "link-form", hidden: true },
+        address,
+        button(gettext("Apply link"), icon("check"), () => applyLink(address.value.trim())),
+        button(gettext("Remove link"), icon("trash"), () => applyLink("")),
+    );
+    const bar = el(
+        "div",
+        {
+            className: "toolbar",
+            role: "toolbar",
+            "aria-label": gettext("Format text"),
+            hidden: true,
+        },
+        buttons,
+        form,
+    );
+    for (const [name, control] of Object.entries(controls)) control.classList.add(`format-${name}`);
+    bar.addEventListener("mousedown", (event) => {
+        if (event.target !== address) event.preventDefault();
+    });
+    shell.append(bar);
+
+    let pressed = false;
+
+    /** What the selection holds. Call it inside read() or update(). */
+    function current() {
+        const selection = $getSelection();
+        if (
+            !$isRangeSelection(selection) ||
+            selection.isCollapsed() ||
+            !selection.getTextContent().trim()
+        )
+            return null;
+
+        const node = selection.anchor.getNode();
+        const top = node.getTopLevelElement();
+        if (!top || $isCodeNode(top)) return null;
+
+        const link = selection
+            .getNodes()
+            .flatMap((item) => [item, ...item.getParents()])
+            .find($isLinkNode);
+        return {
+            bold: selection.hasFormat("bold"),
+            italic: selection.hasFormat("italic"),
+            link: link?.getURL(),
+            block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(top) ? "quote" : "",
+        };
+    }
+
+    function place() {
+        const range = getSelection().rangeCount && getSelection().getRangeAt(0);
+        if (!range || bar.contains(document.activeElement)) return;
+
+        const box = range.getBoundingClientRect(),
+            around = shell.getBoundingClientRect();
+        const left = Math.min(
+            Math.max(box.left + box.width / 2 - bar.offsetWidth / 2, 8),
+            innerWidth - bar.offsetWidth - 8,
+        );
+        const top = box.top - bar.offsetHeight - 10;
+        bar.style.left = `${left - around.left}px`;
+        bar.style.top = `${(top < 8 ? box.bottom + 10 : top) - around.top}px`;
+    }
+
+    function update() {
+        const state = editor.getEditorState().read(current);
+        const inside =
+            bar.contains(document.activeElement) ||
+            editor.getRootElement()?.contains(document.activeElement);
+        bar.hidden = !state || !inside || pressed;
+        if (bar.hidden) return void (form.hidden = !(buttons.hidden = false));
+
+        for (const name of ["bold", "italic"])
+            controls[name].setAttribute("aria-pressed", state[name]);
+        for (const name of ["h2", "h3", "quote"])
+            controls[name].setAttribute("aria-pressed", state.block === name);
+        controls.link.setAttribute("aria-pressed", Boolean(state.link));
+        place();
+    }
+
+    function openLink() {
+        const state = editor.getEditorState().read(current);
+        if (!state) return;
+
+        address.value = state.link ?? "";
+        form.hidden = false;
+        buttons.hidden = true;
+        place();
+        address.focus();
+        address.select();
+    }
+
+    function applyLink(text) {
+        const url = text && safeUrl(text);
+        form.hidden = true;
+        buttons.hidden = false;
+        editor.focus(() => {
+            if (!text || url) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url || null);
+        });
+    }
+
+    address.addEventListener("keydown", (event) => {
+        if (event.key === "Enter") {
+            event.preventDefault();
+            applyLink(address.value.trim());
+        }
+        if (event.key === "Escape") {
+            form.hidden = true;
+            buttons.hidden = false;
+            editor.focus();
+        }
+    });
+
+    // The toolbar appears after the mouse is released, not under a selection in progress.
+    const down = (event) => {
+        if (editor.getRootElement().contains(event.target)) pressed = true;
+    };
+    const up = () => {
+        pressed = false;
+        setTimeout(update);
+    };
+    const viewport = () =>
+        bar.style.setProperty(
+            "--keyboard",
+            `${Math.max(0, innerHeight - visualViewport.height - visualViewport.offsetTop)}px`,
+        );
+    document.addEventListener("mousedown", down);
+    document.addEventListener("mouseup", up);
+    document.addEventListener("focusin", update);
+    addEventListener("resize", update);
+    visualViewport.addEventListener("resize", viewport);
+
+    return mergeRegister(
+        editor.registerUpdateListener(update),
+        editor.registerCommand(
+            KEY_DOWN_COMMAND,
+            (event) => {
+                if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey))
+                    return false;
+
+                event.preventDefault();
+                openLink();
+                return true;
+            },
+            COMMAND_PRIORITY_NORMAL,
+        ),
+        () => {
+            document.removeEventListener("mousedown", down);
+            document.removeEventListener("mouseup", up);
+            document.removeEventListener("focusin", update);
+            removeEventListener("resize", update);
+            visualViewport.removeEventListener("resize", viewport);
+        },
+    );
+}

@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The base of the browser tests, which run in Chromium with `mise run test-browser`."""
+"""The base of the browser tests, which run in Chromium with `mise run test-browser`.
+
+BROWSER=firefox or webkit selects another one. Passkeys need Chromium.
+"""
 
 import base64
 import os
@@ -36,7 +39,7 @@ def b64(data: bytes) -> str:
 # The login redirects to /, which tests.urls keeps a page whatever the project serves there.
 @override_settings(ROOT_URLCONF="tests.urls")
 class BrowserTestCase(StaticLiveServerTestCase):
-    """One Chromium page per test.
+    """One page per test.
 
     An uncaught error on the page or a Content Security Policy violation fails the test.
     """
@@ -61,7 +64,7 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
         cls.playwright = sync_playwright().start()
         cls.addClassCleanup(cls.playwright.stop)
-        cls.browser = cls.playwright.chromium.launch()
+        cls.browser = getattr(cls.playwright, os.environ.get("BROWSER", "chromium")).launch()
         cls.addClassCleanup(cls.browser.close)
 
     def setUp(self):

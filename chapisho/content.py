@@ -8,6 +8,7 @@ admitted, every text is escaped, and an image is known by its number alone.
 import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
+from itertools import groupby
 from typing import Any
 
 from django.utils.html import format_html, format_html_join
@@ -108,6 +109,34 @@ def root_nodes(content: Any) -> list[dict]:
     return children(root)
 
 
+def code_text(node: dict, depth: int = 0) -> str:
+    if depth > MAX_DEPTH:
+        raise ContentError("The content is nested too deeply.")
+
+    lines: list[str] = []
+    is_open = False
+    for child in children(node):
+        kind = child.get("type")
+        # A pasted page brings blocks along. Each one is a line of its own.
+        if kind in {"code", "paragraph", "heading", "quote", "list", "listitem"}:
+            lines.append(code_text(child, depth + 1))
+            is_open = False
+            continue
+
+        if not is_open:
+            lines.append("")
+            is_open = True
+        if kind == "linebreak":
+            lines.append("")
+        elif kind in {"text", "tab", "code-highlight"}:
+            lines[-1] += read(child, "text", str, "")
+        elif kind in {"link", "autolink"}:
+            lines[-1] += code_text(child, depth + 1)
+        else:
+            raise ContentError(f"Unexpected node {kind!r} in code.")
+    return "\n".join(lines)
+
+
 def join(parts: Iterator[SafeString]) -> SafeString:
     return format_html_join("", "{}", ((part,) for part in parts))
 
@@ -121,12 +150,14 @@ def element(tag: str, content: str) -> SafeString:
 class Renderer:
     def __init__(self, pictures: Mapping[int, Picture]):
         self.pictures = pictures
-        self.blocks: dict[str, Callable[[dict, int], SafeString]] = {
+        self.text_blocks: dict[str, Callable[[dict, int], SafeString]] = {
             "paragraph": self.paragraph,
             "heading": self.heading,
             "quote": self.quote,
             "list": self.listing,
             "code": self.code,
+        }
+        self.blocks = self.text_blocks | {
             "horizontalrule": lambda node, depth: mark_safe("<hr>"),
             "image": self.image,
             "gallery": self.gallery,
@@ -150,7 +181,30 @@ class Renderer:
         return join(admitted[node["type"]](node, depth + 1) for node in nodes)
 
     def inline(self, node: dict, depth: int) -> SafeString:
-        return self.render(children(node), self.inlines, depth)
+        """The children of a line. Blocks among them, from a pasted page, become lines of it."""
+
+        if depth > MAX_DEPTH:
+            raise ContentError("The content is nested too deeply.")
+
+        lines, open_line = [], []
+        for child in children(node):
+            if child.get("type") in self.text_blocks or child.get("type") == "listitem":
+                lines += [join(iter(open_line)), self.inline(child, depth + 1)]
+                open_line = []
+            else:
+                open_line.append(self.render([child], self.inlines, depth))
+        lines.append(join(iter(open_line)))
+        return format_html_join(mark_safe("<br>"), "{}", ((line,) for line in lines if line))
+
+    def flow(self, node: dict, depth: int, wrapper: str = "") -> SafeString:
+        """The children of a block that may hold others. `wrapper` encloses its loose lines."""
+
+        parts = []
+        nodes = children(node)
+        for is_block, group in groupby(nodes, lambda child: child.get("type") in self.text_blocks):
+            html = self.render(list(group), self.text_blocks if is_block else self.inlines, depth)
+            parts.append(element(wrapper, html) if wrapper and not is_block and html else html)
+        return join(iter(parts))
 
     def text(self, node: dict, depth: int) -> SafeString:
         html = format_html("{}", read(node, "text", str, ""))
@@ -177,24 +231,15 @@ class Renderer:
         return element(tag, self.inline(node, depth))
 
     def quote(self, node: dict, depth: int) -> SafeString:
-        return element("blockquote", element("p", self.inline(node, depth)))
+        return element("blockquote", self.flow(node, depth, wrapper="p"))
 
     def code(self, node: dict, depth: int) -> SafeString:
-        parts = []
-        for child in children(node):
-            match child.get("type"):
-                case "linebreak":
-                    parts.append("\n")
-                case "text" | "tab" | "code-highlight":
-                    parts.append(read(child, "text", str, ""))
-                case kind:
-                    raise ContentError(f"Unexpected node {kind!r} in code.")
-
+        code = code_text(node)
         language = node.get("language")
         if isinstance(language, str) and LANGUAGE.fullmatch(language):
             template = '<pre><code class="language-{}">{}</code></pre>'
-            return format_html(template, language, "".join(parts))
-        return format_html("<pre><code>{}</code></pre>", "".join(parts))
+            return format_html(template, language, code)
+        return format_html("<pre><code>{}</code></pre>", code)
 
     def listing(self, node: dict, depth: int) -> SafeString:
         tag = read(node, "tag", str, "")
@@ -207,7 +252,7 @@ class Renderer:
                 raise ContentError(f"Unexpected node {item.get('type')!r} in a list.")
 
             inner = children(item)
-            content = self.render(inner, self.inlines | {"list": self.listing}, depth)
+            content = self.flow(item, depth)
             # Lexical puts a nested list into an item of its own, which would show two markers.
             if items and inner and all(child["type"] == "list" for child in inner):
                 items[-1] = format_html("{}{}", items[-1], content)

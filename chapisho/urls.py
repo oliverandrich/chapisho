@@ -10,7 +10,8 @@ from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
 
-from chapisho import images, studio, team
+from chapisho import images, studio, team, writing
+from chapisho.models import Page, Post
 from chapisho.views import closed, serve_static
 
 urlpatterns = [
@@ -30,7 +31,16 @@ urlpatterns = [
         team.withdraw_invitation,
         name="withdraw_invitation",
     ),
+    path("sites/<slug:site>/posts/", writing.listing, {"model": Post}, name="posts"),
+    path("sites/<slug:site>/posts/new/", writing.new_entry, {"model": Post}, name="new_post"),
+    path("sites/<slug:site>/posts/<int:pk>/", writing.edit, {"model": Post}, name="edit_post"),
+    path("sites/<slug:site>/posts/<int:pk>/save/", writing.save, {"model": Post}, name="save_post"),
+    path("sites/<slug:site>/pages/", writing.listing, {"model": Page}, name="pages"),
+    path("sites/<slug:site>/pages/new/", writing.new_entry, {"model": Page}, name="new_page"),
+    path("sites/<slug:site>/pages/<int:pk>/", writing.edit, {"model": Page}, name="edit_page"),
+    path("sites/<slug:site>/pages/<int:pk>/save/", writing.save, {"model": Page}, name="save_page"),
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
+    path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
     path("join/", team.join_site, name="join"),
     # Before ithibati's own pages: there, any account could invite people without a site.
     re_path(r"^invitations/", closed),

@@ -45,7 +45,13 @@ Forms render each field with `studio/_field.html`.
 `Post` and `Page` share the abstract model `Entry`.
 Its `title` and `content` are the working copy; readers get `public_title` and `public_content`.
 `<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
-A new kind of block needs a method there and a node in the editor.
+A new kind of block needs a method there and a node in `assets/js/editor/blocks.mjs`.
+It accepts the nestings that Lexical creates from pasted pages, since a refused state cannot be saved.
+`<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
+A save names the `revision` it started from; any other revision answers 409 and stores nothing.
+`assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
+`EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
+Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.
 An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.
 django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
@@ -367,6 +373,7 @@ Write a failing test before a fix or a feature.
 
 Browser tests drive Chromium through Playwright and carry the tag `browser`.
 `mise run test` leaves them out; `mise run test-browser` builds `tailwind.css`, then runs only them.
+After a change to the editor, run `tests.test_browser_editor` with `BROWSER=firefox` and `BROWSER=webkit` too.
 `uv run python -m playwright install chromium` downloads the browser once.
 They subclass `tests.browser.BrowserTestCase`, which fails a test on any uncaught page error.
 Test a change to a template, CSS or JavaScript there; the test client sees no htmx.

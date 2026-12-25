@@ -33,8 +33,16 @@ def site_patterns(resolver: URLResolver, prefix: str = ""):
             yield route, pattern
 
 
-# The URLs about a site that every role may open. A contributor writes, so it uploads images too.
-OPEN_TO_CONTRIBUTORS = {"site", "upload_image"}
+# The URLs about a site that every role may open. Contributors write posts, with images.
+OPEN_TO_CONTRIBUTORS = {
+    "site",
+    "posts",
+    "new_post",
+    "edit_post",
+    "save_post",
+    "upload_image",
+    "image",
+}
 
 
 def site_urls(slug: str) -> list[tuple[str, str]]:

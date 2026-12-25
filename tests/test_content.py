@@ -117,6 +117,37 @@ class ListTest(RenderCase):
         self.assert_renders(first, html="<ul><li><ul><li>b</li></ul></li></ul>")
 
 
+class PastedTest(RenderCase):
+    """Lexical keeps nestings of a pasted page that nobody could type."""
+
+    def test_blocks_in_a_quote_and_in_a_list(self):
+        inner = paragraph("a"), node("heading", text("b"), tag="h3")
+        self.assert_renders(
+            node("quote", text("x"), {"type": "linebreak"}, text("y"), *inner),
+            html="<blockquote><p>x<br>y</p><p>a</p><h3>b</h3></blockquote>",
+        )
+        self.assert_renders(
+            node("list", node("listitem", *inner, text("x")), tag="ul"),
+            html="<ul><li><p>a</p><h3>b</h3>x</li></ul>",
+        )
+
+    def test_blocks_in_a_line_become_part_of_it(self):
+        items = node("list", node("listitem", text("b")), node("listitem", text("c")), tag="ul")
+        card = node("link", node("heading", text("a"), tag="h3"), items, url="https://a.example")
+        self.assert_renders(
+            node("paragraph", card), html='<p><a href="https://a.example">a<br>b<br>c</a></p>'
+        )
+
+    def test_code_in_code(self):
+        nested = node("code", node("code", text("a"), {"type": "linebreak"}, text("b", 1)))
+        self.assert_renders(nested, html="<pre><code>a\nb</code></pre>")
+
+    def test_blocks_in_code_become_lines(self):
+        items = node("list", node("listitem", text("b")), node("listitem", text("c")), tag="ul")
+        nested = node("code", node("heading", text("a"), tag="h2"), items, text("d"))
+        self.assert_renders(nested, html="<pre><code>a\nb\nc\nd</code></pre>")
+
+
 class LinkTest(RenderCase):
     def link(self, url: str, kind: str = "link") -> dict:
         return node("paragraph", node(kind, text("x"), url=url))
@@ -255,6 +286,10 @@ class RefusedContentTest(SimpleTestCase):
         for _ in range(100):
             nested = node("list", node("listitem", nested), tag="ul")
 
+        lines, code = node("paragraph"), node("code")
+        for _ in range(100):
+            lines, code = node("paragraph", lines), node("code", code)
+
         wrong = {
             "no object": [],
             "no root": {"a": 1},
@@ -280,6 +315,8 @@ class RefusedContentTest(SimpleTestCase):
             "a block inside a text": document(node("paragraph", {"type": "image", "image": 1})),
             "a text outside a block": document(text("x")),
             "too deep a nesting": document(nested),
+            "too deep a nesting in a line": document(node("heading", lines, tag="h2")),
+            "too deep a nesting in code": document(code),
         }
         for name, content in wrong.items():
             with self.subTest(name), self.assertRaises(ContentError):

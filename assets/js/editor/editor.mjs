@@ -1,0 +1,335 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The editor of posts and pages.
+import {
+    $createCodeNode,
+    $createHorizontalRuleNode,
+    $createNodeSelection,
+    $createParagraphNode,
+    $createQuoteNode,
+    $getNearestNodeFromDOMNode,
+    $getRoot,
+    $getSelection,
+    $insertNodes,
+    $isListItemNode,
+    $isNodeSelection,
+    $isParagraphNode,
+    $isRangeSelection,
+    $setSelection,
+    buildEditorFromExtensions,
+    CLICK_COMMAND,
+    ClickAfterLastBlockExtension,
+    CodeExtension,
+    COMMAND_PRIORITY_HIGH,
+    COMMAND_PRIORITY_LOW,
+    configExtension,
+    defineExtension,
+    DRAG_DROP_PASTE,
+    HistoryExtension,
+    HorizontalRuleExtension,
+    HorizontalRuleNode,
+    INDENT_CONTENT_COMMAND,
+    INSERT_ORDERED_LIST_COMMAND,
+    INSERT_UNORDERED_LIST_COMMAND,
+    KEY_ENTER_COMMAND,
+    KEY_TAB_COMMAND,
+    LinkExtension,
+    ListExtension,
+    OUTDENT_CONTENT_COMMAND,
+    PASTE_COMMAND,
+    registerMarkdownShortcuts,
+    RichTextExtension,
+    TRANSFORMERS,
+} from "../../vendor/lexical/lexical.mjs";
+import {
+    $embed,
+    $gallery,
+    $image,
+    addPictures,
+    EmbedNode,
+    GalleryNode,
+    ImageNode,
+    isBlock,
+    provider,
+    setPicture,
+    uploadInto,
+} from "./blocks.mjs";
+import { gettext } from "./dom.mjs";
+import { registerMenu } from "./menu.mjs";
+import { registerToolbar, safeUrl } from "./toolbar.mjs";
+
+/** Typing `---` draws a divider. */
+const divider = {
+    type: "element",
+    dependencies: [HorizontalRuleNode],
+    regExp: /^(---|\*\*\*)\s?$/,
+    export: () => null,
+    replace: (paragraph) => {
+        const rule = $createHorizontalRuleNode();
+        if (paragraph.getNextSibling()) paragraph.replace(rule);
+        else paragraph.insertBefore(rule);
+    },
+};
+
+/** How deep Tab nests a list. The renderer refuses more than 30 levels. */
+const MAX_INDENT = 8;
+
+/** Whether every list item of the selection can move. Null outside of lists, where Tab leaves the text. */
+function $canIndent(selection, isOutdent) {
+    if (!$isRangeSelection(selection)) return null;
+
+    const items = selection
+        .getNodes()
+        .map((node) => [node, ...node.getParents()].find($isListItemNode));
+    if (!items.every(Boolean)) return null;
+    return items.every((item) =>
+        isOutdent ? item.getIndent() > 0 : item.getIndent() < MAX_INDENT,
+    );
+}
+
+/** Put a block in place of the line, with a paragraph below to go on writing. */
+function $place(line, block) {
+    line.replace(block);
+    if (!block.getNextSibling()) block.insertAfter($createParagraphNode());
+
+    const selection = $createNodeSelection();
+    selection.add(block.getKey());
+    $setSelection(selection);
+}
+
+function $become(line, block) {
+    line.replace(block);
+    block.select();
+}
+
+export function mountEditor(root, { state, onChange }) {
+    const shell = root.parentElement;
+    const editor = buildEditorFromExtensions(
+        defineExtension({
+            name: "chapisho",
+            namespace: "chapisho",
+            nodes: [ImageNode, GalleryNode, EmbedNode],
+            theme: {
+                text: {
+                    bold: "bold",
+                    italic: "italic",
+                    code: "inline-code",
+                    strikethrough: "strike",
+                    underline: "underline",
+                },
+            },
+            onError: (error) => {
+                throw error;
+            },
+            ...(state?.root ? { $initialEditorState: JSON.stringify(state) } : {}),
+            dependencies: [
+                RichTextExtension,
+                HistoryExtension,
+                ListExtension,
+                CodeExtension,
+                HorizontalRuleExtension,
+                ClickAfterLastBlockExtension,
+                configExtension(LinkExtension, {
+                    validateUrl: (url) => Boolean(safeUrl(url)) && !/\s/.test(url),
+                }),
+            ],
+        }),
+    );
+
+    const inBlock = (selector) => () =>
+        document.querySelector(`#${root.id} .selected ${selector}`)?.focus();
+    const items = [
+        {
+            label: gettext("Image"),
+            words: ["image", "photo"],
+            icon: "image",
+            run: (at) => $place(at, $image()),
+            after: inBlock(".zone"),
+        },
+        {
+            label: gettext("Gallery"),
+            words: ["gallery"],
+            icon: "gallery",
+            run: (at) => $place(at, $gallery()),
+            after: inBlock(".zone"),
+        },
+        {
+            label: gettext("Video"),
+            words: ["video", "youtube", "vimeo", "embed"],
+            icon: "embed",
+            run: (at) => $place(at, $embed()),
+            after: inBlock("input"),
+        },
+        {
+            label: gettext("Quote"),
+            words: ["quote"],
+            icon: "quote",
+            hint: ">",
+            run: (at) => $become(at, $createQuoteNode()),
+        },
+        {
+            label: gettext("List"),
+            words: ["list", "bullet"],
+            icon: "list",
+            hint: "-",
+            run: () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND),
+        },
+        {
+            label: gettext("Numbered list"),
+            words: ["numbered"],
+            icon: "numbers",
+            hint: "1.",
+            run: () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND),
+        },
+        {
+            label: gettext("Code"),
+            words: ["code"],
+            icon: "code",
+            hint: "```",
+            run: (at) => $become(at, $createCodeNode()),
+        },
+        {
+            label: gettext("Divider"),
+            words: ["divider", "line", "hr"],
+            icon: "rule",
+            hint: "---",
+            run: (at) => {
+                const rule = $createHorizontalRuleNode();
+                at.insertBefore(rule);
+            },
+        },
+    ];
+
+    root.dataset.placeholder = gettext("Start writing, or type / to insert a block");
+    root.setAttribute("aria-label", gettext("Content"));
+    root.setAttribute("aria-multiline", "true");
+
+    editor.registerUpdateListener(({ editorState, dirtyElements, dirtyLeaves }) => {
+        editorState.read(() => {
+            const first = $getRoot().getFirstChild();
+            root.classList.toggle(
+                "empty",
+                $getRoot().getChildrenSize() <= 1 &&
+                    (!first || ($isParagraphNode(first) && first.isEmpty())),
+            );
+
+            const selection = $getSelection();
+            const chosen = new Set(
+                $isNodeSelection(selection)
+                    ? selection.getNodes().map((node) => node.getKey())
+                    : [],
+            );
+            for (const node of $getRoot().getChildren())
+                if (isBlock(node))
+                    editor
+                        .getElementByKey(node.getKey())
+                        ?.classList.toggle("selected", chosen.has(node.getKey()));
+        });
+        if (dirtyElements.size || dirtyLeaves.size) onChange();
+    });
+    registerMenu(editor, shell, items);
+    registerToolbar(editor, shell);
+    // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
+    for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode]) {
+        editor.registerNodeTransform(kind, (node) => {
+            const top = node.getTopLevelElement();
+            if (top && !top.is(node)) top.insertAfter(node);
+        });
+    }
+    registerMarkdownShortcuts(editor, [divider, ...TRANSFORMERS]);
+
+    editor.registerCommand(
+        CLICK_COMMAND,
+        (event) => {
+            const node = $getNearestNodeFromDOMNode(event.target);
+            if (!isBlock(node)) return false;
+
+            const selection = $createNodeSelection();
+            selection.add(node.getKey());
+            $setSelection(selection);
+            return true;
+        },
+        COMMAND_PRIORITY_LOW,
+    );
+
+    editor.registerCommand(
+        KEY_ENTER_COMMAND,
+        (event) => {
+            const selection = $getSelection();
+            if (!$isNodeSelection(selection) || event?.target !== root) return false;
+
+            event.preventDefault();
+            const paragraph = $createParagraphNode();
+            selection.getNodes().at(-1).insertAfter(paragraph);
+            paragraph.select();
+            return true;
+        },
+        COMMAND_PRIORITY_LOW,
+    );
+
+    editor.registerCommand(
+        KEY_TAB_COMMAND,
+        (event) => {
+            const canIndent = $canIndent($getSelection(), event.shiftKey);
+            if (canIndent === null || (event.shiftKey && !canIndent)) return false;
+
+            event.preventDefault();
+            if (canIndent)
+                editor.dispatchCommand(
+                    event.shiftKey ? OUTDENT_CONTENT_COMMAND : INDENT_CONTENT_COMMAND,
+                    undefined,
+                );
+            return true;
+        },
+        COMMAND_PRIORITY_LOW,
+    );
+
+    editor.registerCommand(
+        PASTE_COMMAND,
+        (event) => {
+            const text = event.clipboardData?.getData("text/plain").trim() ?? "";
+            const selection = $getSelection();
+            if (!provider(text) || !$isRangeSelection(selection) || !selection.isCollapsed())
+                return false;
+
+            const at = selection.anchor.getNode().getTopLevelElement();
+            if (!$isParagraphNode(at) || at.getTextContent()) return false;
+
+            event.preventDefault();
+            $place(at, $embed(text));
+            return true;
+        },
+        COMMAND_PRIORITY_HIGH,
+    );
+
+    editor.registerCommand(
+        DRAG_DROP_PASTE,
+        (files) => {
+            const pictures = files.filter((file) => file.type.startsWith("image/"));
+            if (!pictures.length) return false;
+
+            const node = pictures.length > 1 ? $gallery() : $image();
+            const selection = $getSelection();
+            const at = $isNodeSelection(selection) ? selection.getNodes()[0] : null;
+            if (at) at.insertAfter(node);
+            else {
+                const paragraph = $isRangeSelection(selection)
+                    ? selection.anchor.getNode().getTopLevelElement()
+                    : $getRoot().getLastChild();
+                if ($isParagraphNode(paragraph) && paragraph.isEmpty()) $place(paragraph, node);
+                else if (paragraph) paragraph.insertAfter(node);
+                else $insertNodes([node]);
+            }
+            const key = node.getKey();
+            setTimeout(() =>
+                uploadInto(editor, key, pictures, pictures.length > 1 ? addPictures : setPicture),
+            );
+            return true;
+        },
+        COMMAND_PRIORITY_LOW,
+    );
+
+    // Only now, since a text typed before would be lost.
+    root.contentEditable = "true";
+    editor.setRootElement(root);
+    return { focus: () => editor.focus(), state: () => editor.getEditorState().toJSON() };
+}

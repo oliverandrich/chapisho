@@ -1,0 +1,247 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The studio's lists of posts and pages, and the editor.
+
+The views serve both kinds. `model` comes from the URLconf, which names the routes after it.
+"""
+
+import json
+from collections.abc import Callable
+from functools import wraps
+from http import HTTPStatus
+
+from django.core import signing
+from django.core.exceptions import PermissionDenied
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils.translation import gettext as _
+from django.utils.translation import gettext_noop
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+
+from chapisho import content, images
+from chapisho.models import Entry, EntryQuerySet, Image, Page, Post
+from chapisho.rights import Access, Right, site_view
+from chapisho.studio import site_page
+
+PER_PAGE = 50
+
+# Every text of assets/js/editor. The page hands their translations to the editor.
+EDITOR_TEXTS = [
+    gettext_noop("Add images"),
+    gettext_noop("Apply link"),
+    gettext_noop("Block"),
+    gettext_noop("Bold"),
+    gettext_noop("Caption (optional)"),
+    gettext_noop("Choose an image or drop it here"),
+    gettext_noop("Choose images or drop them here"),
+    gettext_noop("Code"),
+    gettext_noop("Content"),
+    gettext_noop("Delete"),
+    gettext_noop("Describe the image for people who cannot see it"),
+    gettext_noop("Divider"),
+    gettext_noop("Format text"),
+    gettext_noop("Full width"),
+    gettext_noop("Gallery"),
+    gettext_noop("Heading"),
+    gettext_noop("Image"),
+    gettext_noop("Insert a block"),
+    gettext_noop("Italic"),
+    gettext_noop("Link"),
+    gettext_noop("Link address"),
+    gettext_noop("Link to the video"),
+    gettext_noop("List"),
+    gettext_noop("Move down"),
+    gettext_noop("Move left"),
+    gettext_noop("Move right"),
+    gettext_noop("Move up"),
+    gettext_noop("Normal"),
+    gettext_noop("Not saved yet. The next attempt follows in a moment."),
+    gettext_noop("Numbered list"),
+    gettext_noop("Paste a YouTube or Vimeo link"),
+    gettext_noop("Paste or type a link"),
+    gettext_noop("Quote"),
+    gettext_noop("Remove image"),
+    gettext_noop("Remove link"),
+    gettext_noop("Saved"),
+    gettext_noop("Saving …"),
+    gettext_noop("Start writing, or type / to insert a block"),
+    gettext_noop("Subheading"),
+    gettext_noop("The upload failed. Please try again."),
+    gettext_noop("This image no longer exists."),
+    gettext_noop("This link is not supported."),
+    gettext_noop("Video"),
+    gettext_noop("Wide"),
+    gettext_noop("You are signed out. Sign in again in another tab, then go on here."),
+    gettext_noop("You may no longer change this text."),
+]
+
+
+def entry_view(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
+    """A site view about posts or pages. Pages belong to the editors."""
+
+    @site_view(Right.WRITE)
+    @wraps(view)
+    def wrapper(request: HttpRequest, access: Access, *args, model: type[Entry], **kwargs):
+        if model is Page and not access.may(Right.EDIT_OTHERS):
+            raise PermissionDenied
+        return view(request, access, *args, model=model, **kwargs)
+
+    return wrapper
+
+
+def entries(access: Access, model: type[Entry]) -> EntryQuerySet:
+    return access.pages() if model is Page else access.posts()
+
+
+def editable(access: Access, found: EntryQuerySet, pk: int) -> Entry:
+    entry = get_object_or_404(found, pk=pk)
+    if not access.may_edit(entry):
+        raise PermissionDenied
+    return entry
+
+
+def entry_url(name: str, entry: Entry) -> str:
+    return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
+
+
+@entry_view
+def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
+    found = entries(access, model).written().select_related("author", "site")
+    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    context = {
+        "is_posts": model is Post,
+        "page": page,
+        # An entry the account may not edit has no address.
+        "rows": [
+            (entry, entry_url("edit", entry) if access.may_edit(entry) else "") for entry in page
+        ],
+        "new_url": reverse(f"new_{model._meta.model_name}", args=[access.site.slug]),
+        "shows_authors": access.may(Right.EDIT_OTHERS),
+    }
+    return site_page(request, access, "studio/entries.html", context)
+
+
+@entry_view
+@require_POST
+def new_entry(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
+    # The lists leave it out until it is saved, and a task deletes it if that never happens.
+    entry = model.objects.create(site=access.site, author_id=access.user_id)
+    return redirect(entry_url("edit", entry))
+
+
+@entry_view
+# The Back button would otherwise show the text of the first visit, with an outdated revision.
+@never_cache
+def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    entry = editable(access, entries(access, model), pk)
+    shown = images.pictures(access.site, entry.content)
+    data = {
+        "title": entry.title,
+        "content": entry.content,
+        "revision": entry.revision,
+        "shown": sign_images(entry),
+        "images": {number: images.block_data(picture) for number, picture in shown.items()},
+        "videos": [
+            {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
+        ],
+        "urls": {
+            "save": entry_url("save", entry),
+            "images": reverse("upload_image", args=[access.site.slug]),
+        },
+        "texts": {text: _(text) for text in EDITOR_TEXTS},
+    }
+    context = {
+        "entry": entry,
+        "is_post": model is Post,
+        "back_url": reverse(f"{model._meta.model_name}s", args=[access.site.slug]),
+        "data": data,
+    }
+    return site_page(request, access, "studio/editor.html", context)
+
+
+def entry_key(entry: Entry) -> str:
+    return f"{entry._meta.model_name}-{entry.pk}"
+
+
+def sign_images(entry: Entry) -> str:
+    """The images the page showed. An author may cut one that an editor chose, and put it back."""
+
+    return signing.dumps(
+        sorted(content.image_ids(entry.content)), salt=f"images-{entry_key(entry)}"
+    )
+
+
+def signed_images(entry: Entry, signature: object) -> set[int]:
+    try:
+        return set(signing.loads(str(signature), salt=f"images-{entry_key(entry)}"))
+    except signing.BadSignature:
+        return set()
+
+
+def shows_foreign_images(access: Access, entry: Entry, state: dict, shown: set[int]) -> bool:
+    """Whether `state` adds an image the account may not use. Its address would become visible."""
+
+    added = content.image_ids(state) - content.image_ids(entry.content) - shown
+    foreign = Image.objects.filter(site=access.site, pk__in=added)
+    return foreign.exclude(pk__in=access.images().values("pk")).exists()
+
+
+def refused(message: str, status: HTTPStatus) -> JsonResponse:
+    return JsonResponse({"message": message}, status=status)
+
+
+def read_state(body: bytes) -> tuple[str, dict, int, object]:
+    """Title, content, revision and the signed images of a request.
+
+    Raises ValueError for anything else.
+    """
+
+    state = json.loads(body)
+    if not isinstance(state, dict):
+        raise ValueError("The state is no object.")
+
+    title, revision = state.get("title"), state.get("revision")
+    if not isinstance(title, str) or not isinstance(revision, int):
+        raise ValueError("The state has no title or no revision.")
+
+    title = " ".join(title.split())
+    if len(title) > Entry.TITLE_LENGTH or content.UNSTORABLE.search(title):
+        raise ValueError("The title cannot be stored.")
+
+    # Refuses everything that no page could show later.
+    content.render(state.get("content"), {})
+    return title, state["content"], revision, state.get("shown")
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
+    """The editor sends the working copy after every pause. Readers see it after publishing."""
+
+    entry = editable(access, entries(access, model).select_for_update(), pk)
+    try:
+        title, state, revision, shown = read_state(request.body)
+    except ValueError:
+        # An editor newer or older than the server, such as after a deploy.
+        message = _("This text could not be saved. Please copy it and reload the page.")
+        return refused(message, HTTPStatus.BAD_REQUEST)
+
+    if revision != entry.revision:
+        # The same state again: the answer to the first request got lost.
+        if (title, state) == (entry.title, entry.content):
+            return JsonResponse({"revision": entry.revision})
+        message = _("Somebody changed this text in another window. Your changes are not saved.")
+        return refused(message, HTTPStatus.CONFLICT)
+
+    if shows_foreign_images(access, entry, state, signed_images(entry, shown)):
+        message = _("An image in this text belongs to somebody else. Please upload your own.")
+        return refused(message, HTTPStatus.BAD_REQUEST)
+
+    entry.title, entry.content = title, state
+    entry.revision += 1
+    entry.save(update_fields=["title", "content", "revision", "updated_at"])
+    return JsonResponse({"revision": entry.revision})

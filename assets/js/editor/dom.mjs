@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// Small helpers to build the parts of the editor.
+import { data } from "./data.mjs";
+
+/** The translation of a text. Python lists them all, see EDITOR_TEXTS in writing.py. */
+export const gettext = (text) => data.texts[text] ?? text;
+
+/** An element with properties, attributes (aria-*, role, data-*) and listeners (onclick). */
+export function el(tag, props = {}, ...children) {
+    const node = document.createElement(tag);
+
+    for (const [key, value] of Object.entries(props)) {
+        if (key.startsWith("on")) node.addEventListener(key.slice(2), value);
+        else if (key in node && !key.startsWith("aria")) node[key] = value;
+        else node.setAttribute(key, value);
+    }
+
+    node.append(...children);
+    return node;
+}
+
+const PATHS = {
+    image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
+    gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
+    embed: "M4 5h16v14H4zM10 9l5 3-5 3z",
+    rule: "M4 12h16",
+    quote: "M5 6v12M9 8h10M9 12h10M9 16h6",
+    code: "M9 7l-5 5 5 5M15 7l5 5-5 5",
+    list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
+    numbers: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14h2.5L4 18h2.5",
+    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
+    plus: "M12 5v14M5 12h14",
+    up: "M12 19V5M6 11l6-6 6 6",
+    down: "M12 5v14M6 13l6 6 6-6",
+    trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
+    check: "M5 12l5 5 9-10",
+    close: "M6 6l12 12M18 6L6 18",
+};
+
+export function icon(name) {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    svg.setAttribute("viewBox", "0 0 24 24");
+    svg.setAttribute("aria-hidden", "true");
+    path.setAttribute("d", PATHS[name]);
+    svg.append(path);
+    return svg;
+}
+
+export function button(label, content, onclick, props = {}) {
+    return el(
+        "button",
+        { type: "button", title: label, "aria-label": label, onclick, ...props },
+        content,
+    );
+}

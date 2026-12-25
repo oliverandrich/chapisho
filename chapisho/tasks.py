@@ -13,6 +13,8 @@ from django_tasks_db import DatabaseBackend
 from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 
+from chapisho.models import Page, Post
+
 logger = structlog.get_logger(__name__)
 
 
@@ -76,3 +78,15 @@ def prune_account_links() -> None:
 
     Invitation.objects.all().expired().delete()
     AddressRequest.objects.all().expired().delete()
+
+
+@task
+def prune_unwritten_entries() -> None:
+    """Delete posts and pages that somebody opened in the editor and left empty.
+
+    An open tab may still hold the first text of one, so they stay for a month.
+    """
+
+    limit = timezone.now() - timedelta(days=30)
+    for model in (Post, Page):
+        model.objects.filter(revision=0, created_at__lt=limit).delete()

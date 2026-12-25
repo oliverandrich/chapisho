@@ -12,6 +12,7 @@ from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpRequest, JsonResponse
+from django.shortcuts import get_object_or_404
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from PIL import Image as Pillow
@@ -268,6 +269,19 @@ def pictures(site: Site, *contents: Any) -> dict[int, content.Picture]:
     return {image.pk: picture(image) for image in found}
 
 
+def block_data(picture: content.Picture) -> dict:
+    """What the editor needs to draw an image."""
+
+    return {"src": picture.src, "width": picture.width, "height": picture.height}
+
+
+@site_view(Right.WRITE)
+def image_data(request: HttpRequest, access: Access, pk: int) -> JsonResponse:
+    """For an image the editor's page did not know, such as one copied from another post."""
+
+    return JsonResponse(block_data(picture(get_object_or_404(access.images(), pk=pk))))
+
+
 @site_view(Right.WRITE)
 @require_POST
 def upload_image(request: HttpRequest, access: Access) -> JsonResponse:
@@ -283,8 +297,4 @@ def upload_image(request: HttpRequest, access: Access) -> JsonResponse:
     except ValidationError as error:
         return JsonResponse({"message": " ".join(error.messages)}, status=400)
 
-    shown = picture(image)
-    return JsonResponse(
-        {"image": image.pk, "src": shown.src, "width": shown.width, "height": shown.height},
-        status=201,
-    )
+    return JsonResponse({"image": image.pk} | block_data(picture(image)), status=201)

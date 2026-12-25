@@ -277,6 +277,11 @@ class EntryQuerySet(models.QuerySet):
 
         return self.filter(status=Entry.Status.PUBLISHED, published_at__lte=timezone.now())
 
+    def written(self):
+        """Without those that somebody opened in the editor and left empty."""
+
+        return self.filter(revision__gt=0)
+
 
 class Entry(models.Model):
     """What posts and pages share.
@@ -284,6 +289,8 @@ class Entry(models.Model):
     `title` and `content` are the working copy, which the editor saves on its own.
     Readers get `public_title` and `public_content`, which only publishing changes.
     """
+
+    TITLE_LENGTH = 250
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
@@ -300,7 +307,7 @@ class Entry(models.Model):
         verbose_name=_("author"),
     )
 
-    title = models.CharField(_("title"), max_length=250, blank=True)
+    title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
     content = models.JSONField(_("content"), default=dict, blank=True)
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
@@ -312,7 +319,7 @@ class Entry(models.Model):
     # Empty until the first publication, unless its author chose one before.
     slug = models.SlugField(_("address"), max_length=100, blank=True)
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
-    public_title = models.CharField(max_length=250, blank=True, editable=False)
+    public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
     public_content = models.JSONField(null=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
@@ -349,6 +356,12 @@ class Entry(models.Model):
             and self.published_at is not None
             and self.published_at > timezone.now()
         )
+
+    @property
+    def state(self) -> str:
+        """What the studio calls the entry's place on the way to its readers."""
+
+        return str(_("Scheduled") if self.is_scheduled else self.get_status_display())
 
     @property
     def has_changes(self) -> bool:

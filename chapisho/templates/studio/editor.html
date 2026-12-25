@@ -1,0 +1,35 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "base.html" %}
+
+{% block title %}{{ entry.title|default:_("Untitled") }}{% endblock %}
+
+{% block extra_head %}
+    <link rel="stylesheet" href="{% static 'css/editor.css' %}">
+{% endblock extra_head %}
+
+{% block content %}
+    {# Not boosted: the way back is a page load, which asks before it drops unsaved changes. #}
+    <div hx-boost:inherited="false" class="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        <header class="sticky top-0 z-20 flex h-14 items-center gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
+            <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                {% heroicon_mini "arrow-left" size=18 aria_hidden="true" %}
+                {% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}
+            </a>
+            <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ entry.state }}</p>
+            <p id="save-state" class="ml-auto text-sm text-zinc-600 dark:text-zinc-400"></p>
+        </header>
+        <div class="sticky top-14 z-20 mx-auto max-w-3xl px-4">
+            <div id="save-problem" class="error-message flex-wrap items-center gap-x-4 gap-y-1 not-empty:flex" role="alert"></div>
+            <a id="newer-version" href="" target="_blank" class="button-link" hidden>{% translate "Open the newer version in another tab" %}</a>
+        </div>
+
+        <main class="editor pt-10" data-editor>
+            <textarea class="title" rows="1" autocomplete="off" maxlength="{{ entry.TITLE_LENGTH }}" aria-label="{% translate 'Title' %}" placeholder="{% translate 'Title' %}"{% if not entry.title %} autofocus{% endif %}>{{ entry.title }}</textarea>
+            <div class="shell"><div id="text" class="content" role="textbox"></div></div>
+        </main>
+    </div>
+{% endblock content %}
+
+{% block extra_js %}
+    {{ data|json_script:"editor-data" }}
+    <script type="module" src="{% static 'js/editor/page.mjs' %}"></script>
+{% endblock extra_js %}

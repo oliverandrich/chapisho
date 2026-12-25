@@ -1,0 +1,499 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+import base64
+import json
+
+from django.conf import settings
+from django.test import override_settings
+from model_bakery import baker
+from playwright.sync_api import FilePayload, expect
+
+from chapisho import content, images
+from chapisho.models import Image, Membership, Post, Site, User
+from tests.browser import BrowserTestCase
+from tests.utils import image_file
+
+DROP = """([selector, files]) => {
+    const data = new DataTransfer();
+    for (const [kind, content] of files) {
+        const bytes = Uint8Array.from(atob(content), (letter) => letter.charCodeAt(0));
+        const type = `image/${kind.toLowerCase()}`;
+        data.items.add(new File([bytes], `a.${kind.toLowerCase()}`, { type }));
+    }
+    const options = { dataTransfer: data, bubbles: true, cancelable: true };
+    for (const name of ["dragover", "drop"]) {
+        document.querySelector(selector).dispatchEvent(new DragEvent(name, options));
+    }
+}"""
+
+PASTE = """([html, text]) => {
+    const data = new DataTransfer();
+    if (html) data.setData("text/html", html);
+    data.setData("text/plain", text);
+    const options = { clipboardData: data, bubbles: true, cancelable: true };
+    document.querySelector("#text").dispatchEvent(new ClipboardEvent("paste", options));
+}"""
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class EditorCase(BrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.site = Site.objects.create(name="Ada", slug="ada")
+        self.user = baker.make(User)
+        baker.make(Membership, user=self.user, site=self.site, role="author")
+        self.sign_in(self.user)
+        self.text = self.page.locator("#text")
+
+    def open(self, post: Post) -> None:
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+
+    def new_post(self) -> Post:
+        post = Post.objects.create(site=self.site, author=self.user)
+        self.open(post)
+        return post
+
+    def saved(self, post: Post) -> str:
+        """The HTML that readers would get, after the page reported the state as saved."""
+
+        # The state goes out up to a second after the change.
+        self.page.keyboard.press("ControlOrMeta+s")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        post.refresh_from_db()
+        return content.render(post.content, images.pictures(self.site, post.content))
+
+    def upload(self, *names: str) -> None:
+        files: list[FilePayload] = [
+            {"name": name, "mimeType": "image/jpeg", "buffer": image_file((600, 400)).read()}
+            for name in names
+        ]
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator(".block .zone").click()
+        chooser.value.set_files(files)
+
+    def insert(self, name: str) -> None:
+        self.page.keyboard.type(f"/{name}")
+        expect(self.page.get_by_role("option").first).to_be_visible()
+        self.page.keyboard.press("Enter")
+
+    def paste(self, text: str, html: str = "") -> None:
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox gives a page's own paste event no data.")
+        self.page.evaluate(PASTE, [html, text])
+
+
+class WritingTest(EditorCase):
+    def test_a_text_saves_itself_and_returns(self):
+        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.get_by_role("button", name="New post").click()
+        expect(self.page.get_by_label("Title")).to_be_focused()
+        expect(self.text).to_have_attribute("contenteditable", "true")
+
+        self.page.keyboard.type("Hello")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("First line")
+        # Nobody pressed anything to save.
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+
+        self.page.get_by_role("link", name="Posts").click()
+        self.page.get_by_role("link", name="Hello").click()
+        expect(self.page.get_by_label("Title")).to_have_value("Hello")
+        expect(self.text).to_have_text("First line")
+
+    def test_a_title_typed_before_the_scripts_arrive_is_saved(self):
+        post = Post.objects.create(site=self.site, author=self.user)
+        held = []
+        self.page.route("**/lexical.mjs", held.append)
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
+        expect(self.page.get_by_label("Title")).to_be_focused()
+        self.page.keyboard.type("Early")
+        expect(self.text).not_to_have_attribute("contenteditable", "true")
+
+        while not held:
+            self.page.wait_for_timeout(20)
+        held[0].continue_()
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        post.refresh_from_db()
+        self.assertEqual(post.title, "Early")
+
+    def test_opening_a_post_changes_nothing(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("Text")
+        self.saved(post)
+
+        self.open(post)
+        self.text.click()
+        self.page.wait_for_timeout(1500)
+        revision = post.revision
+        post.refresh_from_db()
+        self.assertEqual(post.revision, revision)
+
+    def test_formats_and_blocks(self):
+        post = self.new_post()
+        keyboard = self.page.keyboard
+        self.text.click()
+        keyboard.type("## Head")
+        keyboard.press("Enter")
+        keyboard.type("some **bold** text")
+        keyboard.press("Enter")
+        keyboard.type("- one")
+        keyboard.press("Enter")
+        keyboard.press("Tab")
+        keyboard.type("two")
+        keyboard.press("Enter")
+        keyboard.press("Shift+Tab")
+        keyboard.press("Enter")
+        self.insert("quote")
+        keyboard.type("wise")
+        keyboard.press("Enter")
+        self.insert("divider")
+        keyboard.type("end")
+
+        self.assertEqual(
+            self.saved(post),
+            "<h2>Head</h2><p>some <strong>bold</strong> text</p>"
+            "<ul><li>one<ul><li>two</li></ul></li></ul>"
+            "<blockquote><p>wise</p></blockquote><hr><p>end</p>",
+        )
+
+    def test_a_link(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("words")
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.get_by_role("button", name="Link", exact=True).click()
+        self.page.keyboard.type("a.example")
+        self.page.keyboard.press("Enter")
+        self.assertEqual(self.saved(post), '<p><a href="https://a.example">words</a></p>')
+
+    def test_the_depth_of_a_list_is_limited(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("- one")
+        for _number in range(12):
+            self.page.keyboard.press("Tab")
+        self.assertEqual(self.saved(post).count("<ul>"), 9)
+
+    def test_pasted_pages_can_be_saved(self):
+        post = self.new_post()
+        self.text.click()
+        self.paste(
+            "fallback",
+            "<h1>Top</h1><ul><li><h2>In a list</h2><p>one</p><p>two</p></li></ul>"
+            "<blockquote><p>a</p><p>b</p><ul><li>c</li></ul></blockquote>"
+            "<table><tr><td>cell</td><td><b>bold</b></td></tr></table>"
+            "<pre><code>x = 1\ny = 2</code></pre><img src='https://a.example/x.png'>"
+            "<p><a href='javascript:alert(1)'>bad</a><script>alert(1)</script></p>"
+            "<iframe src='https://a.example'></iframe><hr><details>more</details>"
+            "<ol><li>1<ol><li>1.1<ol><li>1.1.1</li></ol></li></ol></li></ol>",
+        )
+        html = self.saved(post)
+        for text in ("Top", "In a list", "two", "cell", "1.1.1", "more"):
+            self.assertIn(text, html)
+        self.assertNotIn("javascript", html)
+
+    def test_blocks_pasted_into_a_text_move_out_of_it(self):
+        post = self.new_post()
+        self.text.click()
+        for tag in ("blockquote", "h2", "pre", "ul><li", "a href='https://a.example'"):
+            end = "</li></ul>" if tag == "ul><li" else f"</{tag.split()[0]}>"
+            self.paste("x", f"<{tag}>before<hr>after{end}<p>end</p>")
+            self.page.keyboard.press("Enter")
+        html = self.saved(post)
+        self.assertEqual(html.count("<hr>"), 5)
+        self.assertEqual(html.count("before"), 5)
+        self.assertEqual(html.count("after"), 5)
+
+
+class BlockTest(EditorCase):
+    def drop(self, selector: str, *kinds: str) -> None:
+        files = [
+            [kind, base64.b64encode(image_file((600, 400), kind).read()).decode()] for kind in kinds
+        ]
+        self.page.evaluate(DROP, [selector, files])
+
+    def test_files_dropped_on_a_block_fill_it(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        # The block holds one image, so it takes the first one.
+        self.drop(".block-image .zone", "PNG", "JPEG")
+        expect(self.page.locator(".block-image > img")).to_have_js_property("naturalWidth", 600)
+
+        self.page.locator("#text > p").last.click()
+        self.insert("gallery")
+        self.drop(".block-gallery .zone", "PNG")
+        expect(self.page.locator(".tile .alt")).to_have_count(1)
+        self.drop(".block-gallery .tile img", "PNG", "JPEG")
+        expect(self.page.locator(".tile .alt")).to_have_count(3)
+        self.assertEqual(Image.objects.count(), 4)
+
+        self.saved(post)
+        kinds = [node["type"] for node in post.content["root"]["children"]]
+        self.assertEqual(kinds, ["image", "gallery", "paragraph"])
+
+    def test_a_refused_image_of_a_gallery_is_explained(self):
+        self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator(".block .zone").click()
+        good: FilePayload = {
+            "name": "a.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((600, 400)).read(),
+        }
+        chooser.value.set_files([good, {**good, "buffer": b"no image"}])
+        expect(self.page.locator(".tile .alt")).to_have_count(1)
+        expect(self.page.locator(".block").get_by_role("alert")).to_contain_text("JPEG")
+
+    def test_many_images_do_not_all_travel_at_once(self):
+        self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        under_way, most = 0, 0
+
+        def count(change: int) -> None:
+            nonlocal under_way, most
+            under_way += change
+            most = max(most, under_way)
+
+        def is_upload(request) -> bool:
+            return request.method == "POST" and request.url.endswith("/images/")
+
+        self.page.on("request", lambda request: count(is_upload(request)))
+        self.page.on("requestfinished", lambda request: count(-is_upload(request)))
+        self.upload(*(f"{number}.jpg" for number in range(8)))
+        expect(self.page.locator(".tile .alt")).to_have_count(8)
+        self.assertLessEqual(most, 2)
+
+    def test_a_video_link_leaves_the_cursor_where_somebody_clicked(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("video")
+        self.page.keyboard.type("https://youtu.be/dQw4w9WgXcQ")
+        # Beside the block's own bar, which covers a part of the title.
+        self.page.get_by_label("Title").click(position={"x": 5, "y": 10})
+        self.page.keyboard.type("My title")
+        expect(self.page.get_by_label("Title")).to_have_value("My title")
+        self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
+
+    def test_an_image(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        self.upload("a.jpg")
+        self.page.get_by_label("Caption (optional)").fill("A caption")
+        self.page.get_by_label("Describe the image").fill("A blue area")
+        self.page.get_by_role("button", name="Wide").click()
+
+        html = self.saved(post)
+        image = Image.objects.get()
+        self.assertIn(f'src="{image.file.url}" width="600" height="400" alt="A blue area"', html)
+        self.assertIn('class="image wide"', html)
+        self.assertIn("<figcaption>A caption</figcaption>", html)
+        # The text names the image by its number.
+        self.assertNotIn("/media/", json.dumps(post.content))
+
+        self.open(post)
+        shown = self.page.locator(".block-image > img")
+        expect(shown).to_have_js_property("naturalWidth", 600)
+
+    def test_a_gallery(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        self.upload("a.jpg", "b.jpg", "c.jpg")
+        expect(self.page.locator(".tile .alt")).to_have_count(3)
+
+        first = self.page.locator(".tile").first
+        first.get_by_label("Describe the image").click()
+        self.page.keyboard.type("the first")
+        first.hover()
+        first.get_by_role("button", name="Move right").click()
+        self.page.locator(".tile").last.hover()
+        self.page.locator(".tile").last.get_by_role("button", name="Remove image").click()
+        expect(self.page.locator(".tile")).to_have_count(2)
+
+        self.saved(post)
+        gallery = post.content["root"]["children"][0]
+        self.assertEqual([image["alt"] for image in gallery["images"]], ["", "the first"])
+
+    def test_a_refused_file_is_explained(self):
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator(".block .zone").click()
+        chooser.value.set_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"no image"})
+        expect(self.page.locator(".block").get_by_role("alert")).to_contain_text("JPEG")
+
+    def test_an_image_copied_from_another_post(self):
+        source = image_file((600, 400))
+        image = images.store(self.site, self.user, source)
+        self.new_post()
+        self.text.click()
+        block = {"type": "image", "version": 1, "image": image.pk, "alt": "", "caption": ""}
+        script = """(block) => {
+            const data = new DataTransfer();
+            data.setData("application/x-lexical-editor",
+                JSON.stringify({ namespace: "chapisho", nodes: [{ ...block, size: "wide" }] }));
+            const options = { clipboardData: data, bubbles: true, cancelable: true };
+            document.querySelector("#text").dispatchEvent(new ClipboardEvent("paste", options));
+        }"""
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox gives a page's own paste event no data.")
+        self.page.evaluate(script, block)
+        shown = self.page.locator(".block-image > img")
+        expect(shown).to_have_js_property("naturalWidth", 600)
+
+    def test_a_video(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("video")
+        self.page.keyboard.type("https://a.example/")
+        self.page.keyboard.press("Enter")
+        expect(self.page.locator(".block").get_by_role("alert")).to_have_text(
+            "This link is not supported."
+        )
+        field = self.page.get_by_label("Link to the video")
+        field.fill("https://www.youtube.com/live/dQw4w9WgXcQ")
+        field.press("Enter")
+        self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
+
+
+class SavingTest(EditorCase):
+    def write(self, text: str) -> None:
+        self.text.click()
+        self.page.keyboard.press("ControlOrMeta+End")
+        self.page.keyboard.type(text)
+
+    def test_the_older_of_two_tabs_overwrites_nothing(self):
+        post = self.new_post()
+        other = self.context.new_page()
+        other.goto(self.page.url)
+        self.write("newer")
+        self.saved(post)
+
+        other.locator("#text").click()
+        other.keyboard.type("older")
+        expect(other.get_by_role("alert").first).to_contain_text("changed this text")
+        expect(other.get_by_role("link", name="Open the newer version")).to_be_visible()
+
+        post.refresh_from_db()
+        self.assertIn("newer", json.dumps(post.content))
+        # The text of the older tab stays there to be copied.
+        expect(other.locator("#text")).to_have_text("older")
+
+    def test_a_lost_connection_loses_no_text(self):
+        post = self.new_post()
+        self.page.clock.install()
+        lost = []
+
+        def lose_answer(route):
+            # The server saves the state, but its answer never arrives.
+            route.fetch()
+            lost.append(route)
+            route.abort()
+
+        self.page.route("**/save/", lose_answer, times=1)
+        self.write("one")
+        self.page.clock.run_for(1100)
+        expect(self.page.get_by_role("alert").first).to_contain_text("Not saved yet")
+        self.assertEqual(len(lost), 1)
+
+        self.write(" two")
+        self.page.clock.run_for(6000)
+        expect(self.page.locator("#save-problem")).to_be_empty()
+        self.page.clock.run_for(2000)
+        self.assertEqual(self.saved(post), "<p>one two</p>")
+
+    def test_an_expired_session(self):
+        post = self.new_post()
+        name = settings.SESSION_COOKIE_NAME
+        [session] = [each for each in self.context.cookies() if each.get("name") == name]
+        self.context.clear_cookies(name=name)
+        self.page.clock.install()
+        self.write("text")
+        self.page.clock.run_for(1100)
+        expect(self.page.get_by_role("alert").first).to_contain_text("You are signed out")
+
+        # Signed in again in another tab.
+        value = session.get("value", "")
+        self.context.add_cookies([{"name": name, "value": value, "url": self.live_server_url}])
+        self.page.clock.run_for(6000)
+        self.assertEqual(self.saved(post), "<p>text</p>")
+
+    def test_a_refused_state_does_not_block_the_next_one(self):
+        post = self.new_post()
+        self.page.clock.install()
+        # Such as a body beyond DATA_UPLOAD_MAX_MEMORY_SIZE, which Django answers with HTML.
+        self.page.route("**/save/", lambda route: route.fulfill(status=400, body="<p>"), times=1)
+        self.write("too long")
+        self.page.clock.run_for(1100)
+        expect(self.page.locator("#save-problem")).to_contain_text("Not saved yet")
+
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.keyboard.type("short")
+        with self.page.expect_request("**/save/") as sent:
+            self.page.clock.run_for(6000)
+        self.assertIn("short", sent.value.post_data or "")
+        self.assertEqual(self.saved(post), "<p>short</p>")
+
+    def test_a_text_repaired_during_the_request_is_saved(self):
+        post = self.new_post()
+        held = []
+        self.page.route("**/save/", held.append, times=1)
+        self.write("wrong")
+        while not held:
+            self.page.wait_for_timeout(20)
+
+        self.write(" right")
+        held[0].fulfill(status=400, json={"message": "Refused."})
+        expect(self.page.locator("#save-problem")).to_have_text("Refused.")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        expect(self.page.locator("#save-problem")).to_be_empty()
+        post.refresh_from_db()
+        self.assertIn("wrong right", json.dumps(post.content))
+
+    def test_the_shortcut_saves_from_a_field_of_a_block(self):
+        self.new_post()
+        self.text.click()
+        self.insert("video")
+        self.page.clock.install()
+        self.page.keyboard.type("x")
+        # The clock stands still, so only the shortcut can send.
+        self.page.keyboard.press("ControlOrMeta+s")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+
+    def test_leaving_during_an_upload_asks_first(self):
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        held = []
+        self.page.route("**/images/", held.append)
+        self.upload("a.jpg")
+        expect(self.page.locator(".block.busy")).to_be_visible()
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+
+        prevented = """() => {
+            const event = new Event("beforeunload", { cancelable: true });
+            return !dispatchEvent(event);
+        }"""
+        self.assertTrue(self.page.evaluate(prevented))
+        while not held:
+            self.page.wait_for_timeout(20)
+        held[0].continue_()
+        expect(self.page.locator(".block.busy")).to_have_count(0)
+        self.page.keyboard.press("ControlOrMeta+s")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        self.assertFalse(self.page.evaluate(prevented))
+
+    def test_leaving_at_once_saves_too(self):
+        post = self.new_post()
+        self.write("quick")
+        with self.page.expect_response("**/save/"):
+            self.page.keyboard.press("ControlOrMeta+s")
+        self.page.goto(self.url("/sites/ada/posts/"))
+        post.refresh_from_db()
+        self.assertIn("quick", json.dumps(post.content))

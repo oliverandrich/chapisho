@@ -1,0 +1,169 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// The menu that inserts a block.
+import {
+    $getSelection,
+    $isParagraphNode,
+    $isRangeSelection,
+    COMMAND_PRIORITY_CRITICAL,
+    KEY_ARROW_DOWN_COMMAND,
+    KEY_ARROW_UP_COMMAND,
+    KEY_ENTER_COMMAND,
+    KEY_ESCAPE_COMMAND,
+    KEY_TAB_COMMAND,
+    mergeRegister,
+} from "../../vendor/lexical/lexical.mjs";
+import { button, el, gettext, icon } from "./dom.mjs";
+
+/** The empty or "/..." paragraph the cursor is in, or null. */
+function $line() {
+    const selection = $getSelection();
+    if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+
+    const block = selection.anchor.getNode().getTopLevelElement();
+    return $isParagraphNode(block) ? block : null;
+}
+
+/** The slash menu and the plus button that opens it. */
+export function registerMenu(editor, shell, items) {
+    const list = el("div", {
+        className: "menu",
+        id: "block-menu",
+        role: "listbox",
+        "aria-label": gettext("Insert a block"),
+        hidden: true,
+    });
+    const plus = button(
+        gettext("Insert a block"),
+        icon("plus"),
+        () =>
+            editor.update(
+                () => {
+                    const line = $line();
+                    if (line) line.selectEnd().insertText("/");
+                },
+                { onUpdate: () => editor.focus() },
+            ),
+        { className: "plus", hidden: true },
+    );
+    // The press must not take the focus, and with it the cursor, from the editor.
+    for (const element of [list, plus])
+        element.addEventListener("mousedown", (event) => event.preventDefault());
+    shell.append(plus, list);
+
+    let found = [],
+        active = 0,
+        dismissed = null,
+        lineKey = null;
+    const root = () => editor.getRootElement();
+
+    function close() {
+        list.hidden = true;
+        found = [];
+        for (const name of ["aria-controls", "aria-activedescendant"])
+            root()?.removeAttribute(name);
+    }
+
+    function mark(index) {
+        active = (index + found.length) % found.length;
+        [...list.querySelectorAll("[role=option]")].forEach((option, position) =>
+            option.setAttribute("aria-selected", position === active),
+        );
+        list.querySelector("[aria-selected=true]").scrollIntoView({ block: "nearest" });
+        root().setAttribute("aria-activedescendant", `block-menu-${active}`);
+    }
+
+    function choose(index) {
+        const item = found[index];
+        close();
+        editor.update(
+            () => {
+                const line = $line();
+                if (!line) return;
+
+                line.clear();
+                line.select();
+                item.run(line);
+            },
+            { onUpdate: () => item.after?.() },
+        );
+    }
+
+    function render(query, box) {
+        found = items.filter((item) =>
+            [item.label, ...item.words].some((word) => word.toLowerCase().includes(query)),
+        );
+        if (!found.length) return close();
+
+        list.replaceChildren(
+            ...found.map((item, index) =>
+                el(
+                    "div",
+                    {
+                        id: `block-menu-${index}`,
+                        role: "option",
+                        className: "option",
+                        onclick: () => choose(index),
+                        onmousemove: () => {
+                            if (active !== index) mark(index);
+                        },
+                    },
+                    icon(item.icon),
+                    el("span", {}, item.label),
+                    el("kbd", {}, item.hint ?? ""),
+                ),
+            ),
+        );
+        list.hidden = false;
+        root().setAttribute("aria-controls", "block-menu");
+        mark(0);
+
+        const shellBox = shell.getBoundingClientRect();
+        const above =
+            box.bottom + list.offsetHeight + 16 > innerHeight && box.top > list.offsetHeight;
+        list.style.left = `${box.left - shellBox.left}px`;
+        list.style.top = `${(above ? box.top - list.offsetHeight - 8 : box.bottom + 8) - shellBox.top}px`;
+    }
+
+    function update({ editorState }) {
+        const line = editorState.read(() => {
+            const block = $line();
+            return block && { key: block.getKey(), text: block.getTextContent() };
+        });
+        const element = line && editor.getElementByKey(line.key);
+        const box = element?.getBoundingClientRect();
+        if (line?.key !== lineKey || !line?.text.startsWith("/")) dismissed = null;
+        lineKey = line?.key ?? null;
+
+        plus.hidden = !line || line.text !== "" || !editor.isEditable();
+        if (!plus.hidden) plus.style.top = `${box.top - shell.getBoundingClientRect().top}px`;
+
+        const query = line?.text.match(/^\/([^\s/]*(?: [^\s/]+)?)$/)?.[1];
+        if (query === undefined || dismissed) close();
+        else render(query.toLowerCase(), box);
+    }
+
+    const key = (command, action) =>
+        editor.registerCommand(
+            command,
+            (event) => {
+                if (list.hidden) return false;
+
+                event?.preventDefault();
+                action();
+                return true;
+            },
+            COMMAND_PRIORITY_CRITICAL,
+        );
+
+    return mergeRegister(
+        editor.registerUpdateListener(update),
+        key(KEY_ARROW_DOWN_COMMAND, () => mark(active + 1)),
+        key(KEY_ARROW_UP_COMMAND, () => mark(active - 1)),
+        key(KEY_ENTER_COMMAND, () => choose(active)),
+        key(KEY_TAB_COMMAND, () => choose(active)),
+        key(KEY_ESCAPE_COMMAND, () => {
+            dismissed = true;
+            close();
+        }),
+    );
+}
