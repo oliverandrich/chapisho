@@ -88,6 +88,17 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .tags a { border: 1px solid var(--line); border-radius: 999px; padding: 0.1rem 0.8rem; color: var(--quiet); font-size: 0.875rem; text-decoration: none; }
 .tags a:hover { border-color: var(--accent); color: var(--accent); }
 
+/* What other sites say about it. */
+.mentions { width: var(--column); margin: 3rem auto 0; border-top: 1px solid var(--line); padding-top: 2rem; overflow-wrap: anywhere; }
+.mentions h2 { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 700; }
+.mentions h3 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; }
+.mentions p { margin: 0; }
+.mentions .people { margin-bottom: 0.4rem; font-size: 0.9375rem; }
+.mentions article { margin-top: 1.5rem; }
+.mentions .who a { color: var(--strong); font-weight: 600; text-decoration: none; }
+.mentions .who a:hover { color: var(--accent); }
+.mentions time { margin-left: 0.4rem; color: var(--quiet); font-size: 0.8125rem; }
+
 /* What the editor writes. */
 strong { color: var(--strong); }
 blockquote { margin: 0; border-left: 3px solid var(--accent); padding-left: 1.25rem; color: var(--strong); font-size: 1.1em; }

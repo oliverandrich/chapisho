@@ -1,6 +1,7 @@
 {
     "archive": "Archive",
     "footer": "Footer",
+    "liked_by": "Liked by",
     "menu": "Menu",
     "minutes": {
         "one": "{count} minute read",
@@ -12,6 +13,8 @@
     "nothing_yet": "Nothing here yet.",
     "older": "Older posts",
     "photo": "Photo",
+    "reactions": "Reactions",
+    "shared_by": "Shared by",
     "theme_description": "Clear and calm, with much room for pictures.",
     "theme_name": "Default",
     "to_the_start": "Go to the start page",

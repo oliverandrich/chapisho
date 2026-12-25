@@ -23,7 +23,7 @@ from markupsafe import Markup
 from chapisho import content, images, theme
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
-from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Page, Post, Site, Tag
+from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Mention, Page, Post, Site, Tag
 
 logger = logging.getLogger(__name__)
 
@@ -34,6 +34,8 @@ EXCERPT_LENGTH = 300
 DESCRIPTION_LENGTH = 200
 # More are not allowed in one file.
 SITEMAP_LENGTH = 50_000
+# The newest ones below an entry.
+MENTIONS_LENGTH = 200
 
 # The code of a post, alone or behind its slug.
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
@@ -261,6 +263,29 @@ def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str
     ]
 
 
+def mention_data(entry: Entry) -> dict[str, list[dict[str, Any]]]:
+    """The approved webmentions of a post or page. The words in them come from strangers."""
+
+    field = "post" if isinstance(entry, Post) else "page"
+    shown = Mention.objects.filter(**{field: entry}, status=Mention.Status.SHOWN)
+    data: dict[str, list[dict[str, Any]]] = {"replies": [], "likes": [], "reposts": []}
+    names = {Mention.Kind.LIKE: "likes", Mention.Kind.REPOST: "reposts"}
+    for mention in shown[:MENTIONS_LENGTH]:
+        data[names.get(Mention.Kind(mention.kind), "replies")].append(
+            {
+                "name": mention.author_name or mention.host,
+                "url": mention.url,
+                "title": mention.title,
+                "text": mention.text,
+                "date": mention.published_at or mention.received_at,
+            }
+        )
+
+    # A conversation starts with its oldest reply.
+    data["replies"].sort(key=lambda reply: reply["date"])
+    return data
+
+
 def list_url(name: str, number: int, *args: str) -> str:
     """The path of page `number` of a list. The first page has no number."""
 
@@ -378,7 +403,8 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     if found.address != address:
         return short_redirect(entry_path(found))
 
-    return blog_page(request, "entry", {"entry": public_data(request, [found])[0]})
+    data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
+    return blog_page(request, "entry", data)
 
 
 @require_safe

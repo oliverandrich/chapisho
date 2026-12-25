@@ -1,6 +1,7 @@
 {
     "archive": "Archiv",
     "footer": "Fußzeile",
+    "liked_by": "Gefällt",
     "menu": "Menü",
     "minutes": {
         "one": "{count} Minute Lesezeit",
@@ -12,6 +13,8 @@
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere Beiträge",
     "photo": "Foto",
+    "reactions": "Reaktionen",
+    "shared_by": "Geteilt von",
     "theme_description": "Klar und ruhig, mit viel Platz für Bilder.",
     "theme_name": "Standard",
     "to_the_start": "Zur Startseite",

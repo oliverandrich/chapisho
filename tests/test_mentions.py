@@ -331,3 +331,55 @@ class LimitTest(MentionCase):
         Mention.objects.update(received_at=yesterday)
         tasks.prune_unchecked_mentions.call()
         self.assertEqual(Mention.objects.get().source, SOURCE)
+
+
+class ShownTest(MentionCase):
+    def mention(self, name: str, kind: str = "reply", status: str = Status.SHOWN, **fields):
+        url = f"https://eve.example/{name}"
+        return Mention.objects.create(
+            **{"site": self.site, "post": self.post, "source": url, "url": url} | fields,
+            host="eve.example",
+            author_name=name,
+            kind=kind,
+            status=status,
+        )
+
+    def page(self, theme: str = "default") -> str:
+        self.site.theme = theme
+        self.site.save()
+        return self.get(f"/{self.post.address}/").content.decode()
+
+    def test_readers_see_what_is_approved(self):
+        self.assertNotIn('class="mentions"', self.page())
+        for status in (Status.NEW, Status.WAITING, Status.HIDDEN):
+            self.mention(f"Secret {status}", status=status)
+        self.assertNotIn("Secret", self.page())
+
+        now = timezone.now()
+        self.mention("Late", text="Second", published_at=now)
+        self.mention("Early", text="First", published_at=now - timedelta(days=1))
+        self.mention("Bo", "like")
+        self.mention("Cy", "like")
+        self.mention("Di", "repost")
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                html = self.page(theme)
+                self.assertLess(html.index("First"), html.index("Second"))
+                self.assertIn("Liked by", html)
+                link = '<a href="https://eve.example/Di" rel="nofollow ugc">Di</a>'
+                self.assertInHTML(link, html)
+
+    def test_a_page_and_another_post(self):
+        page = self.published(Page, title="About", slug="about")
+        self.mention("Eve", post=None, page=page)
+        self.assertContains(self.get("/about/"), 'class="mentions"')
+        self.assertNotIn('class="mentions"', self.page())
+
+    def test_the_words_of_a_stranger_stay_text(self):
+        self.mention("<b>Eve</b>", text="<script>alert(1)</script>", title="{{ site.name }}")
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                html = self.page(theme)
+                self.assertNotIn("<b>Eve", html)
+                self.assertNotIn("<script>alert", html)
+                self.assertIn("{{ site.name }}", html)
