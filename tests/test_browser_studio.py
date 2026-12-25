@@ -12,7 +12,7 @@ from tests.browser import BrowserTestCase
 class StudioTest(BrowserTestCase):
     def setUp(self):
         super().setUp()
-        user = baker.make(User)
+        user = baker.make(User, username="grace")
         for name in ("Ada", "Bob"):
             site = Site.objects.create(name=name, slug=name.lower())
             baker.make(Membership, user=user, site=site, role="admin")
