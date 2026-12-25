@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A contributor writes a post with an image and submits it, and an editor publishes it."""
+
+from django.test import override_settings
+from model_bakery import baker
+from playwright.sync_api import expect
+
+from chapisho.models import Domain, Image, Membership, Post, Site, User
+from tests.browser import BrowserTestCase
+from tests.utils import image_file
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class ContributorToReaderTest(BrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        self.site = Site.objects.create(name="Ada", slug="ada")
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        self.contributor, self.editor = (
+            baker.make(Membership, user=baker.make(User), site=self.site, role=role).user
+            for role in ("contributor", "editor")
+        )
+
+    def open_posts(self, user: User) -> None:
+        self.context.clear_cookies()
+        self.sign_in(user)
+        self.page.goto(self.url("/sites/ada/"))
+        self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+
+    def banner_button(self, name: str):
+        return self.page.get_by_role("banner").get_by_role("button", name=name)
+
+    def test_the_way_of_a_post_to_its_readers(self):
+        # The contributor writes and submits.
+        self.open_posts(self.contributor)
+        self.page.get_by_role("button", name="New post").click()
+        text = self.page.locator("#text")
+        expect(text).to_have_attribute("contenteditable", "true")
+        self.page.get_by_label("Title").fill("Our holiday")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("We went to the sea.")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("/image")
+        expect(self.page.get_by_role("option").first).to_be_visible()
+        self.page.keyboard.press("Enter")
+
+        with self.page.expect_file_chooser() as chooser:
+            self.page.locator(".block .zone").click()
+        photo = image_file((600, 400)).read()
+        chooser.value.set_files({"name": "sea.jpg", "mimeType": "image/jpeg", "buffer": photo})
+        self.page.get_by_label("Describe the image").fill("The sea at noon")
+        expect(self.page.locator(".block.busy")).to_have_count(0)
+
+        expect(self.banner_button("Publish")).to_have_count(0)
+        self.banner_button("Submit for review").click()
+        expect(self.page.locator("p[role=status]")).to_contain_text("Submitted for review")
+
+        # The editor finds it, corrects the title and looks at the preview.
+        self.open_posts(self.editor)
+        self.page.get_by_role("link", name="In review").click()
+        self.page.get_by_role("link", name="Our holiday").click()
+        expect(text).to_contain_text("We went to the sea.")
+        self.page.get_by_label("Title").fill("Our summer")
+
+        with self.context.expect_page() as opened:
+            self.page.get_by_role("link", name="Preview").click()
+        preview = opened.value
+        expect(preview.get_by_role("heading", name="Our summer")).to_be_visible()
+        image = preview.get_by_role("img", name="The sea at noon")
+        expect(image).to_have_js_property("complete", True)
+        self.assertGreater(image.evaluate("(image) => image.naturalWidth"), 0)
+        preview.close()
+
+        # Then the editor publishes.
+        self.banner_button("Publish").click()
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_label("Tags").fill("Sea")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+
+        post = Post.objects.all().public().get()
+        self.assertEqual((post.public_title, post.slug), ("Our summer", "our-summer"))
+        self.assertEqual((post.author, post.tags.get().name), (self.contributor, "Sea"))
+
+        # The contributor still sees the post and the image, but no longer changes them.
+        self.open_posts(self.contributor)
+        expect(self.page.get_by_text("Our summer")).to_be_visible()
+        expect(self.page.get_by_role("link", name="Our summer")).to_have_count(0)
+        self.page.get_by_role("navigation").get_by_role("link", name="Media").click()
+        expect(self.page.get_by_text("In use")).to_be_visible()
+        expect(self.page.get_by_text("Delete for good")).to_have_count(0)
+        self.assertEqual(Image.objects.get().uploaded_by, self.contributor)
