@@ -28,7 +28,8 @@ FORMATS = {1: "strong", 2: "em", 4: "s", 8: "u", 16: "code", 32: "sub", 64: "sup
 # The title of the entry is the page's only h1.
 HEADINGS = {"h1": "h2", "h2": "h2", "h3": "h3", "h4": "h4", "h5": "h5", "h6": "h6"}
 
-# The widths of an image, and how wide a browser shows it. "auto" lets current ones measure.
+# The widths of an image or a video, and how wide a browser shows it.
+# "auto" lets current ones measure.
 SIZES = {
     "regular": "auto, (min-width: 768px) 720px, 100vw",
     "wide": "auto, (min-width: 1068px) 1020px, 100vw",
@@ -99,6 +100,19 @@ def image_id(node: dict) -> int:
     if not 0 <= number < 2**63:
         raise ContentError("No image can have this number.")
     return number
+
+
+def read_size(node: dict) -> str:
+    size = read(node, "size", str, "regular")
+    if size not in SIZES:
+        raise ContentError(f"Unknown size of {node.get('type')}.")
+    return size
+
+
+def sized(name: str, size: str) -> str:
+    """The classes of a figure. The regular size has none of its own."""
+
+    return name if size == "regular" else f"{name} {size}"
 
 
 def children(node: dict) -> list[dict]:
@@ -304,14 +318,11 @@ class Renderer:
         return format_html('<figure class="{}">{}</figure>', classes, content)
 
     def image(self, node: dict, depth: int) -> SafeString:
-        size, caption = read(node, "size", str, "regular"), read(node, "caption", str, "")
-        if size not in SIZES:
-            raise ContentError("Unknown image size.")
-
+        size, caption = read_size(node), read(node, "caption", str, "")
         picture = self.picture(node, size)
         if picture is None:
             return mark_safe("")
-        return self.figure("image" if size == "regular" else f"image {size}", picture, caption)
+        return self.figure(sized("image", size), picture, caption)
 
     def gallery(self, node: dict, depth: int) -> SafeString:
         caption = read(node, "caption", str, "")
@@ -323,25 +334,24 @@ class Renderer:
 
     def video(self, node: dict, depth: int) -> SafeString:
         url = read(node, "url", str, "")
-        read(node, "title", str, "")
-        image_id(node)
-        if read(node, "size", str, "regular") not in SIZES:
-            raise ContentError("Unknown video size.")
-
+        title, size = read(node, "title", str, ""), read_size(node)
+        # The title in the same link describes the image, which needs no other text.
+        picture = self.picture({"image": image_id(node)}, size) or mark_safe("")
         for provider, name, pattern in VIDEOS:
             if match := pattern.fullmatch(url):
                 key = match.groupdict().get("key")
                 # A link until the reader plays the video, so nothing loads from the provider.
                 link = format_html(
-                    '<a href="{}" data-provider="{}" data-video="{}"{}>{}: {}</a>',
+                    '<a href="{}" data-provider="{}" data-video="{}"{}>{}<span>{}: {}</span></a>',
                     url,
                     provider,
                     match["video"],
                     format_html(' data-key="{}"', key) if key else "",
+                    picture,
                     name,
-                    url,
+                    title or url,
                 )
-                return self.figure("video", link, "")
+                return self.figure(sized("video", size), link, "")
 
         if SAFE_URL.match(url):
             return format_html('<p><a href="{}">{}</a></p>', url, url)
@@ -379,12 +389,14 @@ def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tupl
     """The images that a page shows, in order, with their alternative texts."""
 
     for node in root_nodes(content):
-        items = [node] if node.get("type") == "image" else []
-        if node.get("type") == "gallery":
+        # The title of a video describes its preview image.
+        kind, text = node.get("type"), "title" if node.get("type") == "embed" else "alt"
+        items = [node] if kind in {"image", "embed"} else []
+        if kind == "gallery":
             items = gallery_items(node)
         for item in items:
             if picture := pictures.get(image_id(item)):
-                yield picture, read(item, "alt", str, "")
+                yield picture, read(item, text, str, "")
 
 
 def is_empty(content: Any) -> bool:

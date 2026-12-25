@@ -3,11 +3,14 @@
 
 from urllib.parse import urlsplit
 
+from model_bakery import baker
 from playwright.sync_api import Route, expect
 
-from chapisho.models import Domain, Post, Site
+from chapisho import images
+from chapisho.models import Domain, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_media import showing
+from tests.utils import image_file
 
 YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
@@ -59,6 +62,39 @@ class VideoTest(BrowserTestCase):
         box = youtube.locator("iframe").bounding_box()
         assert box
         self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
+
+    def test_the_preview_image_comes_from_the_blog(self):
+        image = images.store(self.site, baker.make(User), image_file((640, 480)))
+        for size, least in (("regular", 700), ("wide", 1000), ("full", 1270)):
+            with self.subTest(size):
+                post = Post(site=self.site, title="Video")
+                video = {"type": "embed", "url": YOUTUBE, "title": "Sea", "size": size}
+                post.content = showing(video | {"image": image.pk})
+                post.publish()
+                self.page.goto(f"{self.blog}/{post.address}/")
+
+                figure = self.page.locator(".video")
+                poster = figure.locator("img")
+                expect(poster).not_to_have_js_property("naturalWidth", 0)
+                shown = poster.bounding_box()
+                assert shown
+                self.assertGreater(shown["width"], least)
+                self.assertAlmostEqual(shown["width"] / shown["height"], 16 / 9, places=1)
+                # A shared link shows the image too.
+                expect(self.page.locator('meta[property="og:image"]')).to_have_attribute(
+                    "content", f"{self.blog}{image.file.url}"
+                )
+                self.assertEqual(self.requests, [])
+
+                poster.click()
+                player = figure.locator("iframe")
+                expect(player).to_have_attribute("title", "YouTube: Sea")
+                box = player.bounding_box()
+                assert box
+                # The player takes exactly the place of the image.
+                self.assertAlmostEqual(box["width"], shown["width"], delta=2)
+                self.assertAlmostEqual(box["height"], shown["height"], delta=2)
+                self.requests.clear()
 
     def test_a_video_starts_where_its_link_says(self):
         youtube, vimeo = (

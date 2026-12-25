@@ -79,6 +79,8 @@ One account can hold a different role on each site.
 - Everything saves itself. Readers of a published post see changes only after an update.
 - An older browser tab never overwrites a newer state.
 - A video loads from its provider only after the reader clicks it.
+- The server fetches its preview image and title once, while the author writes.
+- Images and videos have three sizes: normal, wide and full width.
 
 ## Themes
 

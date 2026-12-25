@@ -202,6 +202,7 @@ class AddressTest(MarkdownCase):
             {"type": "gallery", "images": [{"image": 1}, {"image": 9}, {"image": 2}]},
             {"type": "image", "image": 9, "caption": "Gone"},
             {"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ"},
+            {"type": "embed", "url": "https://vimeo.com/1", "title": "A [film]", "image": 1},
             {"type": "embed", "url": "javascript:x"},
             expected="\n\n".join(
                 [
@@ -209,6 +210,7 @@ class AddressTest(MarkdownCase):
                     r"1\. Mia",
                     "![](https://ada.example/media/a.jpg)\n![](https://ada.example/media/b.gif)",
                     "[YouTube](https://youtu.be/dQw4w9WgXcQ)",
+                    r"[Vimeo: A \[film\]](https://vimeo.com/1)",
                 ]
             ),
         )

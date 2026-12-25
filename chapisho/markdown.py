@@ -334,7 +334,10 @@ class MarkdownRenderer:
         if not SAFE_URL.match(url):
             return ""
         names = (name for _provider, name, pattern in VIDEOS if pattern.fullmatch(url))
-        return f"[{next(names, escape(url))}]({self.address(url)})"
+        name = next(names, "")
+        if name and (title := read(node, "title", str, "")):
+            name = f"{name}: {escape(title)}"
+        return f"[{name or escape(url)}]({self.address(url)})"
 
     def images(self, node: dict) -> str:
         """An image or a gallery with its caption."""

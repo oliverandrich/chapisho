@@ -257,9 +257,28 @@ class VideoTest(RenderCase):
                     {"type": "embed", "url": url},
                     html=(
                         f'<figure class="video"><a href="{escaped}" data-provider="{provider}"'
-                        f' data-video="{video}">{name}: {escaped}</a></figure>'
+                        f' data-video="{video}"><span>{name}: {escaped}</span></a></figure>'
                     ),
                 )
+
+    def test_a_video_shows_its_preview_image_title_and_size(self):
+        url = "https://youtu.be/dQw4w9WgXcQ"
+        video = {"type": "embed", "url": url, "title": "Sea <1>", "size": "wide"}
+        link = f'<a href="{url}" data-provider="youtube" data-video="dQw4w9WgXcQ">'
+        text = "<span>YouTube: Sea &lt;1&gt;</span>"
+        # The title follows, so the image has no text of its own.
+        image = (
+            '<img src="/media/b.gif" width="10" height="20" alt="" loading="lazy" decoding="async">'
+        )
+        self.assert_renders(
+            video | {"image": 2},
+            html=f'<figure class="video wide">{link}{image}{text}</a></figure>',
+        )
+        # Without an image, such as a deleted one.
+        self.assert_renders(
+            video | {"image": 9, "size": "regular"},
+            html=f'<figure class="video">{link}{text}</a></figure>',
+        )
 
     def test_an_unlisted_video_keeps_the_key_its_player_needs(self):
         for url in ("https://vimeo.com/12345/abcdef1234", "https://vimeo.com/12345?h=abcdef1234"):
