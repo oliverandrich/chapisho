@@ -1,21 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.test import TestCase, override_settings
-from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from django.urls import get_resolver, reverse
 from ithibati.testing import sign_in_confirmed
 from model_bakery import baker
 
 from chapisho.models import Domain, Membership, Site, User
-
-
-def site_patterns(resolver: URLResolver, prefix: str = ""):
-    """The studio's URL patterns that name a site."""
-
-    for pattern in resolver.url_patterns:
-        route = prefix + str(pattern.pattern)
-        if isinstance(pattern, URLResolver):
-            yield from site_patterns(pattern, route)
-        elif isinstance(pattern, URLPattern) and "site" in pattern.pattern.converters:
-            yield route, pattern
+from tests.utils import site_patterns, site_urls
 
 
 class StudioCase(TestCase):
@@ -102,6 +92,22 @@ class EverySiteViewTest(StudioCase):
         for route, pattern in patterns:
             with self.subTest(route=route):
                 self.assertTrue(getattr(pattern.callback, "checks_site", False))
+
+    def test_the_site_and_the_role_decide_before_anything_else(self):
+        contributor = baker.make(User)
+        baker.make(Membership, user=contributor, site=self.ada, role="contributor")
+        self.client.force_login(contributor)
+
+        for method in (self.client.get, self.client.post):
+            for name, url in site_urls("ada"):
+                with self.subTest(method=method.__name__, url=url):
+                    # Forbidden and not missing, so the 404 below comes from the site.
+                    status = 200 if name == "site" else 403
+                    self.assertEqual(method(url).status_code, status)
+
+            for _name, url in site_urls("bob"):
+                with self.subTest(method=method.__name__, url=url):
+                    self.assertEqual(method(url).status_code, 404)
 
 
 class TechnicalAdminTest(TestCase):
