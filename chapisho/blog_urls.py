@@ -3,7 +3,7 @@
 
 from django.urls import path
 
-from chapisho import blog, feeds, markdown_pages, preview
+from chapisho import blog, feeds, markdown_pages, mentions, preview
 from chapisho.urls import static_urlpatterns
 
 handler404 = blog.not_found
@@ -23,6 +23,7 @@ urlpatterns = [
         )
     ),
     path("sitemap.xml", blog.sitemap, name="sitemap"),
+    path("webmention/", mentions.receive, name="webmention"),
     path("robots.txt", blog.robots, name="robots"),
     path("archive/", blog.archive, name="archive"),
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),

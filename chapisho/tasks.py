@@ -13,7 +13,8 @@ from django_tasks_db import DatabaseBackend
 from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 
-from chapisho.models import Page, Post
+from chapisho.mentions import check_mention
+from chapisho.models import HourlyCount, Mention, Page, Post
 
 logger = structlog.get_logger(__name__)
 
@@ -90,3 +91,19 @@ def prune_unwritten_entries() -> None:
     limit = timezone.now() - timedelta(days=30)
     for model in (Post, Page):
         model.objects.filter(revision=0, created_at__lt=limit).delete()
+
+
+@task
+def prune_unchecked_mentions() -> None:
+    """Delete webmentions whose first check never ended, such as after a crash of the worker.
+
+    Checked ones whose later check was lost get another one, since their page may be gone.
+    """
+
+    limit = timezone.now() - timedelta(days=1)
+    Mention.objects.filter(status=Mention.Status.NEW, received_at__lt=limit).delete()
+    HourlyCount.objects.filter(hour__lt=limit).delete()
+
+    lost = Mention.objects.filter(requested_at__lt=timezone.now() - timedelta(hours=6))
+    for pk in lost.values_list("pk", flat=True):
+        check_mention.enqueue(pk)

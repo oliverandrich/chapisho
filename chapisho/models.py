@@ -584,7 +584,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("archive", "media", "static")
+    RESERVED = ("archive", "media", "static", "webmention")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")
@@ -642,6 +642,98 @@ class PageAddress(models.Model):
 
     def __str__(self) -> str:
         return self.slug
+
+
+class Mention(models.Model):
+    """A page of another site that links to a post or page. mentions.py receives and checks them.
+
+    It names a stranger, so deleting one removes everything about it.
+    """
+
+    class Kind(models.TextChoices):
+        MENTION = "mention", _("Mention")
+        REPLY = "reply", _("Reply")
+        LIKE = "like", _("Like")
+        REPOST = "repost", _("Repost")
+
+    class Status(models.TextChoices):
+        # Not checked yet, so nobody sees it.
+        NEW = "new", _("New")
+        WAITING = "waiting", _("Waiting")
+        SHOWN = "shown", _("Shown")
+        HIDDEN = "hidden", _("Hidden")
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="mentions")
+    post = models.ForeignKey(
+        Post, on_delete=models.CASCADE, null=True, blank=True, related_name="mentions"
+    )
+    page = models.ForeignKey(
+        Page, on_delete=models.CASCADE, null=True, blank=True, related_name="mentions"
+    )
+    status = models.CharField(
+        _("status"), max_length=10, choices=Status.choices, default=Status.NEW
+    )
+
+    # What the other site sent. `target` is the address that its page links to.
+    source = models.CharField(max_length=1000)
+    target = models.CharField(max_length=1000)
+    received_at = models.DateTimeField(auto_now_add=True)
+    # When the last message came, until a check has answered it.
+    requested_at = models.DateTimeField(null=True, blank=True)
+    checked_at = models.DateTimeField(null=True, blank=True)
+
+    # What the check found on the page. `host` is the one that answered.
+    host = models.CharField(max_length=253)
+    kind = models.CharField(_("kind"), max_length=10, choices=Kind.choices, default=Kind.MENTION)
+    url = models.CharField(_("address"), max_length=1000, blank=True)
+    author_name = models.CharField(_("name"), max_length=100, blank=True)
+    author_url = models.CharField(max_length=1000, blank=True)
+    title = models.CharField(_("title"), max_length=200, blank=True)
+    text = models.CharField(_("text"), max_length=500, blank=True)
+    published_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-received_at", "-pk"]
+        verbose_name = _("webmention")
+        verbose_name_plural = _("webmentions")
+        indexes = [models.Index(fields=["site", "status"], name="mention_by_status")]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(post=None) ^ models.Q(page=None), name="mention_has_one_entry"
+            ),
+            models.UniqueConstraint(fields=["post", "source"], name="mention_of_post_once"),
+            models.UniqueConstraint(fields=["page", "source"], name="mention_of_page_once"),
+        ]
+
+    def __str__(self) -> str:
+        return self.source
+
+    @property
+    def entry(self) -> Post | Page:
+        return cast(Post | Page, self.post or self.page)
+
+
+class HourlyCount(models.Model):
+    """How often something happened in one hour. The cache cannot count without losing some."""
+
+    key = models.CharField(max_length=100)
+    hour = models.DateTimeField()
+    number = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["key", "hour"], name="one_count_per_hour")]
+
+    def __str__(self) -> str:
+        return f"{self.key}: {self.number}"
+
+    @classmethod
+    def admits(cls, key: str, limit: int) -> bool:
+        """Count one more in this hour, unless `limit` is reached."""
+
+        hour = timezone.now().replace(minute=0, second=0, microsecond=0)
+        cls.objects.get_or_create(key=key, hour=hour)
+        same = cls.objects.filter(key=key, hour=hour, number__lt=limit)
+        return bool(same.update(number=models.F("number") + 1))
 
 
 class Link(models.Model):

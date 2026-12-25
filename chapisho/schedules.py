@@ -23,6 +23,7 @@ DEFAULT_SCHEDULES = [
     (tasks.prune_stream_events, "17 * * * *"),
     (tasks.prune_account_links, "41 * * * *"),
     (tasks.prune_unwritten_entries, "0 4 * * *"),
+    (tasks.prune_unchecked_mentions, "20 4 * * *"),
 ]
 
 

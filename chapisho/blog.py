@@ -148,6 +148,9 @@ def head(
     # Neither a missing page nor a preview is one to share.
     is_public = template != "404" and "notice" not in data
     sharing = sharing_tags(request, data) if is_public else Markup("")
+    if is_public and "entry" in data:
+        endpoint = reverse("webmention", urlconf=BLOG_URLCONF)
+        links.append(Markup('<link rel="webmention" href="{}">').format(endpoint))
     if is_public and "entry" in data and site.ai_bots == Site.AIBots.SUPPORT:
         markdown = f"{data['entry']['url'].removesuffix('/')}.md"
         links.append(

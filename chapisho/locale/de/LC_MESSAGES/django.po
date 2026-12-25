@@ -1178,3 +1178,43 @@ msgstr "KI-Assistenten dürfen eine Seite lesen, wenn jemand sie darum bittet"
 #: chapisho/models.py
 msgid "Such as when somebody gives ChatGPT a link to your blog."
 msgstr "Zum Beispiel, wenn jemand ChatGPT einen Link zu deinem Blog gibt."
+
+#: chapisho/models.py
+msgid "Mention"
+msgstr "Erwähnung"
+
+#: chapisho/models.py
+msgid "Reply"
+msgstr "Antwort"
+
+#: chapisho/models.py
+msgid "Like"
+msgstr "Like"
+
+#: chapisho/models.py
+msgid "Repost"
+msgstr "Repost"
+
+#: chapisho/models.py
+msgid "New"
+msgstr "Neu"
+
+#: chapisho/models.py
+msgid "Waiting"
+msgstr "Wartet"
+
+#: chapisho/models.py
+msgid "Shown"
+msgstr "Sichtbar"
+
+#: chapisho/models.py
+msgid "Hidden"
+msgstr "Ausgeblendet"
+
+#: chapisho/models.py
+msgid "webmention"
+msgstr "Webmention"
+
+#: chapisho/models.py
+msgid "webmentions"
+msgstr "Webmentions"

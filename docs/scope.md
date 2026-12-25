@@ -99,6 +99,9 @@ One account can hold a different role on each site.
 - Webmentions are sent and received by background tasks.
 - Received replies, likes and reposts appear below the post. A site admin or editor can hide them.
 - Fetching a webmention's source must not reach private networks.
+- The first mention from a host waits for an approval. Later ones from there appear at once.
+- Hosts that many people share, such as brid.gy, are never trusted.
+- Deleting a mention removes all personal data in it. Pictures of its author are not stored.
 - There is no comment form.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 
