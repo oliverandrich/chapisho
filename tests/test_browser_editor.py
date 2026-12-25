@@ -1053,3 +1053,150 @@ class CodeLanguageTest(EditorCase):
                 assert box and around
                 self.assertGreater(box["y"], around["y"])
                 self.assertLess(box["y"] + box["height"], around["y"] + around["height"])
+
+
+class DiagramTest(EditorCase):
+    def setUp(self):
+        super().setUp()
+        self.block = self.page.locator("[data-block=diagram]")
+        self.code = self.page.get_by_label("Diagram as Mermaid text")
+        self.drawing = self.block.locator("[data-drawing] svg")
+
+    def drawn(self, post: Post) -> str:
+        """The HTML of the saved diagram on the page of the blog."""
+
+        self.saved(post)
+        return content.render(post.content, {}, on_page=True)
+
+    def test_a_diagram_follows_its_text(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("diagram")
+        expect(self.code).to_be_focused()
+        self.page.keyboard.type("flowchart TD\nA[Idea] --> B[Text]")
+        expect(self.drawing).to_contain_text("Idea")
+
+        # The last good drawing stays while a line is incomplete.
+        self.page.keyboard.type("\nB -->")
+        expect(self.block.get_by_role("alert")).not_to_be_empty()
+        expect(self.drawing).to_contain_text("Idea")
+        self.page.keyboard.type(" C[Post]")
+        expect(self.drawing).to_contain_text("Post")
+        expect(self.block.get_by_role("alert")).to_have_count(0)
+
+        self.page.get_by_label("Caption (optional)").fill("How it works")
+        self.page.get_by_label("Describe the diagram").fill("From idea to post")
+        self.block.get_by_role("button", name="Wide").click()
+        html = self.drawn(post)
+        self.assertIn('<figure class="diagram wide"><div role="img" aria-label="From idea', html)
+        self.assertIn(">Post</text>", html)
+        self.assertIn("<figcaption>How it works</figcaption>", html)
+
+    def test_the_text_shows_only_while_the_diagram_is_selected(self):
+        post = Post(site=self.site, author=self.user)
+        post.content = showing(
+            {"type": "paragraph", "children": [{"type": "text", "text": "Above", "format": 0}]},
+            {"type": "diagram", "code": "flowchart TD\nA[Idea]"},
+        )
+        post.save()
+        self.open(post)
+        expect(self.drawing).to_contain_text("Idea")
+        expect(self.code).to_be_hidden()
+
+        self.drawing.click()
+        expect(self.code).to_have_value("flowchart TD\nA[Idea]")
+        # Beside the bar of the block, which covers a part of the line.
+        self.text.locator("p").first.click(position={"x": 5, "y": 10})
+        expect(self.code).to_be_hidden()
+
+    def test_the_markdown_for_a_diagram(self):
+        for key in ("Space", "Enter"):
+            with self.subTest(key):
+                post = self.new_post()
+                self.text.click()
+                self.page.keyboard.type("```mermaid")
+                self.page.keyboard.press(key)
+                expect(self.code).to_be_focused()
+                self.page.keyboard.type('pie\n"Cats" : 40')
+                expect(self.drawing).to_contain_text("Cats")
+                # The arrow leaves the text at its end.
+                self.page.keyboard.press("ArrowDown")
+                self.page.keyboard.type("Below")
+                self.assertTrue(self.drawn(post).endswith("</figure><p>Below</p>"))
+
+    def test_a_late_answer_does_not_replace_the_newer_drawing(self):
+        waiting = []
+
+        def hold_first(route):
+            if waiting:
+                route.continue_()
+            else:
+                waiting.append(route)
+
+        self.page.route("**/diagrams/", hold_first)
+        self.new_post()
+        self.text.click()
+        self.insert("diagram")
+        self.code.fill("flowchart TD\nA[Old]")
+        self.page.wait_for_timeout(600)
+        self.code.fill("flowchart TD\nA[New]")
+        expect(self.drawing).to_contain_text("New")
+        with self.page.expect_response("**/diagrams/"):
+            waiting[0].continue_()
+        self.page.wait_for_timeout(100)
+        expect(self.drawing).to_contain_text("New")
+
+    def test_a_lost_connection_is_explained(self):
+        self.page.route("**/diagrams/", lambda route: route.abort())
+        self.new_post()
+        self.text.click()
+        self.insert("diagram")
+        self.code.fill("flowchart TD\nA[Idea]")
+        expect(self.block.get_by_role("alert")).to_contain_text("The server does not answer.")
+
+        # The next attempt needs no change of the text.
+        self.page.unroute("**/diagrams/")
+        expect(self.drawing).to_contain_text("Idea", timeout=15_000)
+
+    def test_a_mistake_stays_visible_beside_the_older_drawing(self):
+        self.new_post()
+        self.text.click()
+        self.insert("diagram")
+        self.code.fill("flowchart TD\nA[Idea]")
+        expect(self.drawing).to_contain_text("Idea")
+        self.code.fill("flowchart TD\nA[Idea")
+        self.text.locator("p").last.click()
+        self.page.keyboard.type("Below")
+        expect(self.block.get_by_role("alert")).to_have_text("Line 2 is incomplete or wrong.")
+        expect(self.drawing).to_contain_text("Idea")
+
+        self.code.fill("flowchart TD\nA[Idea]")
+        self.text.locator("p").last.click()
+        expect(self.code).to_be_hidden()
+
+    def test_the_markdown_keeps_the_rest_of_the_line(self):
+        post = Post(site=self.site, author=self.user)
+        words = [
+            {"type": "text", "text": text, "format": bold} for text, bold in (("a", 0), ("Bold", 1))
+        ]
+        post.content = showing({"type": "paragraph", "children": words})
+        post.save()
+        self.open(post)
+        self.text.locator("p").click(position={"x": 1, "y": 10})
+        self.page.keyboard.type("```mermaid ")
+        expect(self.code).to_be_focused()
+        self.page.keyboard.type("pie")
+        self.assertTrue(self.drawn(post).endswith("</figure><p>a<strong>Bold</strong></p>"))
+
+    def test_the_drawing_obeys_the_security_policy(self):
+        self.page.add_init_script(
+            "window.refused = [];"
+            "addEventListener('securitypolicyviolation', (event) =>"
+            " refused.push(event.violatedDirective));"
+        )
+        self.new_post()
+        self.text.click()
+        self.insert("diagram")
+        self.code.fill("flowchart TD\nA[Idea]\nstyle A fill:#abcdef")
+        expect(self.drawing.locator("rect")).to_have_css("fill", "rgb(171, 205, 239)")
+        self.assertEqual(self.page.evaluate("refused"), [])

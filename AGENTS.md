@@ -74,6 +74,7 @@ Pele, vendored in `chapisho/vendor/pele`, draws it in QuickJS; `mise run update-
 `safe()` there admits known elements and attributes only. A new release of Pele may need more of them.
 `assets/css/diagrams.css` holds its styles, and a theme sets the variables `--pele-*`.
 Feeds and the Markdown version get the text as code. Excerpts leave diagrams out.
+The editor sends the text to `draw_diagram()` in `writing.py` and shows the same SVG. No browser loads Pele.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.
 `assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.

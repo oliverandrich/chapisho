@@ -578,6 +578,18 @@ msgid "Code"
 msgstr "Code"
 
 #: chapisho/writing.py
+msgid "Describe the diagram for people who cannot see it"
+msgstr "Beschreibe das Diagramm für alle, die es nicht sehen können"
+
+#: chapisho/writing.py
+msgid "Diagram"
+msgstr "Diagramm"
+
+#: chapisho/writing.py
+msgid "Diagram as Mermaid text"
+msgstr "Diagramm als Mermaid-Text"
+
+#: chapisho/writing.py
 msgid "Divider"
 msgstr "Trennlinie"
 
@@ -1497,6 +1509,12 @@ msgstr "Vorschaubild"
 #: chapisho/writing.py
 msgid "Automatic"
 msgstr "Automatisch"
+
+msgid "Line %(number)s is incomplete or wrong."
+msgstr "Zeile %(number)s ist unvollständig oder falsch."
+
+msgid "Begin with the kind of the diagram, such as flowchart, pie or gantt."
+msgstr "Beginne mit der Art des Diagramms, zum Beispiel flowchart, pie oder gantt."
 
 msgid "This diagram is too long."
 msgstr "Dieses Diagramm ist zu lang."

@@ -103,6 +103,7 @@ urlpatterns = [
         name="preview_page",
     ),
     path("sites/<slug:site>/videos/", videos.load_video, name="load_video"),
+    path("sites/<slug:site>/diagrams/", writing.draw_diagram, name="draw_diagram"),
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
     path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
     path("sites/<slug:site>/media/", media.media, name="media"),

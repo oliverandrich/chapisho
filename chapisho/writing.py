@@ -30,7 +30,7 @@ from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from chapisho import cards, content, highlighting, images, sharing
+from chapisho import cards, content, diagrams, highlighting, images, sharing
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
@@ -57,6 +57,9 @@ EDITOR_TEXTS = [
     gettext_noop("Content"),
     gettext_noop("Delete"),
     gettext_noop("Describe the image for people who cannot see it"),
+    gettext_noop("Describe the diagram for people who cannot see it"),
+    gettext_noop("Diagram"),
+    gettext_noop("Diagram as Mermaid text"),
     gettext_noop("Divider"),
     gettext_noop("Find a language"),
     gettext_noop("Format text"),
@@ -229,6 +232,7 @@ def editor_page(
             "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
             "videos": reverse("load_video", args=[access.site.slug]),
+            "diagrams": reverse("draw_diagram", args=[access.site.slug]),
         },
         "texts": {text: _(text) for text in EDITOR_TEXTS},
     }
@@ -296,6 +300,18 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
             "description": data["description"],
         }
     )
+
+
+@site_view(Right.WRITE)
+@require_POST
+def draw_diagram(request: HttpRequest, access: Access) -> JsonResponse:
+    """The drawing for the text in a block, or the reason why there is none."""
+
+    # A form sends each line break as two characters, unlike the stored text.
+    code = request.POST.get("code", "").replace("\r\n", "\n")
+    drawing = diagrams.draw(code.strip())
+    blank_lines = code[: -len(code.lstrip()) or None].count("\n")
+    return JsonResponse({"svg": drawing.svg, "error": diagrams.explain(drawing.error, blank_lines)})
 
 
 def entry_key(entry: Entry) -> str:

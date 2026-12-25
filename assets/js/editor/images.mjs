@@ -64,8 +64,30 @@ export const loadVideo = (url) =>
         gettext("The server does not answer. Please try again in a moment."),
     );
 
+/** Let the server draw a diagram. Returns the SVG, or the reason why there is none.
+ * `isLost` tells that no answer came, so another attempt may help. */
+export async function drawDiagram(code) {
+    const failure = gettext("The server does not answer. Please try again in a moment.");
+    try {
+        const { isOk, answer } = await ask(data.urls.diagrams, "code", code, failure);
+        if (isOk && "svg" in answer) return answer;
+    } catch {
+        // The same message as for an answer that is none.
+    }
+    return { svg: "", error: failure, isLost: true };
+}
+
 /** Send a value and return the stored image. The message of an error is for people. */
 async function post(address, name, value, failure) {
+    const { isOk, answer } = await ask(address, name, value, failure);
+    if (!isOk || !answer.image) throw new Error(answer.message ?? failure);
+
+    const { image, title, ...details } = answer;
+    known.set(image, details);
+    return { image, title };
+}
+
+async function ask(address, name, value, failure) {
     const body = new FormData();
     body.append(name, value);
 
@@ -81,10 +103,5 @@ async function post(address, name, value, failure) {
     }
 
     const isJson = response.headers.get("Content-Type")?.startsWith("application/json");
-    const answer = isJson ? await response.json() : {};
-    if (!response.ok || !answer.image) throw new Error(answer.message ?? failure);
-
-    const { image, title, ...details } = answer;
-    known.set(image, details);
-    return { image, title };
+    return { isOk: response.ok, answer: isJson ? await response.json() : {} };
 }

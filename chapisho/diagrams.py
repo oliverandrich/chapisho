@@ -54,6 +54,7 @@ ATTRIBUTES = STYLES | {
 }
 # A place inside of the same drawing, such as a gradient. Any other address loads something.
 FOREIGN_URL = re.compile(r"url\((?!#[\w-]+\))", re.IGNORECASE)
+WRONG_LINE = re.compile(r"error on line (\d+)")
 
 DRAW = """
 function draw(code, options) {
@@ -179,6 +180,20 @@ def draw(code: str) -> Drawing:
                 interrupted.pop(each, None)
             interrupted[code] = now + RETRY_SECONDS
     return Drawing(error=_("This diagram cannot be drawn."))
+
+
+def explain(error: str, blank_lines: int = 0) -> str:
+    """The message of Pele in words for people who write a text.
+
+    `blank_lines` were cut off at the start, but the editor shows them.
+    """
+
+    if match := WRONG_LINE.search(error):
+        number = int(match[1]) + blank_lines
+        return _("Line %(number)s is incomplete or wrong.") % {"number": number}
+    if error.startswith("No diagram type"):
+        return _("Begin with the kind of the diagram, such as flowchart, pie or gantt.")
+    return error
 
 
 class Diagrams:

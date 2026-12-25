@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Images, galleries and videos in the text.
+// Images, galleries, videos and diagrams in the text.
 import {
     $applyNodeReplacement,
     $createParagraphNode,
@@ -18,7 +18,7 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
-import { imageData, loadVideo, lookUp, sendImage } from "./images.mjs";
+import { drawDiagram, imageData, loadVideo, lookUp, sendImage } from "./images.mjs";
 
 const SOFT = "bg-zinc-100 dark:bg-zinc-800";
 const CAPTION = "block w-full px-6 pt-2 text-center text-base outline-none select-text";
@@ -132,11 +132,24 @@ function bar(editor, key, ...own) {
     );
 }
 
-/** A text field inside a block. Its events stay away from Lexical, which would edit the block. */
-function field(editor, key, label, className, set) {
-    const input = el("input", { type: "text", className, placeholder: label, "aria-label": label });
+/** Keep the events of a field away from Lexical, which would edit the block. */
+function isolate(input) {
     for (const type of ["keydown", "beforeinput", "input", "paste", "cut", "copy", "drop"])
         input.addEventListener(type, (event) => event.stopPropagation());
+}
+
+/** Go on writing in the paragraph below a block. */
+function continueBelow(editor, key) {
+    leave(editor, () => {
+        const node = $getNodeByKey(key);
+        (node.getNextSibling() ?? node.insertAfter($createParagraphNode())).selectStart();
+    });
+}
+
+/** A text field inside a block. */
+function field(editor, key, label, className, set) {
+    const input = el("input", { type: "text", className, placeholder: label, "aria-label": label });
+    isolate(input);
 
     input.addEventListener("input", () => change(editor, key, (node) => set(node, input.value)));
     input.addEventListener("keydown", (event) => {
@@ -606,8 +619,7 @@ export class EmbedNode extends Block {
             "aria-label": gettext("Link to the video"),
         });
         const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
-        for (const type of ["keydown", "beforeinput", "input", "paste", "cut", "copy"])
-            input.addEventListener(type, (event) => event.stopPropagation());
+        isolate(input);
 
         /** Store a supported link, and tell whether it is one. */
         const apply = () => {
@@ -627,11 +639,7 @@ export class EmbedNode extends Block {
             if (event.key !== "Enter") return;
 
             event.preventDefault();
-            if (!apply()) return;
-            leave(editor, () => {
-                const node = $getNodeByKey(key);
-                (node.getNextSibling() ?? node.insertAfter($createParagraphNode())).selectStart();
-            });
+            if (apply()) continueBelow(editor, key);
         });
         dom.append(bar(editor, key, ...sizes), form, poster, card);
         // Not before Lexical has finished drawing.
@@ -660,6 +668,150 @@ export class EmbedNode extends Block {
     }
 }
 
+// In milliseconds. Nobody needs a drawing of every letter.
+const DRAWING_PAUSE = 300;
+
+const RETRY_PAUSE = 5000;
+
+const EXAMPLE = "flowchart TD\n    A[Idea] --> B[Text]\n    B --> C{Done?}";
+
+export class DiagramNode extends Block {
+    __code = "";
+    __caption = "";
+    __alt = "";
+    __size = "regular";
+
+    $config() {
+        return this.config("diagram", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                code: withField(stringValue(), { field: "__code" }),
+                caption: withField(stringValue(), { field: "__caption" }),
+                alt: withField(stringValue(), { field: "__alt" }),
+                size: withField(enumValue(SIZES), { field: "__size" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        const [sizes, markSize] = sizeButtons(dom, editor, key);
+        const code = el("textarea", {
+            className:
+                "block w-full resize-none overflow-x-auto rounded-lg px-4.5 py-4 font-mono text-[15px]/relaxed " +
+                `whitespace-pre outline-none select-text pointer-coarse:text-base ${SOFT}`,
+            placeholder: EXAMPLE,
+            "aria-label": gettext("Diagram as Mermaid text"),
+            spellcheck: false,
+            autocapitalize: "off",
+        });
+        // It covers a corner of the text, so nothing moves when it comes and goes.
+        const error = el("span", {
+            className: `${ERROR} absolute right-2 bottom-2 max-w-[calc(100%-1rem)] rounded-md px-2 py-1 ${SOFT}`,
+            role: "alert",
+        });
+        const source = el(
+            "div",
+            {
+                className:
+                    "relative hidden group-focus-within/block:block group-[.selected]/block:block " +
+                    "group-data-[open=true]/block:block",
+            },
+            code,
+            error,
+        );
+        const drawing = el("div", {
+            className:
+                "[--pele-accent:var(--color-accent)] [--pele-font:var(--font-sans)] " +
+                "[--pele-radius:8px] not-empty:py-3 dark:[--pele-bg:var(--color-zinc-950)]",
+        });
+        drawing.dataset.drawing = "";
+        const frame = el("div", { className: "block-frame rounded-lg" }, source, drawing);
+        const caption = field(
+            editor,
+            key,
+            gettext("Caption (optional)"),
+            CAPTION,
+            (node, value) => {
+                node.__caption = value;
+            },
+        );
+        const alt = field(
+            editor,
+            key,
+            gettext("Describe the diagram for people who cannot see it"),
+            `${ALT} px-6 pt-0.5 text-center`,
+            (node, value) => {
+                node.__alt = value;
+            },
+        );
+
+        isolate(code);
+        code.addEventListener("input", () =>
+            change(editor, key, (node) => {
+                node.__code = code.value;
+            }),
+        );
+        code.addEventListener("keydown", (event) => {
+            const isAtEnd = code.selectionStart === code.value.length;
+            if (event.key !== "ArrowDown" || event.shiftKey || event.isComposing || !isAtEnd)
+                return;
+
+            event.preventDefault();
+            continueBelow(editor, key);
+        });
+        dom.append(bar(editor, key, ...sizes), frame, caption, alt);
+
+        let shown = "";
+        let timer = 0;
+        // Without a drawing of the current text, the text shows in a block that is not selected too.
+        const markOpen = () => {
+            dom.dataset.open = !drawing.hasChildNodes() || Boolean(error.textContent);
+        };
+        const draw = async (text) => {
+            const answer = await drawDiagram(text);
+            // Somebody went on writing, and a newer drawing follows.
+            if (text !== shown) return;
+
+            error.textContent = answer.error;
+            // The last good one stays, so nothing jumps while a line is incomplete.
+            if (answer.svg) drawing.replaceChildren(parseSvg(answer.svg));
+            markOpen();
+            dom.setAttribute("aria-busy", false);
+            if (answer.isLost && dom.isConnected)
+                timer = setTimeout(() => draw(text), RETRY_PAUSE);
+        };
+
+        return (node) => {
+            const text = node.__code.trimEnd();
+            markSize(node.__size);
+            show(code, node.__code);
+            // One more than the text has, which leaves room for the message.
+            code.rows = Math.max(3, code.value.split("\n").length + 1);
+            show(caption, node.__caption);
+            show(alt, node.__alt);
+            caption.hidden = alt.hidden = !text;
+            if (text !== shown) {
+                const isFirst = !shown && !drawing.hasChildNodes() && !code.matches(":focus");
+                shown = text;
+                clearTimeout(timer);
+                dom.setAttribute("aria-busy", Boolean(text));
+                if (text) timer = setTimeout(() => draw(text), isFirst ? 0 : DRAWING_PAUSE);
+                else {
+                    drawing.replaceChildren();
+                    error.textContent = "";
+                }
+            }
+            // While the first drawing is on its way, the text would only flash up.
+            if (!text) markOpen();
+        };
+    }
+}
+
+/** The SVG of the server, which admits known elements only. */
+const parseSvg = (svg) =>
+    document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true);
+
+export const $diagram = () => $applyNodeReplacement(new DiagramNode());
 export const $image = () => $applyNodeReplacement(new ImageNode());
 export const $gallery = () => $applyNodeReplacement(new GalleryNode());
 export const $embed = (url = "") => {

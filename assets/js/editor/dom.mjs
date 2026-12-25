@@ -30,6 +30,7 @@ const PATHS = {
     embed: "M4 5h16v14H4zM10 9l5 3-5 3z",
     rule: "M4 12h16",
     quote: "M5 6v12M9 8h10M9 12h10M9 16h6",
+    diagram: "M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3",
     code: "M9 7l-5 5 5 5M15 7l5 5-5 5",
     list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
     numbers: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14h2.5L4 18h2.5",

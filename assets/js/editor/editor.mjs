@@ -42,10 +42,12 @@ import {
     TRANSFORMERS,
 } from "../../vendor/lexical/lexical.mjs";
 import {
+    $diagram,
     $embed,
     $gallery,
     $image,
     addPictures,
+    DiagramNode,
     EmbedNode,
     GalleryNode,
     ImageNode,
@@ -132,7 +134,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         defineExtension({
             name: "chapisho",
             namespace: "chapisho",
-            nodes: [ImageNode, GalleryNode, EmbedNode],
+            nodes: [ImageNode, GalleryNode, EmbedNode, DiagramNode],
             theme: {
                 blockCursor: "block-caret",
                 heading: {
@@ -236,6 +238,14 @@ export function mountEditor(root, { state, kind, onChange }) {
             run: (at) => $become(at, $createCodeNode()),
         },
         {
+            label: gettext("Diagram"),
+            words: ["diagram", "mermaid", "chart"],
+            icon: "diagram",
+            hint: "```mermaid",
+            run: (at) => $place(at, $diagram()),
+            after: inBlock("textarea"),
+        },
+        {
             label: gettext("Divider"),
             words: ["divider", "line", "hr"],
             icon: "rule",
@@ -300,13 +310,42 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerToolbar(editor, shell);
     registerLanguages(editor, shell);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
-    for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode]) {
+    for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode, DiagramNode]) {
         editor.registerNodeTransform(kind, (node) => {
             const top = node.getTopLevelElement();
             if (top && !top.is(node)) top.insertAfter(node);
         });
     }
-    registerMarkdownShortcuts(editor, [divider, ...TRANSFORMERS]);
+    const $startDiagram = (line, rest = []) => {
+        if (rest.length) line.insertAfter($createParagraphNode().append(...rest));
+        $place(line, $diagram());
+        // Not before Lexical has drawn the block.
+        setTimeout(inBlock("textarea"));
+    };
+    /** Typing "```mermaid" and a blank starts a diagram. For TRANSFORMERS it would be code. */
+    const diagram = {
+        type: "element",
+        dependencies: [DiagramNode],
+        regExp: /^```mermaid\s/,
+        export: () => null,
+        replace: $startDiagram,
+    };
+    registerMarkdownShortcuts(editor, [divider, diagram, ...TRANSFORMERS]);
+    editor.registerCommand(
+        KEY_ENTER_COMMAND,
+        (event) => {
+            const selection = $getSelection();
+            if (!$isRangeSelection(selection) || !selection.isCollapsed()) return false;
+
+            const line = selection.anchor.getNode().getTopLevelElement();
+            if (!$isParagraphNode(line) || line.getTextContent() !== "```mermaid") return false;
+
+            event?.preventDefault();
+            $startDiagram(line);
+            return true;
+        },
+        COMMAND_PRIORITY_HIGH,
+    );
 
     editor.registerCommand(
         CLICK_COMMAND,

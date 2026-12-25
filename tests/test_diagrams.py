@@ -6,10 +6,13 @@ from unittest import mock
 from xml.etree import ElementTree
 
 from django.conf import settings
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
+from model_bakery import baker
 
 from chapisho import content, diagrams
 from chapisho.markdown import markdown
+from chapisho.models import Membership, Site, User
 from tests.test_content import document, paragraph
 
 FLOW = "flowchart TD\n  A[Write] --> B{Done?}\n  B -- Yes --> C([Publish])"
@@ -221,3 +224,42 @@ class DiagramBlockTest(SimpleTestCase):
         text = markdown(document(diagram(caption="How *it* works")), {}, "https://a.example/")
         self.assertEqual(text, f"```mermaid\n{FLOW}\n```\n\nHow \\*it\\* works")
         self.assertEqual(markdown(document(diagram("")), {}, "https://a.example/"), "")
+
+
+class PreviewTest(TestCase):
+    def setUp(self):
+        self.site = Site.objects.create(name="Ada", slug="ada")
+        user = baker.make(User)
+        baker.make(Membership, user=user, site=self.site, role="contributor")
+        self.client.force_login(user)
+
+    def draw(self, code: str) -> dict:
+        response = self.client.post(reverse("draw_diagram", args=["ada"]), {"code": code})
+        self.assertEqual(response.status_code, 200)
+        return response.json()
+
+    def test_the_editor_gets_the_drawing(self):
+        answer = self.draw(f"\n{FLOW}\n")
+        self.assertEqual(answer, {"svg": diagrams.draw(FLOW).svg, "error": ""})
+
+    def test_the_editor_gets_the_reason_for_none(self):
+        for code, error in (
+            ("flowchart TD\n A[[ -->", "Line 2 is incomplete or wrong."),
+            ("\n\nflowchart TD\n A[[ -->", "Line 4 is incomplete or wrong."),
+            ("quadrantChart\n A: [3,4]", "Line 2 is incomplete or wrong."),
+            ("flow", "Begin with the kind of the diagram, such as flowchart, pie or gantt."),
+            ("x" * (diagrams.MAX_CODE + 1), "This diagram is too long."),
+        ):
+            with self.subTest(code[:20]):
+                self.assertEqual(self.draw(code), {"svg": "", "error": error})
+
+    def test_the_line_breaks_of_a_form_count_once(self):
+        lines = "\n".join(["  A --> B"] * 400)
+        code = f"flowchart TD\n{lines}\n%% {'x' * 5_900}"
+        self.assertLess(len(code), diagrams.MAX_CODE)
+        self.assertEqual(self.draw(code.replace("\n", "\r\n"))["error"], "")
+
+    def test_the_reason_is_translated(self):
+        self.client.cookies["django_language"] = "de"
+        answer = self.draw("flowchart TD\n A[[ -->")
+        self.assertEqual(answer["error"], "Zeile 2 ist unvollständig oder falsch.")
