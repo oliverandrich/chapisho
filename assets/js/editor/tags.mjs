@@ -29,6 +29,8 @@ function matching(names, typed) {
 export function mountTags(field, names) {
     const input = el("input", {
         type: "text",
+        className:
+            "w-12 min-w-0 flex-auto rounded-none border-0 bg-transparent px-1 py-0.5 outline-none",
         id: field.id,
         autocomplete: "off",
         enterKeyHint: "done",
@@ -41,15 +43,27 @@ export function mountTags(field, names) {
         input.setAttribute("aria-describedby", field.getAttribute("aria-describedby"));
     }
     if (field.getAttribute("aria-invalid") === "true") input.setAttribute("aria-invalid", "true");
-    const chips = el("ul", { className: "chips", "aria-live": "polite" });
+    const chips = el("ul", { className: "contents", "aria-live": "polite" });
     const list = el("ul", {
-        className: "options",
+        className: "popup absolute inset-x-0 top-full z-10 mt-1 scroll-mb-24 p-1",
         id: "tag-options",
         role: "listbox",
         "aria-label": gettext("Suggestions"),
         hidden: true,
     });
-    const box = el("div", { className: "tag-field" }, chips, input, list);
+    const box = el(
+        "div",
+        {
+            className:
+                "relative flex cursor-text flex-wrap gap-1.5 rounded-md border border-zinc-300 p-1.5 " +
+                // As the browser draws it around the other fields. Firefox does not know the color.
+                "has-[input:focus]:[outline-style:auto] " +
+                "has-[input:focus]:[outline-color:-webkit-focus-ring-color] dark:border-zinc-700",
+        },
+        chips,
+        input,
+        list,
+    );
 
     let chosen = [];
     let found = [];
@@ -92,6 +106,9 @@ export function mountTags(field, names) {
                     {
                         id: `tag-option-${index}`,
                         role: "option",
+                        // The buttons of the panel cover its lower edge.
+                        className:
+                            "cursor-pointer scroll-mb-24 rounded px-2 py-1.5 hover:popup-active aria-selected:popup-active",
                         "aria-selected": "false",
                         onclick: () => add(name),
                     },
@@ -116,7 +133,17 @@ export function mountTags(field, names) {
         // A new chip alone, because the list reads out what it gains.
         for (const name of chosen.filter((each) => !kept.has(each))) {
             const label = `${gettext("Remove tag")}: ${name}`;
-            const chip = el("li", {}, name, button(label, icon("close"), () => remove(name)));
+            const chip = el(
+                "li",
+                {
+                    className:
+                        "flex min-h-7 max-w-full items-center rounded bg-zinc-100 pl-2 text-sm wrap-anywhere dark:bg-zinc-800",
+                },
+                name,
+                button(label, icon("close", "size-3.5 stroke-2"), () => remove(name), {
+                    className: "p-1.5 text-zinc-600 hover:text-inherit dark:text-zinc-400",
+                }),
+            );
             chip.dataset.name = name;
             chips.append(chip);
         }

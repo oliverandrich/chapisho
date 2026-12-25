@@ -524,3 +524,11 @@ class PublishingTest(EditorCase):
                 self.page.get_by_role("button", name="Details").click()
                 pressed = section.get_by_role("button", pressed=True)
                 expect(pressed).to_have_accessible_name(button)
+
+    def test_the_field_for_tags_shows_its_focus(self):
+        self.new_post()
+        self.page.get_by_role("button", name="Details").click()
+        tags = self.page.get_by_role("combobox", name="Tags")
+        expect(tags.locator("..")).to_have_css("outline-style", "none")
+        tags.focus()
+        expect(tags.locator("..")).to_have_css("outline-style", "auto")

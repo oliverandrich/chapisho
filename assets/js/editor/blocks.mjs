@@ -187,7 +187,7 @@ function chooser(dom, editor, key, multiple, label, done) {
     const zone = el(
         "button",
         { type: "button", className: "zone", onclick: () => input.click() },
-        icon(multiple ? "gallery" : "image"),
+        icon(multiple ? "gallery" : "image", "size-8"),
         el("span", {}, label),
     );
 
@@ -525,7 +525,7 @@ export class EmbedNode extends Block {
         const card = el(
             "div",
             { className: "card" },
-            icon("embed"),
+            icon("embed", "size-8 flex-none text-accent"),
             el("div", {}, name, address, state, problem, load, remove),
         );
         const error = el("span", { className: "error", role: "alert" });

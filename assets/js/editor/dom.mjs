@@ -42,20 +42,37 @@ const PATHS = {
     close: "M6 6l12 12M18 6L6 18",
 };
 
-export function icon(name) {
+/** An icon in the color of the text. `classes` sets its size. */
+export function icon(name, classes = "size-5") {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
     const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    svg.setAttribute("viewBox", "0 0 24 24");
-    svg.setAttribute("aria-hidden", "true");
+    const attributes = {
+        class: classes,
+        viewBox: "0 0 24 24",
+        fill: "none",
+        stroke: "currentColor",
+        "stroke-width": 1.7,
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round",
+        "aria-hidden": "true",
+    };
+    for (const [key, value] of Object.entries(attributes)) svg.setAttribute(key, value);
     path.setAttribute("d", PATHS[name]);
     svg.append(path);
     return svg;
 }
 
-export function button(label, content, onclick, props = {}) {
+export function button(label, content, onclick, { className = "", ...props } = {}) {
     return el(
         "button",
-        { type: "button", title: label, "aria-label": label, onclick, ...props },
+        {
+            type: "button",
+            title: label,
+            "aria-label": label,
+            className: `cursor-pointer ${className}`,
+            onclick,
+            ...props,
+        },
         content,
     );
 }

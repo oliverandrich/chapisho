@@ -14,6 +14,12 @@ function* numbersIn(node) {
 
 const isLarge = ({ width, height }) => width >= data.card.width && height >= data.card.height;
 
+const CHOICE =
+    "grid h-12 min-w-12 place-items-center overflow-hidden rounded-lg border border-zinc-300 text-sm " +
+    "aria-pressed:border-accent aria-pressed:outline aria-pressed:outline-accent " +
+    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent " +
+    "dark:border-zinc-700 dark:aria-pressed:border-accent";
+
 /**
  * Fill the section.
  *
@@ -51,6 +57,7 @@ export function mountCard(section, { field, drawn, state, save, uploadEnded }) {
     function choice(label, content, number, isDrawn = false) {
         const isChosen = field.value === String(number) && Boolean(drawn.value) === isDrawn;
         return button(label, content, () => choose(number, isDrawn), {
+            className: typeof content === "string" ? `${CHOICE} px-3` : CHOICE,
             "aria-pressed": String(isChosen),
         });
     }
@@ -71,11 +78,17 @@ export function mountCard(section, { field, drawn, state, save, uploadEnded }) {
             ...usable.map((number, index) =>
                 choice(
                     `${gettext("Image")} ${index + 1}`,
-                    el("img", { src: imageData(number).src, alt: "" }),
+                    el("img", {
+                        className: "h-full w-18 object-cover",
+                        src: imageData(number).src,
+                        alt: "",
+                    }),
                     number,
                 ),
             ),
-            button(gettext("Upload an image"), icon("plus"), () => file.click()),
+            button(gettext("Upload an image"), icon("plus"), () => file.click(), {
+                className: CHOICE,
+            }),
         );
         // The pressed button was replaced.
         choices.children[focused]?.focus();
