@@ -135,7 +135,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 code:
                     "block rounded-lg bg-zinc-100 px-4.5 py-4 font-mono text-[15px]/relaxed whitespace-pre-wrap " +
                     "before:pointer-events-none before:float-right before:-mt-0.5 before:-mr-2 before:ml-2 " +
-                    "before:min-w-20 before:px-2 before:py-0.5 before:text-right before:font-sans " +
+                    "before:min-w-20 before:pr-6 before:pl-2 before:py-0.5 before:text-right before:font-sans " +
                     "before:text-[0.8125rem]/normal before:text-muted before:content-[attr(data-label)] " +
                     "data-[label='']:before:hidden dark:bg-zinc-800",
                 hr:

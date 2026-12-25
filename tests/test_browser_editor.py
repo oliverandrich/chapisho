@@ -757,23 +757,34 @@ class BlockPositionTest(EditorCase):
 class CodeLanguageTest(EditorCase):
     def setUp(self):
         super().setUp()
-        self.field = self.page.get_by_role("combobox", name="Language")
+        self.button = self.page.get_by_role("button", name="Language")
+        self.search = self.page.get_by_role("combobox", name="Language")
+        self.options = self.page.get_by_role("listbox", name="Language").get_by_role("option")
 
     def language(self, post: Post) -> str | None:
         self.saved(post)
         return post.content["root"]["children"][0].get("language")
 
+    def new_code(self, start: str = "``` ") -> Post:
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type(start)
+        self.page.keyboard.type("return 1")
+        return post
+
     def test_a_language_is_chosen_by_name(self):
         post = self.new_post()
         self.text.click()
-        expect(self.field).to_be_hidden()
+        expect(self.button).to_be_hidden()
         self.page.keyboard.type("``` ")
         self.page.keyboard.type("return 1")
-        expect(self.field).to_have_value("")
+        expect(self.button).to_have_text("Language")
 
-        self.field.fill("python")
-        self.field.press("Enter")
-        expect(self.field).to_have_value("Python")
+        self.button.click()
+        self.search.fill("pyth")
+        self.search.press("Enter")
+        expect(self.button).to_have_text("Python")
+        expect(self.search).to_be_hidden()
         self.assertEqual(self.language(post), "python")
         # The cursor is back in the code.
         self.page.keyboard.type("2")
@@ -781,44 +792,133 @@ class CodeLanguageTest(EditorCase):
 
         # Without the cursor in the code, its corner still names the language.
         self.page.get_by_label("Title").click()
-        expect(self.field).to_be_hidden()
+        expect(self.button).to_be_hidden()
         code = self.text.locator("code")
         expect(code).to_have_attribute("data-label", "Python")
 
-        code.click()
-        self.field.fill("")
+    def test_a_chosen_language_is_changed_and_removed(self):
+        post = self.new_code("```py ")
+        self.button.click()
+        # The menu offers every language, although one is chosen, and starts at that one.
+        self.assertGreater(self.options.count(), 50)
+        expect(self.page.get_by_role("option", selected=True)).to_have_text("Python")
+        expect(self.page.get_by_role("option", selected=True)).to_be_in_viewport()
+
+        self.page.get_by_role("option", name="Rust", exact=True).click()
+        expect(self.button).to_have_text("Rust")
+        self.assertEqual(self.language(post), "rust")
+
+        self.button.click()
+        self.page.get_by_role("option", name="No language").click()
         self.assertIsNone(self.language(post))
-        # The code makes room for the empty field.
+        # The code makes room for the button.
+        code = self.text.locator("code")
         expect(code).to_have_attribute("data-label", "Language")
         self.page.get_by_label("Title").click()
         expect(code).to_have_attribute("data-label", "")
 
+    def test_the_menu_for_the_language_works_with_the_keyboard(self):
+        post = self.new_code()
+        self.button.click()
+        selected = self.page.get_by_role("option", selected=True)
+        expect(selected).to_have_text("No language")
+        self.search.press("ArrowDown")
+        expect(selected).to_have_text("Bash")
+        self.search.press("ArrowUp")
+        self.search.press("ArrowUp")
+        expect(selected).to_have_text("Zig")
+        self.search.press("Escape")
+        expect(self.search).to_be_hidden()
+        self.page.keyboard.type("2")
+        self.assertIn("return 12", self.saved(post))
+        self.assertIsNone(self.language(post))
+
+    def test_a_click_elsewhere_closes_the_menu_without_a_change(self):
+        post = self.new_code("```py ")
+        self.button.click()
+        self.search.fill("rust")
+        self.page.get_by_label("Title").click()
+        expect(self.search).to_be_hidden()
+        self.assertEqual(self.language(post), "py")
+
+    def test_the_menu_opens_without_moving_the_page(self):
+        self.new_code("```py ")
+        self.page.keyboard.press("Enter")
+        code = self.text.locator("code")
+        # Neither above nor below the button is room for the whole menu.
+        self.page.set_viewport_size({"width": 900, "height": 560})
+        code.evaluate("(element) => scrollBy(0, element.getBoundingClientRect().top - 250)")
+        before = code.bounding_box()
+        self.button.click()
+        selected = self.page.get_by_role("option", selected=True)
+        expect(selected).to_be_in_viewport(ratio=1)
+        self.assertEqual(code.bounding_box(), before)
+        box = self.page.get_by_role("listbox", name="Language").bounding_box()
+        assert box
+        self.assertLessEqual(box["y"] + box["height"], 560)
+
+        for key, name in (
+            ("End", "Zig"),
+            ("ArrowDown", "No language"),
+            ("PageDown", "CSS"),
+            ("PageUp", "No language"),
+            ("PageUp", "No language"),
+        ):
+            with self.subTest(key):
+                self.search.press(key)
+                expect(selected).to_have_text(name)
+                expect(selected).to_be_in_viewport(ratio=1)
+        # A page scrolls smoothly, so a movement would take a moment.
+        self.page.wait_for_timeout(200)
+        self.assertEqual(code.bounding_box(), before)
+
+    def test_the_menu_fits_into_the_window(self):
+        self.new_code()
+        self.page.set_viewport_size({"width": 390, "height": 600})
+        for _ in range(12):
+            self.page.keyboard.press("Enter")
+            self.page.keyboard.type("x")
+        self.button.scroll_into_view_if_needed()
+        self.button.click()
+        box = self.page.get_by_role("listbox", name="Language").bounding_box()
+        assert box
+        self.assertGreaterEqual(box["x"], 0)
+        self.assertLessEqual(box["x"] + box["width"], 390)
+        self.assertLessEqual(box["y"] + box["height"], 600)
+
     def test_the_markdown_for_code_sets_the_language(self):
-        post = self.new_post()
-        self.text.click()
-        self.page.keyboard.type("```js ")
-        self.page.keyboard.type("let a")
-        expect(self.field).to_have_value("JavaScript")
+        post = self.new_code("```js ")
+        expect(self.button).to_have_text("JavaScript")
         self.assertIn('class="language-js"', self.saved(post))
 
-    def test_an_unknown_language_is_kept(self):
-        post = self.new_post()
-        self.text.click()
-        self.page.keyboard.type("``` ")
-        self.page.keyboard.type("x")
-        for typed, stored in (
-            ("Klingon", "klingon"),
-            ("no language", None),
-            # A property of every object in JavaScript.
-            ("constructor", "constructor"),
-        ):
-            with self.subTest(typed):
-                self.field.fill(typed)
-                self.field.press("Enter")
-                self.assertEqual(self.language(post), stored)
-                expect(self.field).to_have_value(stored or "")
+    def test_the_search_knows_short_names(self):
+        post = self.new_code()
+        self.button.click()
+        self.search.fill("js")
+        expect(self.options.first).to_have_text("JavaScript")
+        self.search.press("Enter")
+        self.assertEqual(self.language(post), "javascript")
 
-    def test_the_field_belongs_to_the_code_with_the_cursor(self):
+    def test_an_unknown_language_is_kept(self):
+        post = self.new_code()
+        # The second one is a property of every object in JavaScript.
+        for typed, stored in (("Klingon", "klingon"), ("constructor", "constructor")):
+            with self.subTest(typed):
+                self.button.click()
+                self.search.fill(typed)
+                self.search.press("Enter")
+                self.assertEqual(self.language(post), stored)
+                expect(self.button).to_have_text(stored)
+
+        self.button.click()
+        expect(self.page.get_by_role("option", selected=True)).to_have_text("constructor")
+        self.search.fill("two words")
+        expect(self.options).to_have_count(0)
+        self.search.press("Enter")
+        self.search.press("Escape")
+        self.assertEqual(self.language(post), "constructor")
+
+    def test_the_button_belongs_to_the_code_with_the_cursor(self):
         post = self.new_post()
         first, second = (
             {"type": "code", "language": language, "children": [], "version": 1}
@@ -832,8 +932,8 @@ class CodeLanguageTest(EditorCase):
             with self.subTest(name):
                 code = self.text.locator("code").nth(number)
                 code.click()
-                expect(self.field).to_have_value(name)
-                box, around = self.field.bounding_box(), code.bounding_box()
+                expect(self.button).to_have_text(name)
+                box, around = self.button.bounding_box(), code.bounding_box()
                 assert box and around
                 self.assertGreater(box["y"], around["y"])
                 self.assertLess(box["y"] + box["height"], around["y"] + around["height"])

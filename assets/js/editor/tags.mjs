@@ -13,7 +13,7 @@ const plain = (name) =>
 const tidy = (name) => name.trim().replace(/\s+/g, " ");
 
 /** The names that contain the typed text, first those that begin with it. */
-function matching(names, typed) {
+export function matching(names, typed) {
     const part = plain(typed);
     const fitting = names.filter((name) => plain(name).includes(part));
     const isStart = (name) => plain(name).startsWith(part);
