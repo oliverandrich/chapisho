@@ -9,13 +9,13 @@
 {% block content %}
     {# Not boosted: the way back is a page load, which asks before it drops unsaved changes. #}
     <div hx-boost:inherited="false" class="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
-        <header class="sticky top-0 z-20 flex h-14 items-center gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
+        <header class="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
             <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 {% heroicon_mini "arrow-left" size=18 aria_hidden="true" %}
-                {% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}
+                <span class="max-sm:sr-only">{% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}</span>
             </a>
-            <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ entry.state }}</p>
-            <p id="save-state" class="ml-auto text-sm text-zinc-600 dark:text-zinc-400"></p>
+            <p class="text-sm text-zinc-600 max-sm:hidden dark:text-zinc-400">{{ entry.state }}</p>
+            <p id="save-state" class="ml-auto min-w-0 truncate text-sm text-zinc-600 dark:text-zinc-400"></p>
             {% if preview_url %}
                 <a id="preview" href="{{ preview_url }}" target="_blank" aria-label="{% translate 'Preview' %}" class="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                     {% heroicon_outline "eye" size=20 aria_hidden="true" %}

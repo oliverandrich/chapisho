@@ -82,6 +82,18 @@ class EditorCase(BrowserTestCase):
 
 
 class WritingTest(EditorCase):
+    def test_the_header_fits_on_a_phone(self):
+        self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
+        self.page.set_viewport_size({"width": 360, "height": 800})
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("Hallo")
+        expect(self.page.locator("#save-state")).to_have_text("Gespeichert")
+
+        self.assertIn("Hallo", json.dumps(Post.objects.get(pk=post.pk).content))
+        width = self.page.evaluate("document.documentElement.scrollWidth")
+        self.assertLessEqual(width, 360)
+
     def test_a_text_saves_itself_and_returns(self):
         self.page.goto(self.url("/sites/ada/posts/"))
         self.page.get_by_role("button", name="New post").click()
