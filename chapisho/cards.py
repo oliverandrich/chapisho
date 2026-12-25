@@ -14,6 +14,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import astuple, dataclass
+from datetime import datetime
 from functools import cache
 from pathlib import Path
 from typing import cast
@@ -57,6 +58,8 @@ class Card:
     # What stands behind the words in the style "background": the name of a stored file,
     # or the file itself for a preview.
     background: str | bytes = ""
+    # The name of the stored photo of the author, for the corner.
+    photo: str = ""
     # What the image shows, for people who cannot see it. It changes no pixel.
     alt: str = ""
 
@@ -253,16 +256,43 @@ LINE_HEIGHT = 1.1
 
 
 def write_words(canvas: Canvas, card: Card, width: int, title: Color, label: Color) -> None:
-    write(canvas, shortened(drawable(card.label), width, 28, 700), (MARGIN, 62), 28, 700, label)
+    # A photo ends further down than the label.
+    room, height = (width, 390) if not card.photo else (min(width, 860), 340)
+    write(canvas, shortened(drawable(card.label), room, 28, 700), (MARGIN, 62), 28, 700, label)
 
     text = drawable(card.title)
     if not text:
         return
-    lines, size = fit(text, width, 390)
+    lines, size = fit(text, width, height)
     y = HEIGHT - MARGIN - len(lines) * size * LINE_HEIGHT
     for line in lines:
         write(canvas, line, (MARGIN, y), size, 900, title)
         y += size * LINE_HEIGHT
+
+
+PHOTO = 132
+
+
+def draw_photo(canvas: Canvas, card: Card, ring: Color) -> None:
+    """The author in a circle at the top right."""
+
+    if card.photo:
+        middle = (WIDTH - MARGIN - PHOTO / 2, 52 + PHOTO / 2)
+        draw_disc(canvas, middle, PHOTO + 10, ring)
+        paste_photo(canvas, card.photo, middle, PHOTO)
+
+
+def draw_disc(canvas: Canvas, middle: tuple[float, float], width: float, color: Color) -> None:
+    x, y = middle[0] - width / 2, middle[1] - width / 2
+    canvas.box("ellipse", (x, y, x + width, y + width), color)
+
+
+def paste_photo(canvas: Canvas, name: str, middle: tuple[float, float], width: int) -> None:
+    size = (width * SCALE, width * SCALE)
+    circle = Pillow.new("L", size, 0)
+    ImageDraw.Draw(circle).ellipse((0, 0, size[0] - 1, size[1] - 1), fill=255)
+    corner = (round((middle[0] - width / 2) * SCALE), round((middle[1] - width / 2) * SCALE))
+    canvas.image.paste(cropped(name, size), corner, circle)
 
 
 # --- Patterns ---------------------------------------------------------------------------------
@@ -326,6 +356,7 @@ def draw_lines(card: Card) -> Canvas:
         [round(255 * max(0, min(1, 1.55 - 1.75 * x / WIDTH)) ** 1.1) for x in range(WIDTH)]
     )
     canvas.cover(dark, fade)
+    draw_photo(canvas, card, light)
     write_words(canvas, card, 780, WHITE, palette.color(palette.hue, 0.75, 0.86))
     return canvas
 
@@ -390,6 +421,7 @@ def draw_gradient(card: Card) -> Canvas:
         ]
         pen.line(points, fill=round(70 * (1 - number / 26)), width=1)
     canvas.cover(WHITE, folds)
+    draw_photo(canvas, card, WHITE)
     write_words(canvas, card, 1000, WHITE, WHITE)
     return canvas
 
@@ -414,6 +446,10 @@ def draw_shapes(card: Card) -> Canvas:
     for column in range(4):
         for row in range(HEIGHT // TILE):
             draw_tile(canvas, source, WIDTH - (4 - column) * TILE, row * TILE, colors)
+    if card.photo:
+        # It takes the place of four tiles.
+        canvas.box("rectangle", (WIDTH - 2 * TILE, 0, WIDTH, 2 * TILE), colors[4])
+        paste_photo(canvas, card.photo, (WIDTH - TILE, TILE), 2 * TILE - 24)
     write_words(canvas, card, 660, BLACK, palette.color(palette.hue, 0.38, 0.77))
     return canvas
 
@@ -456,6 +492,7 @@ def draw_background(card: Card) -> Canvas:
     shade = Pillow.new("L", (1, HEIGHT))
     shade.putdata([round(110 + 100 * min(1, y / HEIGHT * 1.4)) for y in range(HEIGHT)])
     canvas.cover((0, 0, 0), shade)
+    draw_photo(canvas, card, WHITE)
     write_words(canvas, card, 1000, WHITE, WHITE)
     return canvas
 
@@ -515,15 +552,20 @@ def render(card: Card) -> bytes:
             large = STYLES[card.style](card).image
             image = large.resize(SIZE, Pillow.Resampling.LANCZOS)
 
-        buffer = io.BytesIO()
-        image.save(buffer, "JPEG", quality=85, optimize=True, progressive=True)
+        return jpeg(image)
+
+
+def jpeg(image: Pillow.Image) -> bytes:
+    buffer = io.BytesIO()
+    image.save(buffer, "JPEG", quality=85, optimize=True, progressive=True)
     return buffer.getvalue()
 
 
 def stored(card: Card) -> bytes:
     """The image from its file, or drawn. tasks.py deletes old files, which come back here."""
 
-    name = f"{FOLDER}/{card.key}.jpg"
+    folder = folder_with_photo(card.photo) if card.photo else FOLDER
+    name = f"{folder}/{card.key}.jpg"
     try:
         with default_storage.open(name) as file:
             return file.read()
@@ -532,3 +574,29 @@ def stored(card: Card) -> bytes:
 
     default_storage.save(name, ContentFile(data))
     return data
+
+
+def folder_with_photo(photo: str) -> str:
+    """The cards with a photo have a folder of their own, so that they go with the photo."""
+
+    return f"{FOLDER}/{Path(photo).stem}"
+
+
+def delete_with_photo(photo: str) -> None:
+    delete_older(folder_with_photo(photo))
+
+
+def delete_older(folder: str = FOLDER, limit: datetime | None = None) -> None:
+    """Delete the files in a folder and below that are older than `limit`, or all of them."""
+
+    try:
+        folders, files = default_storage.listdir(folder)
+    except FileNotFoundError:
+        return
+
+    for each in folders:
+        delete_older(f"{folder}/{each}", limit)
+    for each in files:
+        name = f"{folder}/{each}"
+        if limit is None or default_storage.get_modified_time(name) < limit:
+            default_storage.delete(name)

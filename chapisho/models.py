@@ -75,6 +75,12 @@ class AccountManager(UserManager):
         )
 
 
+def photo_path(user: User, name: str) -> str:
+    """A path that cannot be guessed and tells nothing about the person."""
+
+    return f"people/{secrets.token_urlsafe(16)}.jpg"
+
+
 class User(AbstractUser):
     """The account model. It exists before the first migration, so it can gain fields later."""
 
@@ -96,6 +102,9 @@ class User(AbstractUser):
         validators=[AddressValidator()],
         error_messages={"unique": _("A user with that email address already exists.")},
     )
+
+    # photo.py crops it to a square.
+    photo = models.FileField(_("photo"), upload_to=photo_path, blank=True)
 
     # Django keeps USERNAME_FIELD out of migrations, so the setting needs none.
     USERNAME_FIELD = "email" if settings.ACCOUNT_IDENTITY == "email" else "username"
@@ -235,6 +244,11 @@ class Site(models.Model):
         _("colour"), max_length=20, choices=CardPalette.choices, default=CardPalette.PINK
     )
     card_label = models.BooleanField(_("Show the name of the site above the title"), default=True)
+    card_photo = models.BooleanField(
+        _("Show the photo of the author"),
+        default=False,
+        help_text=_("People upload it in their account. Without one, the corner stays empty."),
+    )
     # It stays when somebody tries another style.
     card_background = models.ForeignKey(
         "Image",

@@ -1,4 +1,8 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<div id="account" popover class="fixed top-auto bottom-18 left-3 m-0 w-58 rounded-xl border border-zinc-200 bg-white p-1.5 text-sm text-inherit shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+    <a href="{% url 'photo' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+        {% heroicon_outline "user-circle" size=18 aria_hidden="true" %}
+        {% translate "Your photo" %}
+    </a>
     <a href="{% url 'ithibati:passkeys' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
         {% heroicon_outline "key" size=18 aria_hidden="true" %}
         {% translate "Passkeys" %}

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Which image stands for a page of a blog on other sites. cards.py draws it."""
 
+from collections.abc import Callable
 from dataclasses import replace
 
 from django.http import HttpResponse
@@ -11,13 +12,13 @@ from django.utils.translation import gettext as _
 from chapisho import cards, content
 from chapisho.cards import Card
 from chapisho.images import DAMAGED
-from chapisho.models import Entry, Image, Post, Site, Tag
+from chapisho.models import Entry, Image, Post, Site, Tag, User
 
 ONE_YEAR = 60 * 60 * 24 * 365
 
 
-def titled_card(site: Site, title: str, seed: str) -> Card:
-    """A drawn card in the style of the site."""
+def titled_card(site: Site, title: str, seed: str, author: User | None = None) -> Card:
+    """A drawn card in the style of the site, with the photo of the author if it shows them."""
 
     style = Site.CardStyle(site.card_style)
     background = ""
@@ -36,6 +37,7 @@ def titled_card(site: Site, title: str, seed: str) -> Card:
         style=style.value,
         palette=site.card_palette,
         background=background,
+        photo=(author.photo.name or "") if author and site.card_photo else "",
         alt=title or site.name,
     )
 
@@ -53,7 +55,7 @@ def example_card(site: Site) -> Card:
 
     posts = Post.objects.filter(site=site).public().listed().exclude(public_title="")
     if post := posts.order_by("-published_at", "-pk").first():
-        return titled_card(site, post.public_title, post.code)
+        return titled_card(site, post.public_title, post.code, post.author)
     return titled_card(site, _("The first walk of the year"), "example")
 
 
@@ -65,7 +67,7 @@ def entry_card(site: Site, entry: Entry) -> Card:
         title = title or entry.reference_name
     # A page has no code, but its number stays too.
     seed = entry.code if isinstance(entry, Post) else f"page-{entry.pk}"
-    card = titled_card(site, title, seed)
+    card = titled_card(site, title, seed, entry.author)
 
     shown = list(content.shown_image_ids(entry.public_content))
     found = Image.objects.filter(
@@ -73,8 +75,20 @@ def entry_card(site: Site, entry: Entry) -> Card:
     ).in_bulk([number for number, _alt in shown])
     for number, alt in shown:
         if image := found.get(number):
-            return replace(card, image=str(image.file.name), alt=alt)
+            return replace(card, image=str(image.file.name), photo="", alt=alt)
     return card
+
+
+def made(card: Card, make: Callable[[Card], bytes]) -> bytes:
+    """What `make` returns for the card, or for a simpler one if a file of it is lost or damaged."""
+
+    simpler = replace(card, image="", photo="")
+    for each in (card, simpler):
+        try:
+            return make(each)
+        except DAMAGED:
+            continue
+    return make(replace(simpler, style="lines", background=""))
 
 
 def card_response(card: Card, key: str, address: str) -> HttpResponse:
@@ -83,12 +97,6 @@ def card_response(card: Card, key: str, address: str) -> HttpResponse:
     if key != card.key:
         return redirect(address)
 
-    try:
-        data = cards.stored(card)
-    except DAMAGED:
-        # The file of the image or of the background is lost or damaged.
-        data = cards.stored(replace(card, image="", style="lines", background=""))
-
-    response = HttpResponse(data, content_type="image/jpeg")
+    response = HttpResponse(made(card, cards.stored), content_type="image/jpeg")
     patch_cache_control(response, public=True, max_age=ONE_YEAR, immutable=True)
     return response

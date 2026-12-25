@@ -5,7 +5,6 @@ from datetime import timedelta
 
 import structlog
 from django.conf import settings
-from django.core.files.storage import default_storage
 from django.core.management import call_command
 from django.db import transaction
 from django.tasks import DEFAULT_TASK_BACKEND_ALIAS, TaskResultStatus, task, task_backends
@@ -115,13 +114,4 @@ def prune_unchecked_mentions() -> None:
 def prune_cards() -> None:
     """Delete images for shared links after a month. A request for one draws it again."""
 
-    limit = timezone.now() - timedelta(days=30)
-    try:
-        _folders, files = default_storage.listdir(cards.FOLDER)
-    except FileNotFoundError:
-        return
-
-    for file in files:
-        name = f"{cards.FOLDER}/{file}"
-        if default_storage.get_modified_time(name) < limit:
-            default_storage.delete(name)
+    cards.delete_older(limit=timezone.now() - timedelta(days=30))

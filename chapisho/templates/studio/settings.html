@@ -88,6 +88,13 @@
                 <input type="checkbox" name="card_label"{% if card_form.card_label.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
                 {{ card_form.card_label.label }}
             </label>
+            <label class="flex cursor-pointer gap-3 text-sm">
+                <input type="checkbox" name="card_photo"{% if card_form.card_photo.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+                <span>
+                    <span class="block">{{ card_form.card_photo.label }}</span>
+                    <span class="block text-zinc-600 dark:text-zinc-400">{{ card_form.card_photo.help_text }}</span>
+                </span>
+            </label>
             <div><button class="button-plain">{% translate "Save the preview images" %}</button></div>
         </form>
     </section>

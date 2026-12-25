@@ -89,9 +89,13 @@ def clean_upload(upload: UploadedFile) -> CleanImage:
     try:
         return _clean(upload)
     except DAMAGED as error:
-        raise ValidationError(
-            _("This is no image that a blog can show. JPEG, PNG, WebP, AVIF and GIF work.")
-        ) from error
+        raise unusable() from error
+
+
+def unusable() -> ValidationError:
+    return ValidationError(
+        _("This is no image that a blog can show. JPEG, PNG, WebP, AVIF and GIF work.")
+    )
 
 
 def _clean(upload: UploadedFile) -> CleanImage:

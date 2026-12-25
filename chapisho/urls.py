@@ -14,6 +14,7 @@ from chapisho import (
     images,
     media,
     moderation,
+    photo,
     preview,
     publishing,
     studio,
@@ -99,6 +100,8 @@ urlpatterns = [
     path("sites/<slug:site>/tags/", tags.tags, name="tags"),
     path("sites/<slug:site>/tags/<int:pk>/rename/", tags.rename_tag, name="rename_tag"),
     path("sites/<slug:site>/tags/<int:pk>/delete/", tags.delete_tag, name="delete_tag"),
+    path("photo/", photo.photo, name="photo"),
+    path("photo/delete/", photo.remove_photo, name="remove_photo"),
     path("join/", team.join_site, name="join"),
     # Before ithibati's own pages: there, any account could invite people without a site.
     re_path(r"^invitations/", closed),

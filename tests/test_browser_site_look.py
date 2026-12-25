@@ -227,3 +227,38 @@ class SiteLookTest(BrowserTestCase):
         self.site.refresh_from_db()
         self.assertEqual((self.site.card_style, self.site.card_palette), ("background", "teal"))
         self.assertIsNotNone(self.site.card_background)
+
+    def test_a_photo_from_the_account_reaches_a_shared_link(self):
+        self.site.card_photo = True
+        self.site.save()
+        author = baker.make(User)
+        baker.make(Membership, user=author, site=self.site, role="author")
+        post = Post(site=self.site, title="Fog", author=author, content=written("Hello"))
+        post.publish()
+        self.sign_in(author)
+
+        page = self.page
+        link = page.locator('meta[property="og:image"]')
+        page.goto(f"{self.blog}/{post.address}/")
+        before = link.get_attribute("content") or ""
+
+        page.goto(self.url("/sites/ada/"))
+        page.get_by_role("button", name="Account").click()
+        page.get_by_role("link", name="Your photo").click()
+        photo: FilePayload = {
+            "name": "me.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((600, 400)).read(),
+        }
+        page.get_by_label("Photo", exact=True).set_input_files(photo)
+        page.get_by_role("button", name="Use this photo").click()
+        expect(page.get_by_role("img", name="Your photo")).to_have_js_property("naturalWidth", 400)
+
+        page.goto(f"{self.blog}/{post.address}/")
+        expect(link).not_to_have_attribute("content", before)
+
+        page.goto(self.url("/photo/"))
+        page.get_by_role("button", name="Delete the photo").click()
+        expect(page.get_by_role("img", name="Your photo")).to_be_hidden()
+        page.goto(f"{self.blog}/{post.address}/")
+        expect(link).to_have_attribute("content", before)

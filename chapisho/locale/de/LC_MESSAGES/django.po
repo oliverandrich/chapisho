@@ -1440,3 +1440,40 @@ msgstr "Vorschaubilder speichern"
 #: chapisho/templates/studio/_card_preview.html
 msgid "Example of a preview image"
 msgstr "Beispiel für ein Vorschaubild"
+
+#: chapisho/models.py
+msgid "photo"
+msgstr "Foto"
+
+#: chapisho/models.py
+msgid "Show the photo of the author"
+msgstr "Autorenfoto zeigen"
+
+#: chapisho/models.py
+msgid "People upload it in their account. Without one, the corner stays empty."
+msgstr "Alle laden ihr Foto im eigenen Konto hoch. Ohne Foto bleibt die Ecke leer."
+
+#: chapisho/forms.py
+msgctxt "picture of a person"
+msgid "Photo"
+msgstr "Foto"
+
+#: chapisho/forms.py
+msgid "The middle of it is shown in a circle."
+msgstr "Gezeigt wird die Mitte in einem Kreis."
+
+#: chapisho/templates/studio/photo.html
+msgid "Your photo"
+msgstr "Dein Foto"
+
+#: chapisho/templates/studio/photo.html
+msgid "A site can show it on the preview images of your posts. You decide whether there is one, for all sites you write for."
+msgstr "Eine Site kann es auf den Vorschaubildern deiner Beiträge zeigen. Du entscheidest für alle Sites, für die du schreibst, ob es eins gibt."
+
+#: chapisho/templates/studio/photo.html
+msgid "Delete the photo"
+msgstr "Foto löschen"
+
+#: chapisho/templates/studio/photo.html
+msgid "Use this photo"
+msgstr "Dieses Foto verwenden"

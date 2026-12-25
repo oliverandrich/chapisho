@@ -263,11 +263,7 @@ def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
     if cleaned := form.cleaned_data["background"]:
         card = replace(card, style="background", background=cleaned.file.read())
 
-    try:
-        data = b64encode(cards.render(card)).decode()
-    except images.DAMAGED:
-        form.add_error("background", _("Choose an image."))
-        data = ""
+    data = b64encode(sharing.made(card, cards.render)).decode()
     return render(request, "studio/_card_preview.html", {"form": form, "data": data})
 
 

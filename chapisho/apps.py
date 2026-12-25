@@ -20,6 +20,7 @@ class ProjectConfig(AppConfig):
             invitations,
             log_config,
             models,
+            photo,
             schedules,
         )
 
@@ -48,3 +49,4 @@ class ProjectConfig(AppConfig):
         file = models.Image._meta.get_field("file")
         picture_processed.connect(images.mark_processed, sender=file)
         post_delete.connect(images.delete_files, sender=models.Image)
+        post_delete.connect(photo.delete_with_account, sender=models.User)

@@ -112,6 +112,8 @@ One account can hold a different role on each site.
 - Each post has its own pattern on the card, which stays the same when the title changes.
 - Each site picks the style of its cards: lines, a gradient, shapes or a background of its own.
 - Its colours are tuned palettes, so that the title stays readable.
+- A person may upload a photo in the account. A site may show the one of the author on its cards.
+- Deleting the photo deletes the cards that show it too.
 - The picture of the site never stands for a post.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 

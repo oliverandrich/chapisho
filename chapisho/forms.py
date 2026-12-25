@@ -7,11 +7,14 @@ from typing import Any, cast
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import URLValidator
 from django.db.models import Value
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
@@ -55,6 +58,44 @@ class PictureForm(forms.Form):
     )
 
 
+def clean_image(upload: UploadedFile, width: int, height: int) -> images.CleanImage:
+    """The image without its metadata, for cards.py.
+
+    Raises ValidationError if it is smaller than this or cannot be drawn.
+    """
+
+    cleaned = images.clean_upload(upload)
+    if cleaned.size[0] < width or cleaned.size[1] < height:
+        limit = {"width": width, "height": height}
+        raise ValidationError(_("The image needs at least %(width)d x %(height)d pixels.") % limit)
+
+    try:
+        # The frames of a GIF are not decoded before.
+        cards.cropped(cleaned.file.read(), (width, height))
+    except images.DAMAGED as error:
+        raise images.unusable() from error
+    cleaned.file.seek(0)
+    return cleaned
+
+
+class PhotoForm(forms.Form):
+    SIDE = 400
+    MIN_SIDE = 200
+
+    photo = forms.FileField(
+        label=pgettext_lazy("picture of a person", "Photo"),
+        widget=forms.FileInput(attrs={"accept": "image/*"}),
+        help_text=_("The middle of it is shown in a circle."),
+    )
+
+    def clean_photo(self) -> ContentFile:
+        """The middle of the image, as a small JPEG."""
+
+        cleaned = clean_image(self.cleaned_data["photo"], self.MIN_SIDE, self.MIN_SIDE)
+        square = cards.cropped(cleaned.file.read(), (self.SIDE, self.SIDE))
+        return ContentFile(cards.jpeg(square))
+
+
 class CardForm(forms.ModelForm):
     """How the images look that other sites show with a link."""
 
@@ -67,7 +108,7 @@ class CardForm(forms.ModelForm):
 
     class Meta:
         model = Site
-        fields = ("card_style", "card_palette", "card_label")
+        fields = ("card_style", "card_palette", "card_label", "card_photo")
         widgets = {"card_style": forms.RadioSelect, "card_palette": forms.RadioSelect}  # noqa: RUF012
 
     def clean_background(self) -> images.CleanImage | None:
@@ -76,14 +117,7 @@ class CardForm(forms.ModelForm):
         if upload is None or self.cleaned_data.get("card_style") != Site.CardStyle.BACKGROUND:
             return None
 
-        cleaned = images.clean_upload(upload)
-        width, height = cleaned.size
-        if width < cards.MIN_WIDTH or height < cards.MIN_HEIGHT:
-            limit = {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT}
-            raise ValidationError(
-                _("The image needs at least %(width)d x %(height)d pixels.") % limit
-            )
-        return cleaned
+        return clean_image(upload, cards.MIN_WIDTH, cards.MIN_HEIGHT)
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or self.cleaned_data
