@@ -3,12 +3,11 @@
 import {
     $getNodeByKey,
     $getRoot,
-    $getSelection,
     $isCodeNode,
-    $isRangeSelection,
     mergeRegister,
     SKIP_DOM_SELECTION_TAG,
 } from "../../vendor/lexical/lexical.mjs";
+import { $codeWithCursor } from "./code.mjs";
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { matching } from "./tags.mjs";
@@ -99,15 +98,6 @@ export function registerLanguages(editor, shell) {
         active = 0,
         current;
     let key = null;
-
-    /** The code block with the cursor. Call it inside read(). */
-    function $current() {
-        const selection = $getSelection();
-        if (!$isRangeSelection(selection)) return null;
-
-        const top = selection.anchor.getNode().getTopLevelElement();
-        return $isCodeNode(top) ? top : null;
-    }
 
     function place() {
         const block = key && editor.getElementByKey(key);
@@ -213,7 +203,7 @@ export function registerLanguages(editor, shell) {
         const isHere = box.contains(document.activeElement);
         if (!isHere) close();
         editor.getEditorState().read(() => {
-            const node = isHere ? $getNodeByKey(key) : $current();
+            const node = isHere ? $getNodeByKey(key) : $codeWithCursor();
             key = node?.getKey() ?? null;
             const isInside = isHere || editor.getRootElement()?.contains(document.activeElement);
             box.hidden = !node || !isInside;

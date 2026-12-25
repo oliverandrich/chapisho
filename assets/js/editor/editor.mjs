@@ -57,6 +57,7 @@ import {
     uploadInto,
     redrawBlocks,
 } from "./blocks.mjs";
+import { registerCodeBar } from "./code.mjs";
 import { gettext } from "./dom.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
@@ -155,7 +156,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                     "before:pointer-events-none before:float-right before:-mt-0.5 before:-mr-2 before:ml-2 " +
                     "before:min-w-20 before:pr-6 before:pl-2 before:py-0.5 before:text-right before:font-sans " +
                     "before:text-[0.8125rem]/normal before:text-muted before:content-[attr(data-label)] " +
-                    "data-[label='']:before:hidden dark:bg-zinc-800",
+                    "data-[label='']:before:hidden data-[size=wide]:col-[wide] dark:bg-zinc-800",
                 hr:
                     "relative h-8 w-full cursor-pointer rounded-lg border-0 after:absolute after:inset-x-0 " +
                     "after:top-1/2 after:border-t after:border-zinc-200 dark:after:border-zinc-700 " +
@@ -308,6 +309,8 @@ export function mountEditor(root, { state, kind, onChange }) {
     });
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell);
+    // The bar sets the width of the code, and the other button stands in its corner.
+    registerCodeBar(editor, shell);
     registerLanguages(editor, shell);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
     for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode, DiagramNode]) {

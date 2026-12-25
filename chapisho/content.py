@@ -264,13 +264,18 @@ class Renderer:
 
     def code(self, node: dict, depth: int) -> SafeString:
         code = code_text(node)
+        # Lexical keeps what the editor adds to its own nodes under this name.
+        state = node.get("$")
+        is_wide = isinstance(state, dict) and state.get("size") == "wide"
+        classes = mark_safe(' class="wide"' if is_wide else "")
+
         language = node.get("language")
         if not isinstance(language, str) or not LANGUAGE.fullmatch(language):
-            return format_html("<pre><code>{}</code></pre>", code)
+            return format_html("<pre{}><code>{}</code></pre>", classes, code)
 
         colored = self.highlighter.highlight(code, language) if self.highlighter else None
-        template = '<pre><code class="language-{}">{}</code></pre>'
-        return format_html(template, language, code if colored is None else colored)
+        template = '<pre{}><code class="language-{}">{}</code></pre>'
+        return format_html(template, classes, language, code if colored is None else colored)
 
     def listing(self, node: dict, depth: int) -> SafeString:
         tag = read(node, "tag", str, "")

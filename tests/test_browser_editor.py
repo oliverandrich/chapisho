@@ -6,7 +6,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import FilePayload, expect
+from playwright.sync_api import FilePayload, Locator, expect
 
 from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
@@ -1033,6 +1033,87 @@ class CodeLanguageTest(EditorCase):
         self.search.press("Enter")
         self.search.press("Escape")
         self.assertEqual(self.language(post), "constructor")
+
+    def bar(self, name: str) -> Locator:
+        """A button of the bar above the code, which a movement of the mouse brings back."""
+
+        self.page.mouse.move(5, 300)
+        self.page.mouse.move(8, 300)
+        toolbar = self.text.locator("xpath=..").locator("> [role=toolbar]", has_text="Wide")
+        return toolbar.get_by_role("button", name=name)
+
+    def test_code_becomes_wide_and_normal_again(self):
+        post = self.new_code("```py ")
+        code, wide = self.text.locator("code"), self.bar("Wide")
+        normal = code.bounding_box()
+        assert normal
+        expect(self.bar("Normal")).to_have_attribute("aria-pressed", "true")
+
+        wide.click()
+        expect(wide).to_have_attribute("aria-pressed", "true")
+        box = code.bounding_box()
+        assert box
+        self.assertGreater(box["width"], normal["width"] + 100)
+        # The button for the language stays in the corner.
+        corner = self.button.bounding_box()
+        assert corner
+        gap = box["x"] + box["width"] - corner["x"] - corner["width"]
+        self.assertAlmostEqual(gap, 10, delta=2)
+        # The cursor is still in the code.
+        self.page.keyboard.type("2")
+        html = '<pre class="wide"><code class="language-py">return 12</code></pre>'
+        self.assertEqual(self.saved(post), html)
+
+        self.open(post)
+        code.click()
+        expect(wide).to_have_attribute("aria-pressed", "true")
+        self.assertEqual(code.bounding_box(), box)
+        self.bar("Normal").click()
+        self.assertNotIn("wide", self.saved(post))
+        self.page.keyboard.press("ControlOrMeta+z")
+        self.assertIn('<pre class="wide">', self.saved(post))
+
+    def test_the_bar_above_the_code_stays_away_from_writing(self):
+        self.new_code()
+        delete = self.bar("Delete")
+        expect(delete).to_be_visible()
+        self.page.keyboard.type("2")
+        expect(delete).to_be_hidden()
+        self.page.keyboard.press("ArrowLeft")
+        expect(delete).to_be_visible()
+
+        self.page.get_by_label("Title").click()
+        expect(delete).to_be_hidden()
+
+    def test_the_bar_above_the_code_works_with_the_keyboard(self):
+        if self.browser.browser_type.name == "webkit":
+            self.skipTest("Safari leaves buttons out of the tab order by default.")
+        post = self.new_code()
+        for _ in range(4):
+            self.page.keyboard.press("Tab")
+            if self.page.evaluate("document.activeElement.textContent") == "Wide":
+                break
+        self.page.keyboard.press("Enter")
+        self.assertIn('<pre class="wide">', self.saved(post))
+
+    def test_code_is_moved_and_deleted(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("Above")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("x")
+
+        self.bar("Move up").click()
+        # The cursor moves along.
+        self.page.keyboard.type("y")
+        self.assertEqual(self.saved(post), "<pre><code>xy</code></pre><p>Above</p>")
+        self.bar("Move down").click()
+        self.assertEqual(self.saved(post), "<p>Above</p><pre><code>xy</code></pre>")
+
+        self.bar("Delete").click()
+        self.page.keyboard.type("Below")
+        self.assertEqual(self.saved(post), "<p>Above</p><p>Below</p>")
 
     def test_the_button_belongs_to_the_code_with_the_cursor(self):
         post = self.new_post()

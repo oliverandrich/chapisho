@@ -163,6 +163,24 @@ class SiteLookTest(BrowserTestCase):
             with self.subTest(scheme=scheme):
                 self.assertEqual(found, [[True, "rgba(0, 0, 0, 0)"]] * 2)
 
+    def test_wide_code_is_wider_than_the_text_and_fits_on_a_phone(self):
+        code = {"type": "code", "children": [{"type": "text", "text": "x" * 300, "format": 0}]}
+        post = Post(site=self.site, title="Code")
+        post.content = showing(code, code | {"$": {"size": "wide"}})
+        post.publish()
+
+        for width, gain in ((1280, 300), (390, 0)):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 800})
+                self.page.goto(f"{self.blog}/{post.address}/")
+                normal, wide = (
+                    self.page.locator("pre").nth(number).evaluate("(node) => node.offsetWidth")
+                    for number in (0, 1)
+                )
+                self.assertEqual(wide - normal, gain)
+                found = self.page.evaluate("document.documentElement.scrollWidth")
+                self.assertLessEqual(found, width)
+
     def test_a_diagram_has_the_colors_and_the_font_of_the_theme(self):
         gantt = "gantt\n title Plan\n section A\n One :2026-01-01, 90d\n Two :90d"
         blocks = [

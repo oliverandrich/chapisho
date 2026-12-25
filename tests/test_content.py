@@ -55,6 +55,21 @@ class TextTest(RenderCase):
         broken = node("paragraph", text("a"), {"type": "linebreak"}, text("b"))
         self.assert_renders(broken, html="<p>a<br>b</p>")
 
+    def test_code_can_be_wide(self):
+        wide = node("code", text("x"), language="python", **{"$": {"size": "wide"}})
+        html = '<pre class="wide"><code class="language-python">x</code></pre>'
+        self.assert_renders(wide, html=html)
+        self.assert_renders(
+            node("code", text("x"), **{"$": {"size": "wide"}}),
+            html='<pre class="wide"><code>x</code></pre>',
+        )
+
+        # Code from another editor may bring anything along.
+        for state in ({"size": "huge"}, {"size": 1}, {}, None, "wide"):
+            with self.subTest(state=state):
+                odd = node("code", text("x"), **{"$": state})
+                self.assert_renders(odd, html="<pre><code>x</code></pre>")
+
     def test_the_title_stays_the_only_first_level_heading(self):
         for tag, rendered in {"h1": "h2", "h2": "h2", "h3": "h3", "h6": "h6"}.items():
             with self.subTest(tag):

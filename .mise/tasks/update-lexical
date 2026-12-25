@@ -34,13 +34,13 @@ EXPORTS = {
     "lexical": """
         $applyNodeReplacement $createNodeSelection $createParagraphNode $getNearestNodeFromDOMNode
         $getNodeByKey $getRoot $getSelection $insertNodes $isNodeSelection $isParagraphNode
-        $isRangeSelection $setSelection CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
+        $getState $isRangeSelection $setSelection $setState CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
         COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode
         FORMAT_TEXT_COMMAND HISTORY_MERGE_TAG
         INDENT_CONTENT_COMMAND KEY_ARROW_DOWN_COMMAND KEY_ARROW_UP_COMMAND
         KEY_DOWN_COMMAND KEY_ENTER_COMMAND KEY_ESCAPE_COMMAND KEY_TAB_COMMAND
         OUTDENT_CONTENT_COMMAND PASTE_COMMAND
-        SKIP_DOM_SELECTION_TAG arrayValue enumValue mergeRegister nodeSchema numberValue
+        SKIP_DOM_SELECTION_TAG arrayValue createState enumValue mergeRegister nodeSchema numberValue
         objectValue stringValue withField
     """,
     "@lexical/code-core": "$createCodeNode $isCodeNode CodeExtension",

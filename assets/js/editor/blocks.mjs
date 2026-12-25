@@ -95,40 +95,53 @@ export function redrawBlocks(editor) {
     });
 }
 
-/** The bar above a selected block: own buttons, then move and delete. */
-function bar(editor, key, ...own) {
-    const move = (forward) => (event) => {
-        const pressed = event.currentTarget;
-        editor.update(
-            () => {
-                const node = $getNodeByKey(key);
-                const other = forward ? node.getNextSibling() : node.getPreviousSibling();
-                if (other) forward ? other.insertAfter(node) : other.insertBefore(node);
-            },
-            { tag: SKIP_DOM_SELECTION_TAG, onUpdate: () => pressed.focus() },
-        );
-    };
-    const remove = () =>
+/** How every bar above a block looks. */
+export const BAR =
+    "popup absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1";
+
+/** The buttons that move and delete a block. moved() gives the options for the update of a move. */
+export function blockButtons(editor, getKey, moved) {
+    const move = (forward) => (event) =>
+        editor.update(() => {
+            const node = $getNodeByKey(getKey());
+            const other = forward ? node.getNextSibling() : node.getPreviousSibling();
+            if (other) forward ? other.insertAfter(node) : other.insertBefore(node);
+        }, moved(event.currentTarget));
+    const remove = () => {
+        const key = getKey();
         leave(editor, () => {
             const node = $getNodeByKey(key);
             const paragraph = $createParagraphNode();
             node.replace(paragraph);
             paragraph.select();
         });
+    };
 
+    return [
+        button(gettext("Move up"), icon("up"), move(false), { className: "tool-button" }),
+        button(gettext("Move down"), icon("down"), move(true), { className: "tool-button" }),
+        button(gettext("Delete"), icon("trash"), remove, { className: "tool-button" }),
+    ];
+}
+
+/** The bar above a selected block: own buttons, then move and delete. */
+function bar(editor, key, ...own) {
+    // The bar moves along with its block, which takes the focus from the pressed button.
+    const moved = (pressed) => ({
+        tag: SKIP_DOM_SELECTION_TAG,
+        onUpdate: () => pressed.focus(),
+    });
     return el(
         "div",
         {
             className:
-                "popup absolute bottom-full left-1/2 z-5 mb-3 hidden w-max max-w-[calc(100vw-16px)] " +
-                "-translate-x-1/2 gap-0.5 p-1 group-focus-within/block:flex group-[.selected]/block:flex",
+                `${BAR} bottom-full left-1/2 mb-3 hidden group-focus-within/block:flex ` +
+                "group-[.selected]/block:flex",
             role: "toolbar",
             "aria-label": gettext("Block"),
         },
         ...own,
-        button(gettext("Move up"), icon("up"), move(false), { className: "tool-button" }),
-        button(gettext("Move down"), icon("down"), move(true), { className: "tool-button" }),
-        button(gettext("Delete"), icon("trash"), remove, { className: "tool-button" }),
+        ...blockButtons(editor, () => key, moved),
     );
 }
 
