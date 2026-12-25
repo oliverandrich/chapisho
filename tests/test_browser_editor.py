@@ -12,6 +12,7 @@ from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_content import document
+from tests.test_media import showing
 from tests.utils import image_file
 
 DROP = """([selector, files]) => {
@@ -683,3 +684,67 @@ class KindTest(EditorCase):
         expect(self.page.locator(".block-image")).to_have_count(1)
         self.saved(post)
         expect(self.page.locator(".block-image")).to_contain_text("This image no longer exists.")
+
+
+class BlockPositionTest(EditorCase):
+    def test_a_click_on_an_image_moves_only_what_follows(self):
+        post = self.new_post()
+        first, second = (
+            images.store(self.site, self.user, image_file((900, 600))) for _number in range(2)
+        )
+        post.content = showing(
+            {"type": "image", "image": first.pk}, {"type": "image", "image": second.pk}
+        )
+        post.save()
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        shown = self.text.locator(".block > img")
+        expect(shown).to_have_count(2)
+
+        def top(number: int) -> float:
+            box = shown.nth(number).bounding_box()
+            assert box
+            return box["y"]
+
+        # The keyboard reaches the places next to an image, where Lexical adds its own caret.
+        self.text.focus()
+        self.page.keyboard.press("ControlOrMeta+Home")
+        before = top(0), top(1)
+        shown.first.click()
+        expect(self.text.get_by_label("Describe the image").first).to_be_visible()
+        self.assertAlmostEqual(top(0), before[0], delta=0.5)
+        self.assertGreater(top(1), before[1])
+
+    def test_the_caret_before_an_image_shows_where_text_goes(self):
+        post = self.new_post()
+        image = images.store(self.site, self.user, image_file((900, 600)))
+        post.content = showing({"type": "image", "image": image.pk})
+        post.save()
+        self.open(post)
+        caret = self.text.locator(".block-caret")
+        expect(self.text.locator(".block > img")).to_be_visible()
+        expect(caret).to_have_count(0)
+
+        self.text.focus()
+        self.page.keyboard.press("ControlOrMeta+Home")
+        expect(caret).to_have_css("display", "block")
+        self.page.get_by_label("Title").focus()
+        expect(caret).to_have_css("display", "none")
+
+        self.text.focus()
+        self.page.keyboard.type("Above")
+        expect(caret).to_have_count(0)
+        html = self.saved(post)
+        self.assertLess(html.index("Above"), html.index("<img"))
+
+    def test_forced_colors_frame_only_the_selected_image(self):
+        post = self.new_post()
+        image = images.store(self.site, self.user, image_file((900, 600)))
+        post.content = showing({"type": "image", "image": image.pk})
+        post.save()
+        self.page.emulate_media(forced_colors="active")
+        self.open(post)
+        shown = self.text.locator(".block > img")
+        expect(shown).to_have_css("outline-style", "none")
+
+        shown.click()
+        expect(shown).to_have_css("outline-style", "solid")

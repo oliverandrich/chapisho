@@ -100,6 +100,27 @@
     min-width: 0;
     overflow-wrap: anywhere;
   }
+  /* Lexical adds it where no line of text is, such as before an image at the top. */
+  .content > .block-caret {
+    position: relative;
+    height: 0;
+    /* It comes and goes with a click, which must move nothing. */
+    margin: 0;
+    pointer-events: none;
+  }
+  /* Lexical keeps it when the focus moves to another field. */
+  .content:not(:focus) > .block-caret {
+    display: none;
+  }
+  .block-caret::after {
+    content: "";
+    position: absolute;
+    /* Upright in the gap between two blocks, as in a line of text. */
+    bottom: 2px;
+    height: 18px;
+    border-left: 1.5px solid var(--fg);
+    animation: editor-blink 1.1s steps(2, start) infinite;
+  }
   .content.empty > p:first-child::before {
     content: "";
   }
@@ -212,12 +233,28 @@
   .block[data-size="full"] > img {
     border-radius: 0;
   }
+  /* Always there, since Safari draws a frame that appears later only in part. */
+  .block-image > img,
+  .block > .rows,
+  .block > .zone,
+  .block-embed {
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+  }
   .block-image.selected > img,
   .block.selected > .rows,
   .block.selected > .zone,
   .block-embed.selected {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
+    outline-color: var(--accent);
+  }
+  /* Forced colors replace the transparent one, so every block would have a frame. */
+  @media (forced-colors: active) {
+    .block-image:not(.selected) > img,
+    .block:not(.selected) > .rows,
+    .block:not(.selected) > .zone:not(:focus-visible),
+    .block-embed:not(.selected) {
+      outline-style: none;
+    }
   }
   .block.busy > img,
   .block.busy .tile {
@@ -535,6 +572,12 @@
     }
   }
 }
+@keyframes editor-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
 @keyframes editor-pulse {
   to {
     opacity: 0.45;

@@ -117,6 +117,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             namespace: "chapisho",
             nodes: [ImageNode, GalleryNode, EmbedNode],
             theme: {
+                blockCursor: "block-caret",
                 text: {
                     bold: "bold",
                     italic: "italic",
