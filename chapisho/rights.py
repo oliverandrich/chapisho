@@ -11,7 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpRequest, HttpResponse
 
-from chapisho.models import Membership, Site, User
+from chapisho.models import Entry, EntryQuerySet, Membership, Page, Post, Site, User
 
 Role = Membership.Role
 
@@ -51,6 +51,7 @@ class Access:
     """An account's access to one site. A superadmin needs no role."""
 
     site: Site
+    user_id: int
     role: str | None
     is_superadmin: bool = False
 
@@ -63,6 +64,35 @@ class Access:
     def may(self, right: Right) -> bool:
         return right in self.rights
 
+    def _owns(self, entry: Entry) -> bool:
+        # Pages have an author too, but belong to the editors.
+        return isinstance(entry, Post) and entry.author_id == self.user_id
+
+    def may_edit(self, entry: Entry) -> bool:
+        if entry.site_id != self.site.pk:
+            return False
+        if self.may(Right.EDIT_OTHERS):
+            return True
+
+        # A contributor's post is out of their hands once an editor published it.
+        right = Right.PUBLISH if entry.status == Entry.Status.PUBLISHED else Right.WRITE
+        return self._owns(entry) and self.may(right)
+
+    def may_publish(self, entry: Entry) -> bool:
+        if entry.site_id != self.site.pk:
+            return False
+        return self.may(Right.EDIT_OTHERS) or (self._owns(entry) and self.may(Right.PUBLISH))
+
+    def posts(self) -> EntryQuerySet:
+        """The posts the studio shows: every one to editors, to others their own."""
+
+        posts = Post.objects.filter(site=self.site)
+        return posts if self.may(Right.EDIT_OTHERS) else posts.filter(author=self.user_id)
+
+    def pages(self) -> EntryQuerySet:
+        pages = Page.objects.filter(site=self.site)
+        return pages if self.may(Right.EDIT_OTHERS) else pages.none()
+
 
 def find_access(user: User, slug: str) -> Access | None:
     """The account's access to the site `slug`, or None for a site it may not see."""
@@ -73,7 +103,7 @@ def find_access(user: User, slug: str) -> Access | None:
 
     membership = Membership.objects.filter(site=site, user=user).first()
     role = membership.role if membership else None
-    return Access(site=site, role=role, is_superadmin=user.is_superuser)
+    return Access(site=site, user_id=user.pk, role=role, is_superadmin=user.is_superuser)
 
 
 def site_view(right: Right | None = None) -> Callable:

@@ -24,15 +24,15 @@ class RoleTest(SimpleTestCase):
         self.assertEqual(set(expected), set(Role))
         for role, rights in expected.items():
             with self.subTest(role=role):
-                self.assertEqual(Access(site=Site(), role=role).rights, rights)
+                self.assertEqual(Access(site=Site(), user_id=1, role=role).rights, rights)
 
     def test_domains_and_deletion_are_left_to_superadmins(self):
-        superadmin = Access(site=Site(), role=None, is_superadmin=True)
+        superadmin = Access(site=Site(), user_id=1, role=None, is_superadmin=True)
 
         self.assertEqual(superadmin.rights, set(Right))
         for role in Role:
             with self.subTest(role=role):
-                access = Access(site=Site(), role=role)
+                access = Access(site=Site(), user_id=1, role=role)
                 self.assertFalse(access.may(Right.CHANGE_DOMAINS) or access.may(Right.DELETE_SITE))
 
 

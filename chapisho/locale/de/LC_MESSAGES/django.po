@@ -350,3 +350,91 @@ msgstr "Person einladen"
 #, python-format
 msgid "Withdraw the invitation for %(name)s"
 msgstr "Einladung für %(name)s zurückziehen"
+
+#: chapisho/models.py
+msgid "A user with that email address already exists."
+msgstr "Ein Konto mit dieser E-Mail-Adresse gibt es schon."
+
+#: chapisho/models.py
+msgid "address"
+msgstr "Adresse"
+
+#: chapisho/models.py
+msgid "tag"
+msgstr "Schlagwort"
+
+#: chapisho/models.py
+msgid "tags"
+msgstr "Schlagwörter"
+
+#: chapisho/models.py
+msgid "Draft"
+msgstr "Entwurf"
+
+#: chapisho/models.py
+msgid "In review"
+msgstr "Zur Prüfung"
+
+#: chapisho/models.py
+msgid "Published"
+msgstr "Veröffentlicht"
+
+#: chapisho/models.py
+msgid "author"
+msgstr "Autor*in"
+
+#: chapisho/models.py
+msgid "title"
+msgstr "Titel"
+
+#: chapisho/models.py
+msgid "content"
+msgstr "Inhalt"
+
+#: chapisho/models.py
+msgid "status"
+msgstr "Status"
+
+#: chapisho/models.py
+msgid "published at"
+msgstr "veröffentlicht am"
+
+#: chapisho/models.py
+msgid "Article"
+msgstr "Artikel"
+
+#: chapisho/models.py
+msgid "Note"
+msgstr "Notiz"
+
+#: chapisho/models.py
+msgid "Photo"
+msgstr "Foto"
+
+#: chapisho/models.py
+msgid "kind"
+msgstr "Art"
+
+#: chapisho/models.py
+msgid "post"
+msgstr "Beitrag"
+
+#: chapisho/models.py
+msgid "posts"
+msgstr "Beiträge"
+
+#: chapisho/models.py
+msgid "page"
+msgstr "Seite"
+
+#: chapisho/models.py
+msgid "pages"
+msgstr "Seiten"
+
+#: chapisho/templates/studio/_account_menu.html
+msgid "Sessions"
+msgstr "Sitzungen"
+
+#: chapisho/models.py
+msgid "Another post or page has this address."
+msgstr "Ein anderer Beitrag oder eine Seite hat diese Adresse schon."

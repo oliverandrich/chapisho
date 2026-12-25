@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from collections.abc import Iterable
 from typing import Any
 from urllib.parse import urlsplit
 from zoneinfo import available_timezones
@@ -7,14 +8,32 @@ from django.conf import global_settings, settings
 from django.contrib.auth.models import AbstractUser, UserManager
 from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
-from django.db import models
+from django.db import models, transaction
 from django.db.models.functions import Lower
+from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext_lazy as _
 from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 
 from chapisho.hosts import HostField, normalize_host
+
+
+def make_slug(text: str, fallback: str) -> str:
+    """An address made from `text`, which may hold no ASCII letter at all."""
+
+    # slugify() drops the ß, which has no decomposition. The cut leaves room for a number.
+    return slugify(text.replace("ß", "ss"))[:80].strip("-_") or fallback
+
+
+def number_until_free(base: str, taken: set[str]) -> str:
+    """`base`, or `base` with the first number that is not `taken`."""
+
+    slug, number = base, 1
+    while slug in taken:
+        number += 1
+        slug = f"{base}-{number}"
+    return slug
 
 
 class AccountManager(UserManager):
@@ -117,6 +136,11 @@ class SiteQuerySet(models.QuerySet):
             number += 1
             slug = f"{base}-{number}"
         return slug
+
+    def lock(self, pk: int) -> None:
+        """Make other transactions that lock the site wait until this one ends."""
+
+        self.select_for_update().get(pk=pk)
 
 
 class Site(models.Model):
@@ -222,3 +246,205 @@ class SiteInvitation(models.Model):
 
     def __str__(self) -> str:
         return f"{self.invitation}, {self.site}: {self.role}"
+
+
+class Tag(models.Model):
+    """A subject of posts on one site."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="tags")
+    name = models.CharField(_("name"), max_length=60)
+    slug = models.SlugField(_("address"), max_length=100)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("tag")
+        verbose_name_plural = _("tags")
+        constraints = [
+            models.UniqueConstraint("site", Lower("name"), name="one_tag_per_name"),
+            models.UniqueConstraint(fields=["site", "slug"], name="one_tag_per_address"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class EntryQuerySet(models.QuerySet):
+    def public(self):
+        """What readers see now. A published entry with a later date is scheduled."""
+
+        return self.filter(status=Entry.Status.PUBLISHED, published_at__lte=timezone.now())
+
+
+class Entry(models.Model):
+    """What posts and pages share.
+
+    `title` and `content` are the working copy, which the editor saves on its own.
+    Readers get `public_title` and `public_content`, which only publishing changes.
+    """
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", _("Draft")
+        REVIEW = "review", _("In review")
+        PUBLISHED = "published", _("Published")
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="%(class)ss")
+    author = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="%(class)ss",
+        verbose_name=_("author"),
+    )
+
+    title = models.CharField(_("title"), max_length=250, blank=True)
+    # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
+    content = models.JSONField(_("content"), default=dict, blank=True)
+    # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
+    revision = models.PositiveIntegerField(default=0, editable=False)
+
+    status = models.CharField(
+        _("status"), max_length=20, choices=Status.choices, default=Status.DRAFT
+    )
+    # Empty until the first publication, unless its author chose one before.
+    slug = models.SlugField(_("address"), max_length=100, blank=True)
+    published_at = models.DateTimeField(_("published at"), null=True, blank=True)
+    public_title = models.CharField(max_length=250, blank=True, editable=False)
+    public_content = models.JSONField(null=True, editable=False)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = EntryQuerySet.as_manager()
+
+    class Meta:
+        abstract = True
+        ordering = ["-updated_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["site", "slug"],
+                condition=~models.Q(slug=""),
+                name="%(class)s_address_unique",
+            ),
+            models.CheckConstraint(
+                condition=~models.Q(status="published")
+                | (
+                    ~models.Q(slug="")
+                    & models.Q(published_at__isnull=False, public_content__isnull=False)
+                ),
+                name="%(class)s_published_is_complete",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.title or f"{self._meta.verbose_name} {self.pk}"
+
+    @property
+    def is_scheduled(self) -> bool:
+        return (
+            self.status == self.Status.PUBLISHED
+            and self.published_at is not None
+            and self.published_at > timezone.now()
+        )
+
+    @property
+    def has_changes(self) -> bool:
+        """Whether the working copy of a published entry differs from what readers see."""
+
+        return self.status == self.Status.PUBLISHED and (
+            (self.title, self.content) != (self.public_title, self.public_content)
+        )
+
+    @property
+    def slug_fallback(self) -> str:
+        """The address of an entry whose title makes none."""
+
+        return self._meta.model_name or "entry"
+
+    def _taken_slugs(self, start: str) -> set[str]:
+        """The addresses that begin with `start` and belong to another post or page."""
+
+        taken: set[str] = set()
+        for model in (Post, Page):
+            others = model.objects.filter(site=self.site, slug__startswith=start)
+            if isinstance(self, model):
+                others = others.exclude(pk=self.pk)
+            taken.update(others.values_list("slug", flat=True))
+        return taken
+
+    def free_slug(self) -> str:
+        """An address made from the title that no other post or page of the site has."""
+
+        base = make_slug(self.title, self.slug_fallback)
+        return number_until_free(base, self._taken_slugs(base))
+
+    @transaction.atomic
+    def take_address(self, slug: str) -> None:
+        """Save `slug` as the address, or a free one if it is empty.
+
+        Posts and pages share the addresses of a site, which no constraint of one table covers.
+        """
+
+        Site.objects.all().lock(self.site_id)
+        if not slug:
+            slug = self.free_slug()
+        elif slug in self._taken_slugs(slug):
+            raise ValidationError({"slug": _("Another post or page has this address.")})
+
+        self.slug = slug
+        self.clean_fields(exclude={field.name for field in self._meta.fields} - {"slug"})
+        self.save(update_fields=["slug"])
+
+
+class Post(Entry):
+    """An entry of the blog's timeline and its feeds."""
+
+    class Kind(models.TextChoices):
+        ARTICLE = "article", _("Article")
+        NOTE = "note", _("Note")
+        PHOTO = "photo", _("Photo")
+
+    kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, default=Kind.ARTICLE)
+    tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
+
+    class Meta(Entry.Meta):
+        verbose_name = _("post")
+        verbose_name_plural = _("posts")
+
+    @property
+    def slug_fallback(self) -> str:
+        return self.kind
+
+    @transaction.atomic
+    def set_tags(self, names: Iterable[str]) -> None:
+        """Replace the tags. Names the site does not know yet become new tags."""
+
+        # Two posts that add the same new tag at once wait for each other here.
+        Site.objects.all().lock(self.site_id)
+        tags = Tag.objects.filter(site=self.site_id)
+
+        chosen = []
+        for name in names:
+            name = " ".join(name.split())
+            if not name:
+                continue
+
+            # The database compares, as in the constraint. Python lowers some letters differently.
+            tag = tags.alias(key=Lower("name")).filter(key=Lower(models.Value(name))).first()
+            if tag is None:
+                base = make_slug(name, "tag")
+                taken = set(tags.filter(slug__startswith=base).values_list("slug", flat=True))
+                tag = Tag(site=self.site, name=name, slug=number_until_free(base, taken))
+                tag.full_clean()
+                tag.save()
+            chosen.append(tag)
+
+        self.tags.set(chosen)
+
+
+class Page(Entry):
+    """An entry outside the timeline, such as an imprint. No feed contains it."""
+
+    class Meta(Entry.Meta):
+        verbose_name = _("page")
+        verbose_name_plural = _("pages")

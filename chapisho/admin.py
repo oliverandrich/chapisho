@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from chapisho.models import Domain, Membership, Site, User
+from chapisho.models import Domain, Membership, Page, Post, Site, Tag, User
 
 
 @admin.register(User)
@@ -29,3 +29,27 @@ class DomainAdmin(admin.ModelAdmin):
 class MembershipAdmin(admin.ModelAdmin):
     list_display = ("user", "site", "role")
     list_filter = ("site", "role")
+
+
+@admin.register(Tag)
+class TagAdmin(admin.ModelAdmin):
+    list_display = ("name", "slug", "site")
+    list_filter = ("site",)
+
+    def get_readonly_fields(self, request, obj=None):
+        # The posts of a tag belong to its site.
+        return ("site",) if obj else ()
+
+
+# The studio writes the content and publishes it. A change here would skip its checks.
+@admin.register(Post, Page)
+class EntryAdmin(admin.ModelAdmin):
+    list_display = ("__str__", "site", "author", "status", "published_at")
+    list_filter = ("site", "status")
+    search_fields = ("title",)
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    def has_change_permission(self, request, obj=None) -> bool:
+        return False

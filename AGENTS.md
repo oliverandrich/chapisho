@@ -42,6 +42,10 @@ Add a page to `navigation()` there, with the right it requires.
 ithibati's account pages extend `studio/account.html` and show the site used last.
 Forms render each field with `studio/_field.html`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.
+`Post` and `Page` share the abstract model `Entry`.
+Its `title` and `content` are the working copy; readers get `public_title` and `public_content`.
+`Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
+`Access.posts()` and `Access.pages()` hold what the studio may show the account.
 
 `GET /tls/ask?domain=<host>` answers 200 for the studio's host and every site's domain.
 Caddy asks there before it requests a certificate:
