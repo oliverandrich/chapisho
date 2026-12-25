@@ -183,6 +183,37 @@
       monospace;
     white-space: pre-wrap;
   }
+  .content > code:not([data-label=""])::before,
+  .language {
+    min-width: 5rem;
+    padding: 2px 8px;
+    color: var(--muted);
+    font:
+      0.82rem/1.5 var(--font-sans),
+      sans-serif;
+    text-align: right;
+  }
+  /* The first lines of the code flow around it. */
+  .content > code:not([data-label=""])::before {
+    content: attr(data-label);
+    float: right;
+    margin: -2px -8px 0 8px;
+    pointer-events: none;
+  }
+  /* It covers the label of the block. */
+  .language {
+    position: absolute;
+    z-index: 4;
+    width: 9rem;
+    field-sizing: content;
+    border-radius: 6px;
+    background: var(--soft);
+  }
+  .language:hover,
+  .language:focus {
+    outline: 1px solid var(--line);
+    color: var(--fg);
+  }
   .bold {
     font-weight: 700;
   }

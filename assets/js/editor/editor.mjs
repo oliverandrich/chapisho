@@ -55,6 +55,7 @@ import {
     redrawBlocks,
 } from "./blocks.mjs";
 import { gettext } from "./dom.mjs";
+import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { registerToolbar, safeUrl } from "./toolbar.mjs";
 
@@ -237,6 +238,7 @@ export function mountEditor(root, { state, kind, onChange }) {
     });
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell);
+    registerLanguages(editor, shell);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
     for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode]) {
         editor.registerNodeTransform(kind, (node) => {

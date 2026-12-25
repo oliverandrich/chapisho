@@ -69,6 +69,7 @@ A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src`
 Its address contains a hash of everything visible. After a change of the drawing, raise `cards.VERSION`.
 White or black words must stay readable on every palette, which `tests/test_cards.py` measures.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.
+`assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
 `mentions.py` receives webmentions, and its task checks them. `microformats.py` reads the foreign page.

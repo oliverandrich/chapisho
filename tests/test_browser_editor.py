@@ -748,3 +748,88 @@ class BlockPositionTest(EditorCase):
 
         shown.click()
         expect(shown).to_have_css("outline-style", "solid")
+
+
+class CodeLanguageTest(EditorCase):
+    def setUp(self):
+        super().setUp()
+        self.field = self.page.get_by_role("combobox", name="Language")
+
+    def language(self, post: Post) -> str | None:
+        self.saved(post)
+        return post.content["root"]["children"][0].get("language")
+
+    def test_a_language_is_chosen_by_name(self):
+        post = self.new_post()
+        self.text.click()
+        expect(self.field).to_be_hidden()
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("return 1")
+        expect(self.field).to_have_value("")
+
+        self.field.fill("python")
+        self.field.press("Enter")
+        expect(self.field).to_have_value("Python")
+        self.assertEqual(self.language(post), "python")
+        # The cursor is back in the code.
+        self.page.keyboard.type("2")
+        self.assertIn("return 12", self.saved(post))
+
+        # Without the cursor in the code, its corner still names the language.
+        self.page.get_by_label("Title").click()
+        expect(self.field).to_be_hidden()
+        code = self.text.locator("code")
+        expect(code).to_have_attribute("data-label", "Python")
+
+        code.click()
+        self.field.fill("")
+        self.assertIsNone(self.language(post))
+        # The code makes room for the empty field.
+        expect(code).to_have_attribute("data-label", "Language")
+        self.page.get_by_label("Title").click()
+        expect(code).to_have_attribute("data-label", "")
+
+    def test_the_markdown_for_code_sets_the_language(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("```js ")
+        self.page.keyboard.type("let a")
+        expect(self.field).to_have_value("JavaScript")
+        self.assertIn('class="language-js"', self.saved(post))
+
+    def test_an_unknown_language_is_kept(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("x")
+        for typed, stored in (
+            ("Klingon", "klingon"),
+            ("no language", None),
+            # A property of every object in JavaScript.
+            ("constructor", "constructor"),
+        ):
+            with self.subTest(typed):
+                self.field.fill(typed)
+                self.field.press("Enter")
+                self.assertEqual(self.language(post), stored)
+                expect(self.field).to_have_value(stored or "")
+
+    def test_the_field_belongs_to_the_code_with_the_cursor(self):
+        post = self.new_post()
+        first, second = (
+            {"type": "code", "language": language, "children": [], "version": 1}
+            | {"direction": None, "format": "", "indent": 0}
+            for language in ("css", "go")
+        )
+        post.content = document(first, second)
+        post.save()
+        self.open(post)
+        for number, name in ((0, "CSS"), (1, "Go")):
+            with self.subTest(name):
+                code = self.text.locator("code").nth(number)
+                code.click()
+                expect(self.field).to_have_value(name)
+                box, around = self.field.bounding_box(), code.bounding_box()
+                assert box and around
+                self.assertGreater(box["y"], around["y"])
+                self.assertLess(box["y"] + box["height"], around["y"] + around["height"])

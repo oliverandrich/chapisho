@@ -29,7 +29,7 @@ from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from chapisho import cards, content, images, sharing
+from chapisho import cards, content, highlighting, images, sharing
 from chapisho.blog import entry_path
 from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
@@ -64,6 +64,7 @@ EDITOR_TEXTS = [
     gettext_noop("Image"),
     gettext_noop("Insert a block"),
     gettext_noop("Italic"),
+    gettext_noop("Language"),
     gettext_noop("Link"),
     gettext_noop("Link address"),
     gettext_noop("Link to the video"),
@@ -217,6 +218,7 @@ def editor_page(
         "videos": [
             {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
         ],
+        "languages": {"names": highlighting.LANGUAGES, "aliases": highlighting.ALIASES},
         "card": {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT},
         "urls": {
             "card": entry_url("card", entry),
