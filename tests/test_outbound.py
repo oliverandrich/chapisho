@@ -167,7 +167,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers["Content-Length"]))
-        self.send_response(307 if self.path == "/moved" else 202)
+        self.send_response({"/moved": 308, "/done": 303}.get(self.path, 202))
         self.send_header("Location", "/elsewhere")
         self.end_headers()
         self.wfile.write(self.headers["Content-Type"].encode() + b" " + body)
@@ -237,6 +237,10 @@ class RequestTest(SimpleTestCase):
         self.assertEqual(len(outbound.request(self.url("/long"), limit=2000).body), 2000)
         with self.assertRaises(OSError):
             outbound.request(self.url("/long"), limit=1999)
+        answer = outbound.request(self.url("/long"), limit=1999, is_cut=True)
+        self.assertEqual(len(answer.body), 1999)
+        with self.assertRaises(OSError):
+            outbound.request(self.url("/broken"), is_cut=True)
 
     def test_a_slow_server_does_not_hold_the_worker(self):
         for path in ("/slow", "/slow-header"):
@@ -251,7 +255,14 @@ class RequestTest(SimpleTestCase):
         kind, body = answer.body.decode().split()
         self.assertEqual(kind, "application/x-www-form-urlencoded")
         self.assertEqual((answer.status, body), (202, "source=http%3A%2F%2Fb.example%2F%C3%BC"))
-        self.assertEqual(outbound.request(self.url("/moved"), data={}).status, 307)
+
+    def test_a_form_at_a_new_address(self):
+        answer = outbound.request(self.url("/moved"), data={"a": "b"})
+        self.assertEqual((answer.status, answer.url), (202, self.url("/elsewhere")))
+        self.assertTrue(answer.body.endswith(b" a=b"))
+        # This status tells to open the address without the form.
+        answer = outbound.request(self.url("/done"), data={"a": "b"})
+        self.assertEqual((answer.status, answer.url), (303, self.url("/done")))
 
     def test_a_slow_handshake_does_not_outlive_the_limit(self):
         listener = socket.create_server(("127.0.0.1", 0))

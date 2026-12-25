@@ -137,17 +137,20 @@ def request(
     seconds: float = SECONDS,
     limit: int = MAX_BYTES,
     redirects: int = REDIRECTS,
+    is_cut: bool = False,
 ) -> Answer:
     """GET `url`, or POST `data` to it. Raises one of FAILURES.
 
-    A redirect of a POST is not followed. An answer longer than `limit` raises OSError.
+    An answer longer than `limit` raises OSError, or is cut off there with `is_cut`.
     """
 
     deadline = time.monotonic() + seconds
     for _attempt in range(redirects + 1):
-        answer = visit(url, data, accept, deadline, limit)
+        answer = visit(url, data, accept, deadline, limit, is_cut=is_cut)
         target = answer.headers.get("Location")
-        if data is not None or answer.status not in {301, 302, 303, 307, 308} or not target:
+        # 303 asks for a GET, which would deliver no data.
+        moved = {301, 302, 307, 308} if data is not None else {301, 302, 303, 307, 308}
+        if answer.status not in moved or not target:
             return answer
         url = urljoin(url, as_utf8(target))
 
@@ -166,7 +169,13 @@ def as_utf8(header: str) -> str:
 
 
 def visit(
-    url: str, data: Mapping[str, str] | None, accept: str, deadline: float, limit: int
+    url: str,
+    data: Mapping[str, str] | None,
+    accept: str,
+    deadline: float,
+    limit: int,
+    *,
+    is_cut: bool,
 ) -> Answer:
     parts = urlsplit(url.strip())
     if parts.scheme not in {"http", "https"} or not parts.hostname or "@" in parts.netloc:
@@ -204,7 +213,7 @@ def visit(
             connection.request("POST", path, urlencode(data), headers)
 
         with connection.getresponse() as response:
-            body = read(response, limit)
+            body = read(response, limit, is_cut=is_cut)
         # The timer ends a connection as if the answer were complete.
         remaining(deadline)
         return Answer(url, response.status, response.headers, body)
@@ -221,8 +230,10 @@ def stop(sock: socket.socket) -> None:
         sock.shutdown(socket.SHUT_RDWR)
 
 
-def read(response: HTTPResponse, limit: int) -> bytes:
+def read(response: HTTPResponse, limit: int, *, is_cut: bool) -> bytes:
     body = response.read(limit + 1)
+    if len(body) > limit and is_cut:
+        return body[:limit]
     if len(body) > limit:
         raise OSError("The answer is too long.")
     # What is missing of the announced length. read() with a limit does not complain.

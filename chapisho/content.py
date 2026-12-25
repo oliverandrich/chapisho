@@ -399,6 +399,26 @@ def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tupl
                 yield picture, read(item, text, str, "")
 
 
+def links(content: Any) -> Iterator[str]:
+    """The addresses that the text links to. Code shows links as text.
+
+    The renderer never reads some parts of a node, so anything may be there.
+    """
+
+    waiting = root_nodes(content)[::-1]
+    while waiting:
+        node = waiting.pop()
+        kind = node.get("type")
+        if kind == "code":
+            continue
+        url = node.get("url")
+        if kind in {"link", "autolink"} and isinstance(url, str) and SAFE_URL.match(url):
+            yield url
+        inside = node.get("children")
+        if isinstance(inside, list):
+            waiting += [child for child in reversed(inside) if isinstance(child, dict)]
+
+
 def is_empty(content: Any) -> bool:
     """Whether the content shows neither words nor images nor videos, but at most a divider."""
 

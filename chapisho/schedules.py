@@ -14,7 +14,7 @@ from django.db.models import Q
 from django_periodic_tasks.cron import compute_next_run_at
 from django_periodic_tasks.models import ScheduledTask
 
-from chapisho import tasks
+from chapisho import announcing, tasks
 
 # Each task and its cron expression, in TIME_ZONE.
 DEFAULT_SCHEDULES = [
@@ -23,6 +23,7 @@ DEFAULT_SCHEDULES = [
     (tasks.prune_stream_events, "17 * * * *"),
     (tasks.prune_account_links, "41 * * * *"),
     (tasks.prune_unwritten_entries, "0 4 * * *"),
+    (announcing.announce_links, "*/5 * * * *"),
     (tasks.prune_unchecked_mentions, "20 4 * * *"),
 ]
 

@@ -396,6 +396,9 @@ class Entry(models.Model):
     # The last change that readers saw. updated_at would tell them about work on a draft.
     public_updated_at = models.DateTimeField(null=True, editable=False)
 
+    # The public_updated_at whose links announcing.py has read.
+    announced_at = models.DateTimeField(null=True, editable=False)
+
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -711,6 +714,37 @@ class Mention(models.Model):
     @property
     def entry(self) -> Post | Page:
         return cast(Post | Page, self.post or self.page)
+
+
+class SentMention(models.Model):
+    """A page of another site that knows about a link on this blog. announcing.py keeps it.
+
+    Its address answers with 410 after the entry was withdrawn, so it outlives the entry.
+    """
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="sent_mentions")
+    post = models.ForeignKey(
+        Post, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_mentions"
+    )
+    page = models.ForeignKey(
+        Page, on_delete=models.SET_NULL, null=True, blank=True, related_name="sent_mentions"
+    )
+    source = models.CharField(max_length=1000)
+    target = models.CharField(max_length=1000)
+    is_linked = models.BooleanField(default=True)
+    is_withdrawn = models.BooleanField(default=False)
+    # When the next message leaves. Empty while the other site knows everything.
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["post", "target"], name="sent_from_post_once"),
+            models.UniqueConstraint(fields=["page", "target"], name="sent_from_page_once"),
+        ]
+
+    def __str__(self) -> str:
+        return self.target
 
 
 class HourlyCount(models.Model):

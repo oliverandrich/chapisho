@@ -23,7 +23,18 @@ from markupsafe import Markup
 from chapisho import content, images, theme
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
-from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Mention, Page, Post, Site, Tag
+from chapisho.models import (
+    CODE_LENGTH,
+    Entry,
+    EntryQuerySet,
+    Link,
+    Mention,
+    Page,
+    Post,
+    SentMention,
+    Site,
+    Tag,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -398,6 +409,10 @@ def find_entry(site: Site, address: str) -> Entry | None:
 def entry(request: SiteRequest, address: str) -> HttpResponse:
     found = find_entry(request.current_site, address)
     if found is None:
+        # Other sites delete a mention only if the address says that it is gone for good.
+        gone = SentMention.objects.filter(site=request.current_site, is_withdrawn=True)
+        if gone.filter(source__endswith=f"/{address}/").exists():
+            return blog_page(request, "404", {}, status=410)
         raise Http404
 
     if found.address != address:

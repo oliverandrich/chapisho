@@ -101,6 +101,9 @@ One account can hold a different role on each site.
 - Fetching a webmention's source must not reach private networks.
 - The first mention from a host waits for an approval. Later ones from there appear at once.
 - Hosts that many people share, such as brid.gy, are never trusted.
+- A schedule sends mentions every five minutes, so a planned post is announced too.
+- Links that are removed and posts that are withdrawn are sent once more.
+- The address of a withdrawn post answers with 410, so that other sites delete their mention.
 - Deleting a mention removes all personal data in it. Pictures of its author are not stored.
 - There is no comment form.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.

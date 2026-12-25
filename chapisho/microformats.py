@@ -9,7 +9,7 @@ passes over each part of the page a few times at most and stops at fixed limits.
 import codecs
 import re
 from collections import Counter
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from email.message import Message
@@ -205,10 +205,7 @@ def describe(
 
     page = parse(html, headers)
     elements = [each for each in page.walk() if isinstance(each, Element)]
-    base = next(
-        (e.attributes["href"] for e in elements if e.name == "base" and "href" in e.attributes), ""
-    )
-    base = join(url, base) or url
+    base = base_of(elements, url)
 
     links = (
         element
@@ -224,6 +221,13 @@ def describe(
     if entry is None:
         entry = next((element for element in elements if "h-entry" in element.classes), None)
     return read_entry(entry, kind, url, base)
+
+
+def base_of(elements: Iterable[Element], url: str) -> str:
+    """The address that relative links of the page at `url` start from."""
+
+    bases = (each.attributes.get("href") for each in elements if each.name == "base")
+    return join(url, next(filter(None, bases), "")) or url
 
 
 def join(base: str, address: str) -> str:
