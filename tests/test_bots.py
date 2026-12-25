@@ -41,6 +41,16 @@ class ChoiceTest(BlogCase):
         self.other.refresh_from_db()
         self.assertEqual(self.other.ai_bots, "ignore")
 
+    def test_an_admin_admits_assistants(self):
+        self.assertFalse(self.site.ai_assistants)
+        url = reverse("change_ai_bots", args=["ada"])
+        # A browser sends nothing for an empty checkbox.
+        for data, admitted in (({"ai_assistants": "on"}, True), ({}, False)):
+            with self.subTest(admitted=admitted):
+                self.client.post(url, {"ai_bots": "block"} | data)
+                self.site.refresh_from_db()
+                self.assertEqual(self.site.ai_assistants, admitted)
+
     def test_nothing_else_is_accepted(self):
         for choice in ("", "eat"):
             with self.subTest(choice):
@@ -60,6 +70,7 @@ def agent(name: str) -> str:
 
 BROWSER = "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605"
 GPTBOT = agent("GPTBot/1.2; +https://openai.com/gptbot")
+CHATGPT_USER = agent("ChatGPT-User/1.0; +https://openai.com/bot")
 
 
 class DetectionTest(SimpleTestCase):
@@ -68,7 +79,7 @@ class DetectionTest(SimpleTestCase):
             GPTBOT,
             agent("ClaudeBot/1.0; +claudebot@anthropic.com"),
             agent("PerplexityBot/1.0; +https://perplexity.ai/perplexitybot"),
-            agent("ChatGPT-User/1.0; +https://openai.com/bot"),
+            CHATGPT_USER,
             "CCBot/2.0 (https://commoncrawl.org/faq/)",
             "meta-externalagent/1.1 (+https://developers.facebook.com/docs/sharing/webmasters)",
         ):
@@ -137,6 +148,28 @@ class BlockTest(BlogCase):
         self.assertNotIn("User-Agent", response.get("Vary", ""))
         with self.settings(SITE_URL="http://studio.example"):
             self.assertNotEqual(self.visit("/robots.txt", "studio.example").status_code, 403)
+
+    def test_assistants_read_on_if_the_site_admits_them(self):
+        self.published(title="Beach")
+        self.assertEqual(self.visit(name=CHATGPT_USER).status_code, 403)
+        self.assertContains(self.visit("/robots.txt"), "User-agent: ChatGPT-User\n")
+
+        self.site.ai_assistants = True
+        self.site.save()
+        self.assertContains(self.visit(name=CHATGPT_USER), "Beach")
+        for name in (
+            GPTBOT,
+            agent("OAI-SearchBot/1.0; +https://openai.com/searchbot"),
+            # A bot for training that names an assistant as well.
+            agent("GPTBot/1.2; ChatGPT-User/1.0"),
+        ):
+            with self.subTest(name):
+                self.assertEqual(self.visit(name=name).status_code, 403)
+
+        robots = self.visit("/robots.txt")
+        self.assertNotContains(robots, "ChatGPT-User")
+        self.assertContains(robots, "User-agent: GPTBot\n")
+        self.assertContains(robots, "User-agent: OAI-SearchBot\n")
 
     def test_robots_txt_names_them(self):
         response = self.visit("/robots.txt")

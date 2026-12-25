@@ -403,10 +403,10 @@ def robots(request: SiteRequest) -> HttpResponse:
     # Previews are not named here: a robot has to open one to learn that it must not list it.
     sitemap_url = request.build_absolute_uri(reverse("sitemap", urlconf=BLOG_URLCONF))
     groups = ["User-agent: *\nDisallow:", f"Sitemap: {sitemap_url}\n"]
-    if request.current_site.ai_bots == Site.AIBots.BLOCK:
-        names = "\n".join(
-            f"User-agent: {name}" for name in refused_names() if name not in AMBIGUOUS
-        )
+    site = request.current_site
+    if site.ai_bots == Site.AIBots.BLOCK:
+        refused = refused_names(admits_assistants=site.ai_assistants)
+        names = "\n".join(f"User-agent: {name}" for name in refused if name not in AMBIGUOUS)
         groups.insert(0, f"{names}\nDisallow: /")
     return HttpResponse("\n\n".join(groups), content_type="text/plain")
 

@@ -1170,3 +1170,11 @@ msgstr "Vorschaubild laden"
 #: chapisho/writing.py
 msgid "Loading the preview image …"
 msgstr "Vorschaubild wird geladen …"
+
+#: chapisho/models.py
+msgid "Let AI assistants read a page when somebody asks them to"
+msgstr "KI-Assistenten dürfen eine Seite lesen, wenn jemand sie darum bittet"
+
+#: chapisho/models.py
+msgid "Such as when somebody gives ChatGPT a link to your blog."
+msgstr "Zum Beispiel, wenn jemand ChatGPT einen Link zu deinem Blog gibt."

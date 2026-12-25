@@ -204,6 +204,12 @@ class Site(models.Model):
     ai_bots = models.CharField(
         _("AI bots"), max_length=10, choices=AIBots.choices, default=AIBots.IGNORE
     )
+    # An exception to BLOCK. The other choices admit assistants anyway.
+    ai_assistants = models.BooleanField(
+        _("Let AI assistants read a page when somebody asks them to"),
+        default=False,
+        help_text=_("Such as when somebody gives ChatGPT a link to your blog."),
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.

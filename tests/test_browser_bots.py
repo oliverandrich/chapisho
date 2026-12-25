@@ -9,7 +9,7 @@ from playwright.sync_api import expect
 
 from chapisho.models import Domain, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
-from tests.test_bots import GPTBOT
+from tests.test_bots import CHATGPT_USER, GPTBOT
 from tests.test_writing import written
 
 
@@ -51,3 +51,32 @@ class AIBotsTest(BrowserTestCase):
                 # People read the same page on every site.
                 self.page.goto(address)
                 expect(self.page.get_by_role("article")).to_contain_text("Salt and wind")
+
+    def test_a_blocking_site_admits_assistants(self):
+        admin = baker.make(User)
+        self.sign_in(admin)
+        site = Site.objects.create(name="ada", slug="ada")
+        Domain.objects.create(site=site, host="ada.localhost", is_primary=True)
+        baker.make(Membership, user=admin, site=site, role="admin")
+        blog = f"http://ada.localhost:{urlsplit(self.live_server_url).port}/"
+
+        def status(name: str) -> int:
+            return self.context.request.get(blog, headers={"User-Agent": name}).status
+
+        self.page.goto(self.url("/sites/ada/settings/"))
+        section = self.page.get_by_role("region", name="AI bots")
+        exception = section.get_by_role("checkbox", name="Let AI assistants read a page")
+        # It belongs to one choice alone.
+        expect(exception).to_be_hidden()
+        section.get_by_role("radio", name="Block").check()
+        expect(exception).not_to_be_checked()
+        section.get_by_role("button", name="Save the choice").click()
+        expect(self.page.get_by_role("status")).to_have_text("Saved.")
+        self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (403, 403))
+
+        exception.check()
+        with self.page.expect_response(lambda response: response.request.method == "POST"):
+            section.get_by_role("button", name="Save the choice").click()
+        self.page.reload()
+        expect(exception).to_be_checked()
+        self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (200, 403))

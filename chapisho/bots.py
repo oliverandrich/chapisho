@@ -21,24 +21,25 @@ AMBIGUOUS = {"nbot"}
 
 
 @cache
-def refused_names() -> list[str]:
+def refused_names(*, admits_assistants: bool = False) -> list[str]:
     """The bots that a site refuses under Block."""
 
+    categories = REFUSED_CATEGORIES - ({"assistant"} if admits_assistants else set())
     return [
         name
         for name in ai_bot_names()
-        if name.lower() not in WELCOME and ai_bot_category(name) in REFUSED_CATEGORIES
+        if name.lower() not in WELCOME and ai_bot_category(name) in categories
     ]
 
 
-def is_ai_bot(user_agent: str) -> bool:
+def is_ai_bot(user_agent: str, *, admits_assistants: bool = False) -> bool:
     """Whether Block and Support apply. Agents show a page to a person, so they count as readers."""
 
     names = match_ai_bots(user_agent)
     # An agent may name the assistant behind it too.
     if any(ai_bot_category(name) == "agent" for name in names):
         return False
-    return any(name in refused_names() for name in names)
+    return any(name in refused_names(admits_assistants=admits_assistants) for name in names)
 
 
 class AIBotMiddleware(MiddlewareMixin):
@@ -49,7 +50,7 @@ class AIBotMiddleware(MiddlewareMixin):
         if site is None or site.ai_bots != Site.AIBots.BLOCK or request.path_info == ROBOTS_PATH:
             return None
 
-        if is_ai_bot(request.headers.get("User-Agent", "")):
+        if is_ai_bot(request.headers.get("User-Agent", ""), admits_assistants=site.ai_assistants):
             return HttpResponse(
                 "This blog does not serve AI bots.\n", status=403, content_type="text/plain"
             )

@@ -108,6 +108,7 @@ One account can hold a different role on each site.
 - Blocking covers bots for training, search and assistants. Agents that act for a person stay allowed.
 - Under Support, each post and page has a Markdown version, such as `/about.md`. AI bots get it at the address of the page too.
 - `/llms.txt` lists the pages and the latest posts. Lists such as the start page stay HTML.
+- A blocking site can admit assistants that fetch a page because somebody asked. This is off at first.
 - Link previews and Applebot stay allowed too.
 - Under Block, `robots.txt` names the bots, and every page answers them with a 403.
 - The static server delivers images without this check. Their addresses cannot be guessed.

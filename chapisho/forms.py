@@ -37,7 +37,7 @@ class AIBotsForm(forms.ModelForm):
 
     class Meta:
         model = Site
-        fields = ("ai_bots",)
+        fields = ("ai_bots", "ai_assistants")
         widgets = {"ai_bots": forms.RadioSelect}  # noqa: RUF012
 
     def explained(self) -> list[tuple[Any, Any]]:
