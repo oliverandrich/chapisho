@@ -69,11 +69,6 @@ const details = document.querySelector("#details");
 const form = document.querySelector("#details-form");
 if (details.hasAttribute("data-open")) details.showPopover();
 
-// Enter would press the first button, which publishes.
-form.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
-});
-
 /** Whether an upload is unfinished, with a message about it. The text would lack the image. */
 function isUploading() {
     if (!hasUploads()) return false;

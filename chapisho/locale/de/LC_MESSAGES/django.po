@@ -796,8 +796,8 @@ msgid "Publication date"
 msgstr "Datum der Veröffentlichung"
 
 #: chapisho/forms.py
-msgid "Leave it empty to publish at once. A later date plans the publication."
-msgstr "Leer erscheint der Text sofort. Ein späteres Datum plant die Veröffentlichung."
+msgid "Empty means at once. A later date plans the publication."
+msgstr "Leer: sofort. Ein späteres Datum plant die Veröffentlichung."
 
 #: chapisho/forms.py
 #, python-format
@@ -1288,20 +1288,20 @@ msgid "refers to"
 msgstr "bezieht sich auf"
 
 #: chapisho/models.py chapisho/forms.py
-msgid "Refers to"
-msgstr "Bezieht sich auf"
+msgid "Address of the page"
+msgstr "Adresse der Seite"
 
 #: chapisho/models.py chapisho/forms.py
-msgid "As"
-msgstr "Als"
+msgid "Kind"
+msgstr "Art"
 
 #: chapisho/models.py chapisho/forms.py
-msgid "The address of a page on another site. That site learns about your post."
-msgstr "Die Adresse einer Seite auf einer anderen Website. Diese Website erfährt von deinem Beitrag."
+msgid "The other site learns about your post."
+msgstr "Die andere Website erfährt von deinem Beitrag."
 
 #: chapisho/models.py chapisho/forms.py
-msgid "A like or a share needs no text of its own. A like has its own address, but the start page and the feeds leave it out."
-msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen eigenen Text. Ein „Gefällt mir“ hat eine eigene Adresse, fehlt aber auf der Startseite und in den Feeds."
+msgid "Likes and shares need no text. The start page and the feeds leave out likes."
+msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen Text. „Gefällt mir“ fehlt auf der Startseite und in den Feeds."
 
 #: chapisho/feeds.py
 #, python-brace-format
@@ -1314,3 +1314,7 @@ msgstr "Antwort auf {page}"
 msgctxt "feed"
 msgid "Shared: {page}"
 msgstr "Geteilt: {page}"
+
+#: chapisho/templates/studio/_details.html
+msgid "Reaction to another site"
+msgstr "Reaktion auf eine andere Seite"

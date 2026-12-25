@@ -9,6 +9,8 @@
 {% block content %}
     {# Not boosted: the way back is a page load, which asks before it drops unsaved changes. #}
     <div hx-boost:inherited="false" class="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        {# Enter in a field presses the first button of its form. A disabled one sends nothing. #}
+        <button form="details-form" disabled hidden></button>
         <header class="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
             <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 {% heroicon_mini "arrow-left" size=18 aria_hidden="true" %}

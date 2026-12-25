@@ -94,6 +94,39 @@ class PublishingTest(EditorCase):
     def open_details(self) -> None:
         self.page.get_by_role("button", name="Details").click()
 
+    def test_the_details_are_grouped(self):
+        self.page.set_viewport_size({"width": 1000, "height": 420})
+        self.new_post()
+        self.open_details()
+        panel = self.page.get_by_role("complementary", name="Details")
+        address, kind = panel.get_by_label("Address of the page"), panel.get_by_label("Kind")
+
+        # The buttons stay in view, whatever the panel shows.
+        publish = panel.get_by_role("button", name="Publish", exact=True)
+        expect(publish).to_be_in_viewport(ratio=1)
+        expect(address).to_be_hidden()
+        panel.get_by_text("Reaction to another site").click()
+        expect(kind).to_be_hidden()
+        address.fill("https://eve.example/")
+        expect(kind).to_be_visible()
+        expect(publish).to_be_in_viewport(ratio=1)
+
+        panel.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.open_details()
+        expect(address).to_be_visible()
+
+    def test_fields_of_the_panel_have_one_height(self):
+        self.new_post()
+        self.open_details()
+        self.page.get_by_text("Reaction to another site").click()
+        self.page.get_by_label("Address of the page").fill("https://eve.example/")
+        tags, kind = (
+            self.page.get_by_label(label, exact=True).evaluate("(field) => field.offsetHeight")
+            for label in ("Tags", "Kind")
+        )
+        self.assertAlmostEqual(tags, kind, delta=1)
+
     def test_enter_in_a_field_sends_nothing(self):
         post = self.new_post()
         self.write("Text")
@@ -105,6 +138,23 @@ class PublishingTest(EditorCase):
         expect(self.page.get_by_label("Tags")).to_have_value("Sea")
         post.refresh_from_db()
         self.assertEqual(post.status, "draft")
+
+    def test_enter_does_not_update_a_published_post(self):
+        self.new_post()
+        self.write("Text")
+        self.open_details()
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+
+        # The header has a button for the form too, before those of the panel.
+        self.open_details()
+        sent = []
+        self.page.on("request", lambda request: sent.append(request.url))
+        self.page.get_by_label("Tags").fill("Sea")
+        self.page.keyboard.press("Enter")
+        self.page.wait_for_timeout(300)
+        self.assertEqual([url for url in sent if url.endswith("/change/")], [])
 
     def test_a_double_click_sends_the_form_once(self):
         self.new_post()

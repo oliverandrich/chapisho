@@ -233,24 +233,22 @@ class DetailsForm(forms.Form):
     published_at = PublicationDateField(
         label=_("Publication date"),
         required=False,
-        help_text=_("Leave it empty to publish at once. A later date plans the publication."),
+        help_text=_("Empty means at once. A later date plans the publication."),
     )
 
     reference = PageURLField(
-        label=_("Refers to"),
+        label=_("Address of the page"),
         max_length=1000,
         required=False,
         assume_scheme="https",
-        help_text=_("The address of a page on another site. That site learns about your post."),
+        widget=forms.URLInput(attrs={"placeholder": "https://"}),
+        help_text=_("The other site learns about your post."),
     )
     reference_kind = forms.ChoiceField(
-        label=_("As"),
+        label=_("Kind"),
         choices=Post.Reference.choices,
         required=False,
-        help_text=_(
-            "A like or a share needs no text of its own. "
-            "A like has its own address, but the start page and the feeds leave it out."
-        ),
+        help_text=_("Likes and shares need no text. The start page and the feeds leave out likes."),
     )
 
     def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):
