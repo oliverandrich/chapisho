@@ -93,6 +93,7 @@ EDITOR_TEXTS = [
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
     gettext_noop("Start writing, or type / to insert a block"),
+    gettext_noop("Strikethrough"),
     gettext_noop("Subheading"),
     gettext_noop("Suggestions"),
     gettext_noop("The server does not answer. Please try again in a moment."),

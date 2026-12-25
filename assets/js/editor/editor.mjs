@@ -167,6 +167,8 @@ export function mountEditor(root, { state, kind, onChange }) {
                     code: "rounded bg-zinc-100 px-1.5 py-0.5 font-mono text-[0.88em] dark:bg-zinc-800",
                     strikethrough: "line-through",
                     underline: "underline",
+                    // Both set the same property, so one of them would hide the other.
+                    underlineStrikethrough: "[text-decoration-line:underline_line-through]!",
                 },
             },
             onError: (error) => {

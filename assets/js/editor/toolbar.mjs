@@ -19,6 +19,9 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 
+// Underlined text looks like a link, so it has a shortcut only.
+const FORMATS = ["bold", "italic", "strikethrough", "code"];
+
 export function safeUrl(text) {
     const url = /^[a-z][a-z0-9+.-]*:/i.test(text) || /^[/#]/.test(text) ? text : `https://${text}`;
     return /^(https?:|mailto:|\/|#)/i.test(url) ? url : null;
@@ -39,6 +42,10 @@ export function registerToolbar(editor, shell) {
         italic: button(gettext("Italic"), "I", format("italic"), {
             className: `${BUTTON.className} font-serif italic`,
         }),
+        strikethrough: button(gettext("Strikethrough"), "S", format("strikethrough"), {
+            className: `${BUTTON.className} line-through`,
+        }),
+        code: button(gettext("Code"), icon("code"), format("code"), BUTTON),
         h2: button(
             gettext("Heading"),
             "H2",
@@ -54,7 +61,16 @@ export function registerToolbar(editor, shell) {
         quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode), BUTTON),
         link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
     };
-    const buttons = el("div", { className: "flex gap-0.5 pointer-coarse:flex-1 pointer-coarse:justify-around" }, ...Object.values(controls));
+    const buttons = el(
+        "div",
+        {
+            // On a small phone the buttons share a width that is less than their usual one.
+            className:
+                "flex gap-0.5 pointer-coarse:flex-1 pointer-coarse:*:min-w-0! pointer-coarse:*:flex-1 " +
+                "pointer-coarse:*:px-1!",
+        },
+        ...Object.values(controls),
+    );
     const address = el("input", {
         type: "text",
         className: "w-68 px-2.5 outline-none pointer-coarse:w-0 pointer-coarse:flex-1",
@@ -110,8 +126,7 @@ export function registerToolbar(editor, shell) {
             .flatMap((item) => [item, ...item.getParents()])
             .find($isLinkNode);
         return {
-            bold: selection.hasFormat("bold"),
-            italic: selection.hasFormat("italic"),
+            ...Object.fromEntries(FORMATS.map((name) => [name, selection.hasFormat(name)])),
             link: link?.getURL(),
             block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(top) ? "quote" : "",
         };
@@ -140,7 +155,7 @@ export function registerToolbar(editor, shell) {
         bar.hidden = !state || !inside || pressed;
         if (bar.hidden) return void (form.hidden = !(buttons.hidden = false));
 
-        for (const name of ["bold", "italic"])
+        for (const name of FORMATS)
             controls[name].setAttribute("aria-pressed", state[name]);
         for (const name of ["h2", "h3", "quote"])
             controls[name].setAttribute("aria-pressed", state.block === name);

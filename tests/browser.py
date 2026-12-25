@@ -7,6 +7,7 @@ BROWSER=firefox or webkit selects another one. Passkeys need Chromium.
 import base64
 import os
 from importlib import import_module
+from typing import Any
 from unittest import mock
 from urllib.parse import urlsplit
 
@@ -74,11 +75,14 @@ class BrowserTestCase(StaticLiveServerTestCase):
         self.page = self.new_page()
         self.context = self.page.context
 
-    def new_page(self) -> Page:
-        """A page in a context of its own, such as for a second user, with the same checks."""
+    def new_page(self, **options: Any) -> Page:
+        """A page in a context of its own, such as for a second user, with the same checks.
+
+        `options` describe the browser, such as `has_touch=True`.
+        """
 
         # LocaleMiddleware follows the browser's language; the tests look for English labels.
-        context = self.browser.new_context(locale="en-US")
+        context = self.browser.new_context(locale="en-US", **options)
         if self.block_streams:
             stream = reverse("pg_sse:stream")
             context.route(lambda url: urlsplit(url).path == stream, lambda route: route.abort())

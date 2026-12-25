@@ -610,6 +610,10 @@ msgid "Bold"
 msgstr "Fett"
 
 #: chapisho/writing.py
+msgid "Strikethrough"
+msgstr "Durchgestrichen"
+
+#: chapisho/writing.py
 msgid "Italic"
 msgstr "Kursiv"
 

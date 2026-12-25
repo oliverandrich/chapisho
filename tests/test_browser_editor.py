@@ -204,6 +204,63 @@ class WritingTest(EditorCase):
             "<blockquote><p>wise</p></blockquote><hr><p>end</p>",
         )
 
+    def test_the_toolbar_formats_selected_text(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("words")
+        self.page.keyboard.press("ControlOrMeta+a")
+        toolbar = self.page.get_by_role("toolbar", name="Format text")
+        for name, tag in (
+            ("Bold", "strong"),
+            ("Italic", "em"),
+            ("Strikethrough", "s"),
+            ("Code", "code"),
+        ):
+            with self.subTest(name):
+                button = toolbar.get_by_role("button", name=name)
+                button.click()
+                expect(button).to_have_attribute("aria-pressed", "true")
+                self.assertEqual(self.saved(post), f"<p><{tag}>words</{tag}></p>")
+                button.click()
+                expect(button).to_have_attribute("aria-pressed", "false")
+
+    def test_the_toolbar_fits_on_a_small_phone(self):
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox keeps the pointer of a mouse.")
+        post = Post.objects.create(site=self.site, author=self.user)
+        page = self.new_page(
+            storage_state=self.context.storage_state(),
+            viewport={"width": 320, "height": 600},
+            has_touch=True,
+        )
+        page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        # Without a cache, the scripts of the editor take a moment.
+        expect(page.locator("#text")).to_have_attribute("contenteditable", "true")
+        page.locator("#text").click()
+        page.keyboard.type("words")
+        for _letter in "words":
+            page.keyboard.press("Shift+ArrowLeft")
+        toolbar = page.get_by_role("toolbar", name="Format text")
+        expect(toolbar).to_be_visible()
+
+        self.assertTrue(page.evaluate("matchMedia('(pointer: coarse)').matches"))
+        for number in range(toolbar.get_by_role("button").count()):
+            box = toolbar.get_by_role("button").nth(number).bounding_box()
+            assert box
+            self.assertGreaterEqual(box["x"], 8)
+            self.assertLessEqual(box["x"] + box["width"], 312)
+
+    def test_underlined_text_also_shows_its_strikethrough(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("words")
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.keyboard.press("ControlOrMeta+u")
+        self.page.get_by_role("button", name="Strikethrough").click()
+        self.assertEqual(self.saved(post), "<p><u><s>words</s></u></p>")
+        words = self.text.get_by_text("words").last
+        expect(words).to_have_css("text-decoration-line", "underline line-through")
+
     def test_a_link(self):
         post = self.new_post()
         self.text.click()
