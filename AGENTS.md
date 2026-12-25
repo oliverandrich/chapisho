@@ -66,7 +66,7 @@ Every page has a budget of steps in `theme.py`, which loops, templates and filte
 A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.
 The code finds the post, and any other slug in front of it redirects.
-A page has its slug alone. `Entry.take_address()` keeps both kinds apart.
+A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

@@ -561,6 +561,13 @@ class Page(Entry):
             ),
         ]
 
+    def save(self, *args, **kwargs):
+        super().save(*args, **kwargs)
+        if self.status == self.Status.PUBLISHED:
+            PageAddress.objects.update_or_create(
+                page=self, slug=self.slug, defaults={"used_at": timezone.now()}
+            )
+
     @property
     def address(self) -> str:
         return self.slug
@@ -577,6 +584,25 @@ class Page(Entry):
 
     def free_slug(self) -> str:
         return number_until_free(make_slug(self.title, "page"), self.is_taken)
+
+
+class PageAddress(models.Model):
+    """An address that a page has or had while it was published. blog.py redirects old ones.
+
+    Several pages may have had the same one. It leads to the last of those that are public.
+    """
+
+    page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="addresses")
+    slug = models.SlugField(max_length=100)
+    used_at = models.DateTimeField(default=timezone.now)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["page", "slug"], name="page_address_once"),
+        ]
+
+    def __str__(self) -> str:
+        return self.slug
 
 
 class Link(models.Model):

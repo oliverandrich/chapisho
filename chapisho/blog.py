@@ -122,14 +122,28 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
     return blog_page(request, "timeline", data)
 
 
+def find_entry(site: Site, address: str) -> Entry | None:
+    """The public post or page at `address`, or the one that a former address belongs to."""
+
+    pages = Page.objects.filter(site=site).public().defer("content")
+    if page := pages.filter(slug=address).first():
+        return page
+
+    post = None
+    if match := POST_ADDRESS.fullmatch(address):
+        posts = Post.objects.filter(site=site, code=match[1].lower()).public()
+        post = posts.defer("content").first()
+    if post and post.address == address:
+        return post
+
+    # The end of a former address may look like the code of a post.
+    former = pages.filter(addresses__slug=address).order_by("-addresses__used_at")
+    return former.first() or post
+
+
 @require_safe
 def entry(request: SiteRequest, address: str) -> HttpResponse:
-    site = request.current_site
-    pages = Page.objects.filter(site=site, slug=address).public()
-    found: Entry | None = pages.defer("content").first()
-    if found is None and (match := POST_ADDRESS.fullmatch(address)):
-        posts = Post.objects.filter(site=site, code=match[1].lower()).public()
-        found = posts.defer("content").first()
+    found = find_entry(request.current_site, address)
     if found is None:
         raise Http404
 
