@@ -1336,3 +1336,107 @@ msgstr "Auszug"
 #: chapisho/templates/studio/editor.html
 msgid "Add an excerpt (optional)"
 msgstr "Auszug hinzufügen (optional)"
+
+#: chapisho/models.py
+msgid "style"
+msgstr "Stil"
+
+#: chapisho/models.py
+msgid "colour"
+msgstr "Farbe"
+
+#: chapisho/models.py
+msgid "background"
+msgstr "Hintergrund"
+
+#: chapisho/models.py
+msgid "Show the name of the site above the title"
+msgstr "Name der Site über dem Titel zeigen"
+
+#: chapisho/models.py
+msgid "Your own image"
+msgstr "Eigenes Bild"
+
+#: chapisho/models.py
+msgid "Pink"
+msgstr "Pink"
+
+#: chapisho/models.py
+msgid "Red"
+msgstr "Rot"
+
+#: chapisho/models.py
+msgid "Orange"
+msgstr "Orange"
+
+#: chapisho/models.py
+msgid "Green"
+msgstr "Grün"
+
+#: chapisho/models.py
+msgid "Teal"
+msgstr "Petrol"
+
+#: chapisho/models.py
+msgid "Blue"
+msgstr "Blau"
+
+#: chapisho/models.py
+msgid "Violet"
+msgstr "Violett"
+
+#: chapisho/models.py
+msgid "Grey"
+msgstr "Grau"
+
+#: chapisho/models.py
+msgctxt "style of an image"
+msgid "Lines"
+msgstr "Linien"
+
+#: chapisho/models.py
+msgctxt "style of an image"
+msgid "Gradient"
+msgstr "Verlauf"
+
+#: chapisho/models.py
+msgctxt "style of an image"
+msgid "Shapes"
+msgstr "Formen"
+
+#: chapisho/forms.py
+msgid "Best with 1200 x 630 pixels or more. It gets darker behind the title."
+msgstr "Am besten mit 1200 x 630 Pixeln oder mehr. Hinter dem Titel wird es dunkler."
+
+#: chapisho/forms.py
+#, python-format
+msgid "The image needs at least %(width)d x %(height)d pixels."
+msgstr "Das Bild braucht mindestens %(width)d x %(height)d Pixel."
+
+#: chapisho/forms.py
+msgid "Choose an image."
+msgstr "Wähle ein Bild aus."
+
+#: chapisho/sharing.py
+msgid "The first walk of the year"
+msgstr "Der erste Spaziergang des Jahres"
+
+#: chapisho/media.py
+msgid "The preview images of the site show it, so it stays."
+msgstr "Die Vorschaubilder der Site zeigen es, deshalb bleibt es."
+
+#: chapisho/templates/studio/settings.html
+msgid "Preview images"
+msgstr "Vorschaubilder"
+
+#: chapisho/templates/studio/settings.html
+msgid "Other sites show an image with a link to your blog. It is the first image of the post, or else this one with its title. Every post has a pattern of its own."
+msgstr "Andere Seiten zeigen zu einem Link auf dein Blog ein Bild. Das ist das erste Bild des Beitrags oder sonst dieses hier mit seinem Titel. Jeder Beitrag hat sein eigenes Muster."
+
+#: chapisho/templates/studio/settings.html
+msgid "Save the preview images"
+msgstr "Vorschaubilder speichern"
+
+#: chapisho/templates/studio/_card_preview.html
+msgid "Example of a preview image"
+msgstr "Beispiel für ein Vorschaubild"

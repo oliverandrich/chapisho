@@ -192,3 +192,38 @@ class SiteLookTest(BrowserTestCase):
         self.assertEqual(page.locator("h1, figure").evaluate_all(widths), [720, 1020, 1020])
         tops = "(nodes) => new Set(nodes.map((node) => node.getBoundingClientRect().top)).size"
         self.assertEqual(page.locator(".gallery img").evaluate_all(tops), 1)
+
+    def test_the_preview_follows_the_choices(self):
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+
+        page = self.page
+        page.goto(self.url("/sites/ada/settings/"))
+        section = page.get_by_role("region", name="Preview images")
+        example = section.get_by_role("img", name="Example of a preview image")
+        expect(example).to_have_js_property("naturalWidth", 1200)
+        lines = example.get_attribute("src") or ""
+
+        section.get_by_text("Shapes", exact=True).click()
+        expect(example).not_to_have_attribute("src", lines)
+        shapes = example.get_attribute("src") or ""
+        section.get_by_role("radio", name="Teal").check()
+        expect(example).not_to_have_attribute("src", shapes)
+
+        expect(section.get_by_label("Image", exact=True)).to_be_hidden()
+        section.get_by_text("Your own image", exact=True).click()
+        expect(section.get_by_text("Choose an image.")).to_be_visible()
+        background: FilePayload = {
+            "name": "sea.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((1300, 700)).read(),
+        }
+        section.get_by_label("Image", exact=True).set_input_files(background)
+        expect(example).to_have_js_property("naturalWidth", 1200)
+
+        section.get_by_role("button", name="Save the preview images").click()
+        expect(page.get_by_role("status")).to_have_text("Saved.")
+        self.site.refresh_from_db()
+        self.assertEqual((self.site.card_style, self.site.card_palette), ("background", "teal"))
+        self.assertIsNotNone(self.site.card_background)

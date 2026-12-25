@@ -390,7 +390,7 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         raise Http404
 
     data = {"tag": tag_data(found_tag), "posts": public_data(request, found)}
-    card = sharing.tag_card(found_tag)
+    card = sharing.tag_card(request.current_site, found_tag)
     return blog_page(request, "timeline", data | urls, feeds=[found_tag], card=card)
 
 
@@ -459,7 +459,7 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
         return short_redirect(entry_path(found))
 
     data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
-    return blog_page(request, "entry", data, card=sharing.entry_card(found))
+    return blog_page(request, "entry", data, card=sharing.entry_card(request.current_site, found))
 
 
 @require_safe
@@ -474,7 +474,7 @@ def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
     if not Post.objects.filter(tags=found).public().listed().exists():
         raise Http404
 
-    card = sharing.tag_card(found)
+    card = sharing.tag_card(request.current_site, found)
     return sharing.card_response(card, key, card_url(card, {"tag": tag_data(found)}))
 
 
@@ -484,7 +484,7 @@ def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
     if found is None:
         raise Http404
 
-    card = sharing.entry_card(found)
+    card = sharing.entry_card(request.current_site, found)
     return sharing.card_response(card, key, card_url(card, {"entry": {"url": entry_path(found)}}))
 
 

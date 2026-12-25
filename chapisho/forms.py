@@ -15,7 +15,7 @@ from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import content
+from chapisho import cards, content, images
 from chapisho.invitations import open_invitations
 from chapisho.models import Domain, Entry, Link, Membership, Page, Post, Site, Tag, User
 
@@ -53,6 +53,46 @@ class PictureForm(forms.Form):
         widget=forms.FileInput(attrs={"accept": "image/*"}),
         help_text=_("Such as a photo of you or a logo. The start page shows it in a circle."),
     )
+
+
+class CardForm(forms.ModelForm):
+    """How the images look that other sites show with a link."""
+
+    background = forms.FileField(
+        label=_("Image"),
+        required=False,
+        widget=forms.FileInput(attrs={"accept": "image/*"}),
+        help_text=_("Best with 1200 x 630 pixels or more. It gets darker behind the title."),
+    )
+
+    class Meta:
+        model = Site
+        fields = ("card_style", "card_palette", "card_label")
+        widgets = {"card_style": forms.RadioSelect, "card_palette": forms.RadioSelect}  # noqa: RUF012
+
+    def clean_background(self) -> images.CleanImage | None:
+        upload = self.cleaned_data["background"]
+        # With another style, the page hides the field and what is wrong with the file.
+        if upload is None or self.cleaned_data.get("card_style") != Site.CardStyle.BACKGROUND:
+            return None
+
+        cleaned = images.clean_upload(upload)
+        width, height = cleaned.size
+        if width < cards.MIN_WIDTH or height < cards.MIN_HEIGHT:
+            limit = {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT}
+            raise ValidationError(
+                _("The image needs at least %(width)d x %(height)d pixels.") % limit
+            )
+        return cleaned
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or self.cleaned_data
+        is_missing = not data.get("background") and not self.instance.card_background_id
+        if data.get("card_style") == Site.CardStyle.BACKGROUND and is_missing:
+            # An unusable file has its own message.
+            if "background" not in self.errors:
+                self.add_error("background", _("Choose an image."))
+        return data
 
 
 class PageField(forms.ModelChoiceField):

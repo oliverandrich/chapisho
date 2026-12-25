@@ -54,8 +54,9 @@ class Card:
     palette: str = "pink"
     # The name of a stored file that is cropped, and gets no words.
     image: str = ""
-    # The name of a stored file behind the words, for the style "background".
-    background: str = ""
+    # What stands behind the words in the style "background": the name of a stored file,
+    # or the file itself for a preview.
+    background: str | bytes = ""
     # What the image shows, for people who cannot see it. It changes no pixel.
     alt: str = ""
 
@@ -470,10 +471,14 @@ STYLES: dict[str, Callable[[Card], Canvas]] = {
 # --- Files ------------------------------------------------------------------------------------
 
 
-def cropped(name: str, size: tuple[int, int]) -> Pillow.Image:
-    """The middle of a stored image. Raises an error of images.DAMAGED if the file is damaged."""
+def cropped(source: str | bytes, size: tuple[int, int]) -> Pillow.Image:
+    """The middle of an image, given by the name of its file or by its content.
 
-    with default_storage.open(name) as file, Pillow.open(file) as image:
+    Raises an error of images.DAMAGED if the file is damaged.
+    """
+
+    opened = io.BytesIO(source) if isinstance(source, bytes) else default_storage.open(source)
+    with opened as file, Pillow.open(file) as image:
         # Decoding a JPEG at half its size saves most of the time.
         image.draft("RGB", size)
         # The first frame of an animation. Transparent parts get a white ground.

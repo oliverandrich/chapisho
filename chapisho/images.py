@@ -69,6 +69,12 @@ class CleanImage:
     file: ContentFile
     is_animated: bool
 
+    @property
+    def size(self) -> tuple[int, int]:
+        with Pillow.open(io.BytesIO(self.file.read())) as image:
+            self.file.seek(0)
+            return image.size
+
 
 def clean_upload(upload: UploadedFile) -> CleanImage:
     """The image without its metadata. Raises ValidationError for anything but an image.
@@ -216,13 +222,11 @@ def _is_usable(profile: bytes | None, mode: str) -> bool:
 def store(site: Site, user: User, upload: UploadedFile) -> Image:
     """Save an uploaded image. A task adds its variants after the transaction."""
 
-    cleaned = clean_upload(upload)
-    image = Image(
-        site=site,
-        uploaded_by=user,
-        name=(upload.name or "")[-100:],
-        is_animated=cleaned.is_animated,
-    )
+    return store_clean(site, user, clean_upload(upload), upload.name or "")
+
+
+def store_clean(site: Site, user: User, cleaned: CleanImage, name: str) -> Image:
+    image = Image(site=site, uploaded_by=user, name=name[-100:], is_animated=cleaned.is_animated)
     try:
         with transaction.atomic():
             image.file.save(str(cleaned.file.name), cleaned.file)

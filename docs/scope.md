@@ -110,6 +110,8 @@ One account can hold a different role on each site.
 - There is no comment form.
 - A shared link shows the first image of the post, cropped, or else a drawn card with the title.
 - Each post has its own pattern on the card, which stays the same when the title changes.
+- Each site picks the style of its cards: lines, a gradient, shapes or a background of its own.
+- Its colours are tuned palettes, so that the title stays readable.
 - The picture of the site never stands for a post.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 

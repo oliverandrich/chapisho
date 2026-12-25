@@ -1,20 +1,25 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What a site shows around its posts: the tagline, its picture, the menu and the footer."""
 
+import io
+import re
+from base64 import b64decode
 from tempfile import TemporaryDirectory
-from typing import Any
+from typing import Any, cast
 from unittest import mock
 
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 
-from chapisho import images
+from chapisho import cards, images, sharing
 from chapisho.forms import SiteForm
-from chapisho.models import Image, Link, Membership, Page, Site, User
+from chapisho.models import Image, Link, Membership, Page, Post, Site, Tag, User
 from tests.test_blog import BlogCase
 from tests.test_media import single
 from tests.utils import image_file
 from model_bakery import baker
+from PIL import Image as Pillow
 
 SETTINGS = "/sites/ada/settings/"
 
@@ -240,3 +245,107 @@ class ReadingTimeTest(LookCase):
             entry.publish()
             self.assertNotContains(self.get(f"/{entry.address}/"), "minute")
         self.assertNotContains(self.get(), "minute")
+
+
+class CardSettingsTest(LookCase):
+    def save(self, name: str = "change_cards", **fields):
+        values = {"card_style": "lines", "card_palette": "pink", "card_label": "on"} | fields
+        return self.post(name, **values)
+
+    def example(self, **fields) -> Pillow.Image | None:
+        """The image in the preview for these choices."""
+
+        response = self.save("preview_card", **fields)
+        self.assertEqual(response.status_code, 200)
+        found = re.search(rb'src="data:image/jpeg;base64,([^"]+)"', response.content)
+        return Pillow.open(io.BytesIO(b64decode(found[1]))) if found else None
+
+    def test_the_choices_reach_the_blog(self):
+        self.published(title="Fog").set_tags(["Sea"])
+        fields = {"card_style": "shapes", "card_palette": "teal"}
+        self.assertRedirects(self.save(card_label="", **fields), SETTINGS)
+        self.site.refresh_from_db()
+
+        for card in (
+            sharing.entry_card(self.site, Post.objects.get()),
+            sharing.tag_card(self.site, Tag.objects.get()),
+            sharing.site_card(self.site),
+        ):
+            with self.subTest(card=card):
+                self.assertEqual((card.style, card.palette, card.label), ("shapes", "teal", ""))
+        self.save()
+        self.site.refresh_from_db()
+        self.assertEqual(sharing.entry_card(self.site, Post.objects.get()).label, "ada")
+
+    def test_cards_draws_every_choice(self):
+        self.assertEqual(set(Site.CardStyle.values), set(cards.STYLES))
+        self.assertEqual(set(Site.CardPalette.values), set(cards.PALETTES))
+
+    def test_the_preview_shows_choices_that_nobody_saved(self):
+        self.published(title="Fog")
+        first, second = self.example(), self.example(card_style="shapes")
+        assert first and second
+        self.assertEqual(first.size, cards.SIZE)
+        self.assertNotEqual(first.tobytes(), second.tobytes())
+        self.site.refresh_from_db()
+        self.assertEqual(self.site.card_style, "lines")
+
+    def test_an_own_background(self):
+        fields = {"card_style": "background"}
+        self.assertIsNone(self.example(**fields))
+        self.assertContains(self.save(**fields), "Choose an image.")
+
+        example = self.example(background=image_file((1300, 700)), **fields)
+        assert example
+        # The colours of image_file(), a little darker.
+        red, _green, blue = cast(cards.Color, example.getpixel((1100, 20)))
+        self.assertTrue(red < 20 and 60 < blue < 160)
+        self.assertFalse(Image.objects.exists())
+
+        self.save(background=image_file((1300, 700)), **fields)
+        self.site.refresh_from_db()
+        image = Image.objects.get()
+        self.assertEqual(self.site.card_background, image)
+        self.assertEqual(sharing.site_card(self.site).background, image.file.name)
+        # The next save needs no file.
+        self.assertRedirects(self.save(**fields), SETTINGS)
+        self.assertIsNotNone(self.example(**fields))
+
+        url = reverse("delete_image", args=["ada", image.pk])
+        self.client.post(url)
+        self.assertTrue(Image.objects.exists())
+        self.save()
+        self.client.post(url)
+        self.assertFalse(Image.objects.exists())
+
+    def test_an_unusable_background_says_why(self):
+        small, broken = image_file((300, 200)), SimpleUploadedFile("a.jpg", b"nothing")
+        for file, message in (
+            (small, "The image needs at least 600 x 315 pixels."),
+            (broken, "This is no image that a blog can show."),
+        ):
+            with self.subTest(message=message):
+                for name in ("change_cards", "preview_card"):
+                    file.seek(0)
+                    response = self.save(name, card_style="background", background=file)
+                    self.assertContains(response, message)
+                    self.assertNotContains(response, "Choose an image.")
+        self.assertFalse(Image.objects.exists())
+
+    def test_a_file_counts_only_for_an_own_background(self):
+        # The page hides the field and its errors with every other style.
+        broken = SimpleUploadedFile("a.jpg", b"nothing")
+        self.assertRedirects(self.save(background=broken, card_palette="blue"), SETTINGS)
+        self.save(background=image_file((1300, 700)))
+        self.assertFalse(Image.objects.exists())
+
+    def test_a_lost_background_gives_way_to_lines(self):
+        self.save(card_style="background", background=image_file((1300, 700)))
+        Image.objects.all().delete()
+        self.site.refresh_from_db()
+        self.assertEqual(sharing.site_card(self.site).style, "lines")
+
+    def test_only_admins_choose(self):
+        Membership.objects.filter(user=self.admin).update(role="editor")
+        for name in ("change_cards", "preview_card"):
+            self.assertEqual(self.save(name).status_code, 403)

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The studio, where people write and manage their sites."""
 
+from base64 import b64encode
 from copy import copy
+from dataclasses import replace
 from typing import cast
 from urllib.parse import urlsplit
 
@@ -9,20 +11,29 @@ from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
 from django.forms import BaseForm
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.translation import get_language
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import images, theme
-from chapisho.forms import AIBotsForm, DeleteSiteForm, DomainForm, LinkForm, PictureForm, SiteForm
+from chapisho import cards, images, sharing, theme
+from chapisho.forms import (
+    AIBotsForm,
+    CardForm,
+    DeleteSiteForm,
+    DomainForm,
+    LinkForm,
+    PictureForm,
+    SiteForm,
+)
 from chapisho.models import Domain, Link, Membership, Mention, Site, User
 from chapisho.rights import Access, Right, site_view
 
@@ -132,6 +143,7 @@ def settings_page(request: HttpRequest, access: Access, **refused: BaseForm) -> 
     context = {
         "site_form": refused.get("site") or SiteForm(instance=site),
         "ai_bots_form": refused.get("ai_bots") or AIBotsForm(instance=site),
+        "card_form": refused.get("cards") or CardForm(instance=site),
         "picture_form": refused.get("picture") or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
         "themes": [theme.describe(name) for name in theme.names()],
@@ -215,6 +227,48 @@ def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
 def remove_picture(request: HttpRequest, access: Access) -> HttpResponse:
     Site.objects.filter(pk=access.site.pk).update(picture=None)
     return redirect(settings_url(access.site))
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_cards(request: HttpRequest, access: Access) -> HttpResponse:
+    form = CardForm(request.POST, request.FILES, instance=copy(access.site))
+    if not form.is_valid():
+        return settings_page(request, access, cards=form)
+
+    fields = list(form.Meta.fields)
+    if cleaned := form.cleaned_data["background"]:
+        name = cast(UploadedFile, request.FILES["background"]).name or ""
+        form.instance.card_background = images.store_clean(
+            access.site, cast(User, request.user), cleaned, name
+        )
+        fields.append("card_background")
+
+    form.instance.save(update_fields=fields)
+    messages.success(request, _("Saved."))
+    return redirect(settings_url(access.site))
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
+    """The image for the choices in the form, before anybody saves them."""
+
+    form = CardForm(request.POST, request.FILES, instance=copy(access.site))
+    if not form.is_valid():
+        return render(request, "studio/_card_preview.html", {"form": form})
+
+    with translation.override(access.site.language):
+        card = sharing.example_card(form.instance)
+    if cleaned := form.cleaned_data["background"]:
+        card = replace(card, style="background", background=cleaned.file.read())
+
+    try:
+        data = b64encode(cards.render(card)).decode()
+    except images.DAMAGED:
+        form.add_error("background", _("Choose an image."))
+        data = ""
+    return render(request, "studio/_card_preview.html", {"form": form, "data": data})
 
 
 @site_view(Right.CHANGE_SITE)

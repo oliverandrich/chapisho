@@ -6,6 +6,7 @@ from dataclasses import replace
 from django.http import HttpResponse
 from django.shortcuts import redirect
 from django.utils.cache import patch_cache_control
+from django.utils.translation import gettext as _
 
 from chapisho import cards, content
 from chapisho.cards import Card
@@ -15,15 +16,48 @@ from chapisho.models import Entry, Image, Post, Site, Tag
 ONE_YEAR = 60 * 60 * 24 * 365
 
 
+def titled_card(site: Site, title: str, seed: str) -> Card:
+    """A drawn card in the style of the site."""
+
+    style = Site.CardStyle(site.card_style)
+    background = ""
+    if style == Site.CardStyle.BACKGROUND:
+        if site.card_background:
+            background = str(site.card_background.file.name)
+        else:
+            # Somebody deleted the image in the admin.
+            style = Site.CardStyle.LINES
+
+    return Card(
+        title=title,
+        # The start page has the name as its title.
+        label=site.name if site.card_label and title != site.name else "",
+        seed=seed,
+        style=style.value,
+        palette=site.card_palette,
+        background=background,
+        alt=title or site.name,
+    )
+
+
 def site_card(site: Site) -> Card:
-    return Card(title=site.name, seed=site.slug, alt=site.name)
+    return titled_card(site, site.name, site.slug)
 
 
-def tag_card(tag: Tag) -> Card:
-    return Card(title=tag.name, label=tag.site.name, seed=tag.slug, alt=tag.name)
+def tag_card(site: Site, tag: Tag) -> Card:
+    return titled_card(site, tag.name, tag.slug)
 
 
-def entry_card(entry: Entry) -> Card:
+def example_card(site: Site) -> Card:
+    """The card of the newest post with a title, for the settings."""
+
+    posts = Post.objects.filter(site=site).public().listed().exclude(public_title="")
+    if post := posts.order_by("-published_at", "-pk").first():
+        return titled_card(site, post.public_title, post.code)
+    return titled_card(site, _("The first walk of the year"), "example")
+
+
+def entry_card(site: Site, entry: Entry) -> Card:
     """The first image that readers see in the post or page, or else a card with its title."""
 
     title = entry.public_title or content.excerpt(entry.public_content, 120)
@@ -31,11 +65,11 @@ def entry_card(entry: Entry) -> Card:
         title = title or entry.reference_name
     # A page has no code, but its number stays too.
     seed = entry.code if isinstance(entry, Post) else f"page-{entry.pk}"
-    card = Card(title=title, label=entry.site.name, seed=seed, alt=title or entry.site.name)
+    card = titled_card(site, title, seed)
 
     shown = list(content.shown_image_ids(entry.public_content))
     found = Image.objects.filter(
-        site=entry.site_id, width__gte=cards.MIN_WIDTH, height__gte=cards.MIN_HEIGHT
+        site=site, width__gte=cards.MIN_WIDTH, height__gte=cards.MIN_HEIGHT
     ).in_bulk([number for number, _alt in shown])
     for number, alt in shown:
         if image := found.get(number):
@@ -52,8 +86,8 @@ def card_response(card: Card, key: str, address: str) -> HttpResponse:
     try:
         data = cards.stored(card)
     except DAMAGED:
-        # Its file is lost or damaged.
-        data = cards.stored(replace(card, image=""))
+        # The file of the image or of the background is lost or damaged.
+        data = cards.stored(replace(card, image="", style="lines", background=""))
 
     response = HttpResponse(data, content_type="image/jpeg")
     patch_cache_control(response, public=True, max_age=ONE_YEAR, immutable=True)

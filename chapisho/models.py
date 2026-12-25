@@ -182,6 +182,23 @@ class Site(models.Model):
         BLOCK = "block", pgettext_lazy("choice about AI bots", "Block")
         SUPPORT = "support", _("Support")
 
+    # cards.py draws them.
+    class CardStyle(models.TextChoices):
+        LINES = "lines", pgettext_lazy("style of an image", "Lines")
+        GRADIENT = "gradient", pgettext_lazy("style of an image", "Gradient")
+        SHAPES = "shapes", pgettext_lazy("style of an image", "Shapes")
+        BACKGROUND = "background", _("Your own image")
+
+    class CardPalette(models.TextChoices):
+        PINK = "pink", _("Pink")
+        RED = "red", _("Red")
+        ORANGE = "orange", _("Orange")
+        GREEN = "green", _("Green")
+        TEAL = "teal", _("Teal")
+        BLUE = "blue", _("Blue")
+        VIOLET = "violet", _("Violet")
+        GREY = "grey", _("Grey")
+
     name = models.CharField(_("name"), max_length=100)
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
@@ -210,6 +227,23 @@ class Site(models.Model):
         default=False,
         help_text=_("Such as when somebody gives ChatGPT a link to your blog."),
     )
+    # The images that other sites show with a link.
+    card_style = models.CharField(
+        _("style"), max_length=20, choices=CardStyle.choices, default=CardStyle.LINES
+    )
+    card_palette = models.CharField(
+        _("colour"), max_length=20, choices=CardPalette.choices, default=CardPalette.PINK
+    )
+    card_label = models.BooleanField(_("Show the name of the site above the title"), default=True)
+    # It stays when somebody tries another style.
+    card_background = models.ForeignKey(
+        "Image",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("background"),
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.
@@ -225,6 +259,10 @@ class Site(models.Model):
 
     def __str__(self) -> str:
         return self.name
+
+    @property
+    def uses_background(self) -> bool:
+        return self.card_style == self.CardStyle.BACKGROUND
 
     @property
     def primary_domain(self) -> Domain | None:

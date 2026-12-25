@@ -57,6 +57,8 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     used = uses(access.site, {image.pk for image in page})
 
+    site = access.site
+    shown_by_site = {site.picture_id, site.card_background_id if site.uses_background else None}
     rows = []
     for image in page:
         entries = used[image.pk]
@@ -68,7 +70,7 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
             {
                 "image": image,
                 "picture": images.picture(image),
-                "is_used": bool(entries) or image.pk == access.site.picture_id,
+                "is_used": bool(entries) or image.pk in shown_by_site,
                 "links": links,
             }
         )
@@ -87,6 +89,8 @@ def delete_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
         messages.error(request, _("A post or page shows this image, so it stays."))
     elif Site.objects.filter(picture=image).exists():
         messages.error(request, _("This is the picture of the site, so it stays."))
+    elif Site.objects.filter(card_background=image, card_style="background").exists():
+        messages.error(request, _("The preview images of the site show it, so it stays."))
     else:
         image.delete()
         messages.success(request, _("Deleted."))

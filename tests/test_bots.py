@@ -23,7 +23,7 @@ class ChoiceTest(BlogCase):
         self.assertEqual(self.site.ai_bots, "ignore")
         response = self.client.get(reverse("site_settings", args=["ada"]))
         self.assertContains(response, 'value="ignore"')
-        self.assertContains(response, " checked", count=1)
+        self.assertContains(response, 'name="ai_bots" value="ignore" checked')
 
     def test_the_choices_speak_german(self):
         url = reverse("site_settings", args=["ada"])

@@ -74,7 +74,7 @@ class SiteLifeTest(BrowserTestCase):
         button = page.get_by_role("button", name="Make ada.localhost the primary")
         expect(button).to_be_visible()
 
-        page.get_by_label("Name").fill("Ada")
+        page.get_by_label("Name", exact=True).fill("Ada")
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
 
@@ -84,7 +84,7 @@ class SiteLifeTest(BrowserTestCase):
         page.get_by_role("link", name="Settings").click()
 
         page.get_by_role("link", name="Delete the site").click()
-        page.get_by_label("Name of the site").fill("Ada")
+        page.get_by_label("Name of the site", exact=True).fill("Ada")
         page.get_by_role("button", name="Delete for good").click()
         expect(page.get_by_role("link", name="Create a site")).to_be_visible()
         self.assertFalse(Site.objects.exists())
