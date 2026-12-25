@@ -190,7 +190,9 @@ def details_version(entry: Entry) -> str:
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
     reference = (entry.reference, entry.reference_kind) if isinstance(entry, Post) else ()
-    details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags, reference])
+    details = json.dumps(
+        [entry.status, entry.slug, str(entry.published_at), entry.excerpt, tags, reference]
+    )
     return hashlib.sha256(details.encode()).hexdigest()[:16]
 
 
@@ -213,13 +215,20 @@ class PublicationDateField(forms.DateTimeField):
         return date
 
 
+class LineField(forms.CharField):
+    """Plain text in one line, whatever the field of the browser holds."""
+
+    def to_python(self, value: Any) -> str:
+        return " ".join((super().to_python(value) or "").split())
+
+
 class PageURLField(forms.URLField):
     # Django's own field admits FTP too.
     default_validators = [URLValidator(schemes=["http", "https"])]  # noqa: RUF012
 
 
 class DetailsForm(forms.Form):
-    """The address, the tags and the date of an entry. The editor saves its text."""
+    """What an entry has besides its title and text, which the editor saves on its own."""
 
     slug = forms.SlugField(
         label=_("Address"),
@@ -229,6 +238,13 @@ class DetailsForm(forms.Form):
         # The template asks whether the placeholder shows.
         widget=forms.TextInput(attrs={"autocomplete": "off", "placeholder": " "}),
         help_text=_("Follows the title until you change it. Clear it to follow again."),
+    )
+    excerpt = LineField(
+        label=_("Excerpt"),
+        max_length=Entry.EXCERPT_LENGTH,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 3, "autocomplete": "off"}),
+        help_text=_("For lists, search engines and link previews. Empty: the text's first words."),
     )
     tags = forms.CharField(
         label=_("Tags"),
@@ -259,7 +275,11 @@ class DetailsForm(forms.Form):
     )
 
     def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):
-        initial = {"slug": entry.slug, "published_at": entry.published_at}
+        initial = {
+            "slug": entry.slug,
+            "excerpt": entry.excerpt,
+            "published_at": entry.published_at,
+        }
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
             initial["reference"] = entry.reference
@@ -269,6 +289,8 @@ class DetailsForm(forms.Form):
         self.entry = entry
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
+        if not entry.has_excerpt:
+            del self.fields["excerpt"]
         if not isinstance(entry, Post):
             for name in ("tags", "reference", "reference_kind"):
                 del self.fields[name]

@@ -1324,3 +1324,15 @@ msgstr "Schlagwort entfernen"
 #: chapisho/writing.py
 msgid "Suggestions"
 msgstr "Vorschläge"
+
+#: chapisho/models.py
+msgid "excerpt"
+msgstr "Auszug"
+
+#: chapisho/forms.py
+msgid "Excerpt"
+msgstr "Auszug"
+
+#: chapisho/forms.py
+msgid "For lists, search engines and link previews. Empty: the text's first words."
+msgstr "Für Listen, Suchmaschinen und Linkvorschauen. Leer: der Anfang des Textes."

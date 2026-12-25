@@ -63,7 +63,8 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     if entry is None or access is None or not access.may_edit(entry):
         raise Http404
 
-    data = entry_data(entry, entry.title, entry.content, images.pictures(site, entry.content))
+    pictures = images.pictures(site, entry.content)
+    data = entry_data(entry, entry.title, entry.content, entry.excerpt, pictures)
     with translation.override(site.language):
         notice = _("Preview. Everyone with this link can read the text for a week.")
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))

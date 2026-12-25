@@ -11,7 +11,7 @@ from django.http import Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils import translation
 from django.utils.feedgenerator import Atom1Feed
-from django.utils.html import format_html
+from django.utils.html import escape, format_html
 from django.utils.translation import pgettext
 from django.views.decorators.http import conditional_page, require_safe
 
@@ -37,6 +37,8 @@ class Item:
     title: str
     # The title, or else the first words.
     name: str
+    # What the author wrote as one, or nothing.
+    summary: str
     html: str
     published: datetime
     updated: datetime
@@ -90,6 +92,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
                 url=url,
                 title=clean(post.public_title),
                 name=clean(name or content.excerpt_of(content.plain_text(html), 80)),
+                summary=clean(post.public_excerpt),
                 html=clean(html),
                 published=published,
                 updated=post.public_updated_at or published,
@@ -116,7 +119,8 @@ def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> H
             title=item.name,
             link=item.url,
             # An empty text would become an empty summary.
-            description=None,  # ty: ignore[invalid-argument-type]
+            # Django marks a summary as HTML.
+            description=escape(item.summary) or None,  # ty: ignore[invalid-argument-type]
             unique_id=item.id,
             pubdate=item.published,
             updateddate=item.updated,
@@ -137,8 +141,9 @@ def json_feed(title: str, language: str, home: str, url: str, found: list[Item])
             "date_modified": item.updated.isoformat(),
             "tags": item.tags,
         }
-        # A note goes without one.
-        entries.append(entry | {"title": item.title} if item.title else entry)
+        # A note goes without a title, and most posts without a summary.
+        optional = {"title": item.title, "summary": item.summary}
+        entries.append(entry | {name: text for name, text in optional.items() if text})
 
     feed = {
         "version": "https://jsonfeed.org/version/1.1",

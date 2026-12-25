@@ -33,7 +33,7 @@ export async function formProblem() {
  * Save what read() returns, a second after a change at the latest.
  *
  * show() receives the state for the page's header, problem() a message or "".
- * suggest() receives the address that the saved title gives.
+ * suggest() receives the address and the excerpt that the saved state gives.
  * missing() receives the numbers of added images that the server no longer has.
  * One request runs at a time. A state that got no answer goes out again unchanged,
  * so the server recognizes it if only the answer was lost.
@@ -101,7 +101,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
             saved = state;
             unanswered = null;
             problem("");
-            suggest(answer.slug);
+            suggest(answer);
             if (answer.missing) missing(answer.missing);
             if (isDirty()) plan(PAUSE);
             else show(gettext("Saved"));

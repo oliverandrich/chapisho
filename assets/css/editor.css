@@ -534,8 +534,8 @@
     display: none;
   }
   input {
-    flex: 1 1 6rem;
-    width: 6rem;
+    flex: 1 1 3rem;
+    width: 3rem;
     min-width: 0;
     padding: 1px 5px;
     border: 0;

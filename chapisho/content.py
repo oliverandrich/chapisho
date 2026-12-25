@@ -430,6 +430,7 @@ EXCERPT_LENGTH = 100
 # Chinese characters and the Japanese syllabaries.
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
+HEADING = re.compile(r"<(h[2-6])>.*?</\1>", re.DOTALL)
 BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
 
 
@@ -443,6 +444,13 @@ def plain_text(source: str) -> str:
     """The words of rendered content, without the captions of its images."""
 
     return html.unescape(strip_tags(BLOCK_END.sub(" ", CAPTION.sub("", source))))
+
+
+def teaser(source: str, length: int) -> str:
+    """The first words of rendered content, without its headings if there are other words."""
+
+    text = plain_text(HEADING.sub(" ", source))
+    return excerpt_of(text if text.strip() else plain_text(source), length)
 
 
 def reading_minutes(text: str) -> int:

@@ -41,7 +41,6 @@ logger = logging.getLogger(__name__)
 PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
-EXCERPT_LENGTH = 300
 DESCRIPTION_LENGTH = 200
 # More are not allowed in one file.
 SITEMAP_LENGTH = 50_000
@@ -114,7 +113,7 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any]) -> Markup:
     }
     images_shown = [(site["picture"], "summary")] if site["picture"] else []
     if entry:
-        tags["description"] = Truncator(entry["excerpt"]).chars(DESCRIPTION_LENGTH)
+        tags["description"] = entry["description"]
         words = entry["title"] or Truncator(entry["excerpt"]).chars(60)
         reference = entry["reference"] or {"title": ""}
         tags["og:title"] = words or reference["title"] or site["name"]
@@ -247,9 +246,12 @@ def tag_data(tag: Tag) -> dict[str, str]:
 
 
 def entry_data(
-    entry: Entry, title: str, state: Any, pictures: dict[int, content.Picture]
+    entry: Entry, title: str, state: Any, excerpt: str, pictures: dict[int, content.Picture]
 ) -> dict[str, Any]:
-    """What a theme gets about a post or page. `title` and `state` are one of its two versions."""
+    """What a theme gets about a post or page.
+
+    `title`, `state` and `excerpt` are one of its two versions.
+    """
 
     html = content.render(state, pictures)
     text = content.plain_text(html)
@@ -264,7 +266,9 @@ def entry_data(
             asdict(picture) | {"alt": alt} for picture, alt in content.shown_images(state, pictures)
         ],
         "content": Markup(html),
-        "excerpt": content.excerpt_of(text, EXCERPT_LENGTH),
+        "excerpt": excerpt or content.teaser(html, Entry.EXCERPT_LENGTH),
+        # Search engines cut a longer one, but that of the author stays whole.
+        "description": excerpt or content.teaser(html, DESCRIPTION_LENGTH),
         "minutes": content.reading_minutes(text),
         # No list shows a like, so the page of its tag may be missing.
         "tags": [tag_data(tag) for tag in entry.tags.all()]
@@ -288,7 +292,8 @@ def reference_data(entry: Entry) -> dict[str, str] | None:
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
     pictures = images.pictures(request.current_site, *(entry.public_content for entry in entries))
     return [
-        entry_data(entry, entry.public_title, entry.public_content, pictures) for entry in entries
+        entry_data(entry, entry.public_title, entry.public_content, entry.public_excerpt, pictures)
+        for entry in entries
     ]
 
 

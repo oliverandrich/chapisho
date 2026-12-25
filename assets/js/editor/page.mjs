@@ -31,6 +31,23 @@ address.addEventListener("focusout", () => {
 });
 showAddress();
 
+// Notes and photos have no excerpt.
+const excerpt = form.elements.excerpt;
+const showExcerpt = (automatic) => {
+    if (excerpt) excerpt.placeholder = automatic;
+};
+showExcerpt(data.excerpt);
+const countExcerpt = () => {
+    const length = excerpt.value.length;
+    document.querySelector("#excerpt-count").textContent = length
+        ? `${length} / ${excerpt.maxLength}`
+        : "";
+};
+if (excerpt) {
+    excerpt.addEventListener("input", countExcerpt);
+    countExcerpt();
+}
+
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
 // Lexical reports the first state as a change, before anything can save it.
@@ -43,9 +60,10 @@ const editor = mountEditor(document.querySelector("#text"), {
 
 saving = startSaving({
     isBusy: hasUploads,
-    suggest: (slug) => {
-        suggestion = slug;
+    suggest: (answer) => {
+        suggestion = answer.slug;
         showAddress();
+        showExcerpt(answer.excerpt);
     },
     missing: (numbers) => {
         forget(numbers);

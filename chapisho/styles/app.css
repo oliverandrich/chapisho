@@ -54,6 +54,10 @@
     @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;
   }
 
+  & textarea {
+    @apply min-h-28 field-sizing-content;
+  }
+
   /* Safari ignores the padding of its own select, so the arrow is drawn here. */
   & select {
     @apply appearance-none bg-no-repeat pr-9;

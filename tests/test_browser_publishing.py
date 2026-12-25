@@ -132,6 +132,28 @@ class PublishingTest(EditorCase):
         post.refresh_from_db()
         self.assertEqual(post.slug, "hello-again")
 
+    def test_the_excerpt_of_an_article(self):
+        post = self.new_post()
+        self.write("Fog above the lake")
+        excerpt = self.page.get_by_label("Excerpt")
+        # Until somebody writes one, the field shows how the automatic one begins.
+        expect(excerpt).to_have_attribute("placeholder", "Fog above the lake")
+
+        self.open_details()
+        count = self.page.locator("#excerpt-count")
+        expect(count).to_be_empty()
+        excerpt.fill("A walk")
+        expect(count).to_have_text("6 / 300")
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+
+        self.open_details()
+        expect(excerpt).to_have_value("A walk")
+        expect(count).to_have_text("6 / 300")
+        post.refresh_from_db()
+        self.assertEqual(post.public_excerpt, "A walk")
+
     def test_tags_are_suggested(self):
         for number, name in enumerate(["Travel", "Sea", "Undersea", "Café"]):
             for _count in range(4 - number):

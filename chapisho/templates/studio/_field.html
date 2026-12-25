@@ -1,5 +1,8 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<div class="form-field flex flex-col gap-1.5">
-    <label for="{{ field.id_for_label }}" class="text-sm font-medium">{{ field.label }}</label>
+    <div class="flex items-baseline justify-between text-sm">
+        <label for="{{ field.id_for_label }}" class="font-medium">{{ field.label }}</label>
+        {% if counter %}<span id="{{ counter }}" aria-hidden="true" class="text-zinc-600 dark:text-zinc-400"></span>{% endif %}
+    </div>
     {% if ending %}
         <div class="group flex items-center gap-1">
             {{ field }}

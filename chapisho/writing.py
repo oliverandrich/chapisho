@@ -32,6 +32,8 @@ from chapisho.studio import blog_url, site_page
 PER_PAGE = 50
 
 # Every text of assets/js/editor. The page hands their translations to the editor.
+# How much of the automatic excerpt fits into the empty field.
+HINT_LENGTH = 120
 # The page of the editor holds them all.
 MAX_TAGS = 1000
 
@@ -166,6 +168,16 @@ def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> H
     return editor_page(request, access, editable(access, entries(access, model), pk))
 
 
+def suggestions(entry: Entry) -> dict[str, str]:
+    """The details that follow the working copy as long as nobody writes own ones."""
+
+    html = content.render(entry.content, {}) if entry.has_excerpt else ""
+    return {
+        "slug": entry.free_slug(),
+        "excerpt": content.teaser(html, HINT_LENGTH),
+    }
+
+
 def suggested_tags(access: Access) -> list[str]:
     """The names of tags in use, the most used one first.
 
@@ -192,7 +204,7 @@ def editor_page(
         "title": entry.title,
         "content": entry.content,
         "revision": entry.revision,
-        "slug": entry.free_slug(),
+        **suggestions(entry),
         "shown": sign_images(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
         "images": {number: images.block_data(picture) for number, picture in shown.items()},
@@ -300,7 +312,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     if revision != entry.revision:
         # The same state again: the answer to the first request got lost.
         if (title, state) == (entry.title, entry.content):
-            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
+            return JsonResponse({"revision": entry.revision, **suggestions(entry)})
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -316,8 +328,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     entry.title, entry.content = title, state
     entry.revision += 1
     entry.save(update_fields=["title", "content", "revision", "updated_at"])
-    # The address follows the title, and only the server knows how.
-    answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
+    answer: dict[str, object] = {"revision": entry.revision, **suggestions(entry)}
     if missing:
         # Such as an image deleted on the media page, which the browser's undo brings back.
         answer["missing"] = sorted(missing)

@@ -363,10 +363,12 @@ class Entry(models.Model):
     """What posts and pages share.
 
     `title` and `content` are the working copy, which the editor saves on its own.
-    Readers get `public_title` and `public_content`, which only publishing changes.
+    Readers get `public_title`, `public_content` and `public_excerpt`, which only publishing
+    changes.
     """
 
     TITLE_LENGTH = 250
+    EXCERPT_LENGTH = 300
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
@@ -386,6 +388,8 @@ class Entry(models.Model):
     title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
     content = models.JSONField(_("content"), default=dict, blank=True)
+    # Empty stands for the beginning of the text.
+    excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
     revision = models.PositiveIntegerField(default=0, editable=False)
 
@@ -398,6 +402,7 @@ class Entry(models.Model):
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
     public_content = models.JSONField(null=True, editable=False)
+    public_excerpt = models.CharField(max_length=EXCERPT_LENGTH, blank=True, editable=False)
     # The last change that readers saw. updated_at would tell them about work on a draft.
     public_updated_at = models.DateTimeField(null=True, editable=False)
 
@@ -430,6 +435,12 @@ class Entry(models.Model):
         return self.title or excerpt(self.content) or gettext("Untitled")
 
     @property
+    def has_excerpt(self) -> bool:
+        """Whether lists shorten the entry. They show notes and photos whole."""
+
+        return True
+
+    @property
     def is_scheduled(self) -> bool:
         return (
             self.status == self.Status.PUBLISHED
@@ -454,7 +465,8 @@ class Entry(models.Model):
         """Whether the working copy of a published entry differs from what readers see."""
 
         return self.status == self.Status.PUBLISHED and (
-            (self.title, self.content) != (self.public_title, self.public_content)
+            (self.title, self.content, self.excerpt)
+            != (self.public_title, self.public_content, self.public_excerpt)
         )
 
     def move_to(self, date: datetime | None) -> None:
@@ -475,6 +487,7 @@ class Entry(models.Model):
 
         self.status = self.Status.PUBLISHED
         self.public_title, self.public_content = self.title, self.content
+        self.public_excerpt = self.excerpt
         self.save()
 
     @property
@@ -556,6 +569,10 @@ class Post(Entry):
 
         kinds = {self.Reference.LIKE, self.Reference.REPOST}
         return bool(self.reference) and self.reference_kind in kinds
+
+    @property
+    def has_excerpt(self) -> bool:
+        return self.kind == self.Kind.ARTICLE
 
     @property
     def is_listed(self) -> bool:

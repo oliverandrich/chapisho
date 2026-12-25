@@ -67,6 +67,7 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     url = request.build_absolute_uri(blog.entry_path(entry))
     details = {
         "title": entry.public_title,
+        "description": entry.public_excerpt,
         "url": url,
         "site": site.name,
         "language": site.language,
