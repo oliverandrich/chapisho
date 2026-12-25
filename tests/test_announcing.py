@@ -82,6 +82,16 @@ class AnnounceTest(AnnouncingCase):
         self.run_schedule()
         self.assertEqual(self.sent, [(ENDPOINT, "https://ada.example/about/", EVE)])
 
+    def test_the_page_that_a_post_refers_to(self):
+        post = self.post(BOB, reference=EVE, reference_kind="like")
+        self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
+
+        post.reference = ""
+        self.update(post, BOB)
+        self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
+        self.update(post, BOB)
+        self.assertEqual(self.run_schedule(), [BOB])
+
     def test_what_is_never_announced(self):
         Domain.objects.create(site=self.site, host="old.example")
         self.post(
@@ -169,6 +179,12 @@ class ChangeTest(AnnouncingCase):
             self.update(self.entry, "https://a.example/", EVE, BOB, "https://z.example/")
             self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
             self.update(self.entry, "https://a.example/", EVE)
+            self.assertEqual(self.run_schedule(), sorted(["https://a.example/", BOB, EVE]))
+
+    def test_the_limit_never_leaves_out_the_reference(self):
+        self.entry.reference = "https://a.example/"
+        with mock.patch.object(announcing, "MAX_TARGETS", 2):
+            self.update(self.entry, EVE, BOB, "https://z.example/")
             self.assertEqual(self.run_schedule(), sorted(["https://a.example/", BOB, EVE]))
 
     def test_a_withdrawn_post_says_that_it_is_gone(self):

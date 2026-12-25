@@ -101,6 +101,8 @@ One account can hold a different role on each site.
 - Fetching a webmention's source must not reach private networks.
 - The first mention from a host waits for an approval. Later ones from there appear at once.
 - Hosts that many people share, such as brid.gy, are never trusted.
+- A post may answer, like or share a page. Only the title of that page is stored.
+- Likes have their own address. The start page, the archive, tags and feeds leave them out.
 - A schedule sends mentions every five minutes, so a planned post is announced too.
 - Links that are removed and posts that are withdrawn are sent once more.
 - The address of a withdrawn post answers with 410, so that other sites delete their mention.

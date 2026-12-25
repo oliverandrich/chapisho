@@ -39,6 +39,39 @@ class WebmentionTest(BrowserTestCase):
         post.publish()
         return post
 
+    def test_a_reply_and_a_like_from_the_studio(self):
+        author = baker.make(User)
+        baker.make(Membership, user=author, site=self.bob, role="author")
+        self.sign_in(author)
+
+        page = self.page
+        # The page of Ada tells its title to the server, which may reach itself for that.
+        with override_settings(DEBUG=True):
+            for kind, text in (("Reply", "I was there too."), ("Like", "")):
+                page.goto(self.url("/sites/bob/posts/"))
+                page.get_by_role("button", name="New note").click()
+                if text:
+                    page.get_by_role("textbox", name="Content").click()
+                    page.keyboard.type(text)
+                page.get_by_role("button", name="Details").click()
+                panel = page.get_by_role("complementary", name="Details")
+                panel.get_by_label("Refers to").fill(self.address)
+                panel.get_by_label("As", exact=True).select_option(kind)
+                panel.get_by_role("button", name="Publish", exact=True).click()
+                expect(page.get_by_text("Published.", exact=True)).to_be_visible()
+        self.announce()
+
+        page.goto(f"http://bob.localhost:{urlsplit(self.live_server_url).port}/")
+        expect(page.get_by_text("In reply to Beach")).to_be_visible()
+        expect(page.get_by_role("article")).to_have_count(1)
+
+        self.assertEqual(set(Mention.objects.values_list("kind", flat=True)), {"reply", "like"})
+        Mention.objects.update(status=Mention.Status.SHOWN)
+        page.goto(self.address)
+        reactions = page.get_by_role("region", name="Reactions")
+        expect(reactions.get_by_text("Liked by Bob")).to_be_visible()
+        expect(reactions.get_by_role("article")).to_contain_text("I was there too.")
+
     def test_from_a_link_to_the_post_it_names(self):
         first = self.link("What I read")
         self.announce()

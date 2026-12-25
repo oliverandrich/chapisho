@@ -80,10 +80,14 @@ def note_links(model: type[Post] | type[Page], pk: int) -> None:
             before.filter(source=old).update(source=source)
 
     names = set(known.values_list("target", flat=True))
-    new = [target for target in targets if target not in names][: max(MAX_TARGETS - len(names), 0)]
+    new = [target for target in targets if target not in names]
+    room = max(MAX_TARGETS - len(names), 0)
+    # The page that the post answers comes first, and always gets its message.
+    if isinstance(entry, Post) and entry.reference in new[:1]:
+        room = max(room, 1)
     SentMention.objects.bulk_create(
         SentMention(site=entry.site, source=source, target=target, due_at=now, **{field: entry})
-        for target in new
+        for target in new[:room]
     )
     model.objects.filter(pk=pk).update(announced_at=F("public_updated_at"))
 
@@ -100,10 +104,11 @@ def note_withdrawals() -> None:
 
 
 def foreign_links(entry: Entry) -> list[str]:
-    """The pages of other sites that the public text links to, each once."""
+    """The pages of other sites that the entry refers or links to, each once."""
 
     own = set(Domain.objects.filter(site=entry.site).values_list("host", flat=True))
-    links = dict.fromkeys(content.links(entry.public_content))
+    first = [entry.reference] if isinstance(entry, Post) and entry.reference else []
+    links = dict.fromkeys([*first, *content.links(entry.public_content)])
     return [url for url in links if is_usable(url) and host_of(url) and host_of(url) not in own]
 
 
