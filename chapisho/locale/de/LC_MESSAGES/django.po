@@ -1477,3 +1477,31 @@ msgstr "Foto löschen"
 #: chapisho/templates/studio/photo.html
 msgid "Use this photo"
 msgstr "Dieses Foto verwenden"
+
+#: chapisho/models.py
+msgid "preview image"
+msgstr "Vorschaubild"
+
+#: chapisho/writing.py
+msgid "Automatic"
+msgstr "Automatisch"
+
+#: chapisho/writing.py
+msgid "This image is too small."
+msgstr "Dieses Bild ist zu klein."
+
+#: chapisho/writing.py
+msgid "Upload an image"
+msgstr "Bild hochladen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Preview image"
+msgstr "Vorschaubild"
+
+#: chapisho/templates/studio/_details.html
+msgid "What other sites show with a link"
+msgstr "Was andere Seiten zu einem Link zeigen"
+
+#: chapisho/templates/studio/_details.html
+msgid "Other sites show it with a link. Automatic takes the first image of the text, or else draws one with the title."
+msgstr "Andere Seiten zeigen es zu einem Link. „Automatisch“ nimmt das erste Bild im Text oder zeichnet sonst eins mit dem Titel."

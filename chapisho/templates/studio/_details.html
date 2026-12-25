@@ -23,6 +23,17 @@
             {% include "studio/_field.html" with field=form.slug ending=entry.code %}
             {% if is_post %}
                 <div class="border-t border-zinc-200 pt-5 dark:border-zinc-800">{% include "studio/_field.html" with field=form.tags %}</div>
+            {% endif %}
+            {# card.mjs fills it once the panel opens. #}
+            <section id="card" class="group border-t border-zinc-200 pt-5 dark:border-zinc-800" aria-labelledby="card-heading">
+                <h3 id="card-heading" class="text-sm font-medium">{% translate "Preview image" %}</h3>
+                <img alt="{% translate 'What other sites show with a link' %}" width="1200" height="630" class="mt-2 aspect-1200/630 h-auto w-full rounded-lg bg-zinc-100 object-cover group-aria-busy:opacity-50 dark:bg-zinc-800">
+                {{ form.card_image }}
+                <div data-choices class="card-choices mt-3 flex flex-wrap gap-2"></div>
+                <p data-problem role="alert" class="error-message mt-2 empty:hidden">{{ form.card_image.errors.0 }}</p>
+                <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{% translate "Other sites show it with a link. Automatic takes the first image of the text, or else draws one with the title." %}</p>
+            </section>
+            {% if is_post %}
                 <details class="border-t border-zinc-200 pt-4 dark:border-zinc-800" {% if form.reference.value or form.reference.errors %}open{% endif %}>
                     <summary class="cursor-pointer text-sm font-medium">{% translate "Reaction to another site" %}</summary>
                     <div class="group mt-4 flex flex-col gap-5">

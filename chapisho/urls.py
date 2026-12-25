@@ -69,6 +69,12 @@ urlpatterns = [
         name="change_post",
     ),
     path(
+        "sites/<slug:site>/posts/<int:pk>/card/",
+        writing.show_card,
+        {"model": Post},
+        name="card_post",
+    ),
+    path(
         "sites/<slug:site>/posts/<int:pk>/preview/",
         preview.open_preview,
         {"model": Post},
@@ -83,6 +89,12 @@ urlpatterns = [
         publishing.change_entry,
         {"model": Page},
         name="change_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/card/",
+        writing.show_card,
+        {"model": Page},
+        name="card_page",
     ),
     path(
         "sites/<slug:site>/pages/<int:pk>/preview/",

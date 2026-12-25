@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Starts the editor on its page.
 import { hasUploads } from "./blocks.mjs";
+import { mountCard } from "./card.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
@@ -34,6 +35,10 @@ showAddress();
 
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
+let card;
+/** Whether an image for the text or for shared links is still on its way. */
+const isBusy = () => hasUploads() || Boolean(card?.isUploading());
+
 // Lexical reports the first state as a change, before anything can save it.
 let saving;
 const editor = mountEditor(document.querySelector("#text"), {
@@ -43,7 +48,7 @@ const editor = mountEditor(document.querySelector("#text"), {
 });
 
 saving = startSaving({
-    isBusy: hasUploads,
+    isBusy,
     suggest: (slug) => {
         suggestion = slug;
         showAddress();
@@ -58,7 +63,7 @@ saving = startSaving({
     },
     problem: (message, isConflict) => {
         // A save during the upload would otherwise remove the hint at once.
-        if (!message && problem.textContent === UPLOADING && hasUploads()) return;
+        if (!message && problem.textContent === UPLOADING && isBusy()) return;
 
         if (problem.textContent !== message) problem.textContent = message;
         newer.hidden = !isConflict;
@@ -132,11 +137,25 @@ excerpt.addEventListener("keydown", (event) => {
     }
 });
 
+card = mountCard(document.querySelector("#card"), {
+    field: form.elements.card_image,
+    state: () => editor.state(),
+    save: () => saving.flush(),
+    uploadEnded: () => {
+        if (problem.textContent === UPLOADING && !isBusy()) problem.textContent = "";
+    },
+});
+details.addEventListener("toggle", (event) => {
+    if (event.newState === "open") card.show();
+});
+// Somebody opened the panel before this script was there.
+if (details.matches(":popover-open")) card.show();
+
 if (details.hasAttribute("data-open")) details.showPopover();
 
 /** Whether an upload is unfinished, with a message about it. The text would lack the image. */
 function isUploading() {
-    if (!hasUploads()) return false;
+    if (!isBusy()) return false;
 
     problem.textContent = UPLOADING;
     return true;

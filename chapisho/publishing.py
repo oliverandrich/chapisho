@@ -17,7 +17,7 @@ from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
-from chapisho.writing import editable, editor_page, entries, entry_url, entry_view
+from chapisho.writing import details_form, editable, editor_page, entries, entry_url, entry_view
 
 Status = Entry.Status
 
@@ -54,6 +54,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         says_nothing = False
     if action in {"publish", "submit"} and says_nothing:
         raise ValidationError(_("There is nothing to publish yet."))
+
+    entry.card_image = details["card_image"]
 
     # Missing for those who may not publish.
     date = details.get("published_at")
@@ -122,7 +124,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
         return redirect(entry_url("edit", entry))
 
     with timezone.override(access.site.time_zone):
-        form = DetailsForm(request.POST, entry=entry, may_publish=access.may_publish(entry))
+        form = details_form(access, entry, request.POST)
         if form.is_valid():
             try:
                 message = change(access, entry, form, action)

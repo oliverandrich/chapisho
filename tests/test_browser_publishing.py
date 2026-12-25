@@ -1,12 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import re
+from time import sleep
 from urllib.parse import urlsplit
 
-from playwright.sync_api import expect
+from playwright.sync_api import FilePayload, Locator, Route, expect
 
+from chapisho import images
 from chapisho.models import Domain, Page, Post
 from tests.test_browser_editor import EditorCase
+from tests.test_media import single
+from tests.utils import image_file
 
 
 class PublishingTest(EditorCase):
@@ -374,3 +378,117 @@ class PublishingTest(EditorCase):
         held[0].continue_()
         expect(self.page.locator(".block.busy")).to_have_count(0)
         expect(self.page.locator("#save-problem")).to_be_empty()
+
+    def test_the_panel_shows_and_chooses_the_preview_image(self):
+        post = self.new_post()
+        self.page.get_by_label("Title").fill("Fog")
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="Preview image")
+        example = section.get_by_role("img", name="What other sites show")
+        expect(example).to_have_js_property("naturalWidth", 1200)
+        expect(section.get_by_role("button", name="Automatic")).to_have_attribute(
+            "aria-pressed", "true"
+        )
+        drawn = example.get_attribute("src") or ""
+
+        with self.page.expect_file_chooser() as chooser:
+            section.get_by_role("button", name="Upload an image").click()
+        small: FilePayload = {
+            "name": "small.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((300, 200)).read(),
+        }
+        chooser.value.set_files(small)
+        expect(section).to_contain_text("This image is too small.")
+
+        with self.page.expect_file_chooser() as chooser:
+            section.get_by_role("button", name="Upload an image").click()
+        chooser.value.set_files(small | {"name": "a.jpg", "buffer": image_file((900, 600)).read()})
+        chosen = section.get_by_role("button", name="Image 1")
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+        expect(example).not_to_have_attribute("src", drawn)
+        expect(example).to_have_js_property("naturalWidth", 1200)
+
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        post.refresh_from_db()
+        self.assertIsNotNone(post.card_image)
+
+        # The choice is still there, and can be taken back.
+        self.page.get_by_role("button", name="Details").click()
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+        section.get_by_role("button", name="Automatic").click()
+        with self.page.expect_navigation():
+            self.page.get_by_role("button", name="Save the details").click()
+        post.refresh_from_db()
+        self.assertIsNone(post.card_image)
+
+    def upload_card(self, section: Locator) -> None:
+        file: FilePayload = {
+            "name": "a.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((900, 600)).read(),
+        }
+        with self.page.expect_file_chooser() as chooser:
+            section.get_by_role("button", name="Upload an image").click()
+        chooser.value.set_files(file)
+
+    def test_a_running_upload_holds_the_form_back(self):
+        post = self.new_post()
+        self.write("Text")
+        held: list[Route] = []
+        self.page.route("**/images/", held.append)
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="Preview image")
+        self.upload_card(section)
+        expect(section).to_have_attribute("aria-busy", "true")
+
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
+        held[0].continue_()
+        self.page.get_by_role("button", name="Details").click()
+        chosen = section.get_by_role("button", name="Image 1")
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+        # The hint goes with its reason.
+        expect(self.page.locator("#save-problem")).to_have_text("")
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        post.refresh_from_db()
+        self.assertIsNotNone(post.card_image)
+
+    def test_the_choice_survives_a_refused_form(self):
+        post = self.new_post()
+        Page.objects.create(site=self.site, slug=f"taken-{post.code}")
+        self.write("Text")
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="Preview image")
+        self.upload_card(section)
+        chosen = section.get_by_role("button", name="Image 1")
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+
+        self.page.get_by_label("Address", exact=True).fill("taken")
+        with self.page.expect_navigation():
+            self.page.get_by_role("button", name="Save the details").click()
+        expect(self.page.get_by_text("Another post or page has this address.")).to_be_visible()
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+
+    def test_a_chosen_image_stays_visible_without_the_text(self):
+        post = self.new_post()
+        image = images.store(self.site, self.user, image_file((900, 600)))
+        post.content = single(image)
+        post.save()
+        # The panel may open before the scripts of the page are there.
+        self.page.route("**/card.mjs", lambda route: (sleep(0.5), route.continue_()))
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
+        self.page.get_by_role("button", name="Details").click()
+        section = self.page.get_by_role("region", name="Preview image")
+        chosen = section.get_by_role("button", name="Image 1")
+        chosen.click()
+        self.page.keyboard.press("Escape")
+
+        self.text.click()
+        self.page.keyboard.press("ControlOrMeta+A")
+        self.page.keyboard.press("Delete")
+        expect(self.text.locator("img")).to_have_count(0)
+        self.page.get_by_role("button", name="Details").click()
+        expect(chosen).to_have_attribute("aria-pressed", "true")

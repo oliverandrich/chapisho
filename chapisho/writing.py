@@ -13,8 +13,15 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
+from django.db.models import Count, Q, QuerySet
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBadRequest,
+    JsonResponse,
+    QueryDict,
+)
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -22,7 +29,7 @@ from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from chapisho import content, images
+from chapisho import cards, content, images, sharing
 from chapisho.blog import entry_path
 from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
@@ -39,6 +46,7 @@ EDITOR_TEXTS = [
     gettext_noop("Add images"),
     gettext_noop("An image is still uploading. Please try again in a moment."),
     gettext_noop("Apply link"),
+    gettext_noop("Automatic"),
     gettext_noop("Block"),
     gettext_noop("Bold"),
     gettext_noop("Caption (optional)"),
@@ -82,8 +90,10 @@ EDITOR_TEXTS = [
     gettext_noop("Suggestions"),
     gettext_noop("The server does not answer. Please try again in a moment."),
     gettext_noop("The upload failed. Please try again."),
+    gettext_noop("This image is too small."),
     gettext_noop("This image no longer exists."),
     gettext_noop("This link is not supported."),
+    gettext_noop("Upload an image"),
     gettext_noop("Video"),
     gettext_noop("Wide"),
     gettext_noop("You are signed out. Sign in again in another tab, then go on here."),
@@ -187,6 +197,11 @@ def editor_page(
     """The editor. `form` holds details that were refused."""
 
     shown = images.pictures(access.site, entry.content)
+    form = form or details_form(access, entry)
+    # A refused form may hold a new one.
+    if (number := str(form["card_image"].value() or "")).isdecimal():
+        found = usable_images(access, entry).filter(pk=number)
+        shown |= {image.pk: images.picture(image) for image in found}
     data = {
         "kind": entry.kind if isinstance(entry, Post) else "",
         "title": entry.title,
@@ -201,7 +216,9 @@ def editor_page(
         "videos": [
             {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
         ],
+        "card": {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT},
         "urls": {
+            "card": entry_url("card", entry),
             "save": entry_url("save", entry),
             "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
@@ -217,7 +234,7 @@ def editor_page(
         "is_note": isinstance(entry, Post) and entry.kind == Post.Kind.NOTE,
         "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
         "change_url": entry_url("change", entry),
-        "form": form or DetailsForm(entry=entry, may_publish=may_publish),
+        "form": form,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
         "details_version": details_version(entry),
@@ -225,6 +242,38 @@ def editor_page(
         "data": data,
     }
     return site_page(request, access, "studio/editor.html", context)
+
+
+def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
+    """The images that may stand for the entry: those of the account and those it shows anyway."""
+
+    shown = content.image_ids(entry.content) | {entry.card_image_id}
+    own = Q(pk__in=access.images().values("pk"))
+    return Image.objects.filter(own | Q(site=access.site, pk__in=shown - {None}))
+
+
+def details_form(access: Access, entry: Entry, data: QueryDict | None = None) -> DetailsForm:
+    return DetailsForm(
+        data,
+        entry=entry,
+        may_publish=access.may_publish(entry),
+        usable_images=usable_images(access, entry),
+    )
+
+
+@entry_view
+@never_cache
+def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    """What other sites would show with a link to the working copy, for a choice nobody saved."""
+
+    entry = editable(access, entries(access, model), pk)
+    number, usable = request.GET.get("image", ""), usable_images(access, entry)
+    if number and not number.isdecimal():
+        raise Http404
+    entry.card_image = get_object_or_404(usable, pk=number) if number else None
+
+    card = sharing.draft_card(access.site, entry)
+    return HttpResponse(sharing.made(card, cards.render), content_type="image/jpeg")
 
 
 def entry_key(entry: Entry) -> str:

@@ -10,7 +10,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import URLValidator
-from django.db.models import Value
+from django.db.models import QuerySet, Value
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
@@ -20,7 +20,7 @@ from ithibati.validators import AddressValidator
 
 from chapisho import cards, content, images
 from chapisho.invitations import open_invitations
-from chapisho.models import Domain, Entry, Link, Membership, Page, Post, Site, Tag, User
+from chapisho.models import Domain, Entry, Image, Link, Membership, Page, Post, Site, Tag, User
 
 
 class SiteForm(forms.ModelForm):
@@ -58,6 +58,11 @@ class PictureForm(forms.Form):
     )
 
 
+def too_small(width: int, height: int) -> ValidationError:
+    limit = {"width": width, "height": height}
+    return ValidationError(_("The image needs at least %(width)d x %(height)d pixels.") % limit)
+
+
 def clean_image(upload: UploadedFile, width: int, height: int) -> images.CleanImage:
     """The image without its metadata, for cards.py.
 
@@ -66,8 +71,7 @@ def clean_image(upload: UploadedFile, width: int, height: int) -> images.CleanIm
 
     cleaned = images.clean_upload(upload)
     if cleaned.size[0] < width or cleaned.size[1] < height:
-        limit = {"width": width, "height": height}
-        raise ValidationError(_("The image needs at least %(width)d x %(height)d pixels.") % limit)
+        raise too_small(width, height)
 
     try:
         # The frames of a GIF are not decoded before.
@@ -264,7 +268,12 @@ def details_version(entry: Entry) -> str:
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
     reference = (entry.reference, entry.reference_kind) if isinstance(entry, Post) else ()
-    details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags, reference])
+    details = json.dumps(
+        [
+            *(entry.status, entry.slug, str(entry.published_at)),
+            *(tags, reference, entry.card_image_id),
+        ]
+    )
     return hashlib.sha256(details.encode()).hexdigest()[:16]
 
 
@@ -292,6 +301,14 @@ class PageURLField(forms.URLField):
     default_validators = [URLValidator(schemes=["http", "https"])]  # noqa: RUF012
 
 
+class CardImageField(forms.ModelChoiceField):
+    def clean(self, value: Any) -> Image | None:
+        image = super().clean(value)
+        if image and (image.width < cards.MIN_WIDTH or image.height < cards.MIN_HEIGHT):
+            raise too_small(cards.MIN_WIDTH, cards.MIN_HEIGHT)
+        return image
+
+
 class DetailsForm(forms.Form):
     """The address, the tags and the date of an entry. The editor saves its text."""
 
@@ -317,6 +334,13 @@ class DetailsForm(forms.Form):
         help_text=_("Empty means at once. A later date plans the publication."),
     )
 
+    card_image = CardImageField(
+        queryset=Image.objects.none(),
+        required=False,
+        widget=forms.HiddenInput,
+        error_messages={"invalid_choice": _("This image no longer exists.")},
+    )
+
     reference = PageURLField(
         label=_("Address of the page"),
         max_length=1000,
@@ -332,8 +356,14 @@ class DetailsForm(forms.Form):
         help_text=_("Likes and shares need no text. The start page and the feeds leave out likes."),
     )
 
-    def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):
-        initial = {"slug": entry.slug, "published_at": entry.published_at}
+    def __init__(
+        self, *args, entry: Entry, may_publish: bool, usable_images: QuerySet[Image], **kwargs
+    ):
+        initial = {
+            "slug": entry.slug,
+            "published_at": entry.published_at,
+            "card_image": entry.card_image_id,
+        }
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
             initial["reference"] = entry.reference
@@ -341,6 +371,9 @@ class DetailsForm(forms.Form):
         super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
+        # media.delete_image() waits for the lock, and then finds the image in use.
+        found = usable_images.select_for_update(of=("self",), no_key=True)
+        cast(forms.ModelChoiceField, self.fields["card_image"]).queryset = found
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
         if not isinstance(entry, Post):

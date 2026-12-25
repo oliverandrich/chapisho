@@ -3,6 +3,7 @@
 
 from collections.abc import Callable
 from dataclasses import replace
+from typing import Any
 
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -60,16 +61,31 @@ def example_card(site: Site) -> Card:
 
 
 def entry_card(site: Site, entry: Entry) -> Card:
-    """The first image that readers see in the post or page, or else a card with its title."""
+    """The chosen image, the first one that readers see, or else a card with the title."""
 
-    title = entry.public_title or content.excerpt(entry.public_content, 120)
+    return card_for(site, entry, entry.public_title, entry.public_content)
+
+
+def draft_card(site: Site, entry: Entry) -> Card:
+    """The same for the working copy."""
+
+    return card_for(site, entry, entry.title, entry.content)
+
+
+def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
+    title = title or content.excerpt(state, 120)
     if isinstance(entry, Post):
         title = title or entry.reference_name
     # A page has no code, but its number stays too.
     seed = entry.code if isinstance(entry, Post) else f"page-{entry.pk}"
     card = titled_card(site, title, seed, entry.author)
 
-    shown = list(content.shown_image_ids(entry.public_content))
+    shown = list(content.shown_image_ids(state))
+    if image := entry.card_image:
+        # The text may describe it too.
+        alt = dict(reversed(shown)).get(image.pk) or card.alt
+        return replace(card, image=str(image.file.name), photo="", alt=alt)
+
     found = Image.objects.filter(
         site=site, width__gte=cards.MIN_WIDTH, height__gte=cards.MIN_HEIGHT
     ).in_bulk([number for number, _alt in shown])

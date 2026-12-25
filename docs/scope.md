@@ -108,7 +108,8 @@ One account can hold a different role on each site.
 - The address of a withdrawn post answers with 410, so that other sites delete their mention.
 - Deleting a mention removes all personal data in it. Pictures of its author are not stored.
 - There is no comment form.
-- A shared link shows the first image of the post, cropped, or else a drawn card with the title.
+- A shared link shows the image chosen for the post, or else its first one, cropped.
+- Without an image, the link shows a drawn card with the title.
 - Each post has its own pattern on the card, which stays the same when the title changes.
 - Each site picks the style of its cards: lines, a gradient, shapes or a background of its own.
 - Its colours are tuned palettes, so that the title stays readable.

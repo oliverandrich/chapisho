@@ -442,6 +442,15 @@ class Entry(models.Model):
     content = models.JSONField(_("content"), default=dict, blank=True)
     # Empty stands for the beginning of the text.
     excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
+    # Stands for the entry on other sites. Without one, sharing.py chooses.
+    card_image = models.ForeignKey(
+        "Image",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("preview image"),
+    )
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
     revision = models.PositiveIntegerField(default=0, editable=False)
 

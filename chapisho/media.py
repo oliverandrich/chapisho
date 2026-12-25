@@ -42,10 +42,12 @@ def uses(site: Site, numbers: Collection[int]) -> dict[int, list[Entry]]:
             # Nodes that show no image may hold anything under this key.
             candidates.update(pk for value, pk in rows if type(value) is int and value in found)
 
+        candidates.update(entries.filter(card_image__in=found).values_list("pk", flat=True))
+
         for entry in entries.select_related("site").in_bulk(candidates).values():
             # A draft has no public content.
             public = content.image_ids(entry.public_content or {})
-            shown = content.image_ids(entry.content) | public
+            shown = content.image_ids(entry.content) | public | {entry.card_image_id}
             for number in shown & found.keys():
                 found[number].append(entry)
     return found
