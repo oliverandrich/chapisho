@@ -140,7 +140,7 @@ class WritingTest(EditorCase):
         post = self.new_post()
         expect(self.text).to_have_attribute("contenteditable", "true")
         self.text.click()
-        expect(self.page.locator(".plus")).to_be_visible()
+        expect(self.page.get_by_role("button", name="Insert a block")).to_be_visible()
         self.insert("quote")
         self.page.keyboard.type("Hello")
         self.assertIn("<blockquote><p>Hello</p></blockquote>", self.saved(post))

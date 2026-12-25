@@ -36,7 +36,10 @@ export function registerLanguages(editor, shell) {
     );
     const input = el("input", {
         type: "text",
-        className: "language",
+        className:
+            "absolute z-4 field-sizing-content w-36 min-w-20 rounded-md bg-zinc-100 px-2 py-0.5 text-right " +
+            "text-[0.8125rem]/normal text-muted hover:text-inherit hover:outline-1 focus:text-inherit focus:outline-1 " +
+            "outline-zinc-200 dark:bg-zinc-800 dark:outline-zinc-700",
         placeholder: label,
         "aria-label": label,
         autocomplete: "off",

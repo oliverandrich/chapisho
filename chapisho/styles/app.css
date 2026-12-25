@@ -13,6 +13,7 @@
   --color-accent: var(--color-pink-700);
   --color-accent-strong: var(--color-pink-800);
   --color-on-accent: var(--color-white);
+  --color-muted: var(--color-zinc-500);
 }
 
 /* The browser draws its own controls, such as the calendar button, in the scheme of the page. */
@@ -25,6 +26,7 @@
     --color-accent: var(--color-pink-400);
     --color-accent-strong: var(--color-pink-300);
     --color-on-accent: var(--color-pink-950);
+    --color-muted: var(--color-zinc-400);
   }
 }
 
@@ -58,6 +60,11 @@
 
 @utility popup-active {
   @apply bg-zinc-100 dark:bg-zinc-700;
+}
+
+/* A button of a toolbar. Fingers need a larger one than the mouse. */
+@utility tool-button {
+  @apply grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:popup-active focus-visible:outline-2 focus-visible:outline-accent aria-pressed:text-accent pointer-coarse:h-11 pointer-coarse:min-w-10;
 }
 
 /* The fields Django renders in the studio, which carry no classes. */

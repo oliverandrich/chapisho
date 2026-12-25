@@ -26,7 +26,7 @@ function $line() {
 /** The slash menu and the plus button that opens it. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
-        className: "menu",
+        className: "popup absolute z-10 max-h-90 w-68 overflow-y-auto rounded-xl p-1.5",
         id: "block-menu",
         role: "listbox",
         "aria-label": gettext("Insert a block"),
@@ -43,7 +43,13 @@ export function registerMenu(editor, shell, items) {
                 },
                 { onUpdate: () => editor.focus() },
             ),
-        { className: "plus", hidden: true },
+        {
+            className:
+                "absolute left-[max(2px,calc(50%-408px))] grid size-8.5 place-items-center rounded-full " +
+                "border border-zinc-200 text-muted hover:border-current hover:text-accent " +
+                "max-[820px]:right-4 max-[820px]:left-auto dark:border-zinc-700",
+            hidden: true,
+        },
     );
     // The press must not take the focus, and with it the cursor, from the editor.
     for (const element of [list, plus])
@@ -101,15 +107,16 @@ export function registerMenu(editor, shell, items) {
                     {
                         id: `block-menu-${index}`,
                         role: "option",
-                        className: "option",
+                        className:
+                            "group flex cursor-pointer scroll-m-1.5 items-center gap-3 rounded-lg px-3 py-2 aria-selected:popup-active",
                         onclick: () => choose(index),
                         onmousemove: () => {
                             if (active !== index) mark(index);
                         },
                     },
-                    icon(item.icon),
+                    icon(item.icon, "size-5 text-muted group-aria-selected:text-accent"),
                     el("span", {}, item.label),
-                    el("kbd", {}, item.hint ?? ""),
+                    el("kbd", { className: "ml-auto font-mono text-xs text-muted" }, item.hint ?? ""),
                 ),
             ),
         );

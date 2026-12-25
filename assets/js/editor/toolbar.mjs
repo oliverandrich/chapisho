@@ -33,40 +33,50 @@ export function registerToolbar(editor, shell) {
                 current().block === kind ? $createParagraphNode() : $create(),
             ),
         );
+    const BUTTON = { className: "tool-button aria-pressed:popup-active" };
     const controls = {
-        bold: button(gettext("Bold"), "B", format("bold")),
-        italic: button(gettext("Italic"), "I", format("italic")),
+        bold: button(gettext("Bold"), "B", format("bold"), BUTTON),
+        italic: button(gettext("Italic"), "I", format("italic"), {
+            className: `${BUTTON.className} font-serif italic`,
+        }),
         h2: button(
             gettext("Heading"),
             "H2",
             block("h2", () => $createHeadingNode("h2")),
+            BUTTON,
         ),
         h3: button(
             gettext("Subheading"),
             "H3",
             block("h3", () => $createHeadingNode("h3")),
+            BUTTON,
         ),
-        quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode)),
-        link: button(gettext("Link"), icon("link"), () => openLink()),
+        quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode), BUTTON),
+        link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
     };
-    const buttons = el("div", { className: "buttons" }, ...Object.values(controls));
+    const buttons = el("div", { className: "flex gap-0.5 pointer-coarse:flex-1 pointer-coarse:justify-around" }, ...Object.values(controls));
     const address = el("input", {
         type: "text",
+        className: "w-68 px-2.5 outline-none pointer-coarse:w-0 pointer-coarse:flex-1",
         inputMode: "url",
         placeholder: gettext("Paste or type a link"),
         "aria-label": gettext("Link address"),
     });
     const form = el(
         "div",
-        { className: "link-form", hidden: true },
+        { className: "flex gap-0.5 pointer-coarse:flex-1", hidden: true },
         address,
-        button(gettext("Apply link"), icon("check"), () => applyLink(address.value.trim())),
-        button(gettext("Remove link"), icon("trash"), () => applyLink("")),
+        button(gettext("Apply link"), icon("check"), () => applyLink(address.value.trim()), BUTTON),
+        button(gettext("Remove link"), icon("trash"), () => applyLink(""), BUTTON),
     );
     const bar = el(
         "div",
         {
-            className: "toolbar",
+            className:
+                "popup absolute z-10 flex w-max gap-0.5 p-1 " +
+                // place() sets the position, which counts for a mouse only.
+                "pointer-coarse:fixed pointer-coarse:top-auto! pointer-coarse:right-2 pointer-coarse:left-2! " +
+                "pointer-coarse:bottom-[calc(8px+var(--keyboard,0px))] pointer-coarse:w-auto",
             role: "toolbar",
             "aria-label": gettext("Format text"),
             hidden: true,
@@ -74,7 +84,6 @@ export function registerToolbar(editor, shell) {
         buttons,
         form,
     );
-    for (const [name, control] of Object.entries(controls)) control.classList.add(`format-${name}`);
     bar.addEventListener("mousedown", (event) => {
         if (event.target !== address) event.preventDefault();
     });

@@ -40,7 +40,7 @@ class Block extends DecoratorNode {
     }
 
     createDOM(config, editor) {
-        const dom = el("figure", { className: `block block-${this.getType()}` });
+        const dom = el("figure", { className: `group/block block block-${this.getType()}` });
         dom.sync = this.build(dom, editor, this.getKey());
         dom.sync(this);
         return dom;
@@ -108,11 +108,17 @@ function bar(editor, key, ...own) {
 
     return el(
         "div",
-        { className: "bar", role: "toolbar", "aria-label": gettext("Block") },
+        {
+            className:
+                "popup absolute bottom-full left-1/2 z-5 mb-3 hidden w-max max-w-[calc(100vw-16px)] " +
+                "-translate-x-1/2 gap-0.5 p-1 group-focus-within/block:flex group-[.selected]/block:flex",
+            role: "toolbar",
+            "aria-label": gettext("Block"),
+        },
         ...own,
-        button(gettext("Move up"), icon("up"), move(false)),
-        button(gettext("Move down"), icon("down"), move(true)),
-        button(gettext("Delete"), icon("trash"), remove),
+        button(gettext("Move up"), icon("up"), move(false), { className: "tool-button" }),
+        button(gettext("Move down"), icon("down"), move(true), { className: "tool-button" }),
+        button(gettext("Delete"), icon("trash"), remove, { className: "tool-button" }),
     );
 }
 
@@ -219,10 +225,14 @@ function sizeButtons(dom, editor, key) {
         full: gettext("Full width"),
     };
     const sizes = SIZES.map((size) =>
-        button(names[size], names[size], () =>
-            change(editor, key, (node) => {
-                node.__size = size;
-            }),
+        button(
+            names[size],
+            names[size],
+            () =>
+                change(editor, key, (node) => {
+                    node.__size = size;
+                }),
+            { className: "tool-button" },
         ),
     );
     const mark = (chosen) => {
@@ -341,7 +351,9 @@ export class GalleryNode extends Block {
                 node.__caption = value;
             },
         );
-        const add = button(gettext("Add images"), icon("plus"), () => input.click());
+        const add = button(gettext("Add images"), icon("plus"), () => input.click(), {
+            className: "tool-button",
+        });
         dom.dataset.size = "wide";
         dom.append(bar(editor, key, add), input, zone, error, rows, caption);
 
