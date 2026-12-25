@@ -36,6 +36,7 @@ dependencies = [
   "markupsafe>=3",
   "django-bots>=1.2.5",
   "pygments>=2.21.1",
+  "quickjs-ng>=0.18",
 ]
 
 [dependency-groups]

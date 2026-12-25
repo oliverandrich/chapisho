@@ -184,13 +184,24 @@ def head(
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
-    return Markup("").join([metas, *links, video_script(data)])
+    return Markup("").join([metas, *links, diagram_styles(data), video_script(data)])
+
+
+def is_shown(part: str, data: dict[str, Any]) -> bool:
+    """Whether an entry of the page has `part` in its HTML. No text can, since it is escaped."""
+
+    shown = [data["entry"]] if "entry" in data else data.get("posts", [])
+    return any(part in each["content"] for each in shown)
+
+
+def diagram_styles(data: dict[str, Any]) -> Markup:
+    if not is_shown("<svg ", data):
+        return Markup("")
+    return Markup('<link rel="stylesheet" href="{}">').format(static("css/diagrams.css"))
 
 
 def video_script(data: dict[str, Any]) -> Markup:
-    shown = [data["entry"]] if "entry" in data else data.get("posts", [])
-    # Only content.py writes this attribute. The quotes of a text are escaped.
-    if not any(' data-provider="' in each["content"] for each in shown):
+    if not is_shown(' data-provider="', data):
         return Markup("")
 
     script = '<script type="module" src="{}" data-video-hint="{}"></script>'
@@ -268,7 +279,7 @@ def entry_data(
     `title`, `state` and `excerpt` are one of its two versions.
     """
 
-    html = content.render(state, pictures, highlighted=True)
+    html = content.render(state, pictures, on_page=True)
     text = content.plain_text(html)
     return {
         "kind": entry.kind if isinstance(entry, Post) else "page",

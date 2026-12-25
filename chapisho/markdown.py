@@ -56,6 +56,11 @@ def fence(text: str, shortest: int) -> str:
     return "`" * max(shortest, longest + 1)
 
 
+def code_block(code: str, language: str) -> str:
+    ticks = fence(code, 3)
+    return f"{ticks}{language}\n{code}\n{ticks}"
+
+
 def code_span(text: str) -> str:
     text = " ".join(re.split(r"[\r\n]+", text))
     ticks = fence(text, 1)
@@ -164,6 +169,7 @@ class MarkdownRenderer:
             "image": self.images,
             "gallery": self.images,
             "embed": self.video,
+            "diagram": self.diagram,
         }
 
     def address(self, url: str) -> str:
@@ -284,9 +290,8 @@ class MarkdownRenderer:
 
     def code(self, node: dict) -> str:
         code, language = NEWLINE.sub("\n", code_text(node)), node.get("language")
-        ticks = fence(code, 3)
         known = isinstance(language, str) and LANGUAGE.fullmatch(language)
-        return f"{ticks}{language if known else ''}\n{code}\n{ticks}"
+        return code_block(code, language if known else "")
 
     def listing(self, node: dict, depth: int, *, is_second: bool) -> str:
         tag = read(node, "tag", str, "")
@@ -338,6 +343,12 @@ class MarkdownRenderer:
         if name and (title := read(node, "title", str, "")):
             name = f"{name}: {escape(title)}"
         return f"[{name or escape(url)}]({self.address(url)})"
+
+    def diagram(self, node: dict) -> str:
+        code = NEWLINE.sub("\n", read(node, "code", str, "").strip())
+        caption = lines_of(escape(read(node, "caption", str, "")))
+        block = code_block(code, "mermaid") if code else ""
+        return f"{block}\n\n{caption}" if block and caption else block
 
     def images(self, node: dict) -> str:
         """An image or a gallery with its caption."""

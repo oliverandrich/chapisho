@@ -69,6 +69,11 @@ A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src`
 `share_title` and `share_description` replace the texts of a shared link, never those on the page.
 Its address contains a hash of everything visible. After a change of the drawing, raise `cards.VERSION`.
 White or black words must stay readable on every palette, which `tests/test_cards.py` measures.
+`diagrams.py` turns Mermaid's text into an SVG on the server. The content stores the text alone.
+Pele, vendored in `chapisho/vendor/pele`, draws it in QuickJS; `mise run update-pele <version>` replaces it.
+`safe()` there admits known elements and attributes only. A new release of Pele may need more of them.
+`assets/css/diagrams.css` holds its styles, and a theme sets the variables `--pele-*`.
+Feeds and the Markdown version get the text as code. Excerpts leave diagrams out.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.
 `assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.

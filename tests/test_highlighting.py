@@ -17,7 +17,7 @@ def code_block(value: str, language: str | None = "python") -> dict:
 
 
 def shown(*blocks: dict) -> str:
-    return content.render(document(*blocks), {}, highlighted=True)
+    return content.render(document(*blocks), {}, on_page=True)
 
 
 def luminance(color: str) -> float:

@@ -134,6 +134,27 @@ figure { margin: 0; }
 figure img { width: 100%; border-radius: 12px; }
 .full img { border-radius: 0; }
 figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-size: 0.875rem; }
+.diagram {
+  --pele-font: Mulish, system-ui, sans-serif;
+  --pele-bg: var(--back);
+  --pele-fg: var(--strong);
+  --pele-muted: var(--quiet);
+  --pele-line: light-dark(#a1a1aa, #71717a);
+  --pele-surface: var(--soft);
+  --pele-surface-alt: light-dark(#f0f0f2, #1f1f23);
+  --pele-border: light-dark(#d4d4d8, #52525b);
+  --pele-accent: var(--accent);
+  --pele-critical: light-dark(#b91c1c, #fca5a5);
+  --pele-radius: 8px;
+  --pele-series-1: light-dark(#be185d, #f472b6);
+  --pele-series-2: light-dark(#4338ca, #a5b4fc);
+  --pele-series-3: light-dark(#0f766e, #5eead4);
+  --pele-series-4: light-dark(#b45309, #fcd34d);
+  --pele-series-5: light-dark(#0369a1, #7dd3fc);
+  --pele-series-6: light-dark(#7e22ce, #d8b4fe);
+  --pele-series-7: light-dark(#4d7c0f, #bef264);
+  --pele-series-8: light-dark(#52525b, #d4d4d8);
+}
 .gallery > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 10px; }
 .gallery > div:has(> :nth-child(3):last-child) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .gallery img { height: 100%; object-fit: cover; }

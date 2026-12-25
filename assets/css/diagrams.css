@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+
+/* The styles of every diagram, which Pele would write into the SVG. The security policy blocks
+   them there. A theme sets the variables --pele-*, as https://pele.run/theming lists them.
+   Without them, a diagram takes the colors and the font of the text around it. */
+.pele {
+  --_bg: var(--pele-bg, Canvas);
+  --_fg: var(--pele-fg, currentColor);
+  --_m: var(--pele-muted, color-mix(in srgb, currentColor 75%, Canvas));
+  --_l: var(--pele-line, color-mix(in srgb, currentColor 60%, Canvas));
+  --_s: var(--pele-surface, color-mix(in srgb, currentColor 5%, Canvas));
+  --_a: var(--pele-surface-alt, color-mix(in srgb, currentColor 10%, Canvas));
+  --_b: var(--pele-border, color-mix(in srgb, currentColor 40%, Canvas));
+  --_c: var(--pele-accent, #5b7bd5);
+  --_r: var(--pele-radius, 4px);
+  --_w: var(--pele-bold-weight, bold);
+  --_tw: var(--pele-title-weight, bold);
+  --_hw: var(--pele-heading-weight, bold);
+  --_fm: var(--pele-font-mono, monospace);
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+  direction: ltr;
+  font: 16px var(--pele-font, sans-serif);
+  letter-spacing: normal;
+  text-transform: none;
+  word-spacing: normal;
+}
+
+.pele-round {
+  rx: var(--_r);
+}

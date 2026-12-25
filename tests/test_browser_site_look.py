@@ -10,6 +10,7 @@ from playwright.sync_api import FilePayload, expect
 
 from chapisho.models import Domain, Image, Membership, Page, Post, Site, User
 from tests.browser import BrowserTestCase
+from tests.test_diagrams import FLOW
 from tests.test_media import showing
 from tests.test_writing import written
 from tests.utils import image_file
@@ -161,6 +162,45 @@ class SiteLookTest(BrowserTestCase):
             })""")
             with self.subTest(scheme=scheme):
                 self.assertEqual(found, [[True, "rgba(0, 0, 0, 0)"]] * 2)
+
+    def test_a_diagram_has_the_colors_and_the_font_of_the_theme(self):
+        gantt = "gantt\n title Plan\n section A\n One :2026-01-01, 90d\n Two :90d"
+        blocks = [
+            {"type": "diagram", "code": code, "size": size}
+            for code, size in ((FLOW, "regular"), (gantt, "wide"), (FLOW, "full"))
+        ]
+        post = Post(site=self.site, title="Drawn", content=showing(*blocks))
+        post.publish()
+        self.page.add_init_script(
+            "window.refused = [];"
+            "addEventListener('securitypolicyviolation', (event) =>"
+            " refused.push(event.violatedDirective));"
+        )
+
+        fonts = {"default": "Mulish, system-ui, sans-serif", "plain": "Georgia, serif"}
+        for theme, font in fonts.items():
+            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+            shown = {}
+            for scheme, width in (("light", 390), ("dark", 1280)):
+                with self.subTest(theme=theme, scheme=scheme):
+                    self.page.set_viewport_size({"width": width, "height": 800})
+                    self.page.emulate_media(color_scheme=scheme)
+                    self.page.goto(f"{self.blog}/{post.address}/")
+                    drawing = self.page.locator(".diagram > svg").first
+                    expect(drawing).to_have_css("font-family", font)
+                    self.assertEqual(self.page.evaluate("refused"), [])
+                    found = self.page.evaluate("document.documentElement.scrollWidth")
+                    self.assertLessEqual(found, width)
+
+                    label, box = drawing.locator("text").last, drawing.locator("rect").last
+                    shown[scheme] = [
+                        each.evaluate("(node) => getComputedStyle(node).fill")
+                        for each in (label, box)
+                    ]
+                    self.assertNotEqual(*shown[scheme])
+            # Both follow the scheme.
+            for light, dark in zip(shown["light"], shown["dark"], strict=True):
+                self.assertNotEqual(light, dark)
 
     def test_the_theme_fits_every_screen_and_scheme(self):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)

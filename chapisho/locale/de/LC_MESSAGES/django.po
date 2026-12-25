@@ -1498,6 +1498,12 @@ msgstr "Vorschaubild"
 msgid "Automatic"
 msgstr "Automatisch"
 
+msgid "This diagram is too long."
+msgstr "Dieses Diagramm ist zu lang."
+
+msgid "This diagram cannot be drawn."
+msgstr "Dieses Diagramm lässt sich nicht zeichnen."
+
 #: chapisho/writing.py
 msgid "This image is too small."
 msgstr "Dieses Bild ist zu klein."

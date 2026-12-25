@@ -1,0 +1,36 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#MISE description="Vendor a Pele release from npm, which draws the diagrams: mise run update-pele 1.13.0"
+set -euo pipefail
+
+cd "${MISE_PROJECT_ROOT:-$PWD}"
+
+version="${1:-}"
+# A concrete release: a dist-tag such as "latest" says nothing in VERSION.
+if ! [[ "$version" =~ ^1\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: mise run update-pele <version>, with a 1.x release such as 1.13.0." >&2
+    exit 64
+fi
+target=chapisho/vendor/pele
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# The registry metadata names the tarball and the sha512 the download must match.
+curl -fsSL "https://registry.npmjs.org/pele/$version" -o "$tmp/meta.json"
+# A command substitution, not a process substitution, so set -e stops on a parse failure.
+dist="$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1]))["dist"]; print(d["tarball"], d["integrity"])' "$tmp/meta.json")"
+read -r tarball integrity <<<"$dist"
+curl -fsSL "$tarball" -o "$tmp/pele.tgz"
+actual="sha512-$(openssl dgst -sha512 -binary "$tmp/pele.tgz" | base64 | tr -d '\n')"
+if [ "$actual" != "$integrity" ]; then
+    echo "Checksum mismatch for pele@$version: expected $integrity, got $actual" >&2
+    exit 1
+fi
+
+tar -xzf "$tmp/pele.tgz" -C "$tmp" package/dist/pele.global.js package/LICENSE
+mkdir -p "$target"
+cp "$tmp/package/dist/pele.global.js" "$tmp/package/LICENSE" "$target/"
+printf '%s\n' "$version" >"$target/VERSION"
+
+echo "Vendored Pele $version into $target."

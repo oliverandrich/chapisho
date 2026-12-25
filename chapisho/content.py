@@ -16,6 +16,7 @@ from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.text import Truncator
 
+from chapisho.diagrams import Diagrams
 from chapisho.highlighting import Highlighter
 
 # Deeper than any list somebody writes, and far below Python's recursion limit.
@@ -173,9 +174,10 @@ def element(tag: str, content: str) -> SafeString:
 
 
 class Renderer:
-    def __init__(self, pictures: Mapping[int, Picture], *, highlighted: bool = False):
+    def __init__(self, pictures: Mapping[int, Picture], *, on_page: bool = False):
         self.pictures = pictures
-        self.highlighter = Highlighter() if highlighted else None
+        self.highlighter = Highlighter() if on_page else None
+        self.diagrams = Diagrams() if on_page else None
         self.text_blocks: dict[str, Callable[[dict, int], SafeString]] = {
             "paragraph": self.paragraph,
             "heading": self.heading,
@@ -188,6 +190,7 @@ class Renderer:
             "image": self.image,
             "gallery": self.gallery,
             "embed": self.video,
+            "diagram": self.diagram,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
             "text": self.text,
@@ -362,6 +365,19 @@ class Renderer:
             return format_html('<p><a href="{}">{}</a></p>', url, url)
         return mark_safe("")
 
+    def diagram(self, node: dict, depth: int) -> SafeString:
+        code, size = read(node, "code", str, "").strip(), read_size(node)
+        caption, alt = read(node, "caption", str, ""), read(node, "alt", str, "")
+        if not code:
+            return mark_safe("")
+
+        shown = self.diagrams.draw(code) if self.diagrams else mark_safe("")
+        if not shown:
+            shown = format_html('<pre><code class="language-mermaid">{}</code></pre>', code)
+        elif alt:
+            shown = format_html('<div role="img" aria-label="{}">{}</div>', alt, shown)
+        return self.figure(sized("diagram", size), shown, caption)
+
 
 def gallery_items(node: dict) -> list[dict]:
     items = read(node, "images", list, [])
@@ -370,15 +386,14 @@ def gallery_items(node: dict) -> list[dict]:
     return items
 
 
-def render(
-    content: Any, pictures: Mapping[int, Picture], *, highlighted: bool = False
-) -> SafeString:
+def render(content: Any, pictures: Mapping[int, Picture], *, on_page: bool = False) -> SafeString:
     """The HTML of an editor state. Raises ContentError for anything else.
 
-    `highlighted` adds the classes for colors to code, which only the CSS of a theme uses.
+    `on_page` adds what only the CSS of a theme can show: the classes for colors in code, and the
+    drawings of diagrams. Elsewhere, such as in feeds, the text of a diagram stands as code.
     """
 
-    renderer = Renderer(pictures, highlighted=highlighted)
+    renderer = Renderer(pictures, on_page=on_page)
     return renderer.render(root_nodes(content), renderer.blocks, 0)
 
 
@@ -446,6 +461,7 @@ def is_empty(content: Any) -> bool:
 EXCERPT_LENGTH = 100
 # Chinese characters and the Japanese syllabaries.
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
+DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
 # A heading, or a video, whose text is its title.
 NO_SENTENCE = re.compile(
@@ -461,9 +477,10 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
 
 
 def plain_text(source: str) -> str:
-    """The words of rendered content, without the captions of its images."""
+    """The words of rendered content, without diagrams and the captions of its images."""
 
-    return html.unescape(strip_tags(BLOCK_END.sub(" ", CAPTION.sub("", source))))
+    source = CAPTION.sub("", DIAGRAM.sub(" ", source))
+    return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
 
 
 def teaser(source: str, length: int) -> str:
