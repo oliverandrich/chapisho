@@ -10,6 +10,7 @@ import {
     $getRoot,
     $getSelection,
     $insertNodes,
+    $isCodeNode,
     $isListItemNode,
     $isNodeSelection,
     $isParagraphNode,
@@ -17,7 +18,6 @@ import {
     $setSelection,
     buildEditorFromExtensions,
     CLICK_COMMAND,
-    ClickAfterLastBlockExtension,
     CodeExtension,
     COMMAND_PRIORITY_HIGH,
     COMMAND_PRIORITY_LOW,
@@ -30,6 +30,7 @@ import {
     INDENT_CONTENT_COMMAND,
     INSERT_ORDERED_LIST_COMMAND,
     INSERT_UNORDERED_LIST_COMMAND,
+    KEY_ARROW_DOWN_COMMAND,
     KEY_ENTER_COMMAND,
     KEY_TAB_COMMAND,
     LinkExtension,
@@ -86,6 +87,21 @@ function $canIndent(selection, isOutdent) {
     return items.every((item) =>
         isOutdent ? item.getIndent() > 0 : item.getIndent() < MAX_INDENT,
     );
+}
+
+/** The code block at the end of the text, if the cursor is at its very end. */
+function $finishedCode() {
+    const selection = $getSelection();
+    const last = $getRoot().getLastChild();
+    if (!$isRangeSelection(selection) || !selection.isCollapsed() || !$isCodeNode(last)) return null;
+
+    const { anchor } = selection;
+    const node = anchor.getNode();
+    const isAtEnd =
+        anchor.type === "text"
+            ? node.is(last.getLastDescendant()) && anchor.offset === node.getTextContentSize()
+            : node.is(last) && anchor.offset === last.getChildrenSize();
+    return isAtEnd ? last : null;
 }
 
 /** Put a block in place of the line, with a paragraph below to go on writing. */
@@ -160,7 +176,6 @@ export function mountEditor(root, { state, kind, onChange }) {
                 ListExtension,
                 CodeExtension,
                 HorizontalRuleExtension,
-                ClickAfterLastBlockExtension,
                 configExtension(LinkExtension, {
                     validateUrl: (url) => Boolean(safeUrl(url)) && !/\s/.test(url),
                 }),
@@ -232,6 +247,28 @@ export function mountEditor(root, { state, kind, onChange }) {
         },
     ];
 
+    // A click below the last block goes on with a paragraph there. The extension of Lexical for it
+    // prevents the press, and with it a selection that begins below code or a quote.
+    const isBelow = ({ target, clientY }) =>
+        target === root && clientY > (root.lastElementChild?.getBoundingClientRect().bottom ?? 0);
+    let isPressedBelow = false;
+    root.addEventListener("mousedown", (event) => {
+        isPressedBelow = isBelow(event);
+    });
+    root.addEventListener("click", (event) => {
+        // Somebody who selects text may release the button below it, which is a click there too.
+        if (!isPressedBelow || !isBelow(event) || event.shiftKey) return;
+
+        editor.update(() => {
+            const last = $getRoot().getLastChild();
+            if (!last || $isParagraphNode(last)) return;
+
+            const paragraph = $createParagraphNode();
+            last.insertAfter(paragraph);
+            paragraph.select();
+        });
+    });
+
     root.dataset.placeholder = gettext("Start writing, or type / to insert a block");
     root.setAttribute("aria-label", gettext("Content"));
     root.setAttribute("aria-multiline", "true");
@@ -294,6 +331,21 @@ export function mountEditor(root, { state, kind, onChange }) {
             event.preventDefault();
             const paragraph = $createParagraphNode();
             selection.getNodes().at(-1).insertAfter(paragraph);
+            paragraph.select();
+            return true;
+        },
+        COMMAND_PRIORITY_LOW,
+    );
+
+    editor.registerCommand(
+        KEY_ARROW_DOWN_COMMAND,
+        (event) => {
+            const code = event.shiftKey ? null : $finishedCode();
+            if (!code) return false;
+
+            event.preventDefault();
+            const paragraph = $createParagraphNode();
+            code.insertAfter(paragraph);
             paragraph.select();
             return true;
         },

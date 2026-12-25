@@ -12,7 +12,7 @@ from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_content import document
-from tests.test_media import showing
+from tests.test_media import showing, single
 from tests.utils import image_file
 
 DROP = """([selector, files]) => {
@@ -421,6 +421,120 @@ class BlockTest(EditorCase):
 
         html = self.saved(post)
         self.assertLess(html.index("data-video"), html.index("Below"))
+
+    def click_below(self) -> None:
+        box = self.text.locator("> *").last.bounding_box()
+        assert box
+        self.page.mouse.click(box["x"] + 200, box["y"] + box["height"] + 80)
+
+    def test_a_click_below_the_last_block_goes_on_with_a_paragraph(self):
+        for start, html in (
+            ("``` ", "<pre><code>In</code></pre><p>Below</p>"),
+            ("> ", "<blockquote><p>In</p></blockquote><p>Below</p>"),
+            ("- ", "<ul><li>In</li></ul><p>Below</p>"),
+            ("## ", "<h2>In</h2><p>Below</p>"),
+            # A paragraph is there already.
+            ("", "<p>InBelow</p>"),
+        ):
+            with self.subTest(start):
+                post = self.new_post()
+                self.text.click()
+                self.page.keyboard.type(start)
+                self.page.keyboard.type("In")
+                self.click_below()
+                self.page.keyboard.type("Below")
+                self.assertEqual(self.saved(post), html)
+
+    def test_a_selection_may_end_below_the_last_block(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("selected")
+        box = self.text.locator("code").bounding_box()
+        assert box
+        self.page.mouse.move(box["x"] + 19, box["y"] + 28)
+        self.page.mouse.down()
+        self.page.mouse.move(box["x"] + 300, box["y"] + box["height"] + 80, steps=5)
+        self.page.mouse.up()
+        self.assertEqual(self.page.evaluate("getSelection().toString().trim()"), "selected")
+        self.assertEqual(self.saved(post), "<pre><code>selected</code></pre>")
+
+        # A plain click ends the selection and goes on below.
+        self.click_below()
+        self.page.keyboard.type("Below")
+        self.assertEqual(self.saved(post), "<pre><code>selected</code></pre><p>Below</p>")
+
+    def test_a_selection_may_begin_below_the_last_block(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("selected")
+        box = self.text.locator("code").bounding_box()
+        assert box
+        start, below = (box["x"] + 19, box["y"] + 28), (box["x"] + 300, box["y"] + 160)
+        selected = "getSelection().toString().trim()"
+        self.page.mouse.move(*below)
+        self.page.mouse.down()
+        self.page.mouse.move(*start, steps=5)
+        self.page.mouse.up()
+        self.assertEqual(self.page.evaluate(selected), "selected")
+
+        self.page.mouse.click(*start)
+        self.assertEqual(self.page.evaluate(selected), "")
+        self.page.keyboard.down("Shift")
+        self.page.mouse.click(*below)
+        self.page.keyboard.up("Shift")
+        self.assertEqual(self.page.evaluate(selected), "selected")
+        self.assertEqual(self.saved(post), "<pre><code>selected</code></pre>")
+
+    def test_a_click_below_a_block_without_text_goes_on_with_a_paragraph(self):
+        for kind in ("rule", "image"):
+            with self.subTest(kind):
+                post = self.new_post()
+                post.content = document({"type": "horizontalrule", "version": 1})
+                if kind == "image":
+                    post.content = single(images.store(self.site, self.user, image_file((600, 90))))
+                post.save()
+                self.open(post)
+                self.click_below()
+                self.page.keyboard.type("Below")
+                self.assertTrue(self.saved(post).endswith("<p>Below</p>"))
+                self.assertEqual(len(post.content["root"]["children"]), 2)
+
+    def test_the_down_arrow_leaves_the_code_at_its_end(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("``` ")
+        self.page.keyboard.type("one")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("two")
+        # Inside of the code, the key moves the cursor.
+        self.page.keyboard.press("ArrowUp")
+        self.page.keyboard.press("ArrowDown")
+        self.page.keyboard.type("!")
+        self.assertEqual(self.saved(post), "<pre><code>one\ntwo!</code></pre>")
+
+        self.page.keyboard.press("ArrowDown")
+        self.page.keyboard.type("Below")
+        self.assertEqual(self.saved(post), "<pre><code>one\ntwo!</code></pre><p>Below</p>")
+
+        # The next time, the paragraph is there.
+        self.text.locator("code").click(position={"x": 60, "y": 50})
+        self.page.keyboard.press("ArrowDown")
+        self.page.keyboard.press("ArrowDown")
+        self.assertEqual(self.saved(post).count("<p>"), 1)
+
+    def test_the_down_arrow_leaves_code_that_ends_with_an_empty_line(self):
+        for lines in (0, 1):
+            with self.subTest(lines=lines):
+                post = self.new_post()
+                self.text.click()
+                self.page.keyboard.type("``` ")
+                for _ in range(lines):
+                    self.page.keyboard.press("Enter")
+                self.page.keyboard.press("ArrowDown")
+                self.page.keyboard.type("Below")
+                self.assertTrue(self.saved(post).endswith("<p>Below</p>"))
 
     def test_a_video_gets_its_preview_image_and_a_size(self):
         post = self.new_post()
