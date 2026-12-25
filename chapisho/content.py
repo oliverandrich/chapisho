@@ -5,6 +5,7 @@ The JSON comes from a browser, so nothing in it is trusted. Only the node types 
 admitted, every text is escaped, and an image is known by its number alone.
 """
 
+import html
 import re
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
@@ -13,6 +14,7 @@ from typing import Any
 
 from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
+from django.utils.text import Truncator
 
 # Deeper than any list somebody writes, and far below Python's recursion limit.
 MAX_DEPTH = 30
@@ -366,3 +368,14 @@ def is_empty(content: Any) -> bool:
 
     # The HTML of a video contains its link.
     return not image_ids(content) and not strip_tags(render(content, {})).strip()
+
+
+EXCERPT_LENGTH = 100
+BLOCK_END = re.compile(r"</(?:p|h2|h3|li|blockquote|pre|figcaption)>|<br>")
+
+
+def excerpt(content: Any) -> str:
+    """The first words, as plain text, to name an entry without a title."""
+
+    text = html.unescape(strip_tags(BLOCK_END.sub(" ", render(content, {}))))
+    return Truncator(" ".join(text.split())).chars(EXCERPT_LENGTH)

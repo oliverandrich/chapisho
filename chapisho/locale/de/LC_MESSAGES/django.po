@@ -865,3 +865,32 @@ msgstr "Vorschau"
 #: chapisho/templates/blog/preview.html
 msgid "Preview. Everyone with this link can read the text for a week."
 msgstr "Vorschau. Wer diesen Link hat, kann den Text eine Woche lang lesen."
+
+#: chapisho/templates/studio/media.html
+msgid "Media"
+msgstr "Medien"
+
+#: chapisho/templates/studio/media.html
+msgid "In use"
+msgstr "Verwendet"
+
+#: chapisho/templates/studio/media.html
+#, python-format
+msgid "Delete %(name)s"
+msgstr "%(name)s löschen"
+
+#: chapisho/templates/studio/media.html
+msgid "Nothing here yet. Images appear here once somebody adds them to a post."
+msgstr "Noch nichts da. Bilder erscheinen hier, sobald jemand sie in einen Beitrag einfügt."
+
+#: chapisho/media.py
+msgid "A post or page shows this image, so it stays."
+msgstr "Ein Beitrag oder eine Seite zeigt dieses Bild, deshalb bleibt es."
+
+#: chapisho/templates/studio/entries.html
+msgid "New note"
+msgstr "Neue Notiz"
+
+#: chapisho/templates/studio/entries.html
+msgid "New photo post"
+msgstr "Neuer Fotobeitrag"

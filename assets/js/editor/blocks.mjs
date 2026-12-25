@@ -4,6 +4,7 @@ import {
     $applyNodeReplacement,
     $createParagraphNode,
     $getNodeByKey,
+    $getRoot,
     arrayValue,
     DecoratorNode,
     enumValue,
@@ -71,6 +72,15 @@ function refresh(editor, key) {
     editor.getEditorState().read(() => {
         const node = $getNodeByKey(key);
         if (node) editor.getElementByKey(key)?.sync(node);
+    });
+}
+
+/** Draw every block again, after images.mjs learned something about their images. */
+export function redrawBlocks(editor) {
+    editor.getEditorState().read(() => {
+        for (const node of $getRoot().getChildren()) {
+            editor.getElementByKey(node.getKey())?.sync?.(node);
+        }
     });
 }
 

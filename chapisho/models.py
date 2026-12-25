@@ -16,11 +16,13 @@ from django.db import models, transaction
 from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.text import slugify
+from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
 from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
+from chapisho.content import excerpt
 from chapisho.hosts import HostField, normalize_host
 
 
@@ -357,6 +359,12 @@ class Entry(models.Model):
 
     def __str__(self) -> str:
         return self.title or f"{self._meta.verbose_name} {self.pk}"
+
+    @property
+    def label(self) -> str:
+        """What the lists of the studio call the entry. Notes have no title."""
+
+        return self.title or excerpt(self.content) or gettext("Untitled")
 
     @property
     def is_scheduled(self) -> bool:

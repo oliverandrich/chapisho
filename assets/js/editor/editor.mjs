@@ -52,6 +52,7 @@ import {
     provider,
     setPicture,
     uploadInto,
+    redrawBlocks,
 } from "./blocks.mjs";
 import { gettext } from "./dom.mjs";
 import { registerMenu } from "./menu.mjs";
@@ -101,7 +102,14 @@ function $become(line, block) {
     block.select();
 }
 
-export function mountEditor(root, { state, onChange }) {
+/** The stored state. A new photo post begins with a gallery, everything else with a paragraph. */
+function $start(state, kind) {
+    if (state?.root) return { $initialEditorState: JSON.stringify(state) };
+    if (kind !== "photo") return {};
+    return { $initialEditorState: () => $getRoot().append($gallery(), $createParagraphNode()) };
+}
+
+export function mountEditor(root, { state, kind, onChange }) {
     const shell = root.parentElement;
     const editor = buildEditorFromExtensions(
         defineExtension({
@@ -120,7 +128,7 @@ export function mountEditor(root, { state, onChange }) {
             onError: (error) => {
                 throw error;
             },
-            ...(state?.root ? { $initialEditorState: JSON.stringify(state) } : {}),
+            ...$start(state, kind),
             dependencies: [
                 RichTextExtension,
                 HistoryExtension,
@@ -331,5 +339,9 @@ export function mountEditor(root, { state, onChange }) {
     // Only now, since a text typed before would be lost.
     root.contentEditable = "true";
     editor.setRootElement(root);
-    return { focus: () => editor.focus(), state: () => editor.getEditorState().toJSON() };
+    return {
+        focus: () => editor.focus(),
+        state: () => editor.getEditorState().toJSON(),
+        redrawImages: () => redrawBlocks(editor),
+    };
 }

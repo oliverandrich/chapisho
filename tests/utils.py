@@ -44,6 +44,8 @@ OPEN_TO_CONTRIBUTORS = {
     "preview_post",
     "upload_image",
     "image",
+    "media",
+    "delete_image",
 }
 
 

@@ -1,0 +1,6 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if page.has_other_pages %}
+    <nav class="mt-6 flex items-center justify-between text-sm" aria-label="{% translate 'More entries' %}">
+        <span>{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" class="button-link">{% translate "Newer" %}</a>{% endif %}</span>
+        <span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" class="button-link">{% translate "Older" %}</a>{% endif %}</span>
+    </nav>
+{% endif %}

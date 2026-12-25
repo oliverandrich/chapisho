@@ -13,7 +13,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -122,6 +122,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context = {
         "is_posts": model is Post,
+        "kinds": Post.Kind,
         "status": status,
         "statuses": [("", _("All")), *Entry.Status.choices],
         "page": page,
@@ -138,8 +139,14 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
 @entry_view
 @require_POST
 def new_entry(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
+    kind = {}
+    if model is Post and "kind" in request.POST:
+        kind = {"kind": request.POST["kind"]}
+        if kind["kind"] not in Post.Kind:
+            return HttpResponseBadRequest("Unknown kind.")
+
     # The lists leave it out until it is saved, and a task deletes it if that never happens.
-    entry = model.objects.create(site=access.site, author_id=access.user_id)
+    entry = model.objects.create(site=access.site, author_id=access.user_id, **kind)
     return redirect(entry_url("edit", entry))
 
 
@@ -157,6 +164,7 @@ def editor_page(
 
     shown = images.pictures(access.site, entry.content)
     data = {
+        "kind": entry.kind if isinstance(entry, Post) else "",
         "title": entry.title,
         "content": entry.content,
         "revision": entry.revision,
@@ -177,6 +185,7 @@ def editor_page(
     context = {
         "entry": entry,
         "is_post": isinstance(entry, Post),
+        "is_note": isinstance(entry, Post) and entry.kind == Post.Kind.NOTE,
         "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
         "change_url": entry_url("change", entry),
         "form": form or DetailsForm(entry=entry, may_publish=may_publish),
@@ -267,7 +276,16 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("An image in this text belongs to somebody else. Please upload your own.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
+    # media.delete_image() waits for this lock, and then finds the image in use.
+    added = content.image_ids(state) - content.image_ids(entry.content)
+    found = Image.objects.filter(site=access.site, pk__in=added).select_for_update(no_key=True)
+    missing = added - {image.pk for image in found}
+
     entry.title, entry.content = title, state
     entry.revision += 1
     entry.save(update_fields=["title", "content", "revision", "updated_at"])
-    return JsonResponse({"revision": entry.revision})
+    answer: dict[str, object] = {"revision": entry.revision}
+    if missing:
+        # Such as an image deleted on the media page, which the browser's undo brings back.
+        answer["missing"] = sorted(missing)
+    return JsonResponse(answer)

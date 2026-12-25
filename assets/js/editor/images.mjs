@@ -10,6 +10,11 @@ const pending = new Map();
 
 export const imageData = (number) => known.get(number);
 
+/** Note images that the server no longer has. */
+export function forget(numbers) {
+    for (const number of numbers) known.set(number, { missing: true });
+}
+
 /** Look up an image the page does not know, such as one copied from another post. */
 export function lookUp(number) {
     if (!pending.has(number)) {

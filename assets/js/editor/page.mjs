@@ -4,25 +4,35 @@ import { hasUploads } from "./blocks.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
+import { forget } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 
 const title = document.querySelector("[data-editor] .title");
 const problem = document.querySelector("#save-problem");
+const UPLOADING = gettext("An image is still uploading. Please try again in a moment.");
 const newer = document.querySelector("#newer-version");
 // Lexical reports the first state as a change, before anything can save it.
 let saving;
 const editor = mountEditor(document.querySelector("#text"), {
     state: data.content,
+    kind: data.kind,
     onChange: () => saving?.changed(),
 });
 
 saving = startSaving({
     isBusy: hasUploads,
+    missing: (numbers) => {
+        forget(numbers);
+        editor.redrawImages();
+    },
     read: () => ({ title: title.value, content: editor.state() }),
     show: (text) => {
         document.querySelector("#save-state").textContent = text;
     },
     problem: (message, isConflict) => {
+        // A save during the upload would otherwise remove the hint at once.
+        if (!message && problem.textContent === UPLOADING && hasUploads()) return;
+
         if (problem.textContent !== message) problem.textContent = message;
         newer.hidden = !isConflict;
     },
@@ -36,6 +46,7 @@ const fit = () => {
     title.style.height = `${title.scrollHeight}px`;
 };
 fit();
+if (data.kind === "note") editor.focus();
 addEventListener("resize", fit);
 
 const titleChanged = () => {
@@ -67,7 +78,7 @@ form.addEventListener("keydown", (event) => {
 function isUploading() {
     if (!hasUploads()) return false;
 
-    problem.textContent = gettext("An image is still uploading. Please try again in a moment.");
+    problem.textContent = UPLOADING;
     return true;
 }
 

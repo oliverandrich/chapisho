@@ -163,3 +163,22 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("link", name="Preview").click()
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
         self.assertEqual(len(self.context.pages), 1)
+
+    def test_the_hint_about_an_upload_stays_until_its_end(self):
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        held = []
+        self.page.route("**/images/", held.append)
+        self.upload("a.jpg")
+        expect(self.page.locator(".block.busy")).to_be_visible()
+        self.page.get_by_label("Title").fill("Hello")
+        self.open_details()
+        self.page.get_by_role("button", name="Save the details").click()
+
+        # The title is saved meanwhile.
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
+        held[0].continue_()
+        expect(self.page.locator(".block.busy")).to_have_count(0)
+        expect(self.page.locator("#save-problem")).to_be_empty()

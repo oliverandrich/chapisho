@@ -497,3 +497,61 @@ class SavingTest(EditorCase):
         self.page.goto(self.url("/sites/ada/posts/"))
         post.refresh_from_db()
         self.assertIn("quick", json.dumps(post.content))
+
+
+class KindTest(EditorCase):
+    def start(self, button: str) -> None:
+        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.get_by_role("button", name=button, exact=True).click()
+        expect(self.text).to_have_attribute("contenteditable", "true")
+
+    def test_a_note_starts_with_its_text(self):
+        self.start("New note")
+        expect(self.page.locator(".title")).to_be_hidden()
+        self.page.keyboard.type("Just a thought")
+
+        self.assertIn("<p>Just a thought</p>", self.saved(Post.objects.get()))
+        self.page.goto(self.url("/sites/ada/posts/"))
+        expect(self.page.get_by_role("link", name="Just a thought")).to_be_visible()
+
+    def test_a_photo_post_starts_with_a_gallery(self):
+        self.start("New photo post")
+        # Nothing is written yet, so nothing is saved.
+        self.page.wait_for_timeout(1300)
+        post = Post.objects.get()
+        self.assertEqual(post.revision, 0)
+
+        self.upload("a.jpg", "b.jpg")
+        expect(self.page.locator(".tile .alt")).to_have_count(2)
+        self.assertEqual(self.saved(post).count("<img"), 2)
+
+        self.page.goto(self.url("/sites/ada/media/"))
+        expect(self.page.get_by_text("In use")).to_have_count(2)
+        expect(self.page.get_by_role("img", name="a.jpg")).to_be_visible()
+
+    def test_an_unused_image_is_deleted_after_a_second_click(self):
+        images.store(self.site, self.user, image_file())
+        self.page.goto(self.url("/sites/ada/media/"))
+        button = self.page.get_by_role("button", name="Delete for good")
+        expect(button).to_be_hidden()
+        self.page.locator("summary", has_text="Delete").click()
+        button.click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Deleted.")
+        self.assertFalse(Image.objects.exists())
+
+    def test_undo_of_a_deleted_image_says_that_it_is_gone(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        self.upload("a.jpg")
+        expect(self.page.locator(".block.busy")).to_have_count(0)
+        self.assertIn("<img", self.saved(post))
+        self.page.get_by_role("toolbar", name="Block").get_by_role("button", name="Delete").click()
+        self.assertNotIn("<img", self.saved(post))
+
+        Image.objects.all().delete()
+        self.text.focus()
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(self.page.locator(".block-image")).to_have_count(1)
+        self.saved(post)
+        expect(self.page.locator(".block-image")).to_contain_text("This image no longer exists.")

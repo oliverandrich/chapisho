@@ -8,7 +8,13 @@
         {# The editor's modules run once per page load, so no link to it is boosted. #}
         <form method="post" action="{{ new_url }}" hx-boost="false">
             {% csrf_token %}
-            <button class="button-main">{% if is_posts %}{% translate "New post" %}{% else %}{% translate "New page" %}{% endif %}</button>
+            <div class="flex flex-wrap gap-2">
+                {% if is_posts %}
+                    <button name="kind" value="{{ kinds.NOTE }}" class="button-plain">{% translate "New note" %}</button>
+                    <button name="kind" value="{{ kinds.PHOTO }}" class="button-plain">{% translate "New photo post" %}</button>
+                {% endif %}
+                <button class="button-main">{% if is_posts %}{% translate "New post" %}{% else %}{% translate "New page" %}{% endif %}</button>
+            </div>
         </form>
     </div>
 
@@ -24,13 +30,14 @@
                 <li class="relative px-4 py-3 has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
                     <p class="font-medium wrap-anywhere">
                         {% if url %}
-                            <a href="{{ url }}" hx-boost="false" class="after:absolute after:inset-0">{{ entry.title|default:_("Untitled") }}</a>
+                            <a href="{{ url }}" hx-boost="false" class="after:absolute after:inset-0">{{ entry.label }}</a>
                         {% else %}
-                            {{ entry.title|default:_("Untitled") }}
+                            {{ entry.label }}
                         {% endif %}
                     </p>
                     <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
                         <span>{{ entry.state }}</span>
+                        {% if is_posts and entry.kind != kinds.ARTICLE %}<span>{{ entry.get_kind_display }}</span>{% endif %}
                         {% if entry.has_changes %}<span class="text-accent">{% translate "Unpublished changes" %}</span>{% endif %}
                         {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
                         <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
@@ -44,10 +51,5 @@
         <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% if is_posts %}{% translate "Nothing here yet. Write the first post." %}{% else %}{% translate "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint." %}{% endif %}</p>
     {% endif %}
 
-    {% if page.has_other_pages %}
-        <nav class="mt-6 flex items-center justify-between text-sm" aria-label="{% translate 'More entries' %}">
-            <span>{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" class="button-link">{% translate "Newer" %}</a>{% endif %}</span>
-            <span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" class="button-link">{% translate "Older" %}</a>{% endif %}</span>
-        </nav>
-    {% endif %}
+    {% include "studio/_pages.html" %}
 {% endblock page %}

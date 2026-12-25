@@ -59,6 +59,8 @@ Links to the editor carry `hx-boost="false"`, because its modules run once per p
 An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.
 django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
 Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
+`<package>/media.py` lists the images and deletes unused ones.
+Code that adds an image to a content locks its row, as `writing.save()` does, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
 
