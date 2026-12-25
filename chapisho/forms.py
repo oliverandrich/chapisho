@@ -7,6 +7,7 @@ from typing import Any, cast
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 from django.db.models import Value
 from django.db.models.functions import Lower
 from django.utils import timezone
@@ -188,7 +189,8 @@ def details_version(entry: Entry) -> str:
 
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
-    details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags])
+    reference = (entry.reference, entry.reference_kind) if isinstance(entry, Post) else ()
+    details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags, reference])
     return hashlib.sha256(details.encode()).hexdigest()[:16]
 
 
@@ -211,6 +213,11 @@ class PublicationDateField(forms.DateTimeField):
         return date
 
 
+class PageURLField(forms.URLField):
+    # Django's own field admits FTP too.
+    default_validators = [URLValidator(schemes=["http", "https"])]  # noqa: RUF012
+
+
 class DetailsForm(forms.Form):
     """The address, the tags and the date of an entry. The editor saves its text."""
 
@@ -229,10 +236,26 @@ class DetailsForm(forms.Form):
         help_text=_("Leave it empty to publish at once. A later date plans the publication."),
     )
 
+    reference = PageURLField(
+        label=_("Refers to"),
+        max_length=1000,
+        required=False,
+        assume_scheme="https",
+        help_text=_("The address of a page on another site. That site learns about your post."),
+    )
+    reference_kind = forms.ChoiceField(
+        label=_("As"),
+        choices=Post.Reference.choices,
+        required=False,
+        help_text=_("A like or a share needs no text of its own."),
+    )
+
     def __init__(self, *args, entry: Entry, may_publish: bool, **kwargs):
         initial = {"slug": entry.slug, "published_at": entry.published_at}
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
+            initial["reference"] = entry.reference
+            initial["reference_kind"] = entry.reference_kind
         super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
@@ -241,7 +264,8 @@ class DetailsForm(forms.Form):
                 "Leave it empty to make one from the title. The address ends with %(code)s."
             ) % {"code": f"-{entry.code}"}
         else:
-            del self.fields["tags"]
+            for name in ("tags", "reference", "reference_kind"):
+                del self.fields[name]
         if may_publish:
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:

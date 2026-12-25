@@ -39,10 +39,17 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     Raises ValidationError and changes nothing if a detail or the text does not admit it.
     """
 
-    if action in {"publish", "submit"} and not entry.title and content.is_empty(entry.content):
+    details = form.cleaned_data
+    if isinstance(entry, Post):
+        entry.reference = details["reference"]
+        entry.reference_kind = details["reference_kind"] or Post.Reference.REPLY
+
+    says_nothing = not entry.title and content.is_empty(entry.content)
+    if isinstance(entry, Post) and entry.is_reaction:
+        says_nothing = False
+    if action in {"publish", "submit"} and says_nothing:
         raise ValidationError(_("There is nothing to publish yet."))
 
-    details = form.cleaned_data
     # Missing for those who may not publish.
     date = details.get("published_at")
     is_first = entry.status != Status.PUBLISHED

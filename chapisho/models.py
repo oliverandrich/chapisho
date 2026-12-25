@@ -24,7 +24,7 @@ from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
-from chapisho.content import excerpt
+from chapisho.content import excerpt, is_empty
 from chapisho.hosts import HostField, normalize_host
 
 
@@ -516,7 +516,17 @@ class Post(Entry):
         NOTE = "note", _("Note")
         PHOTO = "photo", _("Photo")
 
+    class Reference(models.TextChoices):
+        REPLY = "reply", pgettext_lazy("reference", "Reply")
+        LIKE = "like", pgettext_lazy("reference", "Like")
+        REPOST = "repost", pgettext_lazy("reference", "Share")
+
     kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, default=Kind.ARTICLE)
+    # The page of another site that the post answers, likes or shares.
+    reference = models.CharField(_("refers to"), max_length=1000, blank=True)
+    reference_kind = models.CharField(
+        max_length=10, choices=Reference.choices, default=Reference.REPLY
+    )
     code = models.CharField(_("code"), max_length=CODE_LENGTH, blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
@@ -532,6 +542,20 @@ class Post(Entry):
         if not self.code:
             self.code = self._free_code()
         super().save(*args, **kwargs)
+
+    @property
+    def is_reaction(self) -> bool:
+        """Whether the post says enough without words of its own."""
+
+        kinds = {self.Reference.LIKE, self.Reference.REPOST}
+        return bool(self.reference) and self.reference_kind in kinds
+
+    @property
+    def label(self) -> str:
+        if self.is_reaction and not self.title and is_empty(self.content):
+            kind = self.Reference(self.reference_kind).label
+            return f"{kind}: {urlsplit(self.reference).hostname}"
+        return super().label
 
     def _free_code(self) -> str:
         # Two posts created at once draw the same code once in 700,000 times.

@@ -240,6 +240,74 @@ class PublishTest(PublishingCase):
         self.assertEqual((note.slug, note.address), ("", note.code))
 
 
+class ReferenceTest(PublishingCase):
+    """A post may answer, like or share a page of another site."""
+
+    URL = "https://eve.example/walk/"
+
+    def setUp(self):
+        self.post = cast(Post, self.draft(self.sign_in(Role.AUTHOR)))
+
+    def test_the_details_keep_the_address_and_the_kind(self):
+        self.act(self.post, "save", reference=f" {self.URL} ", reference_kind="repost")
+        self.post.refresh_from_db()
+        self.assertEqual(
+            (self.post.reference, self.post.reference_kind), (self.URL, Post.Reference.REPOST)
+        )
+        response = self.client.get(self.url("edit", self.post))
+        self.assertContains(response, f'value="{self.URL}"')
+        self.assertContains(response, '<option value="repost" selected>Share</option>', html=True)
+
+        # A page without a scheme is one with TLS, and an answer unless something else is chosen.
+        self.act(self.post, "save", reference="eve.example/a")
+        self.post.refresh_from_db()
+        self.assertEqual(
+            (self.post.reference, self.post.reference_kind),
+            ("https://eve.example/a", Post.Reference.REPLY),
+        )
+        self.act(self.post, "save")
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.reference, "")
+
+    def test_what_is_no_address_of_a_page(self):
+        for value in ("no address", "javascript:alert(1)", "ftp://eve.example/", "x" * 1001):
+            with self.subTest(value[:30]):
+                response = self.act(self.post, "save", reference=value)
+                self.assertEqual(response.status_code, 200)
+                self.assertContains(response, 'id="id_reference_error"')
+
+    def test_a_like_and_a_share_need_no_words(self):
+        for kind, status in (("like", "published"), ("repost", "published"), ("reply", "draft")):
+            with self.subTest(kind):
+                post = self.entry(author=self.people[Role.AUTHOR], title="")
+                response = self.act(post, "publish", reference=self.URL, reference_kind=kind)
+                post.refresh_from_db()
+                self.assertEqual(post.status, status)
+                if status == "draft":
+                    self.assertContains(response, "nothing to publish")
+
+        response = self.act(post, "publish", reference_kind="like")
+        self.assertContains(response, "nothing to publish")
+
+    def test_the_lists_name_what_a_wordless_post_refers_to(self):
+        self.entry(
+            author=self.people[Role.AUTHOR], title="", reference=self.URL, reference_kind="like"
+        )
+        self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Like: eve.example")
+
+    def test_a_change_elsewhere_makes_the_details_outdated(self):
+        before = details_version(self.post)
+        self.post.reference = self.URL
+        after = details_version(self.post)
+        self.post.reference_kind = Post.Reference.LIKE
+        self.assertEqual(len({before, after, details_version(self.post)}), 3)
+
+    def test_pages_refer_to_nothing(self):
+        self.sign_in(Role.EDITOR)
+        page = self.draft(model=Page)
+        self.assertNotContains(self.client.get(self.url("edit", page)), "id_reference")
+
+
 class ChangeDateTest(PublishingCase):
     def test_a_moved_date_is_a_change_that_readers_see(self):
         self.sign_in(Role.EDITOR)

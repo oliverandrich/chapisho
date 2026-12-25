@@ -1267,3 +1267,38 @@ msgid "%(number)s webmention waits for approval"
 msgid_plural "%(number)s webmentions wait for approval"
 msgstr[0] "%(number)s Webmention wartet auf Freigabe"
 msgstr[1] "%(number)s Webmentions warten auf Freigabe"
+
+#: chapisho/models.py chapisho/forms.py
+msgctxt "reference"
+msgid "Reply"
+msgstr "Antwort"
+
+#: chapisho/models.py chapisho/forms.py
+msgctxt "reference"
+msgid "Like"
+msgstr "Gefällt mir"
+
+#: chapisho/models.py chapisho/forms.py
+msgctxt "reference"
+msgid "Share"
+msgstr "Teilen"
+
+#: chapisho/models.py chapisho/forms.py
+msgid "refers to"
+msgstr "bezieht sich auf"
+
+#: chapisho/models.py chapisho/forms.py
+msgid "Refers to"
+msgstr "Bezieht sich auf"
+
+#: chapisho/models.py chapisho/forms.py
+msgid "As"
+msgstr "Als"
+
+#: chapisho/models.py chapisho/forms.py
+msgid "The address of a page on another site. That site learns about your post."
+msgstr "Die Adresse einer Seite auf einer anderen Website. Diese Website erfährt von deinem Beitrag."
+
+#: chapisho/models.py chapisho/forms.py
+msgid "A like or a share needs no text of its own."
+msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen eigenen Text."
