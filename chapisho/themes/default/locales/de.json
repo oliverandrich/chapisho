@@ -1,13 +1,17 @@
 {
+    "archive": "Archiv",
     "footer": "Fußzeile",
     "menu": "Menü",
     "minutes": {
         "one": "{count} Minute Lesezeit",
         "other": "{count} Minuten Lesezeit"
     },
+    "more_posts": "Weitere Beiträge",
     "newer": "Neuere Beiträge",
     "not_found": "Seite nicht gefunden",
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere Beiträge",
-    "to_the_start": "Zur Startseite"
+    "photo": "Foto",
+    "to_the_start": "Zur Startseite",
+    "untitled": "Ohne Titel"
 }

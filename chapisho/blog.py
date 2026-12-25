@@ -2,11 +2,15 @@
 """The public pages of a site: the timeline, posts and pages. A theme gives them their looks."""
 
 import re
+from collections.abc import Sequence
 from dataclasses import asdict
+from itertools import groupby
 from typing import Any, cast
+from zoneinfo import ZoneInfo
 
 from django.core.paginator import EmptyPage, Paginator
 from django.http import Http404, HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.views.decorators.http import require_safe
@@ -14,9 +18,10 @@ from markupsafe import Markup
 
 from chapisho import content, images, theme
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
-from chapisho.models import CODE_LENGTH, Entry, Link, Page, Post, Site
+from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Page, Post, Site, Tag
 
 PER_PAGE = 10
+PER_ARCHIVE_PAGE = 100
 EXCERPT_LENGTH = 300
 
 # The code of a post, alone or behind its slug.
@@ -71,6 +76,10 @@ def entry_path(entry: Entry) -> str:
     return reverse("entry", args=[entry.address], urlconf=BLOG_URLCONF)
 
 
+def tag_data(tag: Tag) -> dict[str, str]:
+    return {"name": tag.name, "url": list_url("tag", 1, tag.slug)}
+
+
 def entry_data(
     entry: Entry, title: str, state: Any, pictures: dict[int, content.Picture]
 ) -> dict[str, Any]:
@@ -86,40 +95,103 @@ def entry_data(
         "content": Markup(html),
         "excerpt": content.excerpt_of(text, EXCERPT_LENGTH),
         "minutes": content.reading_minutes(text),
+        "tags": [tag_data(tag) for tag in entry.tags.all()] if isinstance(entry, Post) else [],
     }
 
 
-def public_data(request: SiteRequest, entries: list[Entry]) -> list[dict[str, Any]]:
+def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
     pictures = images.pictures(request.current_site, *(entry.public_content for entry in entries))
     return [
         entry_data(entry, entry.public_title, entry.public_content, pictures) for entry in entries
     ]
 
 
-def timeline_url(number: int) -> str:
+def list_url(name: str, number: int, *args: str) -> str:
+    """The path of page `number` of a list. The first page has no number."""
+
     if number == 1:
-        return reverse("home", urlconf=BLOG_URLCONF)
-    return reverse("timeline", args=[number], urlconf=BLOG_URLCONF)
+        return reverse(name, args=args, urlconf=BLOG_URLCONF)
+    return reverse(f"{name}_page", args=[*args, number], urlconf=BLOG_URLCONF)
 
 
-@require_safe
-def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
-    if number == 1:
-        return short_redirect(timeline_url(1))
+def list_page(
+    posts: EntryQuerySet, per_page: int, number: int | None, name: str, *args: str
+) -> tuple[list[Post], dict[str, str | None]]:
+    """The posts of one page of a list, newest first, and the paths of the pages next to it."""
 
-    posts = Post.objects.filter(site=request.current_site).public()
-    paginator = Paginator(posts.defer("content").order_by("-published_at", "-pk"), PER_PAGE)
+    paginator = Paginator(posts.defer("content").order_by("-published_at", "-pk"), per_page)
     try:
         page = paginator.page(1 if number is None else number)
     except EmptyPage as error:
         raise Http404 from error
 
-    data = {
-        "posts": public_data(request, list(page)),
-        "newer_url": timeline_url(page.number - 1) if page.has_previous() else None,
-        "older_url": timeline_url(page.number + 1) if page.has_next() else None,
+    urls = {
+        "newer_url": list_url(name, page.number - 1, *args) if page.has_previous() else None,
+        "older_url": list_url(name, page.number + 1, *args) if page.has_next() else None,
     }
-    return blog_page(request, "timeline", data)
+    return list(page), urls
+
+
+@require_safe
+def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
+    if number == 1:
+        return short_redirect(list_url("home", 1))
+
+    posts = Post.objects.filter(site=request.current_site).public().prefetch_related("tags")
+    found, urls = list_page(posts, PER_PAGE, number, "home")
+    data = {
+        "posts": public_data(request, found),
+        "archive_url": list_url("archive", 1) if found else None,
+    }
+    return blog_page(request, "timeline", data | urls)
+
+
+@require_safe
+def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpResponse:
+    if number == 1:
+        return short_redirect(list_url("tag", 1, slug))
+
+    found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
+    posts = Post.objects.filter(tags=found_tag).public().prefetch_related("tags")
+    found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
+    if not found:
+        # Its name may belong to a draft alone.
+        raise Http404
+
+    data = {"tag": tag_data(found_tag), "posts": public_data(request, found)}
+    return blog_page(request, "timeline", data | urls)
+
+
+@require_safe
+def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
+    """The titles of all posts by year."""
+
+    if number == 1:
+        return short_redirect(list_url("archive", 1))
+
+    site = request.current_site
+    posts = Post.objects.filter(site=site).public()
+    found, urls = list_page(posts, PER_ARCHIVE_PAGE, number, "archive")
+
+    def year(post: Post) -> int:
+        return timezone.localtime(post.published_at, ZoneInfo(site.time_zone)).year
+
+    years = [
+        {"year": each, "posts": [archive_data(post) for post in group]}
+        for each, group in groupby(found, year)
+    ]
+    return blog_page(request, "archive", {"years": years} | urls)
+
+
+def archive_data(post: Post) -> dict[str, Any]:
+    # Notes have no title, and photos may have no words at all.
+    title = post.public_title or content.excerpt(post.public_content, 80)
+    return {
+        "kind": post.kind,
+        "title": title,
+        "url": entry_path(post),
+        "date": post.published_at,
+    }
 
 
 def find_entry(site: Site, address: str) -> Entry | None:

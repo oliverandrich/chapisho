@@ -1030,3 +1030,39 @@ msgstr "Neuer Link"
 #: chapisho/templates/studio/_links.html
 msgid "Add the link"
 msgstr "Link hinzufügen"
+
+#: chapisho/forms.py
+msgid "Another tag has this name."
+msgstr "Ein anderes Schlagwort heißt schon so."
+
+#: chapisho/templates/studio/tags.html
+msgid "A new tag comes into being in the details of a post. Its address stays when you rename it."
+msgstr "Ein neues Schlagwort entsteht in den Details eines Beitrags. Beim Umbenennen bleibt seine Adresse gleich."
+
+#: chapisho/templates/studio/tags.html
+#, python-format
+msgid "Rename %(name)s"
+msgstr "%(name)s umbenennen"
+
+#: chapisho/templates/studio/tags.html
+msgid "Rename"
+msgstr "Umbenennen"
+
+#: chapisho/templates/studio/tags.html
+msgid "Save the name"
+msgstr "Namen speichern"
+
+#: chapisho/templates/studio/tags.html
+msgid "The posts stay and lose this tag."
+msgstr "Die Beiträge bleiben und verlieren dieses Schlagwort."
+
+#: chapisho/templates/studio/tags.html
+msgid "Nothing here yet."
+msgstr "Noch nichts da."
+
+#: chapisho/templates/studio/tags.html
+#, python-format
+msgid "%(number)s post"
+msgid_plural "%(number)s posts"
+msgstr[0] "%(number)s Beitrag"
+msgstr[1] "%(number)s Beiträge"

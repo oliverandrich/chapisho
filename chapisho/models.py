@@ -546,7 +546,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("media", "static")
+    RESERVED = ("archive", "media", "static")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")

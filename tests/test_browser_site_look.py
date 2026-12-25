@@ -81,6 +81,35 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("link", name="About me").click()
         expect(page.get_by_role("heading", name="About me")).to_be_visible()
 
+    def test_an_editor_renames_a_tag(self):
+        post = Post(site=self.site, title="Beach", content=written("Sand"))
+        post.publish()
+        post.set_tags(["Sea", "Sun"])
+        editor = baker.make(User)
+        baker.make(Membership, user=editor, site=self.site, role="editor")
+        self.sign_in(editor)
+
+        page = self.page
+        page.goto(self.url("/sites/ada/tags/"))
+        page.get_by_label("Rename Sea").click()
+        name = page.get_by_role("textbox", name="Name")
+        name.fill("Sun")
+        page.get_by_role("button", name="Save the name").click()
+        expect(page.get_by_text("Another tag has this name.")).to_be_visible()
+        name.fill("Ocean")
+        page.get_by_role("button", name="Save the name").click()
+        expect(page.get_by_role("status")).to_have_text("Saved.")
+
+        # The reader follows the tag from the post, and the archive leads back.
+        page.goto(f"{self.blog}/{post.address}/")
+        page.get_by_role("link", name="Ocean").click()
+        page.wait_for_url(f"{self.blog}/tag/sea/")
+        expect(page.get_by_role("heading", name="Ocean")).to_be_visible()
+        page.get_by_role("link", name="Ada's Notes").click()
+        page.get_by_role("link", name="Archive").click()
+        page.get_by_role("link", name="Beach").click()
+        page.wait_for_url(f"{self.blog}/{post.address}/")
+
     def test_highlighted_text_is_readable_in_both_schemes(self):
         # Bits of Lexical's text format: bold, code and highlight.
         texts = [{"type": "text", "text": "x", "format": bits} for bits in (128, 128 | 1, 128 | 16)]
@@ -105,6 +134,8 @@ class SiteLookTest(BrowserTestCase):
         post = Post(site=self.site, title="A day " + "x" * 80, slug="day")
         post.content = showing(wide, gallery)
         post.publish()
+        post.set_tags(["T" * 60, "Sea"])
+        paths = ("/", f"/{post.address}/", "/archive/", f"/tag/{'t' * 60}/", "/nothing/")
 
         page = self.page
         for width, scheme, background in (
@@ -113,7 +144,7 @@ class SiteLookTest(BrowserTestCase):
         ):
             page.set_viewport_size({"width": width, "height": 800})
             page.emulate_media(color_scheme=scheme)
-            for path in ("/", f"/{post.address}/", "/nothing/"):
+            for path in paths:
                 with self.subTest(width=width, path=path):
                     page.goto(f"{self.blog}{path}")
                     expect(page.locator("body")).to_have_css("background-color", background)

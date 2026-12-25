@@ -1,5 +1,7 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-{% if newer_url == blank %}{% if site.tagline != blank or site.picture %}
+{% if tag %}
+    <div class="heading"><h1>{{ tag.name }}</h1></div>
+{% elsif newer_url == blank %}{% if site.tagline != blank or site.picture %}
     <div class="intro">
         {% if site.picture %}
             <picture>
@@ -28,9 +30,4 @@
     <p>{{ 'nothing_yet' | t }}</p>
 {% endfor %}
 </div>
-{% if newer_url or older_url %}
-    <nav class="pages">
-        {% if newer_url %}<a href="{{ newer_url }}" rel="prev">{{ 'newer' | t }}</a>{% endif %}
-        {% if older_url %}<a href="{{ older_url }}" rel="next">{{ 'older' | t }}</a>{% endif %}
-    </nav>
-{% endif %}
+{% render 'pages', newer_url: newer_url, older_url: older_url, archive_url: archive_url %}

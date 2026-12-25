@@ -1,0 +1,15 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<div class="archive">
+    <h1>{{ 'archive' | t }}</h1>
+    {% for year in years %}
+        <h2>{{ year.year }}</h2>
+        <ul>
+            {% for post in year.posts %}
+                <li><a href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'short' }}</time></li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>{{ 'nothing_yet' | t }}</p>
+    {% endfor %}
+</div>
+{% render 'pages', newer_url: newer_url, older_url: older_url %}

@@ -1,13 +1,17 @@
 {
+    "archive": "Archive",
     "footer": "Footer",
     "menu": "Menu",
     "minutes": {
         "one": "{count} minute read",
         "other": "{count} minute read"
     },
+    "more_posts": "More posts",
     "newer": "Newer posts",
     "not_found": "Page not found",
     "nothing_yet": "Nothing here yet.",
     "older": "Older posts",
-    "to_the_start": "Go to the start page"
+    "photo": "Photo",
+    "to_the_start": "Go to the start page",
+    "untitled": "Untitled"
 }

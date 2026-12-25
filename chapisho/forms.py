@@ -7,6 +7,8 @@ from typing import Any, cast
 
 from django import forms
 from django.core.exceptions import ValidationError
+from django.db.models import Value
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 from ithibati import conf
@@ -142,10 +144,29 @@ class RoleForm(forms.ModelForm):
         fields = ("role",)
 
 
+class TagForm(forms.ModelForm):
+    class Meta:
+        model = Tag
+        fields = ("name",)
+
+    def __init__(self, *args, instance: Tag, **kwargs):
+        # A page shows the forms of many tags.
+        super().__init__(*args, instance=instance, auto_id=f"tag-{instance.pk}-%s", **kwargs)
+
+    def clean_name(self) -> str:
+        name = " ".join(self.cleaned_data["name"].split())
+        others = Tag.objects.filter(site=self.instance.site_id).exclude(pk=self.instance.pk)
+        # The database compares, as in the constraint.
+        if others.alias(key=Lower("name")).filter(key=Lower(Value(name))).exists():
+            raise ValidationError(_("Another tag has this name."))
+        return name
+
+
 def details_version(entry: Entry) -> str:
     """A key of the stored details. It changes when somebody else changes one of them."""
 
-    tags = sorted(tag.pk for tag in entry.tags.all()) if isinstance(entry, Post) else []
+    # With their names, since the form sends names and a tag may be renamed.
+    tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
     details = json.dumps([entry.status, entry.slug, str(entry.published_at), tags])
     return hashlib.sha256(details.encode()).hexdigest()[:16]
 

@@ -88,8 +88,8 @@ class TimelineTest(BlogCase):
             post.content = {"root": {"type": "root", "children": [block]}}
             post.publish()
 
-        # The host, the count, the posts, their images and the links of the site.
-        with self.assertNumQueries(5):
+        # The host, the count, the posts, their tags, their images and the links of the site.
+        with self.assertNumQueries(6):
             self.assertContains(self.get(), "/media/images/x.jpg", 4)
 
     def test_long_notes_fit_on_one_page(self):
@@ -187,9 +187,10 @@ class ThemeDataTest(BlogCase):
                 self.assertIsInstance(value, str | int | datetime | None)
 
         post = self.published()
+        post.set_tags(["Sea"])
         with mock.patch("chapisho.theme.Theme.render", return_value="") as render:
-            for path in ("/", f"/{post.address}/", "/nothing/"):
+            for path in ("/", f"/{post.address}/", "/tag/sea/", "/archive/", "/nothing/"):
                 self.get(path)
-        self.assertEqual(render.call_count, 3)
+        self.assertEqual(render.call_count, 5)
         for call in render.call_args_list:
             check(call.args[1])

@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Tags on the blog and in the studio, and the archive of all posts."""
+
+from datetime import UTC, datetime, timedelta
+
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
+
+from chapisho.forms import details_version
+from chapisho.models import Image, Membership, Page, Post, Tag
+from tests.test_blog import DAY, BlogCase
+from tests.test_media import single
+from tests.test_writing import WritingCase, written
+
+
+class TagPageTest(BlogCase):
+    def tagged(self, *names: str, **fields) -> Post:
+        post = self.published(**fields)
+        post.set_tags(names)
+        return post
+
+    def test_a_tag_lists_its_posts(self):
+        post = self.tagged("Sea & Sun", "Travel", title="Beach")
+        self.tagged("Travel", title="Mountain")
+
+        response = self.get(f"/{post.address}/")
+        self.assertContains(response, '<a href="/tag/sea-sun/" rel="tag">Sea &amp; Sun</a>')
+        response = self.get("/tag/sea-sun/")
+        self.assertContains(response, "<h1>Sea &amp; Sun</h1>")
+        self.assertContains(response, "<title>Sea &amp; Sun – ada</title>")
+        self.assertContains(response, "Beach")
+        self.assertNotContains(response, "Mountain")
+
+    def test_a_tag_without_public_posts_does_not_exist(self):
+        self.tagged("Secret", date=timezone.now() + timedelta(days=1))
+        draft = Post.objects.create(site=self.site, title="Draft")
+        draft.set_tags(["Hidden"])
+        for path in ("/tag/secret/", "/tag/hidden/", "/tag/nothing/", "/tag/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path).status_code, 404)
+
+        self.tagged("Sea")
+        self.assertEqual(self.get("/tag/sea/", host="bob.example").status_code, 404)
+
+    def test_a_long_tag_has_pages(self):
+        for number in range(11):
+            self.tagged("Sea", title=f"Post {number}", date=DAY + timedelta(days=number))
+        self.assertContains(self.get("/tag/sea/"), 'href="/tag/sea/page/2/"')
+        response = self.get("/tag/sea/page/2/")
+        self.assertContains(response, "Post 0<")
+        self.assertContains(response, 'href="/tag/sea/"')
+        self.assertEqual(self.get("/tag/sea/page/3/").status_code, 404)
+        self.assertRedirects(
+            self.get("/tag/sea/page/1/"), "/tag/sea/", 301, fetch_redirect_response=False
+        )
+
+    def test_the_number_of_queries_does_not_grow(self):
+        for _ in range(3):
+            self.tagged("Sea", "Sun")
+        # The host, the count, the posts, their tags and the links of the site.
+        with self.assertNumQueries(5):
+            self.get()
+
+
+class ArchiveTest(BlogCase):
+    def test_every_post_stands_under_its_year(self):
+        self.published(title="Old", date=datetime(2024, 3, 1, tzinfo=UTC))
+        # In Berlin, the new year has begun.
+        self.published(title="Party", date=datetime(2024, 12, 31, 23, 30, tzinfo=UTC))
+        self.published(title="", slug="", text="A note", date=datetime(2025, 5, 1, tzinfo=UTC))
+        self.published(Page, title="Imprint", slug="imprint")
+        Post.objects.create(site=self.site, title="Draft")
+        self.site.time_zone = "Europe/Berlin"
+        self.site.save()
+
+        text = self.get("/archive/").content.decode()
+        order = ["2025</h2>", "A note", "Party", "2024</h2>", "Old"]
+        places = [text.index(each) for each in order]
+        self.assertEqual(places, sorted(places))
+        self.assertNotIn("Imprint", text)
+        self.assertNotIn("Draft", text)
+
+    def test_a_photo_without_words_has_a_name(self):
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+        for kind, name in (("photo", "Photo"), ("article", "Untitled")):
+            with self.subTest(kind=kind):
+                post = Post(site=self.site, kind=kind, content=single(image))
+                post.publish()
+                link = f'<a href="/{post.address}/">{name}</a>'
+                self.assertContains(self.get("/archive/"), link)
+                self.assertContains(self.get(f"/{post.address}/"), "<title>ada</title>")
+
+    def test_a_long_archive_has_pages(self):
+        posts = [
+            Post(
+                site=self.site,
+                title=f"Post {n}.",
+                code=f"{n:04}",
+                status="published",
+                published_at=DAY + timedelta(days=n),
+                public_title=f"Post {n}.",
+                public_content=written("Text"),
+            )
+            for n in range(101)
+        ]
+        Post.objects.bulk_create(posts)
+        response = self.get("/archive/")
+        self.assertContains(response, "Post 100.")
+        self.assertNotContains(response, "Post 0.")
+        self.assertContains(response, 'href="/archive/page/2/"')
+        self.assertContains(self.get("/archive/page/2/"), "Post 0.")
+        self.assertEqual(self.get("/archive/page/3/").status_code, 404)
+        self.assertRedirects(
+            self.get("/archive/page/1/"), "/archive/", 301, fetch_redirect_response=False
+        )
+
+    def test_the_timeline_leads_to_the_archive(self):
+        self.assertNotContains(self.get(), "/archive/")
+        self.published()
+        self.assertContains(self.get(), 'href="/archive/"')
+
+    def test_no_page_takes_the_address(self):
+        page = Page(site=self.site, title="Archive")
+        page.save()
+        page.take_address("")
+        self.assertEqual(page.slug, "archive-2")
+
+
+class TagManagementTest(WritingCase):
+    def setUp(self):
+        super().setUp()
+        self.post = Post.objects.create(site=self.site, title="Hello", revision=1)
+        self.post.set_tags(["Sea", "Sun"])
+        self.sea, self.sun = Tag.objects.order_by("name")
+
+    def rename(self, tag: Tag, name: str):
+        return self.client.post(f"/sites/ada/tags/{tag.pk}/rename/", {"name": name})
+
+    def test_editors_manage_the_tags(self):
+        for role, status in ((Membership.Role.EDITOR, 200), (Membership.Role.AUTHOR, 403)):
+            self.sign_in(role)
+            with self.subTest(role):
+                self.assertEqual(self.client.get("/sites/ada/tags/").status_code, status)
+                link = 'href="/sites/ada/tags/"'
+                self.assertEqual(
+                    link in self.client.get("/sites/ada/").content.decode(), status == 200
+                )
+
+    def test_a_new_name_keeps_the_address_and_the_posts(self):
+        self.sign_in(Membership.Role.EDITOR)
+        self.assertRedirects(self.rename(self.sea, "  The   sea "), "/sites/ada/tags/")
+        self.sea.refresh_from_db()
+        self.assertEqual((self.sea.name, self.sea.slug), ("The sea", "sea"))
+        self.assertEqual(self.post.tags.count(), 2)
+
+        self.rename(self.sea, "THE SEA")
+        self.sea.refresh_from_db()
+        self.assertEqual(self.sea.name, "THE SEA")
+
+    def test_an_unusable_name_says_why(self):
+        self.sign_in(Membership.Role.EDITOR)
+        for name, message in (
+            ("sun", "Another tag has this name."),
+            ("a, b", "A tag has no comma."),
+            ("", "This field is required."),
+        ):
+            with self.subTest(name=name):
+                self.assertContains(self.rename(self.sea, name), message)
+        self.sea.refresh_from_db()
+        self.assertEqual(self.sea.name, "Sea")
+
+    def test_a_details_form_from_before_the_rename_changes_nothing(self):
+        self.sign_in(Membership.Role.EDITOR)
+        data = {
+            "action": "save",
+            "revision": self.post.revision,
+            "version": details_version(self.post),
+            "tags": "Sea, Sun",
+        }
+        self.rename(self.sea, "Ocean")
+        response = self.client.post(self.url("change", self.post), data, follow=True)
+        self.assertContains(response, "Somebody changed this in another window.")
+        self.assertEqual({tag.name for tag in self.post.tags.all()}, {"Ocean", "Sun"})
+
+    def test_a_deletion_waits_for_a_post_that_is_being_saved(self):
+        self.sign_in(Membership.Role.EDITOR)
+        with CaptureQueriesContext(connection) as queries:
+            self.client.post(f"/sites/ada/tags/{self.sea.pk}/delete/")
+        statements = [query["sql"] for query in queries]
+        lock = next(n for n, sql in enumerate(statements) if "FOR UPDATE" in sql)
+        read = next(n for n, sql in enumerate(statements) if 'FROM "chapisho_tag"' in sql)
+        self.assertLess(lock, read)
+
+    def test_deleting_a_tag_leaves_the_posts(self):
+        self.sign_in(Membership.Role.EDITOR)
+        self.assertContains(self.client.get("/sites/ada/tags/"), "1 post")
+        self.client.post(f"/sites/ada/tags/{self.sea.pk}/delete/")
+        self.assertEqual([tag.name for tag in self.post.tags.all()], ["Sun"])
+
+    def test_the_tags_of_another_site_are_out_of_reach(self):
+        self.sign_in(Membership.Role.EDITOR)
+        foreign = Tag.objects.create(site=self.other_site, name="Foreign", slug="foreign")
+        self.assertNotContains(self.client.get("/sites/ada/tags/"), "Foreign")
+        self.assertEqual(self.rename(foreign, "Mine").status_code, 404)
+        self.assertEqual(self.client.post(f"/sites/ada/tags/{foreign.pk}/delete/").status_code, 404)
+        self.assertTrue(Tag.objects.filter(name="Foreign").exists())

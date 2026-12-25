@@ -10,7 +10,11 @@ handler404 = blog.not_found
 
 urlpatterns = [
     path("", blog.home, name="home"),
-    path("page/<int:number>/", blog.home, name="timeline"),
+    path("page/<int:number>/", blog.home, name="home_page"),
+    path("tag/<slug:slug>/", blog.tag, name="tag"),
+    path("tag/<slug:slug>/page/<int:number>/", blog.tag, name="tag_page"),
+    path("archive/", blog.archive, name="archive"),
+    path("archive/page/<int:number>/", blog.archive, name="archive_page"),
     path("preview/<str:token>/", preview.preview, name="preview"),
     path("<slug:address>/", blog.entry, name="entry"),
     *static_urlpatterns,
