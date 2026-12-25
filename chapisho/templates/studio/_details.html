@@ -51,7 +51,7 @@
             </details>
         </div>
 
-        <div class="sticky bottom-0 flex flex-wrap gap-3 border-t border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div data-actions class="sticky bottom-0 flex flex-wrap gap-3 *:grow *:basis-2/5 border-t border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
             {% if may_publish %}
                 <button name="action" value="publish" class="button-main">{% if entry.status == "published" %}{% translate "Update" %}{% else %}{% translate "Publish" %}{% endif %}</button>
             {% endif %}

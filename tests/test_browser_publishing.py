@@ -532,3 +532,19 @@ class PublishingTest(EditorCase):
         expect(tags.locator("..")).to_have_css("outline-style", "none")
         tags.focus()
         expect(tags.locator("..")).to_have_css("outline-style", "auto")
+
+    def test_the_buttons_of_the_details_share_the_width(self):
+        self.new_post()
+        self.page.get_by_role("button", name="Details").click()
+        bar = self.page.locator("[data-actions]")
+        publish, save = (
+            bar.get_by_role("button", name=name).bounding_box()
+            for name in ("Publish", "Save the details")
+        )
+        field = self.page.get_by_role("combobox", name="Tags").locator("..").bounding_box()
+        assert publish and save and field
+        self.assertAlmostEqual(publish["width"], save["width"], delta=0.5)
+        self.assertEqual(publish["y"], save["y"])
+        # They end where the fields above them end.
+        self.assertAlmostEqual(publish["x"], field["x"], delta=0.5)
+        self.assertAlmostEqual(save["x"] + save["width"], field["x"] + field["width"], delta=0.5)

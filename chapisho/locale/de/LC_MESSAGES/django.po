@@ -848,7 +848,7 @@ msgstr "Zurückgeben"
 
 #: chapisho/templates/studio/_details.html
 msgid "Cancel the publication"
-msgstr "Veröffentlichung abbrechen"
+msgstr "Planung aufheben"
 
 #: chapisho/templates/studio/_details.html
 msgid "Unpublish"
