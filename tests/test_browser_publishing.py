@@ -133,26 +133,57 @@ class PublishingTest(EditorCase):
         self.assertEqual(post.slug, "hello-again")
 
     def test_the_excerpt_of_an_article(self):
-        post = self.new_post()
-        self.write("Fog above the lake")
-        excerpt = self.page.get_by_label("Excerpt")
-        # Until somebody writes one, the field shows how the automatic one begins.
-        expect(excerpt).to_have_attribute("placeholder", "Fog above the lake")
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        self.new_post()
+        title, excerpt = self.page.get_by_label("Title"), self.page.get_by_label("Excerpt")
+        keys = self.page.keyboard
 
-        self.open_details()
-        count = self.page.locator("#excerpt-count")
-        expect(count).to_be_empty()
-        excerpt.fill("A walk")
-        expect(count).to_have_text("6 / 300")
+        # It is optional: Enter leads past it.
+        title.click()
+        keys.type("Morning")
+        keys.press("Enter")
+        expect(self.text).to_be_focused()
+
+        title.click()
+        keys.press("End")
+        keys.press("ArrowDown")
+        expect(excerpt).to_be_focused()
+        keys.type("Why I walk")
+        keys.press("Home")
+        keys.press("ArrowUp")
+        expect(title).to_be_focused()
+
+        excerpt.press("End")
+        keys.type(" early")
+        keys.press("Enter")
+        keys.type("Fog above the lake")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = self.page.get_by_role("complementary", name="Details")
         panel.get_by_role("button", name="Publish", exact=True).click()
         expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+        expect(excerpt).to_have_value("Why I walk early")
+        self.page.goto(self.live_server_url.replace("localhost", "ada.localhost"))
+        article = self.page.get_by_role("article")
+        expect(article).to_contain_text("Why I walk early")
+        article.get_by_role("link", name="Morning").click()
+        expect(self.page.locator("h1 + .lead")).to_have_text("Why I walk early")
 
-        self.open_details()
-        expect(excerpt).to_have_value("A walk")
-        expect(count).to_have_text("6 / 300")
-        post.refresh_from_db()
-        self.assertEqual(post.public_excerpt, "A walk")
+    def test_the_end_of_an_excerpt_comes_into_sight(self):
+        self.new_post()
+        excerpt = self.page.get_by_label("Excerpt")
+        count = self.page.locator(".excerpt span")
+        excerpt.fill("x" * 240)
+        expect(count).to_be_empty()
+        excerpt.fill("x" * 241)
+        expect(count).to_have_text("241 / 300")
+
+    def test_notes_have_no_excerpt(self):
+        note = Post.objects.create(site=self.site, author=self.user, kind="note")
+        self.page.goto(self.url(f"/sites/ada/posts/{note.pk}/"))
+        expect(self.text).to_be_focused()
+        expect(self.page.get_by_label("Excerpt")).to_be_hidden()
 
     def test_tags_are_suggested(self):
         for number, name in enumerate(["Travel", "Sea", "Undersea", "Café"]):

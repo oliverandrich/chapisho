@@ -82,6 +82,8 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .entry .minutes { font-size: inherit; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
 .entry h1 { margin-bottom: 2rem; font-size: clamp(2rem, 6vw, 2.85rem); font-weight: 800; line-height: 1.12; letter-spacing: -0.035em; }
+.entry h1:has(+ .lead) { margin-bottom: 1rem; }
+.lead { margin: 0 0 2rem; color: var(--quiet); font-size: 1.25rem; line-height: 1.5; overflow-wrap: anywhere; }
 .entry h2 { margin: 1.4rem 0 0.8rem; font-size: 1.6rem; font-weight: 700; }
 .entry h3 { margin: 1rem 0 0.6rem; font-size: 1.25rem; font-weight: 700; }
 .entry > .tags { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 1rem; }

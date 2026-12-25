@@ -21,7 +21,6 @@
             {% for error in form.non_field_errors %}<p class="error-message">{{ error }}</p>{% endfor %}
             {% if form.published_at %}{% include "studio/_field.html" with field=form.published_at %}{% endif %}
             {% include "studio/_field.html" with field=form.slug ending=entry.code %}
-            {% if form.excerpt %}{% include "studio/_field.html" with field=form.excerpt counter="excerpt-count" %}{% endif %}
             {% if is_post %}
                 <div class="border-t border-zinc-200 pt-5 dark:border-zinc-800">{% include "studio/_field.html" with field=form.tags %}</div>
                 <details class="border-t border-zinc-200 pt-4 dark:border-zinc-800" {% if form.reference.value or form.reference.errors %}open{% endif %}>

@@ -1329,10 +1329,10 @@ msgstr "Vorschläge"
 msgid "excerpt"
 msgstr "Auszug"
 
-#: chapisho/forms.py
+#: chapisho/templates/studio/editor.html
 msgid "Excerpt"
 msgstr "Auszug"
 
-#: chapisho/forms.py
-msgid "For lists, search engines and link previews. Empty: the text's first words."
-msgstr "Für Listen, Suchmaschinen und Linkvorschauen. Leer: der Anfang des Textes."
+#: chapisho/templates/studio/editor.html
+msgid "Add an excerpt (optional)"
+msgstr "Auszug hinzufügen (optional)"

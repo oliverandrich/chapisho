@@ -32,8 +32,6 @@ from chapisho.studio import blog_url, site_page
 PER_PAGE = 50
 
 # Every text of assets/js/editor. The page hands their translations to the editor.
-# How much of the automatic excerpt fits into the empty field.
-HINT_LENGTH = 120
 # The page of the editor holds them all.
 MAX_TAGS = 1000
 
@@ -168,16 +166,6 @@ def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> H
     return editor_page(request, access, editable(access, entries(access, model), pk))
 
 
-def suggestions(entry: Entry) -> dict[str, str]:
-    """The details that follow the working copy as long as nobody writes own ones."""
-
-    html = content.render(entry.content, {}) if entry.has_excerpt else ""
-    return {
-        "slug": entry.free_slug(),
-        "excerpt": content.teaser(html, HINT_LENGTH),
-    }
-
-
 def suggested_tags(access: Access) -> list[str]:
     """The names of tags in use, the most used one first.
 
@@ -204,7 +192,9 @@ def editor_page(
         "title": entry.title,
         "content": entry.content,
         "revision": entry.revision,
-        **suggestions(entry),
+        "excerpt": entry.excerpt,
+        "hasExcerpt": entry.has_excerpt,
+        "slug": entry.free_slug(),
         "shown": sign_images(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
         "images": {number: images.block_data(picture) for number, picture in shown.items()},
@@ -268,8 +258,10 @@ def refused(message: str, status: HTTPStatus) -> JsonResponse:
     return JsonResponse({"message": message}, status=status)
 
 
-def read_state(body: bytes) -> tuple[str, dict, int, object]:
-    """Title, content, revision and the signed images of a request.
+def read_state(body: bytes) -> tuple[str, str | None, dict, int, object]:
+    """Title, excerpt, content, revision and the signed images of a request.
+
+    The excerpt is None if an editor from before a deploy sends none.
 
     Raises ValueError for anything else.
     """
@@ -286,10 +278,18 @@ def read_state(body: bytes) -> tuple[str, dict, int, object]:
     if len(title) > Entry.TITLE_LENGTH or content.UNSTORABLE.search(title):
         raise ValueError("The title cannot be stored.")
 
+    excerpt = state.get("excerpt")
+    if excerpt is not None:
+        if not isinstance(excerpt, str):
+            raise ValueError("The excerpt is no text.")
+        excerpt = " ".join(excerpt.split())
+        if len(excerpt) > Entry.EXCERPT_LENGTH or content.UNSTORABLE.search(excerpt):
+            raise ValueError("The excerpt cannot be stored.")
+
     # Refuses everything that no page could show later.
     if len(content.render(state.get("content"), {})) > content.MAX_HTML:
         raise content.TooLongError("The content is too long.")
-    return title, state["content"], revision, state.get("shown")
+    return title, excerpt, state["content"], revision, state.get("shown")
 
 
 @entry_view
@@ -300,7 +300,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
     entry = editable(access, entries(access, model).select_for_update(), pk)
     try:
-        title, state, revision, shown = read_state(request.body)
+        title, excerpt, state, revision, shown = read_state(request.body)
     except content.TooLongError:
         message = _("This text is too long. Please split it.")
         return refused(message, HTTPStatus.BAD_REQUEST)
@@ -309,10 +309,12 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("This text could not be saved. Please copy it and reload the page.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
+    if excerpt is None or not entry.has_excerpt:
+        excerpt = entry.excerpt
     if revision != entry.revision:
         # The same state again: the answer to the first request got lost.
-        if (title, state) == (entry.title, entry.content):
-            return JsonResponse({"revision": entry.revision, **suggestions(entry)})
+        if (title, excerpt, state) == (entry.title, entry.excerpt, entry.content):
+            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -325,10 +327,11 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     found = Image.objects.filter(site=access.site, pk__in=added).select_for_update(no_key=True)
     missing = added - {image.pk for image in found}
 
-    entry.title, entry.content = title, state
+    entry.title, entry.excerpt, entry.content = title, excerpt, state
     entry.revision += 1
-    entry.save(update_fields=["title", "content", "revision", "updated_at"])
-    answer: dict[str, object] = {"revision": entry.revision, **suggestions(entry)}
+    entry.save(update_fields=["title", "excerpt", "content", "revision", "updated_at"])
+    # The address follows the title, and only the server knows how.
+    answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:
         # Such as an image deleted on the media page, which the browser's undo brings back.
         answer["missing"] = sorted(missing)

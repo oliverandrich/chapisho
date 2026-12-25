@@ -1,6 +1,7 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
 <article class="h-entry">
     {% if entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
+    {% if entry.lead != blank %}<p class="lead p-summary">{{ entry.lead }}</p>{% endif %}
     {% render 'reference', page: entry.reference %}
     <div class="e-content">{{ entry.content }}</div>
     {% if entry.kind != 'page' %}

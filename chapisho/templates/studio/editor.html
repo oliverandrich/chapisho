@@ -44,6 +44,10 @@
         <main class="editor pt-10" data-editor>
             <div class="mx-auto max-w-3xl px-4">{% include "studio/_messages.html" %}</div>
             <textarea class="title" rows="1" autocomplete="off" maxlength="{{ entry.TITLE_LENGTH }}" aria-label="{% translate 'Title' %}" placeholder="{% translate 'Title' %}"{% if is_note %} hidden{% elif not entry.title %} autofocus{% endif %}>{{ entry.title }}</textarea>
+            <div class="excerpt"{% if not entry.has_excerpt %} hidden{% endif %}>
+                <textarea rows="1" autocomplete="off" maxlength="{{ entry.EXCERPT_LENGTH }}" aria-label="{% translate 'Excerpt' %}" placeholder="{% translate 'Add an excerpt (optional)' %}">{{ entry.excerpt }}</textarea>
+                <span aria-hidden="true"></span>
+            </div>
             <div class="shell"><div id="text" class="content" role="textbox"></div></div>
         </main>
     </div>

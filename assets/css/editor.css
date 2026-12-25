@@ -48,6 +48,31 @@
     letter-spacing: -0.02em;
     field-sizing: content;
   }
+  .title:has(+ .excerpt:not([hidden])) {
+    margin-bottom: 10px;
+  }
+  .excerpt {
+    position: relative;
+    width: min(100% - 48px, 720px);
+    margin: 0 auto 28px;
+  }
+  .excerpt textarea {
+    display: block;
+    width: 100%;
+    resize: none;
+    outline: 0;
+    color: var(--muted);
+    font-size: 1.2rem;
+    line-height: 1.5;
+    field-sizing: content;
+  }
+  .excerpt span {
+    position: absolute;
+    top: 100%;
+    right: 0;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
   ::placeholder {
     color: var(--muted);
     opacity: 1;

@@ -70,7 +70,7 @@ class SaveTest(WritingCase):
         post = self.entry(author=user)
 
         response = self.save(post, title="  A \n title ", content=written("Text"))
-        self.assertEqual(response.json(), {"revision": 2, "slug": "a-title", "excerpt": "Text"})
+        self.assertEqual(response.json(), {"revision": 2, "slug": "a-title"})
 
         post.refresh_from_db()
         self.assertEqual((post.title, post.content), ("A title", written("Text")))
@@ -106,7 +106,7 @@ class SaveTest(WritingCase):
         post = self.entry(author=self.sign_in(Role.AUTHOR))
         for _attempt in range(2):
             answer = self.save(post, revision=1).json()
-            self.assertEqual(answer, {"revision": 2, "slug": "new", "excerpt": "a"})
+            self.assertEqual(answer, {"revision": 2, "slug": "new"})
 
     def test_only_a_state_of_the_editor_is_saved(self):
         post = self.entry(author=self.sign_in(Role.AUTHOR))

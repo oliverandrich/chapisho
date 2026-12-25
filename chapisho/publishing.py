@@ -43,7 +43,6 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     """
 
     details = form.cleaned_data
-    entry.excerpt = details.get("excerpt", "")
     if isinstance(entry, Post):
         if entry.reference != details["reference"]:
             entry.reference_title = ""

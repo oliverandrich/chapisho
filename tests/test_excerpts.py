@@ -4,12 +4,11 @@
 from xml.etree import ElementTree
 
 from chapisho import content
-from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Membership, Page, Post
 from tests.test_blog import BlogCase
 from tests.test_feeds import ATOM
 from tests.test_media import showing
-from tests.test_writing import WritingCase, written
+from tests.test_writing import WritingCase
 
 
 class ShownTest(BlogCase):
@@ -21,8 +20,7 @@ class ShownTest(BlogCase):
         page = self.get(f"/{post.address}/")
         for name in ('name="description"', 'property="og:description"'):
             self.assertContains(page, f'<meta {name} content="Fog &amp; &lt;silence&gt;">')
-        # Beside the text it would say much the same twice.
-        self.assertNotContains(page, "<p>Fog")
+        self.assertContains(page, '<p class="lead p-summary">Fog &amp; &lt;silence&gt;</p>')
 
         self.assertEqual(self.get("/feed.json").json()["items"][0]["summary"], words)
         entry = ElementTree.fromstring(self.get("/feed.xml").content).find(f"{ATOM}entry")
@@ -35,8 +33,10 @@ class ShownTest(BlogCase):
         page = self.published(Page, slug="about", excerpt=words)
         self.assertContains(self.get(f"/{page.address}/"), f'name="description" content="{words}"')
 
-    def test_feeds_leave_out_an_automatic_one(self):
-        self.published()
+    def test_the_page_and_the_feeds_leave_out_an_automatic_one(self):
+        post = self.published()
+        # The text begins with the same words.
+        self.assertNotContains(self.get(f"/{post.address}/"), "p-summary")
         self.assertNotIn("summary", self.get("/feed.json").json()["items"][0])
         self.assertNotContains(self.get("/feed.xml"), "<summary")
 
@@ -74,46 +74,48 @@ def written_block(text: str) -> dict:
 
 
 class WrittenTest(WritingCase):
-    def change(self, entry: Post | Page, action: str, **details: str):
+    def stored(self, entry: Post | Page) -> tuple[str, str]:
         entry.refresh_from_db()
-        data = {"action": action, "revision": entry.revision, "version": details_version(entry)}
-        return self.client.post(self.url("change", entry), data | details, follow=True)
+        return entry.excerpt, entry.public_excerpt
+
+    def test_the_editor_saves_it_with_the_text(self):
+        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR))
+        self.assertEqual(self.save(post, excerpt=" Two \n lines ").status_code, 200)
+        self.assertEqual(self.stored(post), ("Two lines", ""))
+        data = self.client.get(self.url("edit", post)).context["data"]
+        self.assertEqual(data["excerpt"], "Two lines")
+
+        # The same state again, because the answer got lost.
+        repeated = self.save(post, excerpt="Two lines", revision=1)
+        self.assertEqual(repeated.status_code, 200)
+        self.assertEqual(self.save(post, excerpt="Other", revision=1).status_code, 409)
 
     def test_readers_see_a_change_after_an_update(self):
-        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), content=written("Text"))
-        self.change(post, "publish", excerpt=" Two \r\n lines ")
-        post.refresh_from_db()
-        self.assertEqual((post.excerpt, post.public_excerpt), ("Two lines", "Two lines"))
+        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), excerpt="Fog")
+        post.publish()
+        self.assertEqual(self.stored(post), ("Fog", "Fog"))
         self.assertFalse(post.has_changes)
 
-        self.change(post, "save", excerpt="Other")
-        post.refresh_from_db()
-        self.assertEqual((post.excerpt, post.public_excerpt), ("Other", "Two lines"))
+        self.save(post, title=post.title, content=post.content, excerpt="Rain")
+        self.assertEqual(self.stored(post), ("Rain", "Fog"))
         self.assertTrue(post.has_changes)
 
-    def test_a_long_one_is_refused(self):
+    def test_one_that_does_not_fit_is_refused(self):
         post = self.entry(author=self.sign_in(Membership.Role.AUTHOR))
-        self.assertContains(self.change(post, "save", excerpt="x" * 301), "at most 300 characters")
+        for excerpt in ("x" * 301, 5, "\0"):
+            with self.subTest(excerpt=excerpt):
+                self.assertEqual(self.save(post, excerpt=excerpt).status_code, 400)
 
-    def test_somebody_elses_change_is_not_overwritten(self):
-        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR))
-        shown = details_version(post)
-        post.excerpt = "Other"
-        self.assertNotEqual(details_version(post), shown)
+    def test_an_editor_from_before_a_deploy_keeps_it(self):
+        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), excerpt="Fog")
+        self.assertEqual(self.save(post).status_code, 200)
+        self.assertEqual(self.stored(post)[0], "Fog")
 
     def test_notes_and_photos_have_none(self):
         # The lists show them whole.
-        for kind, has_field in (("article", True), ("note", False), ("photo", False)):
+        author = self.sign_in(Membership.Role.AUTHOR)
+        for kind, expected in (("article", "Fog"), ("note", ""), ("photo", "")):
             with self.subTest(kind=kind):
-                form = DetailsForm(entry=self.entry(kind=kind), may_publish=True)
-                self.assertEqual("excerpt" in form.fields, has_field)
-        self.assertIn("excerpt", DetailsForm(entry=Page(site=self.site), may_publish=True).fields)
-
-    def test_the_editor_learns_the_automatic_one(self):
-        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR))
-        answer = self.save(post, content=written("Fog " * 99)).json()
-        self.assertLessEqual(len(answer["excerpt"]), 120)
-        answer = self.save(post, content=written("Fog"), revision=2).json()
-        self.assertEqual(answer["excerpt"], "Fog")
-        response = self.client.get(self.url("edit", post))
-        self.assertEqual(response.context["data"]["excerpt"], "Fog")
+                post = self.entry(author=author, kind=kind)
+                self.assertEqual(self.save(post, excerpt="Fog").status_code, 200)
+                self.assertEqual(self.stored(post)[0], expected)

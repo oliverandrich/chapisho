@@ -9,6 +9,7 @@ import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
 
 const title = document.querySelector("[data-editor] .title");
+const excerpt = document.querySelector("[data-editor] .excerpt textarea");
 const problem = document.querySelector("#save-problem");
 const UPLOADING = gettext("An image is still uploading. Please try again in a moment.");
 const newer = document.querySelector("#newer-version");
@@ -31,23 +32,6 @@ address.addEventListener("focusout", () => {
 });
 showAddress();
 
-// Notes and photos have no excerpt.
-const excerpt = form.elements.excerpt;
-const showExcerpt = (automatic) => {
-    if (excerpt) excerpt.placeholder = automatic;
-};
-showExcerpt(data.excerpt);
-const countExcerpt = () => {
-    const length = excerpt.value.length;
-    document.querySelector("#excerpt-count").textContent = length
-        ? `${length} / ${excerpt.maxLength}`
-        : "";
-};
-if (excerpt) {
-    excerpt.addEventListener("input", countExcerpt);
-    countExcerpt();
-}
-
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
 // Lexical reports the first state as a change, before anything can save it.
@@ -60,16 +44,15 @@ const editor = mountEditor(document.querySelector("#text"), {
 
 saving = startSaving({
     isBusy: hasUploads,
-    suggest: (answer) => {
-        suggestion = answer.slug;
+    suggest: (slug) => {
+        suggestion = slug;
         showAddress();
-        showExcerpt(answer.excerpt);
     },
     missing: (numbers) => {
         forget(numbers);
         editor.redrawImages();
     },
-    read: () => ({ title: title.value, content: editor.state() }),
+    read: () => ({ title: title.value, excerpt: excerpt.value, content: editor.state() }),
     show: (text) => {
         document.querySelector("#save-state").textContent = text;
     },
@@ -82,31 +65,71 @@ saving = startSaving({
     },
 });
 
-// Firefox does not know field-sizing, which lets the field grow with its text.
+const lines = [title, excerpt];
+// Firefox does not know field-sizing, which lets the fields grow with their text.
 const fit = () => {
     if (CSS.supports("field-sizing", "content")) return;
 
-    title.style.height = "auto";
-    title.style.height = `${title.scrollHeight}px`;
+    for (const field of lines) {
+        field.style.height = "auto";
+        field.style.height = `${field.scrollHeight}px`;
+    }
 };
 fit();
 if (data.kind === "note") editor.focus();
 addEventListener("resize", fit);
 
-const titleChanged = () => {
-    // Pasted line breaks. The server stores one line.
-    if (title.value.includes("\n")) title.value = title.value.replace(/\s*\n\s*/g, " ");
+// The limit matters to those who come close to it.
+const countExcerpt = () => {
+    const { length } = excerpt.value;
+    const isClose = length > excerpt.maxLength - 60;
+    excerpt.nextElementSibling.textContent = isClose ? `${length} / ${excerpt.maxLength}` : "";
+};
+countExcerpt();
+
+const lineChanged = () => {
+    for (const field of lines) {
+        // Pasted line breaks. The server stores one line.
+        if (field.value.includes("\n")) field.value = field.value.replace(/\s*\n\s*/g, " ");
+    }
     fit();
+    countExcerpt();
     saving.changed();
 };
-title.addEventListener("input", titleChanged);
-if (title.value !== data.title) titleChanged();
+for (const field of lines) field.addEventListener("input", lineChanged);
+if (title.value !== data.title || excerpt.value !== data.excerpt) lineChanged();
 
+// Enter leads to the text, past the excerpt, which most texts go without.
+for (const field of lines) {
+    field.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter" || event.isComposing) return;
+
+        event.preventDefault();
+        editor.focus();
+    });
+}
+
+// The arrow keys move from line to line, as in one text.
+const isPlain = (event) =>
+    !(event.isComposing || event.shiftKey || event.altKey || event.metaKey || event.ctrlKey);
+const isAt = (field, place) => field.selectionStart === place && field.selectionEnd === place;
 title.addEventListener("keydown", (event) => {
-    if (event.key !== "Enter" || event.isComposing) return;
+    if (event.key !== "ArrowDown" || !isPlain(event) || !isAt(title, title.value.length)) return;
 
     event.preventDefault();
-    editor.focus();
+    if (data.hasExcerpt) excerpt.focus();
+    else editor.focus();
+});
+excerpt.addEventListener("keydown", (event) => {
+    if (!isPlain(event)) return;
+
+    if (event.key === "ArrowDown" && isAt(excerpt, excerpt.value.length)) {
+        event.preventDefault();
+        editor.focus();
+    } else if (event.key === "ArrowUp" && isAt(excerpt, 0)) {
+        event.preventDefault();
+        title.focus();
+    }
 });
 
 if (details.hasAttribute("data-open")) details.showPopover();

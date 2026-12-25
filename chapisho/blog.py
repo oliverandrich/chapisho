@@ -266,6 +266,8 @@ def entry_data(
             asdict(picture) | {"alt": alt} for picture, alt in content.shown_images(state, pictures)
         ],
         "content": Markup(html),
+        # The first words of the text would stand there twice.
+        "lead": excerpt,
         "excerpt": excerpt or content.teaser(html, Entry.EXCERPT_LENGTH),
         # Search engines cut a longer one, but that of the author stays whole.
         "description": excerpt or content.teaser(html, DESCRIPTION_LENGTH),
