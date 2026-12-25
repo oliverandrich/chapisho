@@ -730,7 +730,11 @@ class SavingTest(EditorCase):
         other.locator("#text").click()
         other.keyboard.type("older")
         expect(other.get_by_role("alert").first).to_contain_text("changed this text")
-        expect(other.get_by_role("link", name="Open the newer version")).to_be_visible()
+        link = other.get_by_role("link", name="Open the newer version")
+        expect(link).to_be_visible()
+        # Both stand over the text, so the link needs the surface of the message.
+        surface = "(node) => getComputedStyle(node.parentElement).backgroundColor"
+        self.assertNotEqual(link.evaluate(surface), "rgba(0, 0, 0, 0)")
 
         post.refresh_from_db()
         self.assertIn("newer", json.dumps(post.content))

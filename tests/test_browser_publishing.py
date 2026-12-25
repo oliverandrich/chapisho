@@ -4,7 +4,7 @@ import re
 from time import sleep
 from urllib.parse import urlsplit
 
-from playwright.sync_api import FilePayload, Locator, Route, expect
+from playwright.sync_api import Dialog, FilePayload, Locator, Route, expect
 
 from chapisho import images
 from chapisho.models import Domain, Page, Post
@@ -378,6 +378,75 @@ class PublishingTest(EditorCase):
         held[0].continue_()
         expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         expect(self.page.locator("#save-problem")).to_be_empty()
+
+    def test_an_upload_does_not_hide_that_another_window_was_faster(self):
+        post = self.new_post()
+        # The other window has saved meanwhile.
+        Post.objects.filter(pk=post.pk).update(revision=post.revision + 1)
+        self.text.click()
+        self.page.keyboard.type("older")
+        self.page.keyboard.press("Enter")
+        problem = self.page.locator("#save-problem")
+        expect(problem).to_contain_text("changed this text")
+
+        self.insert("image")
+        held = []
+        self.page.route("**/images/", held.append)
+        self.upload("a.jpg")
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
+        self.open_details()
+        self.page.get_by_role("button", name="Save the details").click()
+        expect(problem).to_contain_text("changed this text")
+
+        held[0].continue_()
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
+        expect(problem).to_contain_text("changed this text")
+        expect(self.page.get_by_role("link", name="Open the newer version")).to_be_visible()
+
+    def test_deleting_waits_for_no_upload(self):
+        post = self.new_post()
+        # The other window has saved meanwhile.
+        Post.objects.filter(pk=post.pk).update(revision=post.revision + 1)
+        self.text.click()
+        self.page.keyboard.type("older")
+        self.page.keyboard.press("Enter")
+        expect(self.page.locator("#save-problem")).to_contain_text("changed this text")
+        self.insert("image")
+        self.page.route("**/images/", lambda route: None)
+        self.upload("a.jpg")
+        expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
+
+        # "Delete for good" is the confirmation, so the browser asks nothing.
+        questions: list[str] = []
+
+        def answer(dialog: Dialog) -> None:
+            questions.append(dialog.type)
+            dialog.accept()
+
+        self.page.on("dialog", answer)
+        self.open_details()
+        self.page.get_by_text("Delete", exact=True).click()
+        self.page.get_by_role("button", name="Delete for good").click()
+        self.page.wait_for_url(self.url("/sites/ada/posts/"))
+        self.assertFalse(Post.objects.filter(pk=post.pk).exists())
+        self.assertEqual(questions, [])
+
+    def test_an_editor_saves_on_after_a_failed_deletion(self):
+        post = self.new_post()
+        path = self.page.locator("#details-form").get_attribute("action")
+        assert path
+        action = self.url(path)
+        # The browser keeps the page after a 204 response.
+        self.page.route(action, lambda route: route.fulfill(status=204))
+        self.open_details()
+        self.page.get_by_text("Delete", exact=True).click()
+        with self.page.expect_request(action):
+            self.page.get_by_role("button", name="Delete for good").click()
+
+        self.page.keyboard.press("Escape")
+        self.text.click()
+        self.page.keyboard.type("still here")
+        self.assertIn("still here", self.saved(post))
 
     def test_the_panel_shows_and_chooses_the_preview_image(self):
         post = self.new_post()

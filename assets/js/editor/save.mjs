@@ -48,6 +48,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     let running = false;
     let current = Promise.resolve();
     let stopped = false;
+    let isLeaving = false;
 
     const isDirty = () => unanswered !== null || JSON.stringify(read()) !== saved;
 
@@ -128,7 +129,9 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
         if (document.visibilityState === "hidden") send({ keepalive: true });
     });
     addEventListener("beforeunload", (event) => {
-        if (isDirty() || isBusy()) event.preventDefault();
+        // Only once: the page stays if the request fails or is stopped.
+        if (!isLeaving && (isDirty() || isBusy())) event.preventDefault();
+        isLeaving = false;
     });
     // While capturing, because the fields inside a block keep their keys to themselves.
     document.addEventListener(
@@ -155,5 +158,10 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
         return null;
     }
 
-    return { changed: () => plan(PAUSE), flush };
+    /** The page is left next to delete the text, so the browser asks nothing. */
+    function leave() {
+        isLeaving = true;
+    }
+
+    return { changed: () => plan(PAUSE), flush, leave };
 }

@@ -38,8 +38,10 @@
         </header>
         {% include "studio/_details.html" %}
         <div class="sticky top-14 z-20 mx-auto max-w-3xl px-4">
-            <div id="save-problem" class="error-message flex-wrap items-center gap-x-4 gap-y-1 not-empty:flex" role="alert"></div>
-            <a id="newer-version" href="" target="_blank" class="button-link" hidden>{% translate "Open the newer version in another tab" %}</a>
+            <div class="error-message hidden flex-wrap items-center gap-x-4 gap-y-1 has-[#save-problem:not(:empty)]:flex">
+                <div id="save-problem" role="alert"></div>
+                <a id="newer-version" href="" target="_blank" class="font-medium underline underline-offset-3" hidden>{% translate "Open the newer version in another tab" %}</a>
+            </div>
         </div>
 
         <main class="editor overflow-x-clip pt-10" data-editor>

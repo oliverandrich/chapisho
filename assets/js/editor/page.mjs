@@ -160,17 +160,20 @@ if (details.hasAttribute("data-open")) details.showPopover();
 function isUploading() {
     if (!isBusy()) return false;
 
-    problem.textContent = UPLOADING;
+    // Nothing is saved any more after a conflict, which matters more.
+    if (newer.hidden) problem.textContent = UPLOADING;
     return true;
 }
 
 /** Save the text and send the form. Returns false if the page stays, with a message on it. */
 async function sendDetails(action) {
-    if (isUploading()) return false;
+    // A text to delete needs neither its images nor saving.
+    const isDeleting = action === "delete";
+    if (!isDeleting && isUploading()) return false;
 
     const revision = await saving.flush();
-    // save.mjs has shown the reason. A text to delete needs no saving.
-    if (revision === null && action !== "delete") return false;
+    // save.mjs has shown the reason.
+    if (revision === null && !isDeleting) return false;
 
     const refusal = await formProblem();
     if (refusal) {
@@ -184,6 +187,7 @@ async function sendDetails(action) {
     if (isFollowing) address.value = "";
     // submit() sends no button.
     document.querySelector("#details-action").value = action;
+    if (isDeleting) saving.leave();
     form.submit();
     return true;
 }
