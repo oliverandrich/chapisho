@@ -54,7 +54,7 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         entry.slug = ""
 
     if access.may_publish(entry) and (is_first or date):
-        entry.published_at = date
+        entry.move_to(date)
 
     # The lists hide entries with revision 0, and a task deletes them.
     entry.revision = max(entry.revision, 1)

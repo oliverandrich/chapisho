@@ -1070,3 +1070,15 @@ msgstr[1] "%(number)s Beiträge"
 #: chapisho/blog.py
 msgid "A click loads the video from {name}."
 msgstr "Ein Klick lädt das Video von {name}."
+
+#: chapisho/blog.py
+msgid "Articles"
+msgstr "Artikel"
+
+#: chapisho/blog.py
+msgid "Notes"
+msgstr "Notizen"
+
+#: chapisho/blog.py
+msgid "Photos"
+msgstr "Fotos"

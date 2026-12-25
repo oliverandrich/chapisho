@@ -71,6 +71,8 @@ The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or t
 The code finds the post, and any other slug in front of it redirects.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` renames and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
+`<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
+`public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

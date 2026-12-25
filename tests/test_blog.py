@@ -166,7 +166,7 @@ class EntryPageTest(BlogCase):
 
 class PageFrameTest(BlogCase):
     def test_a_missing_page_looks_like_the_blog(self):
-        for path in ("/nothing/", "/a/b/c/", "/feed.xml"):
+        for path in ("/nothing/", "/a/b/c/", "/feed.txt"):
             with self.subTest(path):
                 response = self.get(path)
                 self.assertContains(response, "Page not found", status_code=404)

@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The feeds of a blog, as Atom and as JSON Feed, with the whole text of its newest posts."""
+
+import re
+import uuid
+from dataclasses import dataclass, replace
+from datetime import datetime
+from typing import cast
+
+from django.http import Http404, HttpResponse, JsonResponse
+from django.shortcuts import get_object_or_404
+from django.utils import translation
+from django.utils.feedgenerator import Atom1Feed
+from django.views.decorators.http import conditional_page, require_safe
+
+from chapisho import content, images
+from chapisho.blog import FeedChoice, entry_path, feed_title, feed_url, list_url
+from chapisho.middleware import SiteRequest
+from chapisho.models import Post, Tag
+
+LENGTH = 20
+
+# Characters that no XML document may hold.
+FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
+# A path or a fragment in an attribute that content.py wrote. The quotes of a text are escaped.
+LOCAL_URL = re.compile(r'((?:src|href)=")(/(?!/)|#)')
+
+
+@dataclass(frozen=True)
+class Item:
+    """A post as a feed shows it. Every address is complete."""
+
+    id: str
+    url: str
+    title: str
+    html: str
+    published: datetime
+    updated: datetime
+    tags: list[str]
+
+
+def post_id(post: Post) -> str:
+    """The same for good, even if the address or the domain changes. Readers know it as read."""
+
+    return uuid.uuid5(uuid.NAMESPACE_OID, f"chapisho {post.created_at.isoformat()} {post.pk}").urn
+
+
+def clean(text: str) -> str:
+    return FORBIDDEN.sub("", text)
+
+
+def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
+    found = images.pictures(request.current_site, *(post.public_content for post in posts))
+    # Few feed readers choose between the sizes of an image.
+    pictures = {
+        pk: replace(picture, src=request.build_absolute_uri(picture.src), srcset="")
+        for pk, picture in found.items()
+    }
+
+    feed = []
+    for post in posts:
+        url = request.build_absolute_uri(entry_path(post))
+        html = content.render(post.public_content, pictures)
+        starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
+        html = LOCAL_URL.sub(lambda match, starts=starts: match[1] + starts[match[2]], html)
+        # A public post has a date.
+        published = cast(datetime, post.published_at)
+        feed.append(
+            Item(
+                id=post_id(post),
+                url=url,
+                title=clean(post.public_title),
+                html=clean(html),
+                published=published,
+                updated=post.public_updated_at or published,
+                tags=[clean(tag.name) for tag in post.tags.all()],
+            )
+        )
+    return feed
+
+
+class FullAtomFeed(Atom1Feed):
+    """Django's feed has a place for a summary alone."""
+
+    def add_item_elements(self, handler, item):
+        super().add_item_elements(handler, item)
+        handler.addQuickElement("content", item["html"], {"type": "html"})
+
+
+def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> HttpResponse:
+    feed = FullAtomFeed(
+        title, home, "", language=language, feed_url=url, feed_guid=url, author_name=title
+    )
+    for item in found:
+        feed.add_item(
+            title=item.title or content.excerpt_of(content.plain_text(item.html), 80),
+            link=item.url,
+            # An empty text would become an empty summary.
+            description=None,  # ty: ignore[invalid-argument-type]
+            unique_id=item.id,
+            pubdate=item.published,
+            updateddate=item.updated,
+            categories=item.tags,
+            html=item.html,
+        )
+    return HttpResponse(feed.writeString("utf-8"), content_type=feed.content_type)
+
+
+def json_feed(title: str, language: str, home: str, url: str, found: list[Item]) -> HttpResponse:
+    entries = []
+    for item in found:
+        entry = {
+            "id": item.id,
+            "url": item.url,
+            "content_html": item.html,
+            "date_published": item.published.isoformat(),
+            "date_modified": item.updated.isoformat(),
+            "tags": item.tags,
+        }
+        # A note goes without one.
+        entries.append(entry | {"title": item.title} if item.title else entry)
+
+    feed = {
+        "version": "https://jsonfeed.org/version/1.1",
+        "title": title,
+        "home_page_url": home,
+        "feed_url": url,
+        "language": language,
+        "items": entries,
+    }
+    return JsonResponse(feed, content_type="application/feed+json")
+
+
+@require_safe
+@conditional_page
+def feed(
+    request: SiteRequest, form: str, kind: str | None = None, slug: str | None = None
+) -> HttpResponse:
+    site = request.current_site
+    posts = Post.objects.filter(site=site).public()
+    choice: FeedChoice = None
+    home = list_url("home", 1)
+    if kind:
+        if kind not in Post.Kind:
+            raise Http404
+        choice = Post.Kind(kind)
+        posts = posts.filter(kind=choice)
+    elif slug:
+        choice, home = get_object_or_404(Tag, site=site, slug=slug), list_url("tag", 1, slug)
+        posts = posts.filter(tags=choice)
+
+    newest = posts.defer("content").order_by("-published_at", "-pk").prefetch_related("tags")
+    found = items(request, list(newest[:LENGTH]))
+    if slug and not found:
+        # The name of the tag may belong to a draft alone.
+        raise Http404
+
+    with translation.override(site.language):
+        title = clean(feed_title(site, choice))
+    urls = [request.build_absolute_uri(path) for path in (home, feed_url(form, choice))]
+    write = atom if form == "atom" else json_feed
+    return write(title, site.language, *urls, found)

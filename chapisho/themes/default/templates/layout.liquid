@@ -21,9 +21,7 @@
         </main>
         <footer class="bar">
             <span>{{ site.name }}</span>
-            {% if site.footer.size > 0 %}
-                <nav aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}</nav>
-            {% endif %}
+            <nav aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}<a href="{{ site.feed_url }}">Feed</a></nav>
         </footer>
     </body>
 </html>

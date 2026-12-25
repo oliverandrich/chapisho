@@ -24,6 +24,7 @@ from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Page, Post,
 
 PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
+FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 EXCERPT_LENGTH = 300
 
 # The code of a post, alone or behind its slug.
@@ -47,13 +48,49 @@ def site_data(site: Site) -> dict[str, Any]:
         "tagline": site.tagline,
         "language": site.language,
         "picture": asdict(images.picture(site.picture)) if site.picture else None,
+        "feed_url": feed_url("atom"),
         **links,
     }
 
 
-def head(data: dict[str, Any]) -> Markup:
+# Every post, those of one kind or those of one tag.
+type FeedChoice = Post.Kind | Tag | None
+
+
+def feed_url(form: str, choice: FeedChoice = None) -> str:
+    """The path of a feed in the format `form`, "atom" or "json": of one kind, one tag or all."""
+
+    if isinstance(choice, Tag):
+        return reverse(f"tag_{form}", args=[choice.slug], urlconf=BLOG_URLCONF)
+    if choice:
+        return reverse(f"kind_{form}", args=[choice.value], urlconf=BLOG_URLCONF)
+    return reverse(form, urlconf=BLOG_URLCONF)
+
+
+def feed_title(site: Site, choice: FeedChoice = None) -> str:
+    names = {
+        Post.Kind.ARTICLE: _("Articles"),
+        Post.Kind.NOTE: _("Notes"),
+        Post.Kind.PHOTO: _("Photos"),
+    }
+    if choice is None:
+        return site.name
+    return f"{site.name} – {choice.name if isinstance(choice, Tag) else names[choice]}"
+
+
+def head(site: Site, data: dict[str, Any], feeds: Sequence[FeedChoice]) -> Markup:
     """What Chapisho itself adds to the head of a page, whatever its theme is."""
 
+    link = '<link rel="alternate" type="{}" title="{}" href="{}">'
+    links = [
+        Markup(link).format(kind, feed_title(site, choice), feed_url(form, choice))
+        for choice in (None, *feeds)
+        for form, kind in FEED_TYPES.items()
+    ]
+    return Markup("").join([*links, video_script(data)])
+
+
+def video_script(data: dict[str, Any]) -> Markup:
     shown = [data["entry"]] if "entry" in data else data.get("posts", [])
     # Only content.py writes this attribute. The quotes of a text are escaped.
     if not any(' data-provider="' in each["content"] for each in shown):
@@ -65,17 +102,23 @@ def head(data: dict[str, Any]) -> Markup:
 
 
 def blog_page(
-    request: SiteRequest, template: str, data: dict[str, Any], status: int = 200
+    request: SiteRequest,
+    template: str,
+    data: dict[str, Any],
+    *,
+    feeds: Sequence[FeedChoice] = (),
+    status: int = 200,
 ) -> HttpResponse:
     """A page of the theme, in the language and the time zone of the site.
 
+    Its head names `feeds` next to the feed of the whole site.
     `data` holds plain values, never a model or the request, since a theme may come from anybody.
     """
 
     site = request.current_site
     data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
-        data["content_for_head"] = head(data)
+        data["content_for_head"] = head(site, data, feeds)
         html = theme.default().render(template, data)
 
     response = HttpResponse(html, status=status)
@@ -159,7 +202,7 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
         "posts": public_data(request, found),
         "archive_url": list_url("archive", 1) if found else None,
     }
-    return blog_page(request, "timeline", data | urls)
+    return blog_page(request, "timeline", data | urls, feeds=list(Post.Kind))
 
 
 @require_safe
@@ -175,7 +218,7 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         raise Http404
 
     data = {"tag": tag_data(found_tag), "posts": public_data(request, found)}
-    return blog_page(request, "timeline", data | urls)
+    return blog_page(request, "timeline", data | urls, feeds=[found_tag])
 
 
 @require_safe

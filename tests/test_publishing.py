@@ -240,6 +240,30 @@ class PublishTest(PublishingCase):
         self.assertEqual((note.slug, note.address), ("", note.code))
 
 
+class ChangeDateTest(PublishingCase):
+    def test_a_moved_date_is_a_change_that_readers_see(self):
+        self.sign_in(Role.EDITOR)
+        now = timezone.now()
+        post = self.draft(slug="hello")
+        post.publish(now + timedelta(days=7))
+
+        # Further into the future, and then into the past.
+        for days in (14, -1):
+            date = (now + timedelta(days=days)).replace(second=0, microsecond=0)
+            with self.subTest(days=days):
+                self.act(post, "save", slug="hello", published_at=f"{date:%Y-%m-%dT%H:%M}")
+                post.refresh_from_db()
+                self.assertEqual(post.published_at, date)
+                expected = max(date, now)
+                updated = cast(datetime, post.public_updated_at)
+                self.assertLess(abs(updated - expected), timedelta(minutes=1))
+
+        before = post.public_updated_at
+        self.act(post, "save", slug="hello", published_at=f"{date:%Y-%m-%dT%H:%M}")
+        post.refresh_from_db()
+        self.assertEqual(post.public_updated_at, before)
+
+
 class ReviewTest(PublishingCase):
     def test_the_way_of_a_contributors_post(self):
         contributor = self.sign_in(Role.CONTRIBUTOR)

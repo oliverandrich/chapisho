@@ -3,7 +3,7 @@
 
 from django.urls import path
 
-from chapisho import blog, preview
+from chapisho import blog, feeds, preview
 from chapisho.urls import static_urlpatterns
 
 handler404 = blog.not_found
@@ -13,6 +13,15 @@ urlpatterns = [
     path("page/<int:number>/", blog.home, name="home_page"),
     path("tag/<slug:slug>/", blog.tag, name="tag"),
     path("tag/<slug:slug>/page/<int:number>/", blog.tag, name="tag_page"),
+    *(
+        route
+        for form, ending in (("atom", "xml"), ("json", "json"))
+        for route in (
+            path(f"feed.{ending}", feeds.feed, {"form": form}, name=form),
+            path(f"feed/<slug:kind>s.{ending}", feeds.feed, {"form": form}, name=f"kind_{form}"),
+            path(f"tag/<slug:slug>/feed.{ending}", feeds.feed, {"form": form}, name=f"tag_{form}"),
+        )
+    ),
     path("archive/", blog.archive, name="archive"),
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),
     path("preview/<str:token>/", preview.preview, name="preview"),

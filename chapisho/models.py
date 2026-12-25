@@ -365,6 +365,8 @@ class Entry(models.Model):
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
     public_content = models.JSONField(null=True, editable=False)
+    # The last change that readers saw. updated_at would tell them about work on a draft.
+    public_updated_at = models.DateTimeField(null=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
@@ -419,13 +421,21 @@ class Entry(models.Model):
             (self.title, self.content) != (self.public_title, self.public_content)
         )
 
+    def move_to(self, date: datetime | None) -> None:
+        """Change the publication date without saving. Readers see that of a published entry."""
+
+        if date and date != self.published_at and self.status == self.Status.PUBLISHED:
+            self.public_updated_at = max(timezone.now(), date)
+        self.published_at = date
+
     def publish(self, date: datetime | None = None) -> None:
         """Show the working copy to readers, from `date` on or at once. Needs an address."""
 
         # An update keeps the date, unless readers still wait for a planned entry.
         is_new = self.status != self.Status.PUBLISHED or self.is_scheduled
-        if date or is_new or not self.published_at:
-            self.published_at = date or timezone.now()
+        now = timezone.now()
+        published = date or (None if is_new else self.published_at) or now
+        self.published_at, self.public_updated_at = published, max(now, published)
 
         self.status = self.Status.PUBLISHED
         self.public_title, self.public_content = self.title, self.content
