@@ -35,6 +35,7 @@ dependencies = [
   "babel>=2.18",
   "markupsafe>=3",
   "django-bots>=1.2.5",
+  "pygments>=2.21.1",
 ]
 
 [dependency-groups]

@@ -271,6 +271,7 @@ dependencies = [
     { name = "markupsafe" },
     { name = "pillow" },
     { name = "psycopg", extra = ["binary", "pool"] },
+    { name = "pygments" },
     { name = "python-liquid" },
 ]
 
@@ -314,6 +315,7 @@ requires-dist = [
     { name = "markupsafe", specifier = ">=3" },
     { name = "pillow", specifier = ">=12" },
     { name = "psycopg", extras = ["binary", "pool"], specifier = ">=3.3.9" },
+    { name = "pygments", specifier = ">=2.21.1" },
     { name = "python-liquid", specifier = ">=3.0.0" },
 ]
 

@@ -88,6 +88,7 @@ One account can hold a different role on each site.
 - Site admins can upload themes in a later step.
 - Uploaded templates are untrusted code. They must reach neither settings nor other sites' data.
 - Every theme therefore receives plain data, never model instances, from the first theme on.
+- Code with a known language gets classes for colors, such as `code-keyword`. The theme sets the colors.
 - Themes bring compiled CSS. A server needs no Tailwind run for an uploaded theme.
 - Templates are written in [Liquid](https://shopify.github.io/liquid/), with a budget of steps per page.
 - A theme holds its texts as one JSON file per language. The language of the site applies.

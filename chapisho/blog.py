@@ -263,7 +263,7 @@ def entry_data(
     `title`, `state` and `excerpt` are one of its two versions.
     """
 
-    html = content.render(state, pictures)
+    html = content.render(state, pictures, highlighted=True)
     text = content.plain_text(html)
     return {
         "kind": entry.kind if isinstance(entry, Post) else "page",

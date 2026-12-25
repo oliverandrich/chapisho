@@ -11,6 +11,7 @@ from django.db import connection
 from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
+from tests.test_content import document, node
 from tests.test_blog import DAY, BlogCase
 from tests.test_media import showing
 from tests.test_writing import written
@@ -138,6 +139,18 @@ class FeedTest(FeedCase):
         # The host, the posts and their tags.
         with self.assertNumQueries(3):
             self.get("/feed.xml")
+
+
+class CodeTest(FeedCase):
+    def test_only_the_page_shows_code_in_colors(self):
+        post = self.published()
+        code = {"type": "text", "text": "return 1", "format": 0}
+        post.content = document(node("code", code, language="python"))
+        post.publish(DAY)
+
+        self.assertContains(self.get(f"/{post.address}/"), '<span class="code-keyword">return')
+        html = self.json()["items"][0]["content_html"]
+        self.assertEqual(html, '<pre><code class="language-python">return 1</code></pre>')
 
 
 class IdentityTest(FeedCase):

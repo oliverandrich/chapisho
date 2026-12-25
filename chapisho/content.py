@@ -16,6 +16,8 @@ from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.text import Truncator
 
+from chapisho.highlighting import Highlighter
+
 # Deeper than any list somebody writes, and far below Python's recursion limit.
 MAX_DEPTH = 30
 
@@ -171,8 +173,9 @@ def element(tag: str, content: str) -> SafeString:
 
 
 class Renderer:
-    def __init__(self, pictures: Mapping[int, Picture]):
+    def __init__(self, pictures: Mapping[int, Picture], *, highlighted: bool = False):
         self.pictures = pictures
+        self.highlighter = Highlighter() if highlighted else None
         self.text_blocks: dict[str, Callable[[dict, int], SafeString]] = {
             "paragraph": self.paragraph,
             "heading": self.heading,
@@ -259,10 +262,12 @@ class Renderer:
     def code(self, node: dict, depth: int) -> SafeString:
         code = code_text(node)
         language = node.get("language")
-        if isinstance(language, str) and LANGUAGE.fullmatch(language):
-            template = '<pre><code class="language-{}">{}</code></pre>'
-            return format_html(template, language, code)
-        return format_html("<pre><code>{}</code></pre>", code)
+        if not isinstance(language, str) or not LANGUAGE.fullmatch(language):
+            return format_html("<pre><code>{}</code></pre>", code)
+
+        colored = self.highlighter.highlight(code, language) if self.highlighter else None
+        template = '<pre><code class="language-{}">{}</code></pre>'
+        return format_html(template, language, code if colored is None else colored)
 
     def listing(self, node: dict, depth: int) -> SafeString:
         tag = read(node, "tag", str, "")
@@ -365,10 +370,15 @@ def gallery_items(node: dict) -> list[dict]:
     return items
 
 
-def render(content: Any, pictures: Mapping[int, Picture]) -> SafeString:
-    """The HTML of an editor state. Raises ContentError for anything else."""
+def render(
+    content: Any, pictures: Mapping[int, Picture], *, highlighted: bool = False
+) -> SafeString:
+    """The HTML of an editor state. Raises ContentError for anything else.
 
-    renderer = Renderer(pictures)
+    `highlighted` adds the classes for colors to code, which only the CSS of a theme uses.
+    """
+
+    renderer = Renderer(pictures, highlighted=highlighted)
     return renderer.render(root_nodes(content), renderer.blocks, 0)
 
 

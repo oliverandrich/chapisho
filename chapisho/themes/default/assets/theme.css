@@ -8,6 +8,11 @@
   --line: light-dark(#e4e4e7, #36363b);
   --soft: light-dark(#f7f7f8, #222226);
   --accent: light-dark(#be185d, #f472b6);
+  --code-string: light-dark(#166534, #86efac);
+  --code-number: light-dark(#9a3412, #fdba74);
+  --code-name: light-dark(#1d4ed8, #93c5fd);
+  --code-attribute: light-dark(#0f766e, #5eead4);
+  --code-deleted: light-dark(#b91c1c, #fca5a5);
   --column: min(100% - 48px, 720px);
 }
 *, ::before, ::after { box-sizing: border-box; }
@@ -112,6 +117,14 @@ blockquote > :last-child { margin-bottom: 0; }
 ul, ol { padding-left: 1.4em; }
 li::marker { color: var(--quiet); }
 pre { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1rem 1.25rem; font-size: 0.9rem; line-height: 1.6; }
+.code-keyword { color: var(--accent); }
+.code-comment { color: var(--quiet); font-style: italic; }
+.code-string { color: var(--code-string); }
+.code-number { color: var(--code-number); }
+.code-name { color: var(--code-name); }
+.code-attribute { color: var(--code-attribute); }
+.code-inserted { color: var(--code-string); }
+.code-deleted { color: var(--code-deleted); }
 :not(pre) > code { border-radius: 5px; background: var(--soft); padding: 0.15em 0.35em; font-size: 0.88em; }
 mark { border-radius: 3px; background: light-dark(#fce7f3, #831843); padding-inline: 0.15em; color: var(--strong); }
 mark :is(strong, code) { background: none; color: inherit; }
