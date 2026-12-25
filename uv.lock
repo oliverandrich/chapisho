@@ -230,6 +230,7 @@ dependencies = [
     { name = "click" },
     { name = "dj-email-url" },
     { name = "django", extra = ["argon2"] },
+    { name = "django-bots" },
     { name = "django-browser-reload" },
     { name = "django-click" },
     { name = "django-granian-asgi" },
@@ -271,6 +272,7 @@ requires-dist = [
     { name = "click", specifier = ">=8.5.0" },
     { name = "dj-email-url", specifier = ">=1.0.6" },
     { name = "django", extras = ["argon2"], specifier = ">=6.1.1" },
+    { name = "django-bots", specifier = ">=1.2.5" },
     { name = "django-browser-reload", specifier = ">=1.21.0" },
     { name = "django-click", specifier = ">=2.5.0" },
     { name = "django-granian-asgi", specifier = ">=0.1.1" },
@@ -402,6 +404,14 @@ wheels = [
 ]
 
 [[package]]
+name = "crawler-user-agents"
+version = "1.103.0"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/0d/b4/115442e85bc4ff65c804b3c7f5bc88c64954877d2bdeee543f91c7651b75/crawler_user_agents-1.103.0-py3-none-any.whl", hash = "sha256:9c817046820a43cc47408c168732fb670388bac4696380feb9eafbf0e750d108", size = 104787, upload-time = "2026-12-23T13:13:58.465Z" },
+]
+
+[[package]]
 name = "croniter"
 version = "8.0.1"
 source = { registry = "https://pypi.org/simple" }
@@ -526,6 +536,20 @@ wheels = [
 [package.optional-dependencies]
 argon2 = [
     { name = "argon2-cffi" },
+]
+
+[[package]]
+name = "django-bots"
+version = "1.2.5"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "crawler-user-agents" },
+    { name = "django" },
+    { name = "ua-parser" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/90/03/3798467e95d0bcbe76de9a13a3ee6b91877e2684624bfc69518f4b9a1d1d/django_bots-1.2.5.tar.gz", hash = "sha256:83c0d6be7bb92439cf6b2ee762c55810b9ba3b68908b3386f460f639fb4bd2f9", size = 48941, upload-time = "2026-12-08T17:35:17.662Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/c7/8b/fd897be25458067696b77b297f4844c663ce0fff36deaac69c7e55b79f87/django_bots-1.2.5-py3-none-any.whl", hash = "sha256:5ce98a716d64f0ceaacadc47ba10604b9b1f50960faadd13e37f2188f246234b", size = 37901, upload-time = "2026-12-08T17:35:16.553Z" },
 ]
 
 [[package]]
@@ -1622,6 +1646,26 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/7a/29/6a1391d31cd00ff9e927215a224a880e1e84e826b64ba80a499e51c074d8/tzdata-2026.6.tar.gz", hash = "sha256:85d2cd9c09f81f0bb29db27759fc83af4f1e620efb814f8c5bf8b4cc4feece6d", size = 201017, upload-time = "2026-10-28T09:57:09.137Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/0a/66/9a06c2227fedfd4919f0eaaa8b94377d9730882a7e4f95823c9a331ab5e1/tzdata-2026.6-py2.py3-none-any.whl", hash = "sha256:0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec", size = 348210, upload-time = "2026-10-28T09:57:07.276Z" },
+]
+
+[[package]]
+name = "ua-parser"
+version = "1.0.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "ua-parser-builtins" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/90/98/5e4b52d772a048af122a6fc5ce365c311efb9f5e79c55fd4fdd7c9f59e83/ua_parser-1.0.2.tar.gz", hash = "sha256:bab404ad42fb37f943107da2f6003ffc79724d11cc95076a7a539513371779da", size = 33239, upload-time = "2026-04-05T20:14:28.229Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a9/7c/6367995ff57aaa2d9e1055adbaec2519cf5a979780a83a93fdf8c6ec37be/ua_parser-1.0.2-py3-none-any.whl", hash = "sha256:0f8e6d0484af2a9ff804bba5a4fe696e87c028eaba98ad9a7dfae873fef7788a", size = 31219, upload-time = "2026-04-05T20:14:26.913Z" },
+]
+
+[[package]]
+name = "ua-parser-builtins"
+version = "202610"
+source = { registry = "https://pypi.org/simple" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/97/e4/16e330a5cc8b2fa66d01f1a71c21750693a60fe9fc02751c0d1f43a0269c/ua_parser_builtins-202610-py3-none-any.whl", hash = "sha256:ed4b7c4c665323a5f4b2f118af86369412a9bb92e349a120f58f210127e30586", size = 90695, upload-time = "2026-10-02T00:02:46.242Z" },
 ]
 
 [[package]]

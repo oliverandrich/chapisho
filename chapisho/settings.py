@@ -147,6 +147,8 @@ MIDDLEWARE = [
     # After AuthenticationMiddleware, so request lines carry the user id. Before CommonMiddleware,
     # so they show the response that goes out, such as the APPEND_SLASH redirect of a 404.
     "chapisho.log_config.RequestMiddleware",
+    # After RequestMiddleware, so the log shows a refusal.
+    "chapisho.bots.AIBotMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",

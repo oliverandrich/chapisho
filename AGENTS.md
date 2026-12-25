@@ -76,6 +76,7 @@ A page has its slug alone. `PageAddress` holds each one it was published under, 
 `<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
 `public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
+`AIBotMiddleware` in `<package>/bots.py` follows `Site.ai_bots`. Its bot list comes from django-bots, so update that package regularly.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.

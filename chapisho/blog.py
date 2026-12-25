@@ -21,6 +21,7 @@ from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
 from chapisho import content, images, theme
+from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
 from chapisho.models import CODE_LENGTH, Entry, EntryQuerySet, Link, Page, Post, Site, Tag
 
@@ -392,8 +393,13 @@ def sitemap(request: SiteRequest) -> HttpResponse:
 def robots(request: SiteRequest) -> HttpResponse:
     # Previews are not named here: a robot has to open one to learn that it must not list it.
     sitemap_url = request.build_absolute_uri(reverse("sitemap", urlconf=BLOG_URLCONF))
-    text = f"User-agent: *\nDisallow:\n\nSitemap: {sitemap_url}\n"
-    return HttpResponse(text, content_type="text/plain")
+    groups = ["User-agent: *\nDisallow:", f"Sitemap: {sitemap_url}\n"]
+    if request.current_site.ai_bots == Site.AIBots.BLOCK:
+        names = "\n".join(
+            f"User-agent: {name}" for name in refused_names() if name not in AMBIGUOUS
+        )
+        groups.insert(0, f"{names}\nDisallow: /")
+    return HttpResponse("\n\n".join(groups), content_type="text/plain")
 
 
 def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:

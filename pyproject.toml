@@ -34,6 +34,7 @@ dependencies = [
   "python-liquid>=3.0.0",
   "babel>=2.18",
   "markupsafe>=3",
+  "django-bots>=1.2.5",
 ]
 
 [dependency-groups]

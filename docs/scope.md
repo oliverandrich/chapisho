@@ -105,6 +105,8 @@ One account can hold a different role on each site.
 - Each site ignores AI bots, blocks them, or supports them with Markdown. A new site ignores them.
 - Blocking covers bots for training, search and assistants. Agents that act for a person stay allowed.
 - Link previews and Applebot stay allowed too.
+- Under Block, `robots.txt` names the bots, and every page answers them with a 403.
+- The static server delivers images without this check. Their addresses cannot be guessed.
 - Only the user agent tells what a bot is, so a bot under another name gets through.
 - Drafts, scheduled posts and previews never reach a bot, whatever the choice is.
 
