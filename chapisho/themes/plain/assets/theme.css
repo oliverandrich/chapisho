@@ -11,7 +11,7 @@ header a { font-weight: bold; }
 article { margin-bottom: 3rem; }
 footer { margin-top: 3rem; border-top: 1px solid; padding-top: 1rem; }
 nav a { display: inline-block; margin-right: 1rem; }
-.lead { font-size: 1.25rem; font-style: italic; }
+.lead { color: light-dark(#666, #aaa); font-size: 1.1875rem; }
 .date, .notice, figcaption, small { font-size: 0.9rem; }
 .notice { border: 1px solid; padding: 0.5rem 1rem; }
 
