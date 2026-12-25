@@ -9,9 +9,20 @@
     </head>
     <body>
         {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-        <header class="site"><a href="/">{{ site.name }}</a></header>
+        <header class="bar">
+            <a class="name" href="/">{{ site.name }}</a>
+            {% if site.menu.size > 0 %}
+                <nav aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+            {% endif %}
+        </header>
         <main>
 {{ content_for_layout }}
         </main>
+        <footer class="bar">
+            <span>{{ site.name }}</span>
+            {% if site.footer.size > 0 %}
+                <nav aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}</nav>
+            {% endif %}
+        </footer>
     </body>
 </html>

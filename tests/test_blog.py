@@ -88,8 +88,8 @@ class TimelineTest(BlogCase):
             post.content = {"root": {"type": "root", "children": [block]}}
             post.publish()
 
-        # The host, the count, the posts and their images.
-        with self.assertNumQueries(4):
+        # The host, the count, the posts, their images and the links of the site.
+        with self.assertNumQueries(5):
             self.assertContains(self.get(), "/media/images/x.jpg", 4)
 
     def test_long_notes_fit_on_one_page(self):

@@ -183,7 +183,6 @@ def editor_page(
     }
     may_publish = access.may_publish(entry)
     public_url = blog_url(access.site, entry_path(entry))
-    is_public = entry.status == Entry.Status.PUBLISHED and not entry.is_scheduled
     context = {
         "entry": entry,
         "is_post": isinstance(entry, Post),
@@ -192,7 +191,7 @@ def editor_page(
         "change_url": entry_url("change", entry),
         "form": form or DetailsForm(entry=entry, may_publish=may_publish),
         "preview_url": entry_url("preview", entry) if public_url else "",
-        "public_url": public_url if is_public else "",
+        "public_url": public_url if entry.is_public else "",
         "details_version": details_version(entry),
         "may_publish": may_publish,
         "data": data,

@@ -2,6 +2,7 @@
 """The public pages of a site: the timeline, posts and pages. A theme gives them their looks."""
 
 import re
+from dataclasses import asdict
 from typing import Any, cast
 
 from django.core.paginator import EmptyPage, Paginator
@@ -13,13 +14,34 @@ from markupsafe import Markup
 
 from chapisho import content, images, theme
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
-from chapisho.models import CODE_LENGTH, Entry, Page, Post
+from chapisho.models import CODE_LENGTH, Entry, Link, Page, Post, Site
 
 PER_PAGE = 10
 EXCERPT_LENGTH = 300
 
 # The code of a post, alone or behind its slug.
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
+
+
+def site_data(site: Site) -> dict[str, Any]:
+    """What a theme gets about the site: its name, its picture and its links."""
+
+    links: dict[str, list[dict[str, str]]] = {place.value: [] for place in Link.Place}
+    found = Link.objects.filter(site=site).select_related("page")
+    for link in found.defer("page__content", "page__public_content"):
+        if link.page is None:
+            links[link.place].append({"title": link.title, "url": link.url})
+        elif link.page.is_public:
+            title = link.title or link.page.public_title or link.page.address
+            links[link.place].append({"title": title, "url": entry_path(link.page)})
+
+    return {
+        "name": site.name,
+        "tagline": site.tagline,
+        "language": site.language,
+        "picture": asdict(images.picture(site.picture)) if site.picture else None,
+        **links,
+    }
 
 
 def blog_page(
@@ -31,7 +53,7 @@ def blog_page(
     """
 
     site = request.current_site
-    data = {"site": {"name": site.name, "language": site.language}} | data
+    data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
         html = theme.default().render(template, data)
 
@@ -55,13 +77,15 @@ def entry_data(
     """What a theme gets about a post or page. `title` and `state` are one of its two versions."""
 
     html = content.render(state, pictures)
+    text = content.plain_text(html)
     return {
         "kind": entry.kind if isinstance(entry, Post) else "page",
         "title": title,
         "url": entry_path(entry),
         "date": entry.published_at or timezone.now(),
         "content": Markup(html),
-        "excerpt": content.excerpt_of(html, EXCERPT_LENGTH),
+        "excerpt": content.excerpt_of(text, EXCERPT_LENGTH),
+        "minutes": content.reading_minutes(text),
     }
 
 

@@ -56,6 +56,10 @@ Its form names the revision of the text and the version of the details, so an ou
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
 Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
+`site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
+The settings of a site hold its tagline, its picture and its `Link`s in the menu and the footer.
+A link to a page appears on the blog only while readers can open the page.
+The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
 `locales/<language>.json` holds the texts of the theme for the filter `t`; English is the fallback.
 Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.

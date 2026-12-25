@@ -170,6 +170,20 @@ class Site(models.Model):
     name = models.CharField(_("name"), max_length=100)
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
+    tagline = models.CharField(
+        _("tagline"),
+        max_length=200,
+        blank=True,
+        help_text=_("A sentence about the blog. It opens the start page."),
+    )
+    picture = models.ForeignKey(
+        "Image",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("picture"),
+    )
     language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
     time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
     created_at = models.DateTimeField(auto_now_add=True)
@@ -386,6 +400,12 @@ class Entry(models.Model):
         )
 
     @property
+    def is_public(self) -> bool:
+        """Whether readers see the entry now, as EntryQuerySet.public() finds it."""
+
+        return self.status == self.Status.PUBLISHED and not self.is_scheduled
+
+    @property
     def state(self) -> str:
         """What the studio calls the entry's place on the way to its readers."""
 
@@ -557,6 +577,39 @@ class Page(Entry):
 
     def free_slug(self) -> str:
         return number_until_free(make_slug(self.title, "page"), self.is_taken)
+
+
+class Link(models.Model):
+    """A link in the menu or the footer of a blog, to one of its pages or to any address."""
+
+    class Place(models.TextChoices):
+        MENU = "menu", _("Menu")
+        FOOTER = "footer", _("Footer")
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="links")
+    place = models.CharField(_("place"), max_length=10, choices=Place.choices)
+    position = models.PositiveIntegerField(default=0)
+    # Empty for a page that is called by its own title.
+    title = models.CharField(_("text"), max_length=60, blank=True)
+    page = models.ForeignKey(
+        Page, on_delete=models.CASCADE, null=True, blank=True, verbose_name=_("page")
+    )
+    url = models.CharField(_("address"), max_length=500, blank=True)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        verbose_name = _("link")
+        verbose_name_plural = _("links")
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(page__isnull=False, url="")
+                | (models.Q(page__isnull=True) & ~models.Q(url="") & ~models.Q(title="")),
+                name="link_has_one_target",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.title or (self.page.label if self.page else self.url)
 
 
 def image_path(image: Image, name: str) -> str:

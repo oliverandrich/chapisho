@@ -1,4 +1,10 @@
 {
+    "footer": "Fußzeile",
+    "menu": "Menü",
+    "minutes": {
+        "one": "{count} Minute Lesezeit",
+        "other": "{count} Minuten Lesezeit"
+    },
     "newer": "Neuere Beiträge",
     "not_found": "Seite nicht gefunden",
     "nothing_yet": "Hier ist noch nichts.",

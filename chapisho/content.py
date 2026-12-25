@@ -378,6 +378,8 @@ def is_empty(content: Any) -> bool:
 
 
 EXCERPT_LENGTH = 100
+# Chinese characters and the Japanese syllabaries.
+UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
 BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
 
@@ -385,11 +387,22 @@ BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
 def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
     """The first words, as plain text, such as to name an entry without a title."""
 
-    return excerpt_of(render(content, {}), length)
+    return excerpt_of(plain_text(render(content, {})), length)
 
 
-def excerpt_of(source: str, length: int) -> str:
-    """The first words of rendered content, without the captions of its images."""
+def plain_text(source: str) -> str:
+    """The words of rendered content, without the captions of its images."""
 
-    text = html.unescape(strip_tags(BLOCK_END.sub(" ", CAPTION.sub("", source))))
+    return html.unescape(strip_tags(BLOCK_END.sub(" ", CAPTION.sub("", source))))
+
+
+def reading_minutes(text: str) -> int:
+    """About 200 words a minute, or 500 characters of a script without blanks."""
+
+    return max(1, round(len(text.split()) / 200 + len(UNSPACED.findall(text)) / 500))
+
+
+def excerpt_of(text: str, length: int) -> str:
+    """The first words of a plain text."""
+
     return Truncator(" ".join(text.split())).chars(length)

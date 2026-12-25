@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import hashlib
 import json
+import re
 from datetime import datetime
 from typing import Any, cast
 
@@ -11,14 +12,70 @@ from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
+from chapisho import content
 from chapisho.invitations import open_invitations
-from chapisho.models import Domain, Entry, Membership, Post, Site, Tag, User
+from chapisho.models import Domain, Entry, Link, Membership, Page, Post, Site, Tag, User
 
 
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "language", "time_zone")
+        fields = ("name", "tagline", "language", "time_zone")
+
+
+class PictureForm(forms.Form):
+    picture = forms.FileField(
+        label=_("Picture"),
+        widget=forms.FileInput(attrs={"accept": "image/*"}),
+        help_text=_("Such as a photo of you or a logo. The start page shows it in a circle."),
+    )
+
+
+class PageField(forms.ModelChoiceField):
+    def label_from_instance(self, obj: Page) -> str:
+        return obj.label
+
+
+class LinkForm(forms.ModelForm):
+    """A link to a page of the site or to another address, but not to both."""
+
+    class Meta:
+        model = Link
+        fields = ("page", "url", "title")
+        field_classes = {"page": PageField}  # noqa: RUF012
+
+    def __init__(self, *args, site: Site, place: str, **kwargs):
+        link = Link(site=site, place=place)
+        super().__init__(*args, instance=link, prefix=place, **kwargs)
+
+        pages = cast(PageField, self.fields["page"])
+        pages.queryset = Page.objects.filter(site=site).written().order_by("title")
+        pages.empty_label = _("Another address")
+        self.fields["url"].help_text = _("Only for a link to another address.")
+        self.fields["title"].help_text = _("Leave it empty to use the title of the page.")
+
+    def clean_url(self) -> str:
+        url = self.cleaned_data["url"].strip()
+        if not url or (content.SAFE_URL.match(url) and not re.search(r"\s", url)):
+            return url
+
+        # What people type without the technical part.
+        if re.fullmatch(r"[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+", url):
+            return f"mailto:{url}"
+        if re.fullmatch(r"[^\s@/:]+\.[^\s@/:]+(:\d+)?(/\S*)?", url):
+            return f"https://{url}"
+        raise ValidationError(_("This is no address of a page."))
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or self.cleaned_data
+        if "url" in self.errors or "page" in self.errors:
+            return data
+
+        if bool(data.get("page")) == bool(data.get("url")):
+            raise ValidationError({"page": _("Choose a page or enter an address.")})
+        if data.get("url") and not data.get("title") and "title" not in self.errors:
+            raise ValidationError({"title": _("This field is required.")})
+        return data
 
 
 class DomainForm(forms.ModelForm):

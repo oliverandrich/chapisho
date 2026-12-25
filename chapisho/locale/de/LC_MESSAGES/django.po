@@ -912,3 +912,121 @@ msgstr "Neue Notiz"
 #: chapisho/templates/studio/entries.html
 msgid "New photo post"
 msgstr "Neuer Fotobeitrag"
+
+#: chapisho/models.py
+msgid "A sentence about the blog. It opens the start page."
+msgstr "Ein Satz über das Blog. Mit ihm beginnt die Startseite."
+
+#: chapisho/models.py
+msgid "tagline"
+msgstr "Untertitel"
+
+#: chapisho/models.py
+msgid "picture"
+msgstr "Bild"
+
+#: chapisho/models.py
+msgid "Footer"
+msgstr "Fußzeile"
+
+#: chapisho/models.py
+msgid "place"
+msgstr "Ort"
+
+#: chapisho/models.py
+msgid "text"
+msgstr "Text"
+
+#: chapisho/models.py
+msgid "link"
+msgstr "Link"
+
+#: chapisho/models.py
+msgid "links"
+msgstr "Links"
+
+#: chapisho/forms.py
+msgid "Picture"
+msgstr "Bild"
+
+#: chapisho/forms.py
+msgid "Such as a photo of you or a logo. The start page shows it in a circle."
+msgstr "Zum Beispiel ein Foto von dir oder ein Logo. Die Startseite zeigt es rund."
+
+#: chapisho/forms.py
+msgid "Another address"
+msgstr "Andere Adresse"
+
+#: chapisho/forms.py
+msgid "Only for a link to another address."
+msgstr "Nur für einen Link zu einer anderen Adresse."
+
+#: chapisho/forms.py
+msgid "Leave it empty to use the title of the page."
+msgstr "Leer lassen, um den Titel der Seite zu verwenden."
+
+#: chapisho/forms.py
+msgid "This is no address of a page."
+msgstr "Das ist keine Adresse einer Seite."
+
+#: chapisho/forms.py
+msgid "Choose a page or enter an address."
+msgstr "Wähle eine Seite oder gib eine Adresse ein."
+
+#: chapisho/media.py
+msgid "This is the picture of the site, so it stays."
+msgstr "Dies ist das Bild der Site, deshalb bleibt es."
+
+#: chapisho/templates/studio/settings.html
+msgid "Picture of the site"
+msgstr "Bild der Site"
+
+#: chapisho/templates/studio/settings.html
+msgid "Remove the picture"
+msgstr "Bild entfernen"
+
+#: chapisho/templates/studio/settings.html
+msgid "Use this picture"
+msgstr "Dieses Bild verwenden"
+
+#: chapisho/templates/studio/_links.html
+msgid "These links stand at the top of every page of the blog."
+msgstr "Diese Links stehen oben auf jeder Seite des Blogs."
+
+#: chapisho/templates/studio/_links.html
+msgid "These links stand at the bottom of every page, such as the imprint."
+msgstr "Diese Links stehen unten auf jeder Seite, zum Beispiel das Impressum."
+
+#: chapisho/templates/studio/_links.html
+msgid "Page"
+msgstr "Seite"
+
+#: chapisho/templates/studio/_links.html
+msgid "Not published, so the blog leaves it out"
+msgstr "Nicht veröffentlicht, daher zeigt das Blog sie nicht"
+
+#: chapisho/templates/studio/_links.html
+#, python-format
+msgid "Move %(link)s up"
+msgstr "%(link)s nach oben schieben"
+
+#: chapisho/templates/studio/_links.html
+msgid "Up"
+msgstr "Nach oben"
+
+#: chapisho/templates/studio/_links.html
+#, python-format
+msgid "Move %(link)s down"
+msgstr "%(link)s nach unten schieben"
+
+#: chapisho/templates/studio/_links.html
+msgid "Down"
+msgstr "Nach unten"
+
+#: chapisho/templates/studio/_links.html
+msgid "New link"
+msgstr "Neuer Link"
+
+#: chapisho/templates/studio/_links.html
+msgid "Add the link"
+msgstr "Link hinzufügen"

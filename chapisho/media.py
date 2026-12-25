@@ -68,7 +68,7 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
             {
                 "image": image,
                 "picture": images.picture(image),
-                "is_used": bool(entries),
+                "is_used": bool(entries) or image.pk == access.site.picture_id,
                 "links": links,
             }
         )
@@ -85,6 +85,8 @@ def delete_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     image = get_object_or_404(access.images().select_for_update(of=("self",)), pk=pk)
     if uses(access.site, {pk})[pk]:
         messages.error(request, _("A post or page shows this image, so it stays."))
+    elif Site.objects.filter(picture=image).exists():
+        messages.error(request, _("This is the picture of the site, so it stays."))
     else:
         image.delete()
         messages.success(request, _("Deleted."))

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""From the settings of a site to the blog that its readers see, in Chromium."""
+
+from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
+
+from django.test import override_settings
+from model_bakery import baker
+from playwright.sync_api import FilePayload, expect
+
+from chapisho.models import Domain, Image, Membership, Page, Post, Site, User
+from tests.browser import BrowserTestCase
+from tests.test_media import showing
+from tests.test_writing import written
+from tests.utils import image_file
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class SiteLookTest(BrowserTestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        media = override_settings(MEDIA_ROOT=directory.name)
+        media.enable()
+        self.addCleanup(media.disable)
+
+        super().setUp()
+        self.site = Site.objects.create(name="Ada's Notes", slug="ada")
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        self.blog = f"http://ada.localhost:{urlsplit(self.live_server_url).port}"
+
+    def test_an_admin_arranges_the_blog(self):
+        about = Page(site=self.site, title="About me", slug="about", revision=1)
+        about.content = written("Hello")
+        about.publish()
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+
+        page = self.page
+        page.goto(self.url("/sites/ada/settings/"))
+        page.get_by_label("Tagline").fill("Coffee, cats and code.")
+        page.get_by_role("button", name="Save changes").click()
+        expect(page.get_by_role("status")).to_have_text("Saved.")
+
+        photo: FilePayload = {
+            "name": "me.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((600, 400)).read(),
+        }
+        page.get_by_label("Picture", exact=True).set_input_files(photo)
+        page.get_by_role("button", name="Use this picture").click()
+        expect(page.get_by_role("button", name="Remove the picture")).to_be_visible()
+
+        menu = page.get_by_role("region", name="Menu")
+        menu.get_by_text("New link").click()
+        menu.get_by_label("Page").select_option("About me")
+        menu.get_by_role("button", name="Add the link").click()
+        expect(menu.get_by_role("listitem")).to_have_count(1)
+
+        # The refused link stays in the form, which stays open.
+        menu.get_by_text("New link").click()
+        menu.get_by_label("Address").fill("code.example")
+        menu.get_by_role("button", name="Add the link").click()
+        expect(menu).to_contain_text("This field is required.")
+        menu.get_by_label("Text").fill("Code")
+        menu.get_by_role("button", name="Add the link").click()
+        menu.get_by_role("button", name="Move Code up").click()
+        expect(menu.get_by_role("listitem").first).to_contain_text("https://code.example")
+
+        page.goto(f"{self.blog}/")
+        expect(page.get_by_text("Coffee, cats and code.")).to_be_visible()
+        expect(page.get_by_role("navigation", name="Menu").get_by_role("link")).to_have_text(
+            ["Code", "About me"]
+        )
+        # The photo is wider than high, and the circle cuts its sides off.
+        picture = page.locator(".intro img")
+        self.assertTrue(picture.evaluate("(img) => img.decode().then(() => img.complete)"))
+        self.assertEqual(picture.evaluate("(img) => [img.width, img.height]"), [72, 72])
+
+        page.get_by_role("link", name="About me").click()
+        expect(page.get_by_role("heading", name="About me")).to_be_visible()
+
+    def test_highlighted_text_is_readable_in_both_schemes(self):
+        # Bits of Lexical's text format: bold, code and highlight.
+        texts = [{"type": "text", "text": "x", "format": bits} for bits in (128, 128 | 1, 128 | 16)]
+        post = Post(site=self.site, title="Marked")
+        post.content = showing({"type": "paragraph", "children": texts})
+        post.publish()
+
+        for scheme in ("light", "dark"):
+            self.page.emulate_media(color_scheme=scheme)
+            self.page.goto(f"{self.blog}/{post.address}/")
+            found = self.page.locator("mark *").evaluate_all("""(nodes) => nodes.map((node) => {
+                const style = getComputedStyle(node), mark = getComputedStyle(node.closest("mark"));
+                return [style.color === mark.color, style.backgroundColor];
+            })""")
+            with self.subTest(scheme=scheme):
+                self.assertEqual(found, [[True, "rgba(0, 0, 0, 0)"]] * 2)
+
+    def test_the_theme_fits_every_screen_and_scheme(self):
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
+        gallery = {"type": "gallery", "images": [{"image": image.pk}] * 3}
+        wide = {"type": "image", "image": image.pk, "size": "wide"}
+        post = Post(site=self.site, title="A day " + "x" * 80, slug="day")
+        post.content = showing(wide, gallery)
+        post.publish()
+
+        page = self.page
+        for width, scheme, background in (
+            (390, "light", "rgb(255, 255, 255)"),
+            (1200, "dark", "rgb(24, 24, 27)"),
+        ):
+            page.set_viewport_size({"width": width, "height": 800})
+            page.emulate_media(color_scheme=scheme)
+            for path in ("/", f"/{post.address}/", "/nothing/"):
+                with self.subTest(width=width, path=path):
+                    page.goto(f"{self.blog}{path}")
+                    expect(page.locator("body")).to_have_css("background-color", background)
+                    found = page.evaluate("document.documentElement.scrollWidth")
+                    self.assertLessEqual(found, width)
+
+        # A wide image and a gallery leave the column of the text, and three photos share a row.
+        page.goto(f"{self.blog}/{post.address}/")
+        widths = "(nodes) => nodes.map((node) => Math.round(node.getBoundingClientRect().width))"
+        self.assertEqual(page.locator("h1, figure").evaluate_all(widths), [720, 1020, 1020])
+        tops = "(nodes) => new Set(nodes.map((node) => node.getBoundingClientRect().top)).size"
+        self.assertEqual(page.locator(".gallery img").evaluate_all(tops), 1)

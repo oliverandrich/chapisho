@@ -1,6 +1,8 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-<article class="entry">
+<article class="entry {{ entry.kind }}">
+    {% if entry.kind != 'page' %}
+        <p class="date"><time datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="minutes">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
+    {% endif %}
     {% if entry.title != blank %}<h1>{{ entry.title }}</h1>{% endif %}
-    {% if entry.kind != 'page' %}<p class="date"><time datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time></p>{% endif %}
     {{ entry.content }}
 </article>

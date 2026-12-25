@@ -29,7 +29,7 @@ class HostsTest(BrowserTestCase):
         name = self.page.get_by_role("link", name="Ada's Notes")
         expect(name).to_be_visible()
         # The stylesheet of the theme loads from the blog's domain.
-        expect(name).to_have_css("font-weight", "700")
+        expect(name).to_have_css("font-weight", "800")
         self.assertNotIn("cookie", blog.value.all_headers())
 
     def test_an_unknown_domain_answers_404(self):

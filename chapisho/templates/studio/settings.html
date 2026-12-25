@@ -7,10 +7,33 @@
     <form method="post" action="{% url 'site_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}
         {% include "studio/_field.html" with field=site_form.name %}
+        {% include "studio/_field.html" with field=site_form.tagline %}
         {% include "studio/_field.html" with field=site_form.language %}
         {% include "studio/_field.html" with field=site_form.time_zone %}
         <div><button class="button-main">{% translate "Save changes" %}</button></div>
     </form>
+
+    <section class="mt-12 max-w-xl" aria-labelledby="picture-heading">
+        <h2 id="picture-heading" class="text-lg font-semibold">{% translate "Picture of the site" %}</h2>
+        {% if picture %}
+            <div class="mt-4 flex items-center gap-4">
+                <img src="{{ picture.src }}" alt="" width="72" height="72" class="size-18 rounded-full object-cover">
+                <form method="post" action="{% url 'remove_picture' site.slug %}">
+                    {% csrf_token %}
+                    <button class="button-danger">{% translate "Remove the picture" %}</button>
+                </form>
+            </div>
+        {% endif %}
+        <form method="post" action="{% url 'change_picture' site.slug %}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3" novalidate>
+            {% csrf_token %}
+            {% include "studio/_field.html" with field=picture_form.picture %}
+            <div><button class="button-plain">{% translate "Use this picture" %}</button></div>
+        </form>
+    </section>
+
+    {% for place in places %}
+        {% include "studio/_links.html" %}
+    {% endfor %}
 
     <section class="mt-12 max-w-xl" aria-labelledby="domains-heading">
         <h2 id="domains-heading" class="text-lg font-semibold">{% translate "Domains" %}</h2>
