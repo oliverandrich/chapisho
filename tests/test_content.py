@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from dataclasses import replace
+
 from django.test import SimpleTestCase
 
 from chapisho.content import ContentError, Picture, image_ids, render, words
@@ -196,10 +198,12 @@ class LinkTest(RenderCase):
 
 class ImageTest(RenderCase):
     def test_an_image_with_variants(self):
-        image = {"type": "image", "image": 1, "alt": 'A "b"', "caption": "<i>", "size": "wide"}
-        self.assert_renders(
-            image,
-            html=(
+        # An earlier version kept a description in the text. That of the image counts.
+        image = {"type": "image", "image": 1, "alt": "Old", "caption": "<i>", "size": "wide"}
+        described = {1: replace(PICTURE, alt='A "b"')}
+        self.assertEqual(
+            render(document(image), described),
+            (
                 '<figure class="image wide"><picture>'
                 '<source type="image/avif" srcset="/media/a/300w.avif 300w"'
                 ' sizes="auto, (min-width: 1068px) 1020px, 100vw">'
@@ -211,7 +215,7 @@ class ImageTest(RenderCase):
 
     def test_an_image_without_variants_is_a_plain_one(self):
         self.assert_renders(
-            {"type": "image", "image": 2, "alt": "", "caption": "", "size": "regular"},
+            {"type": "image", "image": 2, "caption": "", "size": "regular"},
             html=(
                 '<figure class="image"><img src="/media/b.gif" width="10" height="20" alt=""'
                 ' loading="lazy" decoding="async"></figure>'
@@ -219,26 +223,26 @@ class ImageTest(RenderCase):
         )
 
     def test_an_image_the_site_does_not_have_is_left_out(self):
-        missing = {"type": "image", "image": 9, "alt": "", "caption": "x", "size": "regular"}
+        missing = {"type": "image", "image": 9, "caption": "x", "size": "regular"}
         # The editor saves the block before somebody chose an image.
         empty = missing | {"image": 0}
-        gallery = {"type": "gallery", "images": [{"image": 9, "alt": ""}], "caption": "x"}
+        gallery = {"type": "gallery", "images": [{"image": 9}], "caption": "x"}
         self.assert_renders(missing, empty, gallery, html="")
 
     def test_a_gallery(self):
         gallery = {
             "type": "gallery",
-            "images": [{"image": 2, "alt": "b"}, {"image": 9, "alt": ""}, {"image": 2, "alt": "c"}],
+            "images": [{"image": 2}, {"image": 9}, {"image": 2}],
             "caption": "All",
         }
         image = (
-            '<img src="/media/b.gif" width="10" height="20" alt="{}" loading="lazy"'
+            '<img src="/media/b.gif" width="10" height="20" alt="Boat" loading="lazy"'
             ' decoding="async">'
         )
-        self.assert_renders(
-            gallery,
-            html=(
-                f'<figure class="gallery wide"><div>{image.format("b")}{image.format("c")}</div>'
+        self.assertEqual(
+            render(document(gallery), {2: replace(PLAIN, alt="Boat")}),
+            (
+                f'<figure class="gallery wide"><div>{image}{image}</div>'
                 "<figcaption>All</figcaption></figure>"
             ),
         )

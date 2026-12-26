@@ -97,16 +97,16 @@ def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
 
     shown = list(content.shown_image_ids(state))
     if image := entry.card_image:
-        # The text may describe it too.
-        alt = dict(reversed(shown)).get(image.pk) or card.alt
+        # It may be the preview of a video in the text.
+        alt = dict(reversed(shown)).get(image.pk) or image.alt or card.alt
         return replace(card, image=str(image.file.name), photo="", alt=alt)
 
     found = Image.objects.filter(
         site=site, width__gte=cards.MIN_WIDTH, height__gte=cards.MIN_HEIGHT
-    ).in_bulk([number for number, _alt in shown])
-    for number, alt in shown:
+    ).in_bulk([number for number, _title in shown])
+    for number, title in shown:
         if image := found.get(number):
-            return replace(card, image=str(image.file.name), photo="", alt=alt)
+            return replace(card, image=str(image.file.name), photo="", alt=title or image.alt)
     return card
 
 
@@ -119,7 +119,7 @@ def thumbnails(site: Site, entries: Iterable[Entry]) -> dict[int, content.Pictur
 
     candidates = {}
     for entry in entries:
-        numbers = [number for number, _alt in content.shown_image_ids(entry.shown_content)]
+        numbers = [number for number, _title in content.shown_image_ids(entry.shown_content)]
         if entry.card_image_id and not entry.card_is_drawn:
             numbers.insert(0, entry.card_image_id)
         candidates[entry.pk] = numbers

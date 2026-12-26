@@ -41,10 +41,11 @@ class MetaTest(MetaCase):
 
     def test_a_post_describes_itself(self):
         image = self.image()
+        Image.objects.filter(pk=image.pk).update(alt="Waves")
         post = Post(site=self.site, title='The "Sea" & I', slug="sea")
         post.content = showing(
             {"type": "paragraph", "children": [{"type": "text", "text": "word " * 100}]},
-            {"type": "gallery", "images": [{"image": 0}, {"image": image.pk, "alt": "Waves"}]},
+            {"type": "gallery", "images": [{"image": 0}, {"image": image.pk}]},
             {"type": "image", "image": self.image("later.jpg").pk},
         )
         post.publish(DAY)

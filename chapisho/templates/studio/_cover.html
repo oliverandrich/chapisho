@@ -18,7 +18,7 @@
             </div>
         </div>
         <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">
-        <input type="text" data-alt value="{{ entry.cover.alt|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Describe the image for people who cannot see it' %}" placeholder="{% translate 'Describe the image for people who cannot see it' %}" class="block w-full pt-0.5 text-center text-[0.8125rem] text-muted outline-none placeholder:text-faint">
+        <input type="text" data-alt{% if cover_is_fixed %} readonly{% endif %} value="{{ cover_picture.alt|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Describe the image for people who cannot see it' %}" placeholder="{% translate 'Describe the image for people who cannot see it' %}" class="block w-full pt-0.5 text-center text-[0.8125rem] text-muted outline-none placeholder:text-faint">
     </figure>
     <p data-problem role="alert" class="error-message mt-2 empty:hidden"></p>
 </section>

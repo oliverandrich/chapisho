@@ -101,7 +101,7 @@ list.addEventListener("click", (event) => {
     if (!tile) return;
 
     const number = Number(tile.dataset.image);
-    learn(number, { src: tile.dataset.src, ...sizeOf(tile) });
+    learn(number, { src: tile.dataset.src, alt: tile.dataset.alt, ...sizeOf(tile) });
     if (options.isSeveral) {
         chosen = chosen.includes(number)
             ? chosen.filter((other) => other !== number)

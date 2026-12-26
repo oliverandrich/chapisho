@@ -133,11 +133,12 @@ class SharedImageTest(MetaCase):
     def test_the_first_image_of_a_post_is_cropped(self):
         tiny = self.upload("tiny.png", (200, 200), "blue")
         red = self.upload("red.avif", (900, 1600))
+        Image.objects.filter(pk=red.pk).update(alt="Waves")
         later = self.upload("later.jpg", color="green")
         post = Post(site=self.site, title="Sea")
         post.content = showing(
             {"type": "image", "image": tiny.pk},
-            {"type": "gallery", "images": [{"image": 0}, {"image": red.pk, "alt": "Waves"}]},
+            {"type": "gallery", "images": [{"image": 0}, {"image": red.pk}]},
             {"type": "image", "image": later.pk},
         )
         post.publish(DAY)

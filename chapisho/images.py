@@ -269,7 +269,7 @@ def picture(image: Image) -> content.Picture:
             cast(ImageFile, image.file).get_picture_files_list(), key=lambda variant: variant.width
         )
         srcset = ", ".join(f"{variant.url} {variant.width}w" for variant in variants)
-    return content.Picture(image.file.url, image.width, image.height, srcset)
+    return content.Picture(image.file.url, image.width, image.height, srcset, image.alt)
 
 
 def pictures(site: Site, *contents: Any) -> dict[int, content.Picture]:
@@ -283,7 +283,19 @@ def pictures(site: Site, *contents: Any) -> dict[int, content.Picture]:
 def block_data(picture: content.Picture) -> dict:
     """What the editor needs to draw an image."""
 
-    return {"src": picture.src, "width": picture.width, "height": picture.height}
+    return {
+        "src": picture.src,
+        "width": picture.width,
+        "height": picture.height,
+        "alt": picture.alt,
+    }
+
+
+def describe(access: Access, descriptions: dict[int, str]) -> None:
+    """Change what images show. Those that the account may not edit keep their description."""
+
+    for number, text in descriptions.items():
+        access.images().filter(pk=number).update(alt=text)
 
 
 @site_view(Right.WRITE)

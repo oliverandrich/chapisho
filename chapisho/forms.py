@@ -2,7 +2,6 @@
 import hashlib
 import json
 import re
-import unicodedata
 from datetime import datetime
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -402,13 +401,10 @@ class CardImageField(forms.ModelChoiceField):
 
 
 class LineField(forms.CharField):
-    """Text without line breaks, whatever its field in the browser accepts.
-
-    It is in NFC, since containing_words() finds no other text.
-    """
+    """Text without line breaks, whatever its field in the browser accepts."""
 
     def to_python(self, value: Any) -> str:
-        return " ".join(unicodedata.normalize("NFC", super().to_python(value) or "").split())
+        return content.one_line(super().to_python(value) or "")
 
 
 class ImageForm(forms.ModelForm):

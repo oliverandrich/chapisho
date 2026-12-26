@@ -10,8 +10,33 @@ const pending = new Map();
 
 export const imageData = (number) => known.get(number);
 
-/** Note the address and the size of an image. */
-export const learn = (number, details) => known.set(number, details);
+// The descriptions that the server does not have yet, by the number of the image.
+const unsaved = new Map();
+let onDescribed = () => {};
+
+/** Note the address, the size and the description of an image. One that is not saved yet is newer. */
+export const learn = (number, details) =>
+    known.set(number, { ...details, alt: unsaved.get(number) ?? details.alt });
+
+/** Let `callback` run after every new description. */
+export function whenDescribed(callback) {
+    onDescribed = callback;
+}
+
+/** Change the description of an image. It belongs to the image, so every use shows it. */
+export function describe(number, text) {
+    known.set(number, { ...known.get(number), alt: text });
+    unsaved.set(number, text);
+    onDescribed();
+}
+
+export const unsavedDescriptions = () => Object.fromEntries(unsaved);
+
+/** The server has these descriptions now. Somebody may have written on meanwhile. */
+export function descriptionsSaved(saved) {
+    for (const [number, text] of Object.entries(saved))
+        if (unsaved.get(Number(number)) === text) unsaved.delete(Number(number));
+}
 
 /** Note images that the server no longer has. */
 export function forget(numbers) {
@@ -28,7 +53,7 @@ export function lookUp(number) {
                 if (!response.ok && response.status !== 404)
                     throw new Error(String(response.status));
 
-                known.set(number, response.ok ? await response.json() : { missing: true });
+                learn(number, response.ok ? await response.json() : { missing: true });
             })().catch(() => pending.delete(number)),
         );
     }
@@ -74,7 +99,7 @@ export async function loadBookmark(url) {
     if (!isOk || !("title" in answer)) throw new Error(answer.message ?? failure);
 
     const { title, description, site, image, ...details } = answer;
-    if (image) known.set(image, details);
+    if (image) learn(image, details);
     return { title, description, site, image };
 }
 
@@ -97,7 +122,7 @@ async function post(address, name, value, failure) {
     if (!isOk || !answer.image) throw new Error(answer.message ?? failure);
 
     const { image, title, ...details } = answer;
-    known.set(image, details);
+    learn(image, details);
     return { image, title };
 }
 

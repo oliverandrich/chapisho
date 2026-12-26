@@ -6,7 +6,7 @@ import { mountCover } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
-import { forget } from "./images.mjs";
+import { forget, whenDescribed } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
 
@@ -37,6 +37,11 @@ showAddress();
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
 let card, cover;
+/** Show again what images.mjs knows about the images. */
+const redrawImages = () => {
+    editor.redrawImages();
+    cover?.draw();
+};
 /** Whether an image for the text, above it or for shared links is still on its way. */
 const isBusy = () =>
     hasUploads() || Boolean(cover?.isUploading()) || Boolean(card?.isUploading());
@@ -68,8 +73,7 @@ saving = startSaving({
     },
     missing: (numbers) => {
         forget(numbers);
-        editor.redrawImages();
-        cover?.draw();
+        redrawImages();
     },
     read: () => ({
         title: title.value,
@@ -87,6 +91,11 @@ saving = startSaving({
         if (problem.textContent !== message) problem.textContent = message;
         newer.hidden = !isConflict;
     },
+});
+
+whenDescribed(() => {
+    redrawImages();
+    saving.changed();
 });
 
 const lines = [title, excerpt];

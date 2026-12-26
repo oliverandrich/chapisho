@@ -106,6 +106,7 @@ class LoadTest(VideoCase):
         self.assertEqual((stored.site, stored.uploaded_by), (self.site, self.user))
         expected: dict[str, object] = {"title": "Boats", "description": "", "site": "sea.example"}
         expected |= {"image": stored.pk, "src": stored.file.url, "width": 1200, "height": 630}
+        expected["alt"] = ""
         self.assertEqual(response.json(), expected)
 
     def test_a_page_without_a_usable_image(self):

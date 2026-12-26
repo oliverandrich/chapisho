@@ -348,6 +348,7 @@ def editor_page(
     if (number := str(form["card_image"].value() or "")).isdecimal():
         found = usable_images(access, entry).filter(pk=number)
         shown |= {image.pk: images.picture(image) for image in found}
+    own = set(access.images().filter(pk__in=shown).values_list("pk", flat=True))
     data = {
         "kind": entry.kind if isinstance(entry, Post) else "",
         "title": entry.title,
@@ -359,7 +360,11 @@ def editor_page(
         "slug": entry.free_slug(),
         "shown": sign_images(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
-        "images": {number: images.block_data(picture) for number, picture in shown.items()},
+        "images": {
+            number: images.block_data(picture) | {"isFixed": number not in own}
+            for number, picture in shown.items()
+        },
+        "descriptionLength": content.COVER_TEXT_LENGTH,
         "videos": [
             {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
         ],
@@ -388,6 +393,7 @@ def editor_page(
         "change_url": with_filters(request, entry_url("change", entry)),
         "form": form,
         "cover_picture": shown.get(entry.cover.get("image", 0)),
+        "cover_is_fixed": bool(entry.cover) and entry.cover["image"] not in own,
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
@@ -491,7 +497,7 @@ class State:
     """What the editor sends.
 
     `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
-    `shown` are the signed images of its page.
+    `shown` are the signed images of its page. `descriptions` holds the new ones, by image.
     """
 
     title: str
@@ -500,6 +506,22 @@ class State:
     content: dict
     revision: int
     shown: object
+    descriptions: dict[int, str]
+
+
+def read_descriptions(value: object) -> dict[int, str]:
+    if not isinstance(value, dict):
+        raise ValueError("The descriptions are no object.")
+
+    found = {}
+    for number, text in value.items():
+        if not isinstance(text, str):
+            raise ValueError("A description is no text.")
+        text = content.one_line(text)
+        if len(text) > content.COVER_TEXT_LENGTH or content.UNSTORABLE.search(text):
+            raise ValueError("A description cannot be stored.")
+        found[content.image_id({"image": int(number)})] = text
+    return found
 
 
 def read_state(body: bytes) -> State:
@@ -532,7 +554,10 @@ def read_state(body: bytes) -> State:
     # Refuses everything that no page could show later.
     if len(content.render(state.get("content"), {})) > content.MAX_HTML:
         raise content.TooLongError("The content is too long.")
-    return State(title, excerpt, cover, state["content"], revision, state.get("shown"))
+    descriptions = read_descriptions(state.get("descriptions", {}))
+    return State(
+        title, excerpt, cover, state["content"], revision, state.get("shown"), descriptions
+    )
 
 
 @entry_view
@@ -557,10 +582,12 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     if state.cover is None or not entry.may_have_cover:
         state.cover = entry.cover
     sent = (state.title, state.excerpt, state.cover, state.content)
+    # A new description alone, or the same state again after the first answer got lost.
+    if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
+        images.describe(access, state.descriptions)
+        return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
+
     if state.revision != entry.revision:
-        # The same state again: the answer to the first request got lost.
-        if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
-            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -577,6 +604,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
     entry.revision += 1
     entry.save(update_fields=["title", "excerpt", "cover", "content", "revision", "updated_at"])
+    images.describe(access, state.descriptions)
     # The address follows the title, and only the server knows how.
     answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:

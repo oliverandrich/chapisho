@@ -334,7 +334,7 @@ class MarkdownRenderer:
         picture = self.pictures.get(image_id(node))
         if picture is None:
             return ""
-        return f"![{escape(read(node, 'alt', str, ''))}]({self.address(picture.src)})"
+        return f"![{escape(picture.alt)}]({self.address(picture.src)})"
 
     def video(self, node: dict) -> str:
         url = read(node, "url", str, "")

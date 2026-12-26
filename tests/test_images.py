@@ -344,7 +344,7 @@ class UploadViewTest(TestCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(
             response.json(),
-            {"image": image.pk, "src": image.file.url, "width": 40, "height": 30},
+            {"image": image.pk, "src": image.file.url, "width": 40, "height": 30, "alt": ""},
         )
         self.assertEqual((image.site, image.uploaded_by), (self.site, self.user))
 

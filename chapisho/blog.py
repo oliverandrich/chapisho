@@ -295,9 +295,7 @@ def entry_data(
         "reference": reference_data(entry),
         "date": entry.published_at or timezone.now(),
         "updated": entry.public_updated_at or entry.published_at,
-        "images": [
-            asdict(picture) | {"alt": alt} for picture, alt in content.shown_images(state, pictures)
-        ],
+        "images": [asdict(picture) for picture in content.shown_images(state, pictures)],
         "cover": cover_data(entry, cover, pictures),
         "content": Markup(html),
         # The first words of the text would stand there twice.
@@ -324,7 +322,7 @@ def cover_data(
     picture = pictures.get(cover.get("image", 0))
     if picture is None or not entry.may_have_cover:
         return None
-    return asdict(picture) | {"alt": cover.get("alt", ""), "caption": cover.get("caption", "")}
+    return asdict(picture) | {"caption": cover.get("caption", "")}
 
 
 def reference_data(entry: Entry) -> dict[str, str] | None:

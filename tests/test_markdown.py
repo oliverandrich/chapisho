@@ -3,6 +3,8 @@
 
 import time
 
+from dataclasses import replace
+
 from django.test import SimpleTestCase
 
 from chapisho.content import ContentError
@@ -20,9 +22,12 @@ def items(*values: str) -> list[dict]:
     return [node("listitem", text(value)) for value in values]
 
 
+DESCRIBED = replace(PLAIN, alt="A [cat]")
+
+
 class MarkdownCase(SimpleTestCase):
     def assert_writes(self, *nodes: dict, expected: str) -> None:
-        found = markdown(document(*nodes), {1: PICTURE, 2: PLAIN}, "https://ada.example/post/")
+        found = markdown(document(*nodes), {1: PICTURE, 2: DESCRIBED}, "https://ada.example/post/")
         self.assertEqual(found, expected)
 
 
@@ -198,7 +203,7 @@ class AddressTest(MarkdownCase):
 
     def test_images_and_videos(self):
         self.assert_writes(
-            {"type": "image", "image": 1, "alt": "A [cat]", "caption": "1. Mia"},
+            {"type": "image", "image": 2, "caption": "1. Mia"},
             {"type": "gallery", "images": [{"image": 1}, {"image": 9}, {"image": 2}]},
             {"type": "image", "image": 9, "caption": "Gone"},
             {"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ"},
@@ -206,9 +211,10 @@ class AddressTest(MarkdownCase):
             {"type": "embed", "url": "javascript:x"},
             expected="\n\n".join(
                 [
-                    r"![A \[cat\]](https://ada.example/media/a.jpg)",
+                    r"![A \[cat\]](https://ada.example/media/b.gif)",
                     r"1\. Mia",
-                    "![](https://ada.example/media/a.jpg)\n![](https://ada.example/media/b.gif)",
+                    "![](https://ada.example/media/a.jpg)\n"
+                    r"![A \[cat\]](https://ada.example/media/b.gif)",
                     "[YouTube](https://youtu.be/dQw4w9WgXcQ)",
                     r"[Vimeo: A \[film\]](https://vimeo.com/1)",
                 ]

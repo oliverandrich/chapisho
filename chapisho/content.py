@@ -9,7 +9,7 @@ import html
 import re
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from itertools import groupby
 from typing import Any
 from urllib.parse import urlsplit
@@ -87,6 +87,7 @@ class Picture:
     width: int
     height: int
     srcset: str = ""
+    alt: str = ""
 
 
 def read[T](node: dict, name: str, kind: type[T], default: T) -> T:
@@ -98,6 +99,12 @@ def read[T](node: dict, name: str, kind: type[T], default: T) -> T:
     if isinstance(value, str) and UNSTORABLE.search(value):
         raise ContentError(f"{name} of {node.get('type')} holds an invalid character.")
     return value
+
+
+def one_line(text: str) -> str:
+    """The text without line breaks, and in NFC, since containing_words() finds no other one."""
+
+    return " ".join(unicodedata.normalize("NFC", text).split())
 
 
 def image_id(node: dict) -> int:
@@ -337,14 +344,14 @@ class Renderer:
             return format_html('<ol start="{}">{}</ol>', str(start), html)
         return element(tag, html)
 
-    def picture(self, node: dict, sizes: str) -> SafeString | None:
+    def picture(self, node: dict, sizes: str, *, is_described: bool = True) -> SafeString | None:
         """The image `node` names, or None if the site has none with this number.
 
-        `sizes` tells the browser how wide it will be.
+        `sizes` tells the browser how wide it will be. Without `is_described`, the words beside
+        the image say enough.
         """
 
         picture = self.pictures.get(image_id(node))
-        alt = read(node, "alt", str, "")
         if picture is None:
             return None
 
@@ -353,7 +360,7 @@ class Renderer:
             picture.src,
             str(picture.width),
             str(picture.height),
-            alt,
+            picture.alt if is_described else "",
         )
         if not picture.srcset:
             return image
@@ -388,7 +395,7 @@ class Renderer:
         url = read(node, "url", str, "")
         title, size = read(node, "title", str, ""), read_size(node)
         # The title in the same link describes the image, which needs no other text.
-        picture = self.picture({"image": image_id(node)}, SIZES[size]) or mark_safe("")
+        picture = self.picture(node, SIZES[size], is_described=False) or mark_safe("")
         for provider, name, pattern in VIDEOS:
             if match := pattern.fullmatch(url):
                 key = match.groupdict().get("key")
@@ -438,7 +445,7 @@ class Renderer:
 
         # The spaces separate the words in a text without the elements.
         words = format_html_join("", " <span>{}</span>", ((part,) for part in others))
-        picture = self.picture({"image": image_id(node)}, BOOKMARK_SIZES) or mark_safe("")
+        picture = self.picture(node, BOOKMARK_SIZES, is_described=False) or mark_safe("")
         link = format_html(
             '<a href="{}"><span><strong>{}</strong>{}</span>{}</a>', url, title, words, picture
         )
@@ -464,11 +471,11 @@ def read_cover(value: Any) -> dict[str, Any]:
     if not isinstance(value, dict):
         raise ContentError("The cover is no object.")
 
-    texts = {name: read(value, name, str, "") for name in ("alt", "caption")}
-    if any(len(text) > COVER_TEXT_LENGTH for text in texts.values()):
-        raise ContentError("A text of the cover is too long.")
+    caption = read(value, "caption", str, "")
+    if len(caption) > COVER_TEXT_LENGTH:
+        raise ContentError("The caption of the cover is too long.")
     number = image_id(value)
-    return {"image": number, **texts} if number else {}
+    return {"image": number, "caption": caption} if number else {}
 
 
 def with_cover(content: Any, cover: dict) -> dict:
@@ -505,27 +512,29 @@ def image_ids(content: Any) -> set[int]:
 
 
 def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
-    """The numbers of the images in a content, in order, with their alternative texts.
+    """The numbers of the images in a content, in order, each with the title of its video.
 
-    That of a bookmark is left out, since it stands for the other page.
+    The title describes the preview image. That of a bookmark is left out, since it stands for
+    the other page.
     """
 
     for node in root_nodes(content):
-        # The title of a video describes its preview image.
-        kind, text = node.get("type"), "title" if node.get("type") == "embed" else "alt"
-        items = [node] if kind in {"image", "embed"} else []
-        if kind == "gallery":
-            items = gallery_items(node)
-        for item in items:
-            yield image_id(item), read(item, text, str, "")
+        kind = node.get("type")
+        if kind == "image":
+            yield image_id(node), ""
+        elif kind == "embed":
+            yield image_id(node), read(node, "title", str, "")
+        elif kind == "gallery":
+            for item in gallery_items(node):
+                yield image_id(item), ""
 
 
-def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[tuple[Picture, str]]:
-    """The images that a page shows, in order, with their alternative texts."""
+def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[Picture]:
+    """The images that a page shows, in order."""
 
-    for number, alt in shown_image_ids(content):
+    for number, title in shown_image_ids(content):
         if picture := pictures.get(number):
-            yield picture, alt
+            yield replace(picture, alt=title or picture.alt)
 
 
 def links(content: Any) -> Iterator[str]:
@@ -555,7 +564,9 @@ WORDS = ("text", "title", "description", "site", "alt", "caption", "code")
 
 
 def words(content: Any) -> str:
-    """Everything a search may find, with the texts of images, cards and diagrams.
+    """Everything a search may find, also captions and the texts of cards and diagrams.
+
+    The description of an image is not among them. The search of the media page finds that.
 
     It reads any content, since it also runs for entries that no page can show.
     """

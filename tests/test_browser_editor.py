@@ -7,7 +7,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import FilePayload, Locator, expect
+from playwright.sync_api import FilePayload, Locator, Route, expect
 
 from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
@@ -512,7 +512,98 @@ class BlockTest(EditorCase):
 
         self.saved(post)
         gallery = post.content["root"]["children"][0]
-        self.assertEqual([image["alt"] for image in gallery["images"]], ["", "the first"])
+        described = {"image": Image.objects.get(alt="the first").pk}
+        self.assertEqual(gallery["images"][1], described)
+        self.assertEqual(Image.objects.filter(alt="").count(), 2)
+
+    def test_the_descriptions_in_a_gallery_cover_nothing_else(self):
+        found = [images.store(self.site, self.user, image_file((900, 600))) for _ in range(2)]
+        post = self.new_post()
+        gallery = {"type": "gallery", "images": [{"image": image.pk} for image in found]}
+        post.content = showing(gallery)
+        post.save()
+        # On a phone, each image has a row of its own.
+        for width in (1200, 390):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 900})
+                self.open(post)
+                tiles = self.text.locator("[data-tile]")
+                before = tiles.last.bounding_box()
+                tiles.first.hover()
+                # Playwright refuses to click on something that lies behind another element.
+                tiles.first.get_by_label("Describe the image").click(timeout=3000)
+                self.assertEqual(tiles.last.bounding_box(), before)
+                self.text.get_by_label("Caption").click(timeout=3000)
+
+    def test_one_description_for_every_use_of_an_image(self):
+        image = images.store(self.site, self.user, image_file((600, 400)))
+        Image.objects.filter(pk=image.pk).update(alt="Fog")
+        other = Post.objects.create(
+            site=self.site, author=self.user, content=showing({"type": "image", "image": image.pk})
+        )
+        post = self.new_post()
+        block = {"type": "image", "image": image.pk}
+        gallery = {"type": "gallery", "images": [{"image": image.pk}]}
+        post.content = showing(block | {"caption": "Here"}, gallery)
+        post.save()
+        self.open(post)
+
+        fields = self.text.get_by_label("Describe the image")
+        self.text.locator("[data-block=image] > img").click()
+        expect(fields.first).to_have_value("Fog")
+        fields.first.click()
+        fields.first.evaluate("(field) => field.setSelectionRange(3, 3)")
+        self.page.keyboard.type(" at sea")
+        # The cursor stays, and the gallery follows.
+        expect(fields.first).to_be_focused()
+        expect(fields.last).to_have_value("Fog at sea")
+        expect(self.text.locator("[data-tile] img")).to_have_attribute("alt", "Fog at sea")
+
+        html = self.saved(post)
+        self.assertEqual(html.count('alt="Fog at sea"'), 2)
+        self.assertNotIn("Fog", json.dumps(post.content))
+        self.open(other)
+        self.text.locator("[data-block=image] > img").click()
+        expect(fields).to_have_value("Fog at sea")
+
+    def test_a_failed_upload_leaves_no_description_behind(self):
+        other = images.store(self.site, self.user, image_file((600, 400)))
+        Image.objects.filter(pk=other.pk).update(alt="Fog")
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        block = self.page.locator("[data-block=image]")
+        held: list[Route] = []
+        self.page.route("**/images/", held.append)
+        self.upload("a.jpg")
+        block.get_by_label("Describe the image").fill("A boat")
+        while not held:
+            self.page.wait_for_timeout(20)
+        held[0].abort()
+        expect(block.get_by_role("alert")).to_contain_text("The upload failed")
+
+        block.get_by_role("button", name="From the media").click()
+        self.page.locator("#picker [data-image]").click()
+        expect(block.get_by_label("Describe the image")).to_have_value("Fog")
+        self.saved(post)
+        other.refresh_from_db()
+        self.assertEqual(other.alt, "Fog")
+
+    def test_a_description_survives_a_lost_answer(self):
+        image = images.store(self.site, self.user, image_file((600, 400)))
+        post = self.new_post()
+        post.content = showing({"type": "image", "image": image.pk})
+        post.save()
+        self.open(post)
+
+        self.page.route("**/save/", lambda route: route.abort(), times=1)
+        self.text.locator("[data-block=image] > img").click()
+        self.text.get_by_label("Describe the image").fill("Fog")
+        expect(self.page.locator("#save-problem")).to_contain_text("Not saved yet")
+        self.saved(post)
+        expect(self.page.locator("#save-problem")).to_be_empty()
+        image.refresh_from_db()
+        self.assertEqual(image.alt, "Fog")
 
     def test_a_refused_file_is_explained(self):
         self.new_post()
@@ -528,7 +619,7 @@ class BlockTest(EditorCase):
         image = images.store(self.site, self.user, source)
         self.new_post()
         self.text.click()
-        block = {"type": "image", "version": 1, "image": image.pk, "alt": "", "caption": ""}
+        block = {"type": "image", "version": 1, "image": image.pk, "caption": ""}
         script = """(block) => {
             const data = new DataTransfer();
             data.setData("application/x-lexical-editor",
@@ -1002,7 +1093,9 @@ class KindTest(EditorCase):
         expect(upload).to_be_focused()
         self.saved(post)
         node = post.content["root"]["children"][0]
-        self.assertEqual((node["image"], node["alt"], node["caption"]), (0, "", ""))
+        self.assertEqual((node["image"], node["caption"]), (0, ""))
+        # The description belongs to the image, which is still among the media.
+        self.assertEqual(Image.objects.get().alt, "Fog")
         self.assertEqual(node["size"], "wide")
 
         # One step back brings everything back.

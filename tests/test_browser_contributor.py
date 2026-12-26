@@ -27,6 +27,20 @@ class ContributorToReaderTest(BrowserTestCase):
         self.page.goto(self.url("/sites/ada/"))
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
 
+    def test_the_images_of_others_keep_their_description(self):
+        image = baker.make(
+            Image, site=self.site, file="images/x.jpg", width=4, height=3, alt="The sea"
+        )
+        content = {"root": {"type": "root", "children": [{"type": "image", "image": image.pk}]}}
+        post = Post.objects.create(site=self.site, author=self.contributor, content=content)
+        self.context.clear_cookies()
+        self.sign_in(self.contributor)
+        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.locator("[data-block=image] > img").click()
+        field = self.page.get_by_label("Describe the image")
+        expect(field).to_have_value("The sea")
+        expect(field).not_to_be_editable()
+
     def banner_button(self, name: str):
         return self.page.get_by_role("banner").get_by_role("button", name=name)
 

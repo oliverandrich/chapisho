@@ -25,8 +25,8 @@ class CoverCase(PublishingCase):
         values: dict[str, Any] = {"site": self.site, "file": "images/x.jpg"} | fields
         return baker.make(Image, uploaded_by=user, width=1600, height=900, **values)
 
-    def cover(self, image: Image, alt: str = "", caption: str = "") -> dict:
-        return {"image": image.pk, "alt": alt, "caption": caption}
+    def cover(self, image: Image, caption: str = "") -> dict:
+        return {"image": image.pk, "caption": caption}
 
 
 class SettingTest(CoverCase):
@@ -62,7 +62,7 @@ class SaveCoverTest(CoverCase):
     def test_readers_get_the_cover_with_the_next_publication(self):
         user = self.sign_in(Role.AUTHOR)
         post = self.published(user)
-        cover = self.cover(self.image(user), "Fog", "At six")
+        cover = self.cover(self.image(user), "At six")
         self.assertEqual(self.save(post, cover=cover).status_code, 200)
 
         post.refresh_from_db()
@@ -112,7 +112,6 @@ class SaveCoverTest(CoverCase):
             {"image": "1"},
             {"image": -1},
             {"image": True},
-            {"image": 1, "alt": 1},
             {"image": 1, "caption": "a\0b"},
             {"image": 1, "caption": "x" * 1001},
         ]
@@ -121,7 +120,7 @@ class SaveCoverTest(CoverCase):
                 self.assertEqual(self.save(post, cover=cover).status_code, 400)
 
         # Without an image, the texts describe nothing. Unknown keys are left out.
-        for cover in ({"image": 0, "alt": "Fog"}, {"alt": "Fog"}, {"other": 1}):
+        for cover in ({"image": 0, "caption": "Fog"}, {"caption": "Fog"}, {"other": 1}):
             with self.subTest(cover=cover):
                 post.refresh_from_db()
                 self.assertEqual(self.save(post, cover=cover).status_code, 200)
@@ -179,7 +178,7 @@ class ReaderTest(BlogCase):
         return Image.objects.create(site=self.site, file=f"images/{name}.jpg", **values)
 
     def article(self, model: type[Post | Page] = Post, **fields: Any) -> Post | Page:
-        cover = {"image": self.image().pk, "alt": "Fog & sea", "caption": "At six"}
+        cover = {"image": self.image(alt="Fog & sea").pk, "caption": "At six"}
         return self.published(model, **{"cover": cover} | fields)
 
     def test_the_themes_show_the_cover_above_the_text(self):
@@ -252,7 +251,7 @@ class ReaderTest(BlogCase):
         inside, chosen = self.image("inside"), self.image("chosen")
         content = showing({"type": "image", "image": inside.pk})
         post = Post(site=self.site, title="Hello", slug="hello", content=content)
-        post.cover = {"image": self.image().pk, "alt": "Fog", "caption": ""}
+        post.cover = {"image": self.image(alt="Fog").pk, "caption": ""}
         post.publish(DAY)
 
         def shown() -> tuple[str, str]:

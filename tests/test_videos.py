@@ -74,6 +74,7 @@ class LoadTest(VideoCase):
                 "src": image.file.url,
                 "width": 1280,
                 "height": 720,
+                "alt": "",
             },
         )
         self.assertEqual((image.site, image.uploaded_by), (self.site, self.user))

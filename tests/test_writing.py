@@ -412,7 +412,7 @@ class ListTest(WritingCase):
         self.assertNotIn("search_text", using[0].partition(" FROM ")[0])
 
     def test_the_migration_makes_existing_entries_searchable(self):
-        fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"alt": "Rails"}}
+        fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"caption": "Rails"}}
         post, page = (self.entry(model, **fields) for model in (Post, Page))
         changed = post.updated_at
         for model in (Post, Page):
@@ -593,7 +593,16 @@ class EditorPageTest(WritingCase):
         self.assertEqual((data["content"], data["revision"]), (content, 7))
         self.assertEqual(
             data["images"],
-            {str(image.pk): {"src": "/media/images/x.jpg", "width": 4, "height": 3}},
+            {
+                str(image.pk): {
+                    "src": "/media/images/x.jpg",
+                    "width": 4,
+                    "height": 3,
+                    "alt": "",
+                    # Somebody else uploaded it.
+                    "isFixed": True,
+                }
+            },
         )
         self.assertEqual(data["urls"]["save"], self.url("save", post))
 

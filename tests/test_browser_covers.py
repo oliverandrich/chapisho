@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from model_bakery import baker
 from playwright.sync_api import FilePayload, Locator, Route, expect
 
+from chapisho import images
 from chapisho.models import Domain, Image, Post, Site
 from tests.test_browser_editor import EditorCase
 from tests.utils import image_file
@@ -39,13 +40,16 @@ class CoverTest(EditorCase):
         expect(self.picture).to_have_js_property("naturalWidth", 1200)
         self.section.get_by_label("Caption").fill("At six")
         self.section.get_by_label("Describe the image").fill("Fog")
+        cover = self.cover(post)
         first = Image.objects.get()
-        self.assertEqual(self.cover(post), {"image": first.pk, "alt": "Fog", "caption": "At six"})
+        self.assertEqual(cover, {"image": first.pk, "caption": "At six"})
+        self.assertEqual(first.alt, "Fog")
 
         # The page draws it before any script runs.
         self.open(post)
         expect(self.picture).to_be_visible()
         expect(self.section.get_by_label("Caption")).to_have_value("At six")
+        expect(self.section.get_by_label("Describe the image")).to_have_value("Fog")
         self.assertEqual(self.cover(post)["image"], first.pk)
 
         # Its bar appears with a click, as the one of a block in the text does.
@@ -187,14 +191,31 @@ class CoverTest(EditorCase):
         expect(self.section).to_have_attribute("aria-busy", "false")
         expect(self.page.locator("#save-problem")).to_be_empty()
 
+    def test_a_new_cover_does_not_take_the_old_description(self):
+        old = images.store(self.site, self.user, image_file((900, 600)))
+        Image.objects.filter(pk=old.pk).update(alt="Fog")
+        cover = {"image": old.pk, "caption": ""}
+        post = Post.objects.create(site=self.site, author=self.user, cover=cover)
+        self.open(post)
+        description = self.section.get_by_label("Describe the image")
+        expect(description).to_have_value("Fog")
+
+        self.drop("[data-title]", "JPEG")
+        expect(description).to_have_value("")
+        self.assertNotEqual(self.cover(post)["image"], old.pk)
+        self.assertEqual(sorted(Image.objects.values_list("alt", flat=True)), ["", "Fog"])
+
     def test_a_caption_typed_before_the_scripts_arrive_is_saved(self):
-        image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
-        cover = {"image": image.pk, "alt": "", "caption": ""}
+        image = baker.make(
+            Image, site=self.site, file="images/x.jpg", width=4, height=3, uploaded_by=self.user
+        )
+        cover = {"image": image.pk, "caption": ""}
         post = Post.objects.create(site=self.site, author=self.user, cover=cover)
         held: list[Route] = []
         self.page.route("**/lexical.mjs", held.append)
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
         self.section.get_by_label("Caption").fill("Early")
+        self.section.get_by_label("Describe the image").fill("Fog")
 
         while not held:
             self.page.wait_for_timeout(20)
@@ -202,10 +223,12 @@ class CoverTest(EditorCase):
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         post.refresh_from_db()
         self.assertEqual(post.cover, cover | {"caption": "Early"})
+        image.refresh_from_db()
+        self.assertEqual(image.alt, "Fog")
 
     def test_a_cover_deleted_meanwhile_can_be_removed(self):
         post = Post.objects.create(
-            site=self.site, author=self.user, cover={"image": 1, "alt": "", "caption": ""}
+            site=self.site, author=self.user, cover={"image": 1, "caption": ""}
         )
         self.open(post)
         expect(self.section.get_by_role("alert")).to_contain_text("no longer exists")

@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The cover image above the title. The template draws it, so the page does not move while it loads.
 import { el, gettext } from "./dom.mjs";
-import { imageData, sendImage } from "./images.mjs";
+import { describe, imageData, sendImage } from "./images.mjs";
 import { pickImages } from "./picker.mjs";
 
 /** A cover as the page sends it. An empty object stands for none. */
-export const coverOf = ({ image = 0, alt = "", caption = "" }) =>
-    image ? { image, alt, caption } : {};
+export const coverOf = ({ image = 0, caption = "" }) => (image ? { image, caption } : {});
 
 /** Fill the section. `changed` runs after every change, `uploadEnded` after every upload. */
 export function mountCover(section, { cover, changed, uploadEnded }) {
@@ -40,6 +39,9 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
             }
         }
         alt.hidden = caption.hidden = isMissing;
+        alt.readOnly = !preview && Boolean(stored?.isFixed);
+        // During the upload, the field keeps what somebody writes.
+        if (!preview && alt.value !== (stored?.alt ?? "")) alt.value = stored?.alt ?? "";
         if (isMissing) problem.textContent = gettext("This image no longer exists.");
     }
 
@@ -52,12 +54,14 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     section.append(file);
 
     async function upload(chosen) {
-        problem.textContent = "";
+        // It described the image before.
+        problem.textContent = alt.value = "";
         preview = URL.createObjectURL(chosen);
         draw();
         let failure = "";
         try {
             number = await sendImage(chosen);
+            if (alt.value) describe(number, alt.value);
         } catch (error) {
             failure = error.message;
         }
@@ -110,17 +114,23 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     library.addEventListener("click", () => pickImages(pick));
     remove.addEventListener("click", () => {
         number = 0;
-        alt.value = caption.value = problem.textContent = "";
+        caption.value = problem.textContent = "";
         draw();
         add.focus();
         changed();
     });
-    for (const field of [alt, caption]) field.addEventListener("input", changed);
+    caption.addEventListener("input", changed);
+    alt.addEventListener("input", () => {
+        if (!preview) describe(number, alt.value);
+    });
+    // People type before this script arrives.
+    if (imageData(number) && !alt.readOnly && alt.value !== imageData(number).alt)
+        describe(number, alt.value);
     draw();
 
     return {
         draw,
         isUploading: () => Boolean(preview),
-        value: () => coverOf({ image: number, alt: alt.value, caption: caption.value }),
+        value: () => coverOf({ image: number, caption: caption.value }),
     };
 }
