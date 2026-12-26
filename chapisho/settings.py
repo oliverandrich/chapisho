@@ -291,6 +291,14 @@ STORAGES = {
     # Also rewrites the imports of JavaScript modules to hashed names.
     "staticfiles": {
         "BACKEND": "django_static_bundle.storage.HashedStaticFilesStorage",
+        "OPTIONS": {
+            # One request instead of one per module. In DEBUG the browser loads the modules.
+            "bundle": ["js/editor/page.mjs"],
+            "banner": (
+                "/*! Chapisho, AGPL-3.0-or-later. Contains Lexical, MIT License, "
+                "Copyright (c) Meta Platforms, Inc. and affiliates. */"
+            ),
+        },
     },
 }
 # Hashed names only: a ten-year cache never serves a stale file. A reference that bypasses the

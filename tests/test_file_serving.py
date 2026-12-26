@@ -62,7 +62,13 @@ class StaticFilesTest(SimpleTestCase):
         call_command("collectstatic", interactive=False, verbosity=0)
         manifest = json.loads((cls.static_root / "staticfiles.json").read_text())
         cls.htmx = "/static/" + manifest["paths"]["vendor/htmx/htmx.min.js"]
+        cls.editor = cls.static_root / manifest["paths"]["js/editor/page.mjs"]
         cls.application = load_application()
+
+    def test_the_editor_is_one_file(self):
+        script = self.editor.read_text()
+        self.assertNotRegex(script, r"""(\bfrom|\bimport)\s*["'][./]""")
+        self.assertIn("Meta Platforms", script[:300])
 
     async def test_hashed_file_is_immutable(self):
         response = await request(self.application, self.htmx)

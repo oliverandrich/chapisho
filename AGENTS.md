@@ -241,7 +241,7 @@ Management commands keep their own log files under `logs/`.
 ## Frontend
 
 Pages are rendered on the server.
-htmx adds interactivity; there is no JavaScript build step and no SPA framework.
+htmx adds interactivity; there is no JavaScript build step in development and no SPA framework.
 htmx 4 and its hx-sse extension are vendored in `assets/vendor/htmx`.
 `mise run update-htmx <version>` replaces them after checking the npm checksum.
 Both load without `defer`, so htmx starts at `DOMContentLoaded`, after hx-sse registered.
@@ -491,7 +491,8 @@ Media skips Django's middleware, so `wrap()` adds `nosniff` and a sandboxing CSP
 Media responses carry no `Access-Control-Allow-Origin`, so other origins cannot read them through `fetch`.
 servestatic serves nothing outside `MEDIA_ROOT`.
 A `STATIC_URL` or `MEDIA_URL` with a host, such as an S3 bucket, turns that part off.
-The storage option `bundle` turns a native JavaScript module and its imports into one file, see the [README of django-static-bundle](https://github.com/oliverandrich/django-static-bundle#readme).
+`collectstatic` turns the editor and its imports into one file with esbuild, through the storage option `bundle`, see the [README of django-static-bundle](https://github.com/oliverandrich/django-static-bundle#readme).
+In `DEBUG` and in the browser tests, the browser loads each module of the editor.
 Reference static files only through `{% static %}`; a hard-coded `/static/...` path gets a 404.
 In `DEBUG`, Django serves static files from the app directories without `collectstatic`.
 Under `mise run runserver` they carry `Cache-Control: no-cache`.
