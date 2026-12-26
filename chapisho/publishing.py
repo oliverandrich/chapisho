@@ -17,7 +17,15 @@ from chapisho.forms import DetailsForm, details_version
 from chapisho.models import Entry, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
-from chapisho.writing import details_form, editable, editor_page, entries, entry_url, entry_view
+from chapisho.writing import (
+    details_form,
+    editable,
+    editor_page,
+    entries,
+    entry_view,
+    list_url,
+    with_filters,
+)
 
 Status = Entry.Status
 
@@ -103,9 +111,11 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
 def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
     """The buttons of the editor's panel. The editor saves the text before it sends the form."""
 
+    edit_url = reverse(f"edit_{model._meta.model_name}", args=[access.site.slug, pk])
+    edit_url = with_filters(request, edit_url)
     if request.method != "POST":
         # The login returns here with GET, and so does the address bar after a refused form.
-        return redirect("edit_" + str(model._meta.model_name), access.site.slug, pk)
+        return redirect(edit_url)
 
     entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
     action = request.POST.get("action", "")
@@ -117,14 +127,14 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
     if action == "delete":
         entry.delete()
         messages.success(request, _("Deleted."))
-        return redirect(reverse(f"{model._meta.model_name}s", args=[access.site.slug]))
+        return redirect(with_filters(request, list_url(access.site, model)))
 
     shown = (request.POST.get("revision"), request.POST.get("version"))
     if shown != (str(entry.revision), details_version(entry)):
         # The form would publish a text or replace details that this person has not seen.
         message = _("Somebody changed this in another window. Here is the newer version.")
         messages.error(request, message)
-        return redirect(entry_url("edit", entry))
+        return redirect(edit_url)
 
     with timezone.override(access.site.time_zone):
         form = details_form(access, entry, request.POST)
@@ -135,7 +145,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
                 form.add_error(None, error)
             else:
                 messages.success(request, message)
-                return redirect(entry_url("edit", entry))
+                return redirect(edit_url)
 
         # The refused change may have altered the instance.
         entry.refresh_from_db()

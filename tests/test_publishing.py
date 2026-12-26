@@ -5,6 +5,7 @@ from typing import cast
 from django.core.exceptions import ValidationError
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import escape
 from model_bakery import baker
 
 from chapisho.forms import details_version
@@ -238,6 +239,45 @@ class PublishTest(PublishingCase):
         self.act(note, "publish")
         note = Post.objects.all().public().get()
         self.assertEqual((note.slug, note.address), ("", note.code))
+
+
+class FiltersTest(PublishingCase):
+    """The address of the editor carries the filters of the list that led there."""
+
+    QUERY = "q=a%26b+%C3%A4&status=draft&page=2"
+
+    def setUp(self):
+        super().setUp()
+        self.sign_in(Role.EDITOR)
+        self.post = self.draft(title="a&b ä")
+        self.list_url = f"{reverse('posts', args=['ada'])}?{self.QUERY}"
+
+    def url(self, name: str, entry: Entry) -> str:
+        return f"{super().url(name, entry)}?{self.QUERY}"
+
+    def test_the_way_there_and_back(self):
+        edit_url, change_url = self.url("edit", self.post), self.url("change", self.post)
+        self.assertContains(self.client.get(self.list_url), f'href="{escape(edit_url)}"')
+
+        response = self.client.get(edit_url)
+        self.assertContains(response, f'href="{escape(self.list_url)}"')
+        self.assertContains(response, f'action="{escape(change_url)}"')
+
+    def test_without_filters_the_addresses_stay_plain(self):
+        list_url, edit_url = reverse("posts", args=["ada"]), super().url("edit", self.post)
+
+        self.assertContains(self.client.get(list_url), f'href="{edit_url}"')
+        self.assertContains(self.client.get(edit_url), f'href="{list_url}"')
+
+    def test_a_change_keeps_them(self):
+        edit_url = self.url("edit", self.post)
+
+        self.assertRedirects(self.act(self.post, "save"), edit_url)
+        self.assertRedirects(self.act(self.post, "save", revision=0), edit_url)
+        self.assertRedirects(self.client.get(self.url("change", self.post)), edit_url)
+        refused = self.act(self.post, "save", slug="?")
+        self.assertContains(refused, f'href="{escape(self.list_url)}"')
+        self.assertRedirects(self.act(self.post, "delete"), self.list_url)
 
 
 class ReferenceTest(PublishingCase):

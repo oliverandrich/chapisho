@@ -102,6 +102,22 @@ class SearchTest(BrowserTestCase):
         expect(field).to_have_value("")
         expect(page).to_have_url(start)
 
+    def test_the_editor_leads_back_to_the_filtered_list(self):
+        page, start = self.page, self.url("/sites/ada/posts/")
+        page.goto(start)
+        # htmx brings the rows for the search, and with them the addresses of the editor.
+        page.get_by_role("searchbox").press_sequentially("tea", delay=60)
+        page.get_by_role("combobox", name="Status").select_option("In review")
+        expect(page.get_by_role("status")).to_have_text("1 entry")
+        page.get_by_role("link", name="Green tea").click()
+
+        page.get_by_role("button", name="Details").click()
+        page.get_by_role("button", name="Return to the author").click()
+        expect(page.get_by_text("This is a draft again.")).to_be_visible()
+        page.get_by_role("link", name="Posts").click()
+        expect(page).to_have_url(f"{start}?q=tea&status=review")
+        expect(page.get_by_role("searchbox")).to_have_value("tea")
+
     def test_the_calendar_turns_the_years_and_filters_by_month(self):
         draft = Post.objects.get(title="Milk")
         Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2024, 5, 9, tzinfo=UTC))

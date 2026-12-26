@@ -41,7 +41,7 @@ from lucide.templatetags.lucide import lucide
 from chapisho import cards, content, diagrams, highlighting, images, sharing
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
-from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Tag
+from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
 
@@ -177,6 +177,16 @@ def entry_url(name: str, entry: Entry) -> str:
     return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
 
 
+def with_filters(request: HttpRequest, url: str) -> str:
+    """`url` with the filters of the list, so that the editor can lead back to them."""
+
+    return f"{url}?{request.GET.urlencode()}" if request.GET else url
+
+
+def list_url(site: Site, model: type[Entry]) -> str:
+    return reverse(f"{model._meta.model_name}s", args=[site.slug])
+
+
 def read_period(value: str, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
     """The start of a year or a month, such as "2026" or "2026-05", and that of the next one."""
 
@@ -271,7 +281,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "rows": [
             (
                 entry,
-                entry_url("edit", entry) if access.may_edit(entry) else "",
+                with_filters(request, entry_url("edit", entry)) if access.may_edit(entry) else "",
                 thumbnails.get(entry.pk),
             )
             for entry in page
@@ -282,7 +292,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     response = site_page(request, access, "studio/entries.html", context)
     if has_empty:
         # htmx shows this address instead of the one with the empty fields.
-        response["HX-Replace-Url"] = f"{request.path}?{request.GET.urlencode()}".removesuffix("?")
+        response["HX-Replace-Url"] = with_filters(request, request.path)
 
     return response
 
@@ -369,8 +379,8 @@ def editor_page(
         "entry": entry,
         "is_post": isinstance(entry, Post),
         "is_note": isinstance(entry, Post) and entry.kind == Post.Kind.NOTE,
-        "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
-        "change_url": entry_url("change", entry),
+        "back_url": with_filters(request, list_url(access.site, type(entry))),
+        "change_url": with_filters(request, entry_url("change", entry)),
         "form": form,
         "cover_picture": shown.get(entry.cover.get("image", 0)),
         "cover_text_length": content.COVER_TEXT_LENGTH,
