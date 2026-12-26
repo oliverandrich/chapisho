@@ -14,18 +14,18 @@
         <button form="details-form" disabled hidden></button>
         <header class="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
             <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 rounded-lg p-2 text-sm font-medium hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                {% heroicon_mini "arrow-left" size=18 aria_hidden="true" %}
+                {% lucide "arrow-left" size=18 aria_hidden="true" %}
                 <span class="max-sm:sr-only">{% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}</span>
             </a>
             <p class="flex max-sm:hidden">{% include "studio/_state.html" %}</p>
             <p id="save-state" class="ml-auto min-w-0 truncate text-sm text-zinc-600 dark:text-zinc-400"></p>
             {% if preview_url %}
                 <a id="preview" href="{{ preview_url }}" target="_blank" aria-label="{% translate 'Preview' %}" class="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                    {% heroicon_outline "eye" size=20 aria_hidden="true" %}
+                    {% lucide "eye" size=20 aria_hidden="true" %}
                 </a>
             {% endif %}
             <button type="button" popovertarget="details" aria-label="{% translate 'Details' %}" class="cursor-pointer rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-                {% heroicon_outline "adjustments-horizontal" size=20 aria_hidden="true" %}
+                {% lucide "sliders-horizontal" size=20 aria_hidden="true" %}
             </button>
             {# Readers see the text at once, so the first publication asks for the details. #}
             {% if not may_publish and entry.status == "draft" %}

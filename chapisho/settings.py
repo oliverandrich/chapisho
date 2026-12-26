@@ -187,7 +187,7 @@ TEMPLATES = [
                 # "django.templatetags.l10n",
                 "django.templatetags.static",
                 # "django.templatetags.tz"
-                "heroicons.templatetags.heroicons",
+                "lucide.templatetags.lucide",
             ],
         },
     },

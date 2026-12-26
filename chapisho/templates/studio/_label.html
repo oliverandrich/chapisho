@@ -1,11 +1,11 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if is_posts %}
     <span class="mt-0.5 flex-none text-muted">
         {% if entry.kind == kinds.NOTE %}
-            {% heroicon_outline "chat-bubble-bottom-center-text" size=20 aria_hidden="true" %}
+            {% lucide "sticky-note" size=20 aria_hidden="true" %}
         {% elif entry.kind == kinds.PHOTO %}
-            {% heroicon_outline "photo" size=20 aria_hidden="true" %}
+            {% lucide "image" size=20 aria_hidden="true" %}
         {% else %}
-            {% heroicon_outline "document-text" size=20 aria_hidden="true" %}
+            {% lucide "file-text" size=20 aria_hidden="true" %}
         {% endif %}
     </span>
     <span class="sr-only">{{ entry.get_kind_display }}:</span>

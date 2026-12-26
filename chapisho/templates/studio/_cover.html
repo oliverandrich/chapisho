@@ -1,6 +1,6 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="cover" aria-label="{% translate 'Cover image' %}" class="group mx-auto mb-4 w-[min(100%-48px,720px)] rounded-md outline-offset-6 data-over:outline-2 data-over:outline-dashed data-over:outline-accent">
     <button type="button" data-add class="-ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-inherit"{% if entry.cover %} hidden{% endif %}>
-        {% heroicon_mini "plus" size=18 aria_hidden="true" %}
+        {% lucide "plus" size=18 aria_hidden="true" %}
         {% translate "Add a cover image" %}
     </button>
     <figure{% if not entry.cover %} hidden{% endif %}>

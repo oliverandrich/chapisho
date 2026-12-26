@@ -2,12 +2,12 @@
     <div class="flex items-center justify-between px-5 pt-5">
         <h2 id="details-heading" class="text-lg font-semibold">{% translate "Details" %}</h2>
         <button type="button" popovertarget="details" popovertargetaction="hide" aria-label="{% translate 'Close' %}" class="cursor-pointer rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            {% heroicon_outline "x-mark" size=20 aria_hidden="true" %}
+            {% lucide "x" size=20 aria_hidden="true" %}
         </button>
     </div>
     {% if public_url %}
         <a href="{{ public_url }}" target="_blank" class="button-link mx-5 mt-3 inline-flex items-center gap-1.5">
-            {% heroicon_mini "arrow-top-right-on-square" size=16 aria_hidden="true" %}
+            {% lucide "external-link" size=16 aria_hidden="true" %}
             {% translate "Open on the blog" %}
         </a>
     {% endif %}

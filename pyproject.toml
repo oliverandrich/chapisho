@@ -15,7 +15,6 @@ dependencies = [
   "environs[django]>=15.2.0",
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
-  "heroicons>=2.14.0",
   "django-tailwind-cli>=4.10.1",
   "psycopg[binary,pool]>=3.3.9",
   # runserver and runprodserver on granian.
@@ -37,6 +36,7 @@ dependencies = [
   "django-bots>=1.2.5",
   "pygments>=2.21.1",
   "quickjs-ng>=0.18",
+  "lucide>=1.1.4",
 ]
 
 [dependency-groups]

@@ -1,26 +1,26 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<div id="account" popover class="fixed top-auto bottom-18 left-3 m-0 w-58 rounded-xl border border-zinc-200 bg-white p-1.5 text-sm text-inherit shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
     <a href="{% url 'photo' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-        {% heroicon_outline "user-circle" size=18 aria_hidden="true" %}
+        {% lucide "circle-user" size=18 aria_hidden="true" %}
         {% translate "Your photo" %}
     </a>
     <a href="{% url 'ithibati:passkeys' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-        {% heroicon_outline "key" size=18 aria_hidden="true" %}
+        {% lucide "key-round" size=18 aria_hidden="true" %}
         {% translate "Passkeys" %}
     </a>
     <a href="{% url 'ithibati:recovery_codes' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-        {% heroicon_outline "lifebuoy" size=18 aria_hidden="true" %}
+        {% lucide "life-buoy" size=18 aria_hidden="true" %}
         {% translate "Recovery codes" %}
     </a>
     {% if user.USERNAME_FIELD == "email" %}
         <a href="{% url 'ithibati:address' %}" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            {% heroicon_outline "envelope" size=18 aria_hidden="true" %}
+            {% lucide "mail" size=18 aria_hidden="true" %}
             {% translate "Email address" %}
         </a>
     {% endif %}
     {% if user.is_staff %}
         {# Not boosted: Django's admin brings its own page and scripts. #}
         <a href="{% url 'admin:index' %}" hx-boost="false" class="flex items-center gap-3 rounded-lg px-3 py-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            {% heroicon_outline "shield-check" size=18 aria_hidden="true" %}
+            {% lucide "shield-check" size=18 aria_hidden="true" %}
             {% translate "Technical admin" %}
         </a>
     {% endif %}
@@ -28,7 +28,7 @@
     <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
         {% csrf_token %}
         <button class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
-            {% heroicon_outline "arrow-right-start-on-rectangle" size=18 aria_hidden="true" %}
+            {% lucide "log-out" size=18 aria_hidden="true" %}
             {% translate "Sign out" %}
         </button>
     </form>

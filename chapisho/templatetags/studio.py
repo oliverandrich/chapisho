@@ -26,14 +26,14 @@ def navigation(access: Access) -> list[NavigationItem]:
     """The pages of a site that the account may open."""
 
     pages = [
-        (None, _("Overview"), "home", "site"),
-        (Right.WRITE, _("Posts"), "pencil-square", "posts"),
-        (Right.EDIT_OTHERS, _("Pages"), "document-text", "pages"),
+        (None, _("Overview"), "house", "site"),
+        (Right.WRITE, _("Posts"), "square-pen", "posts"),
+        (Right.EDIT_OTHERS, _("Pages"), "file", "pages"),
         (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
-        (Right.EDIT_OTHERS, _("Webmentions"), "chat-bubble-left-right", "mentions"),
-        (Right.WRITE, _("Media"), "photo", "media"),
+        (Right.EDIT_OTHERS, _("Webmentions"), "messages-square", "mentions"),
+        (Right.WRITE, _("Media"), "images", "media"),
         (Right.MANAGE_TEAM, _("Team"), "users", "team"),
-        (Right.CHANGE_SITE, _("Settings"), "cog-6-tooth", "site_settings"),
+        (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
     ]
     return [
         NavigationItem(label, icon, reverse(name, args=[access.site.slug]))
