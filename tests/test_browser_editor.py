@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import base64
 import json
+import re
 from unittest import mock
 
 from django.conf import settings
@@ -513,6 +514,21 @@ class BlockTest(EditorCase):
         self.page.evaluate(script, block)
         shown = self.page.locator("[data-block=image] > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
+
+    def test_the_bar_works_from_a_field_that_the_keyboard_reached(self):
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        self.upload("a.jpg")
+        block = self.page.locator("[data-block=image]")
+        expect(block).to_have_attribute("aria-busy", "false")
+        self.text.locator("p").last.click()
+        expect(block).not_to_have_class(re.compile("selected"))
+
+        # Safari takes the focus from the field without giving it to the button.
+        self.page.get_by_label("Caption (optional)").focus()
+        block.get_by_role("button", name="Wide").click()
+        expect(block).to_have_attribute("data-size", "wide")
 
     def test_a_video(self):
         post = self.new_post()

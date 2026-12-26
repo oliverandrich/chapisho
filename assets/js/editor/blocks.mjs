@@ -131,9 +131,13 @@ function bar(editor, key, ...own) {
         tag: SKIP_DOM_SELECTION_TAG,
         onUpdate: () => pressed.focus(),
     });
+    // Safari would take the focus from a field of the block and give it to nothing. The bar would
+    // disappear before the click.
+    const onmousedown = (event) => event.preventDefault();
     return el(
         "div",
         {
+            onmousedown,
             className:
                 `${BAR} bottom-full left-1/2 mb-3 hidden group-focus-within/block:flex ` +
                 "group-[.selected]/block:flex",
