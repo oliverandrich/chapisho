@@ -469,6 +469,8 @@ class BlockTest(EditorCase):
         self.page.get_by_label("Title").click(position={"x": 5, "y": 10})
         self.page.keyboard.type("My title")
         expect(self.page.get_by_label("Title")).to_have_value("My title")
+        # Its details lead to another save, which must not outlive the test.
+        expect(self.page.locator("[data-block=embed]")).to_contain_text("Sea and sun")
         self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
 
     def test_an_image(self):

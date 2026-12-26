@@ -6,6 +6,7 @@ BROWSER=firefox or webkit selects another one. Passkeys need Chromium.
 
 import base64
 import os
+import time
 from importlib import import_module
 from typing import Any
 from unittest import mock
@@ -15,6 +16,7 @@ from cryptography.hazmat.primitives import serialization
 from django.conf import settings
 from django.contrib.auth import SESSION_KEY
 from django.contrib.staticfiles.testing import StaticLiveServerTestCase
+from django.db import connection
 from django.test import override_settings, tag
 from django.urls import reverse
 from ithibati.testing import enrol, sign_in_confirmed
@@ -110,9 +112,29 @@ class BrowserTestCase(StaticLiveServerTestCase):
         finally:
             for page in self.pages:
                 page.context.close()
+            self.wait_for_requests()
 
         self.assertEqual(self.page_errors, [])
         self.assertEqual(self.csp_violations, [])
+
+    def wait_for_requests(self) -> None:
+        """Wait until the live server has answered what the pages sent last.
+
+        The editor saves when its page closes. PostgreSQL would report a deadlock between that
+        save and the flush of the database after the test.
+        """
+
+        others = (
+            "SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()"
+            " AND pid <> pg_backend_pid() AND backend_type = 'client backend' AND state <> 'idle'"
+        )
+        quiet, end = 0, time.monotonic() + 10
+        # A request is briefly without a query too, so one look is not enough.
+        while quiet < 3 and time.monotonic() < end:
+            time.sleep(0.02)
+            with connection.cursor() as cursor:
+                cursor.execute(others)
+                quiet = 0 if cursor.fetchone()[0] else quiet + 1
 
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
