@@ -406,6 +406,13 @@ class EntryQuerySet(models.QuerySet):
 
         return self.filter(status=Entry.Status.PUBLISHED, published_at__lte=timezone.now())
 
+    def at_stage(self, stage: str):
+        """The entries whose `stage` is this one."""
+
+        if stage == Entry.SCHEDULED:
+            return self.filter(status=Entry.Status.PUBLISHED, published_at__gt=timezone.now())
+        return self.public() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
+
     def listed(self):
         """Posts without likes, which would fill every list. They have their own address alone."""
 
@@ -431,6 +438,14 @@ class Entry(models.Model):
         DRAFT = "draft", _("Draft")
         REVIEW = "review", _("In review")
         PUBLISHED = "published", _("Published")
+
+    # A stage, but no status: time alone ends it.
+    SCHEDULED = "scheduled"
+    STAGES = [
+        *Status.choices[:-1],
+        (SCHEDULED, _("Scheduled")),
+        (Status.PUBLISHED.value, Status.PUBLISHED.label),
+    ]
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="%(class)ss")
     author = models.ForeignKey(
@@ -561,13 +576,13 @@ class Entry(models.Model):
     def stage(self) -> str:
         """The status, or "scheduled" while readers wait for the entry."""
 
-        return "scheduled" if self.is_scheduled else self.status
+        return self.SCHEDULED if self.is_scheduled else self.status
 
     @property
     def state(self) -> str:
         """What the studio calls the entry's place on the way to its readers."""
 
-        return str(_("Scheduled") if self.is_scheduled else self.get_status_display())
+        return str(dict(self.STAGES)[self.stage])
 
     @property
     def has_changes(self) -> bool:

@@ -266,6 +266,25 @@ class ListTest(WritingCase):
         Post.objects.update(title="Changed", published_at=now)
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Unpublished changes")
 
+    def test_the_filter_for_each_state(self):
+        self.sign_in(Role.EDITOR)
+        now = timezone.now()
+        public: dict[str, Any] = {"status": "published", "public_content": {}}
+        self.entry(title="My draft")
+        self.entry(title="My review", status="review")
+        self.entry(title="My published", slug="a", published_at=now, **public)
+        self.entry(title="My scheduled", slug="b", published_at=now + timedelta(days=1), **public)
+
+        url, stages = reverse("posts", args=["ada"]), ["draft", "review", "scheduled", "published"]
+        self.assertContains(self.client.get(url), "My ", count=4)
+        for stage in stages:
+            with self.subTest(stage):
+                response = self.client.get(url, {"status": stage})
+                self.assertContains(response, f"My {stage}")
+                self.assertContains(response, "My ", count=1)
+                self.assertContains(self.client.get(url), f"?status={stage}")
+        self.assertContains(self.client.get(url, {"status": "x"}), "My ", count=4)
+
     def test_a_long_list_has_pages(self):
         self.sign_in(Role.EDITOR)
         for number in range(writing.PER_PAGE + 1):

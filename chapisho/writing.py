@@ -152,8 +152,8 @@ def entry_url(name: str, entry: Entry) -> str:
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
     found = entries(access, model).written().select_related("author", "site")
     status = request.GET.get("status", "")
-    if status in Entry.Status:
-        found = found.filter(status=status)
+    if status in dict(Entry.STAGES):
+        found = found.at_stage(status)
     else:
         status = ""
 
@@ -162,7 +162,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "is_posts": model is Post,
         "kinds": Post.Kind,
         "status": status,
-        "statuses": [("", _("All")), *Entry.Status.choices],
+        "statuses": [("", _("All")), *Entry.STAGES],
         "page": page,
         # An entry the account may not edit has no address.
         "rows": [
