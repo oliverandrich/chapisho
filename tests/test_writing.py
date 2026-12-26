@@ -271,13 +271,13 @@ class ListTest(WritingCase):
         badge = '<span class="badge" data-stage="changed">Changed</span>'
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), badge, html=True)
 
-    def test_a_scheduled_post_shows_when_it_appears_and_when_it_changed(self):
+    def test_a_post_shows_when_it_appears_and_when_it_changed(self):
         self.sign_in(Role.EDITOR)
         now = timezone.now()
         post = self.entry(slug="a", status="published", published_at=now, public_content={})
         url, change = reverse("posts", args=["ada"]), now - timedelta(days=2)
 
-        for days, appears in ((3, True), (-1, False)):
+        for days, words in ((3, "Appears on"), (-1, "Published on")):
             with self.subTest(days=days):
                 date = now + timedelta(days=days)
                 Post.objects.filter(pk=post.pk).update(published_at=date, updated_at=change)
@@ -285,7 +285,11 @@ class ListTest(WritingCase):
                 shown = date_format(timezone.localtime(date), "SHORT_DATETIME_FORMAT")
                 changed = date_format(timezone.localtime(change), "SHORT_DATETIME_FORMAT")
                 self.assertContains(response, changed)
-                self.assertContains(response, f"Appears on {shown}", count=int(appears))
+                self.assertContains(response, f"{words} {shown}", count=1)
+
+        # The date of a draft is only a plan.
+        Post.objects.filter(pk=post.pk).update(status="draft")
+        self.assertNotContains(self.client.get(url), " on ")
 
     def test_the_kind_of_a_post(self):
         self.sign_in(Role.EDITOR)
