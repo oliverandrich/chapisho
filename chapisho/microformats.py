@@ -18,7 +18,6 @@ from itertools import islice
 from urllib.parse import urljoin, urlsplit
 
 from django.utils.dateparse import parse_date, parse_datetime
-from django.utils.text import Truncator
 
 from chapisho import content
 
@@ -231,7 +230,7 @@ def title_of(html: bytes, headers: Message) -> str:
     for element in elements:
         # This one comes without the name of the site.
         if element.name == "meta" and element.attributes.get("property") == "og:title":
-            if title := clean(element.attributes.get("content", ""), TITLE_LENGTH):
+            if title := content.fitting_line(element.attributes.get("content", ""), TITLE_LENGTH):
                 return title
 
     for element in elements:
@@ -272,8 +271,10 @@ def preview_of(html: bytes, headers: Message, url: str) -> Preview:
         image = ""
     return Preview(
         title_of(html, headers),
-        clean(first("og:description", "description", "twitter:description"), DESCRIPTION_LENGTH),
-        clean(first("og:site_name"), NAME_LENGTH) or content.host_name(url),
+        content.fitting_line(
+            first("og:description", "description", "twitter:description"), DESCRIPTION_LENGTH
+        ),
+        content.fitting_line(first("og:site_name"), NAME_LENGTH) or content.host_name(url),
         image,
     )
 
@@ -388,7 +389,7 @@ def text_of(element: Element | None, length: int) -> str:
     if element is None:
         return ""
     if element.name == "data":
-        return clean(element.attributes.get("value", ""), length)
+        return content.fitting_line(element.attributes.get("value", ""), length)
 
     parts: list[str] = []
     size = 0
@@ -397,12 +398,12 @@ def text_of(element: Element | None, length: int) -> str:
         size += len(parts[-1])
         if size > 4 * length:
             break
-    if text := clean("".join(parts), length):
+    if text := content.fitting_line("".join(parts), length):
         return text
 
     # The picture of an author often stands for the name.
     image = element if element.name == "img" else find(element, "img")
-    return clean(image.attributes.get("alt", ""), length) if image else ""
+    return content.fitting_line(image.attributes.get("alt", ""), length) if image else ""
 
 
 def strings(element: Element) -> Iterator[str]:
@@ -424,17 +425,12 @@ def strings(element: Element) -> Iterator[str]:
                 waiting += [" ", *reversed(inside)]
 
 
-def clean(text: str, length: int) -> str:
-    # Truncator does not count combining characters, but the database does.
-    return Truncator(" ".join(content.UNSTORABLE.sub("", text).split())).chars(length)[:length]
-
-
 def read_date(element: Element | None) -> datetime | None:
     if element is None:
         return None
 
     value = element.attributes.get("datetime") or element.attributes.get("value")
-    value = clean(value or text_of(element, 40), 40)
+    value = content.fitting_line(value or text_of(element, 40), 40)
     try:
         found = parse_datetime(value)
         if found is None and (day := parse_date(value)):

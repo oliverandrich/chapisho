@@ -115,11 +115,13 @@ A page has its slug alone. `PageAddress` holds each one it was published under, 
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.
 An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.
+`<package>/image_texts.py` reads the description and the credit from it before, and no broken metadata refuses an image.
 django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
 Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
 `<package>/media.py` lists the images and deletes unused ones.
 A description and a credit belong to the image, a caption to its use in a post. Contents store no description.
 Readers see the credit after the caption, through `Renderer.caption()` or, for a cover, `caption.liquid` of the theme.
+`image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
 Code that adds an image to a content locks its row, as `writing.save()` does, so no deletion comes between.

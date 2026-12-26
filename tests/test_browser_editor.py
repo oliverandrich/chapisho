@@ -13,6 +13,7 @@ from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_content import document
+from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
 from tests.test_media import showing, single
 from tests.utils import image_file
 
@@ -563,6 +564,23 @@ class BlockTest(EditorCase):
         self.assertEqual((image.alt, image.credit), ("Fog at sea", "Jane"))
         self.assertEqual(self.saved(post).count('alt="Fog at sea"'), 2)
         self.assertNotIn("Fog", json.dumps(post.content))
+
+    def test_a_photo_brings_its_texts_along(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        photo = image_file((600, 400), xmp=packet(ALT + CREDIT + STATEMENT)).read()
+        with self.page.expect_file_chooser() as chooser:
+            self.text.get_by_role("button", name="Upload").click()
+        chooser.value.set_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": photo})
+        self.text.get_by_role("button", name="Image details").click()
+        dialog = self.page.get_by_role("dialog", name="Image")
+        expect(dialog.get_by_label("Description")).to_have_value("Coast at six")
+        expect(dialog.get_by_label("Credit", exact=True)).to_have_value("Agency & Co")
+        expect(dialog.get_by_label("Link of the credit")).to_have_value("https://a.example/r")
+        expect(self.text.locator("[data-undescribed]")).to_have_count(0)
+        self.page.keyboard.press("Escape")
+        self.assertIn(">Agency &amp; Co</a>", self.saved(post))
 
     def test_the_details_of_an_image_deleted_meanwhile(self):
         image = images.store(self.site, self.user, image_file((600, 400)))

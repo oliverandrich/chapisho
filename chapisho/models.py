@@ -1155,6 +1155,9 @@ class Folder(models.Model):
 class Image(models.Model):
     """An uploaded image. images.py admits, stores and shows them."""
 
+    CREDIT_LENGTH = 200
+    CREDIT_URL_LENGTH = 1000
+
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="images")
     uploaded_by = models.ForeignKey(
         User,
@@ -1190,8 +1193,8 @@ class Image(models.Model):
     # What the image shows, for people who cannot see it. A caption belongs to the post.
     alt = models.CharField(_("description"), max_length=COVER_TEXT_LENGTH, blank=True)
     # Whom readers see as the source, wherever the image is.
-    credit = models.CharField(_("credit"), max_length=200, blank=True)
-    credit_url = models.URLField(_("link of the credit"), max_length=1000, blank=True)
+    credit = models.CharField(_("credit"), max_length=CREDIT_LENGTH, blank=True)
+    credit_url = models.URLField(_("link of the credit"), max_length=CREDIT_URL_LENGTH, blank=True)
     # Tells feed readers that a post changed, although nobody edited it.
     texts_changed_at = models.DateTimeField(null=True, editable=False)
     is_animated = models.BooleanField(default=False, editable=False)

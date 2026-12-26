@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The public pages of a site: the timeline, posts and pages. A theme gives them their looks."""
 
+import json
 import logging
 import re
 from collections.abc import Sequence
@@ -197,14 +198,45 @@ def head(
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
-    return Markup("").join([metas, *links, diagram_styles(data), video_script(data)])
+    sources = image_credits(request, data) if is_public else Markup("")
+    return Markup("").join([metas, *links, sources, diagram_styles(data), video_script(data)])
+
+
+def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:
+    return [data["entry"]] if "entry" in data else data.get("posts", [])
+
+
+def image_credits(request: SiteRequest, data: dict[str, Any]) -> Markup:
+    """Whom search engines name as the source of an image. See https://schema.org/creditText."""
+
+    sources = {
+        picture["src"]: picture["credit"]
+        for entry in shown_entries(data)
+        for picture in (entry["cover"], *entry["images"])
+        if picture and picture["credit"]
+    }
+    if not sources:
+        return Markup("")
+
+    found = [
+        {
+            "@context": "https://schema.org",
+            "@type": "ImageObject",
+            "contentUrl": request.build_absolute_uri(src),
+            "creditText": credit,
+        }
+        for src, credit in sources.items()
+    ]
+    # No text can end the element.
+    text = json.dumps(found, ensure_ascii=False).replace("<", "\\u003c")
+    # Browsers run no script of this type, so the Content Security Policy allows it.
+    return Markup('<script type="application/ld+json">{}</script>').format(Markup(text))
 
 
 def is_shown(part: str, data: dict[str, Any]) -> bool:
     """Whether an entry of the page has `part` in its HTML. No text can, since it is escaped."""
 
-    shown = [data["entry"]] if "entry" in data else data.get("posts", [])
-    return any(part in each["content"] for each in shown)
+    return any(part in each["content"] for each in shown_entries(data))
 
 
 def diagram_styles(data: dict[str, Any]) -> Markup:

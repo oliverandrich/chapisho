@@ -10,7 +10,6 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
-from django.core.validators import URLValidator
 from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.functional import Promise
@@ -385,8 +384,7 @@ class PublicationDateField(forms.DateTimeField):
 
 
 class PageURLField(forms.URLField):
-    # Django's own field admits FTP too.
-    default_validators = [URLValidator(schemes=["http", "https"])]  # noqa: RUF012
+    default_validators = [content.check_page_url]  # noqa: RUF012
 
     def widget_attrs(self, widget: forms.Widget) -> dict[str, Any]:
         return {**super().widget_attrs(widget), "placeholder": "https://"}

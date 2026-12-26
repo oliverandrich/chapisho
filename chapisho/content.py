@@ -15,6 +15,7 @@ from itertools import groupby
 from typing import Any
 from urllib.parse import urlsplit
 
+from django.core.validators import URLValidator
 from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.text import Truncator
@@ -47,6 +48,8 @@ BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 # An allow-list from the first character on: browsers skip blanks inside "java script:".
 SAFE_URL = re.compile(r"(?:https?://|mailto:|/|#)", re.IGNORECASE)
 UNSTORABLE = re.compile("[\0\ud800-\udfff]")
+# Django's own fields admit FTP too.
+check_page_url = URLValidator(schemes=["http", "https"])
 LANGUAGE = re.compile(r"[a-z0-9+#-]+")
 
 # The number of the video, and the key that an unlisted one needs.
@@ -110,6 +113,13 @@ def one_line(text: str) -> str:
     """The text without line breaks, and in NFC, since containing_words() finds no other one."""
 
     return " ".join(unicodedata.normalize("NFC", text).split())
+
+
+def fitting_line(text: str, length: int) -> str:
+    """The text of a stranger as one line that a column of `length` can store."""
+
+    # Truncator does not count combining characters, but the database does.
+    return Truncator(one_line(UNSTORABLE.sub("", text))).chars(length)[:length]
 
 
 def image_id(node: dict) -> int:

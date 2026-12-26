@@ -21,6 +21,7 @@ from PIL import ImageCms, ImageOps, ImageSequence
 from pictures.utils import reconstruct
 
 from chapisho import content
+from chapisho.image_texts import read_texts
 from chapisho.models import Image, ImageFile, Site, User
 from chapisho.rights import Access, Right, site_view
 
@@ -69,6 +70,8 @@ class CleanImage:
     # Named, since Django reads the size of a file without a name as none.
     file: ContentFile
     is_animated: bool
+    # The description and the credit that the file held.
+    texts: dict[str, str]
 
     @property
     def size(self) -> tuple[int, int]:
@@ -80,7 +83,8 @@ class CleanImage:
 def clean_upload(upload: UploadedFile) -> CleanImage:
     """The image without its metadata. Raises ValidationError for anything but an image.
 
-    The metadata of a photo names the place and the camera. The colour profile stays.
+    The metadata of a photo names the place and the camera. The colour profile stays, and `texts`
+    holds the description and the credit.
     """
 
     if (upload.size or 0) > MAX_BYTES:
@@ -109,6 +113,11 @@ def _clean(upload: UploadedFile) -> CleanImage:
         if image.width * image.height * frames > MAX_PIXELS:
             raise ValidationError(_("The image has too many pixels."))
 
+        if kind == "PNG":
+            # It may hold texts behind its pixels. Damaged pixels raise only the first time.
+            image.load()
+        # The next steps drop them.
+        texts = read_texts(image)
         if frames == 1:
             data = _still(image, kind)
         elif max(image.size) > MAX_SIDE:
@@ -122,7 +131,7 @@ def _clean(upload: UploadedFile) -> CleanImage:
             data = strip_gif(upload.read())
         else:
             data = _animation(image, kind)
-    return CleanImage(ContentFile(data, f"image.{extension}"), is_animated=frames > 1)
+    return CleanImage(ContentFile(data, f"image.{extension}"), is_animated=frames > 1, texts=texts)
 
 
 def _still(image: Pillow.Image, kind: str) -> bytes:
@@ -233,7 +242,9 @@ def store(site: Site, user: User, upload: UploadedFile) -> Image:
 def store_clean(site: Site, user: User, cleaned: CleanImage, name: str) -> Image:
     # macOS writes an umlaut as two characters, and a search types one.
     name = unicodedata.normalize("NFC", name)[-100:]
-    image = Image(site=site, uploaded_by=user, name=name, is_animated=cleaned.is_animated)
+    image = Image(
+        site=site, uploaded_by=user, name=name, is_animated=cleaned.is_animated, **cleaned.texts
+    )
     try:
         with transaction.atomic():
             image.file.save(str(cleaned.file.name), cleaned.file)
