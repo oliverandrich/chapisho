@@ -12,6 +12,7 @@ from django.test import SimpleTestCase, TestCase
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.formats import date_format
 from model_bakery import baker
 
 from chapisho import tasks, writing
@@ -266,6 +267,22 @@ class ListTest(WritingCase):
         Post.objects.update(title="Other", published_at=now)
         badge = '<span class="badge" data-stage="changed">Changed</span>'
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), badge, html=True)
+
+    def test_a_scheduled_post_shows_when_it_appears_and_when_it_changed(self):
+        self.sign_in(Role.EDITOR)
+        now = timezone.now()
+        post = self.entry(slug="a", status="published", published_at=now, public_content={})
+        url, change = reverse("posts", args=["ada"]), now - timedelta(days=2)
+
+        for days, appears in ((3, True), (-1, False)):
+            with self.subTest(days=days):
+                date = now + timedelta(days=days)
+                Post.objects.filter(pk=post.pk).update(published_at=date, updated_at=change)
+                response = self.client.get(url)
+                shown = date_format(timezone.localtime(date), "SHORT_DATETIME_FORMAT")
+                changed = date_format(timezone.localtime(change), "SHORT_DATETIME_FORMAT")
+                self.assertContains(response, changed)
+                self.assertContains(response, f"Appears on {shown}", count=int(appears))
 
     def test_the_kind_of_a_post(self):
         self.sign_in(Role.EDITOR)

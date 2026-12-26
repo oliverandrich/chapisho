@@ -920,6 +920,11 @@ msgid "A post or page shows this image, so it stays."
 msgstr "Ein Beitrag oder eine Seite zeigt dieses Bild, deshalb bleibt es."
 
 #: chapisho/templates/studio/entries.html
+#, python-format
+msgid "Appears on %(date)s"
+msgstr "Erscheint am %(date)s"
+
+#: chapisho/templates/studio/entries.html
 msgid "New note"
 msgstr "Neue Notiz"
 
