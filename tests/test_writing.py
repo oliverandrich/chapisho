@@ -354,14 +354,14 @@ class ListTest(WritingCase):
         self.entry(title="My scheduled", slug="b", published_at=now + timedelta(days=1), **public)
 
         url, stages = reverse("posts", args=["ada"]), ["draft", "review", "scheduled", "published"]
-        self.assertContains(self.client.get(url), "My ", count=4)
+        self.assertContains(self.client.get(url), 'truncate">My ', count=4)
         for stage in stages:
             with self.subTest(stage):
                 response = self.client.get(url, {"status": stage})
                 self.assertContains(response, f"My {stage}")
-                self.assertContains(response, "My ", count=1)
+                self.assertContains(response, 'truncate">My ', count=1)
                 self.assertContains(self.client.get(url), f'<option value="{stage}">')
-        self.assertContains(self.client.get(url, {"status": "x"}), "My ", count=4)
+        self.assertContains(self.client.get(url, {"status": "x"}), 'truncate">My ', count=4)
 
     def test_the_search_finds_every_word_somewhere_in_the_entry(self):
         self.sign_in(Role.EDITOR)
@@ -453,9 +453,9 @@ class ListTest(WritingCase):
             with self.subTest(kind):
                 response = self.client.get(url, {"kind": kind})
                 self.assertContains(response, f"My {kind}")
-                self.assertContains(response, "My ", count=1)
+                self.assertContains(response, 'truncate">My ', count=1)
                 self.assertContains(response, f'<option value="{kind}" selected>')
-        self.assertContains(self.client.get(url, {"kind": "x"}), "My ", count=3)
+        self.assertContains(self.client.get(url, {"kind": "x"}), 'truncate">My ', count=3)
 
         # Pages have no kind.
         self.entry(Page, title="My page")
@@ -552,10 +552,10 @@ class ListTest(WritingCase):
             self.entry(title=f"Post number {number:02}")
 
         url = reverse("posts", args=["ada"])
-        self.assertContains(self.client.get(url), "Post number", count=writing.PER_PAGE)
+        self.assertContains(self.client.get(url), 'truncate">Post number', count=writing.PER_PAGE)
         self.assertContains(self.client.get(url), "?page=2")
         self.assertContains(self.client.get(url), "Page 1 of 2")
-        self.assertContains(self.client.get(f"{url}?page=2"), "Post number", count=1)
+        self.assertContains(self.client.get(f"{url}?page=2"), 'truncate">Post number', count=1)
         # A page that vanished, or was never there.
         self.assertEqual(self.client.get(f"{url}?page=x").status_code, 200)
 

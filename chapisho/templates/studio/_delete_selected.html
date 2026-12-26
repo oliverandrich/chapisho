@@ -4,6 +4,6 @@
     <span class="max-sm:hidden">{% translate "Delete" %}</span>
 </button>
 <div id="selection-delete" popover class="popup-panel text-sm whitespace-normal">
-    <p>{{ effect }} {% translate "Nobody can undo this." %}</p>
+    <p>{% if effect %}{{ effect }} {% endif %}{% translate "Nobody can undo this." %}</p>
     <button name="action" value="delete" data-delete class="button-delete mt-3 disabled:cursor-default disabled:opacity-50">{% translate "Delete for good" %} (<span data-count="deletable">0</span>)</button>
 </div>

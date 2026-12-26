@@ -11,10 +11,12 @@ from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
+from django.views.decorators.http import require_POST
 
 from chapisho import content
 from chapisho.forms import DetailsForm, details_version
-from chapisho.lists import with_filters
+from chapisho.lists import selected, with_filters
 from chapisho.models import Entry, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
@@ -33,7 +35,7 @@ Status = Entry.Status
 def possible_actions(access: Access, entry: Entry) -> set[str]:
     """What the account may do with an entry it may edit."""
 
-    actions = {"save", "delete"}
+    actions = {"save", "trash"}
     if entry.status == Status.DRAFT:
         actions.add("submit")
     if entry.status == Status.REVIEW or access.may_publish(entry):
@@ -106,6 +108,55 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
             return _("Saved.")
 
 
+def trash_message(number: int) -> str:
+    text = ngettext(
+        "%(number)s entry is in the trash.", "%(number)s entries are in the trash.", number
+    )
+    return text % {"number": number}
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
+    """Moves the selected entries into the trash, or changes those that are there."""
+
+    action = request.POST.get("action")
+    if action not in {"trash", "restore", "delete"}:
+        return HttpResponseBadRequest("Unknown action.")
+
+    listed = entries(access, model) if action == "trash" else access.trashed(model)
+    found = listed.filter(pk__in=selected(request)).select_for_update(of=("self",))
+    chosen = [entry for entry in found if access.may_edit(entry)]
+    back = redirect(with_filters(request, list_url(access.site, model)))
+    if not chosen:
+        return back
+
+    same = model.everything.filter(pk__in=[entry.pk for entry in chosen])
+    match action:
+        case "trash":
+            same.trash()
+            message = trash_message(len(chosen))
+        case "restore":
+            for entry in chosen:
+                if entry.restore():
+                    text = _("“%(entry)s” has the address %(address)s now. The old one is taken.")
+                    messages.info(request, text % {"entry": entry, "address": entry.address})
+            text = ngettext(
+                "%(number)s entry is back.", "%(number)s entries are back.", len(chosen)
+            )
+            message = text % {"number": len(chosen)}
+        case _delete:
+            same.delete()
+            text = ngettext(
+                "%(number)s entry is deleted.", "%(number)s entries are deleted.", len(chosen)
+            )
+            message = text % {"number": len(chosen)}
+
+    messages.success(request, message)
+    return back
+
+
 @entry_view
 @transaction.atomic
 def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
@@ -119,14 +170,14 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
 
     entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
     action = request.POST.get("action", "")
-    if action not in {"save", "submit", "draft", "publish", "delete"}:
+    if action not in {"save", "submit", "draft", "publish", "trash"}:
         return HttpResponseBadRequest("Unknown action.")
     if action not in possible_actions(access, entry):
         raise PermissionDenied
 
-    if action == "delete":
-        entry.delete()
-        messages.success(request, _("Deleted."))
+    if action == "trash":
+        model.objects.filter(pk=pk).trash()
+        messages.success(request, trash_message(1))
         return redirect(with_filters(request, list_url(access.site, model)))
 
     shown = (request.POST.get("revision"), request.POST.get("version"))

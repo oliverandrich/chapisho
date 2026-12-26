@@ -53,8 +53,12 @@ It accepts the nestings that Lexical creates from pasted pages, since a refused 
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
-`<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, delete.
+`<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, trash.
 Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
+`change_entries()` there moves the selected entries of a list into the trash, restores them or deletes them.
+`Entry.objects` leaves out the trash, and `Entry.everything` includes it. A relation such as `mention.post` includes it too.
+A restored entry is as it was, but a page gets a new address if another one took its own.
+Images of an entry in the trash count as used. After 30 days there, the task `empty_trash` deletes the entry.
 `<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.

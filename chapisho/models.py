@@ -2,7 +2,7 @@
 import secrets
 import unicodedata
 from collections.abc import Callable, Iterable
-from datetime import datetime
+from datetime import datetime, timedelta
 from functools import reduce
 from operator import or_
 from pathlib import Path
@@ -52,13 +52,18 @@ def make_slug(text: str, fallback: str, language: str) -> str:
     return slugify(text.replace("ß", "ss"))[:80].strip("-_") or fallback
 
 
+# How many characters the address of an entry or a tag may have.
+SLUG_LENGTH = 100
+
+
 def number_until_free(base: str, is_taken: Callable[[str], bool]) -> str:
     """`base`, or `base` with the first number that is not taken."""
 
     slug, number = base, 1
     while is_taken(slug):
         number += 1
-        slug = f"{base}-{number}"
+        ending = f"-{number}"
+        slug = base[: SLUG_LENGTH - len(ending)] + ending
     return slug
 
 
@@ -395,7 +400,7 @@ class Tag(models.Model):
         # The studio separates tags with commas.
         validators=[RegexValidator(",", _("A tag has no comma."), inverse_match=True)],
     )
-    slug = models.SlugField(_("address"), max_length=100)
+    slug = models.SlugField(_("address"), max_length=SLUG_LENGTH)
 
     class Meta:
         ordering = ["name"]
@@ -465,6 +470,15 @@ class EntryQuerySet(models.QuerySet):
             fields += ["reference", "reference_title"]
         return containing_words(self, query, fields)
 
+    def trash(self) -> None:
+        """Take the entries out of sight. Everything about them stays for a restoration."""
+
+        # save() would date the address of a page anew.
+        self.update(trashed_at=timezone.now())
+
+    def trashed(self):
+        return self.filter(trashed_at__isnull=False)
+
     def dated(self):
         """With the `date` that people look for: the publication, or else the last change."""
 
@@ -483,6 +497,13 @@ class EntryManager(models.Manager.from_queryset(EntryQuerySet)):  # ty: ignore[u
         return super().get_queryset().defer("search_text")
 
 
+class KeptEntryManager(EntryManager):
+    """Leaves out the trash too, so that nothing shows an entry from there by mistake."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(trashed_at__isnull=True)
+
+
 class Entry(models.Model):
     """What posts and pages share.
 
@@ -492,6 +513,7 @@ class Entry(models.Model):
 
     TITLE_LENGTH = 250
     EXCERPT_LENGTH = 300
+    TRASH_DAYS = 30
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
@@ -549,7 +571,7 @@ class Entry(models.Model):
     )
     # Empty until the first publication, unless its author chose one before.
     # A post without a title keeps it empty.
-    slug = models.SlugField(_("address"), max_length=100, blank=True)
+    slug = models.SlugField(_("address"), max_length=SLUG_LENGTH, blank=True)
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
     public_content = models.JSONField(null=True, editable=False)
@@ -564,7 +586,12 @@ class Entry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = EntryManager()
+    # In the trash since then. A task deletes the entry TRASH_DAYS later.
+    trashed_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    objects = KeptEntryManager()
+    # With the trash.
+    everything = EntryManager()
 
     class Meta:
         abstract = True
@@ -638,9 +665,16 @@ class Entry(models.Model):
 
     @property
     def is_public(self) -> bool:
-        """Whether readers see the entry now, as EntryQuerySet.public() finds it."""
+        """Whether readers see the entry now, as public() finds it among the `objects`."""
 
-        return self.status == self.Status.PUBLISHED and not self.is_scheduled
+        is_published = self.status == self.Status.PUBLISHED and not self.is_scheduled
+        return is_published and self.trashed_at is None
+
+    @property
+    def deleted_on(self) -> datetime | None:
+        """When the task deletes the entry from the trash."""
+
+        return self.trashed_at and self.trashed_at + timedelta(days=self.TRASH_DAYS)
 
     @property
     def stage(self) -> str:
@@ -683,6 +717,20 @@ class Entry(models.Model):
         self.public_title, self.public_content = self.title, self.content
         self.public_excerpt, self.public_cover = self.excerpt, self.cover
         self.save()
+
+    @transaction.atomic
+    def restore(self) -> bool:
+        """Take the entry out of the trash as it was. Returns whether it needed a new address."""
+
+        Site.objects.all().lock(self.site_id)
+        old = self.slug
+        if old:
+            self.slug = number_until_free(old, self.is_taken)
+
+        # The other sites learned that the entry is gone, so announcing.py tells them again.
+        self.trashed_at = self.announced_at = None
+        self.save(update_fields=["slug", "trashed_at", "announced_at"])
+        return self.slug != old
 
     @property
     def address(self) -> str:
@@ -788,7 +836,7 @@ class Post(Entry):
     def _free_code(self) -> str:
         # Two posts created at once draw the same code once in 700,000 times.
         # The constraint then refuses the second one.
-        posts, pages = (model.objects.filter(site=self.site_id) for model in (Post, Page))
+        posts, pages = (model.everything.filter(site=self.site_id) for model in (Post, Page))
         while True:
             code = make_code()
             if not (posts.filter(code=code).exists() or pages.filter(slug=code).exists()):
@@ -846,7 +894,9 @@ class Page(Entry):
         constraints = [
             *Entry.Meta.constraints,
             models.UniqueConstraint(
-                fields=["site", "slug"], condition=~models.Q(slug=""), name="page_address_unique"
+                fields=["site", "slug"],
+                condition=~models.Q(slug="") & models.Q(trashed_at__isnull=True),
+                name="page_address_unique",
             ),
             models.CheckConstraint(
                 condition=~models.Q(status="published", slug=""), name="page_published_has_address"
@@ -886,7 +936,7 @@ class PageAddress(models.Model):
     """
 
     page = models.ForeignKey(Page, on_delete=models.CASCADE, related_name="addresses")
-    slug = models.SlugField(max_length=100)
+    slug = models.SlugField(max_length=SLUG_LENGTH)
     used_at = models.DateTimeField(default=timezone.now)
 
     class Meta:
@@ -908,7 +958,12 @@ class MentionQuerySet(models.QuerySet):
         return self.exclude(status=Mention.Status.NEW)
 
     def waiting(self):
-        return self.filter(status=Mention.Status.WAITING)
+        return self.outside_trash().filter(status=Mention.Status.WAITING)
+
+    def outside_trash(self):
+        """Without those of an entry in the trash. They return together with it."""
+
+        return self.filter(post__trashed_at__isnull=True, page__trashed_at__isnull=True)
 
     def from_host(self, host: str):
         """Those from `host` and all hosts below it, the reverse of `covering_hosts()`."""

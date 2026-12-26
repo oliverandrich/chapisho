@@ -4,7 +4,7 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count
+from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -39,7 +39,8 @@ def listing(request: HttpRequest, access: Access, refused: TagForm | None = None
     query = search_words(request)
     found = containing_words(Tag.objects.filter(site=access.site), query, ["name"])
     # A query that counts ignores the order of the model.
-    found = found.annotate(post_count=Count("posts")).order_by("name")
+    kept = Q(posts__trashed_at__isnull=True)
+    found = found.annotate(post_count=Count("posts", filter=kept)).order_by("name")
     if use := chosen(request, "use", dict(USES)):
         found = found.filter(post_count=0) if use == "unused" else found.exclude(post_count=0)
 

@@ -11,7 +11,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from chapisho import mentions, outbound, tasks
-from chapisho.models import BlockedHost, Domain, HourlyCount, Mention, Page
+from chapisho.models import BlockedHost, Domain, HourlyCount, Mention, Page, Post
 from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
 
@@ -262,6 +262,26 @@ class UpdateTest(MentionCase):
     def test_one_mention_for_each_page_and_entry(self):
         with self.assertRaises(IntegrityError):
             Mention.objects.create(site=self.site, post=self.post, source=SOURCE)
+
+    def test_a_check_leaves_the_mentions_of_the_trash_alone(self):
+        for is_trashed_before in (True, False):
+            with self.subTest(is_trashed_before):
+                Post.everything.update(trashed_at=timezone.now() if is_trashed_before else None)
+                Mention.objects.update(requested_at=timezone.now(), status=Status.SHOWN)
+
+                def trash(url: str, **options: object) -> Answer:
+                    Post.objects.all().trash()
+                    return self.request(url, **options)
+
+                with mock.patch("chapisho.outbound.request", trash):
+                    mentions.check_mention.call(self.mention.pk)
+                self.assertTrue(Mention.objects.exists())
+
+        # The check comes after the restoration.
+        Post.everything.update(trashed_at=None)
+        Mention.objects.update(requested_at=timezone.now() - timedelta(hours=7))
+        tasks.prune_unchecked_mentions.call()
+        self.assertIsNone(Mention.objects.get().requested_at)
 
     def test_a_mention_deleted_during_the_check(self):
         def delete(url: str, **options: object) -> Answer:

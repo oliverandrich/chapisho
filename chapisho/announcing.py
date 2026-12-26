@@ -93,14 +93,11 @@ def note_links(model: type[Post] | type[Page], pk: int) -> None:
 
 
 def note_withdrawals() -> None:
-    """Plan a message about each entry that is a draft again, planned for later or deleted."""
+    """Plan a message about each entry that readers saw and no longer see."""
 
-    now = timezone.now()
-    status = Entry.Status.PUBLISHED
-    visible = Q(post__status=status, post__published_at__lte=now)
-    visible |= Q(page__status=status, page__published_at__lte=now)
+    visible = Q(post__in=Post.objects.all().public()) | Q(page__in=Page.objects.all().public())
     sent = SentMention.objects.filter(is_withdrawn=False).exclude(visible)
-    sent.update(is_withdrawn=True, due_at=now, tries=0)
+    sent.update(is_withdrawn=True, due_at=timezone.now(), tries=0)
 
 
 def foreign_links(entry: Entry) -> list[str]:

@@ -87,12 +87,21 @@ class Access:
     def posts(self) -> EntryQuerySet:
         """The posts the studio shows: every one to editors, to others their own."""
 
-        posts = Post.objects.filter(site=self.site)
-        return posts if self.may(Right.EDIT_OTHERS) else posts.filter(author=self.user_id)
+        return self._shown(Post.objects.all())
 
     def pages(self) -> EntryQuerySet:
-        pages = Page.objects.filter(site=self.site)
-        return pages if self.may(Right.EDIT_OTHERS) else pages.none()
+        return self._shown(Page.objects.all())
+
+    def trashed(self, model: type[Entry]) -> EntryQuerySet:
+        """The posts or pages in the trash that the studio shows."""
+
+        return self._shown(model.everything.all().trashed())
+
+    def _shown(self, found: EntryQuerySet) -> EntryQuerySet:
+        found = found.filter(site=self.site)
+        if self.may(Right.EDIT_OTHERS):
+            return found
+        return found.none() if found.model is Page else found.filter(author=self.user_id)
 
     def images(self) -> QuerySet[Image]:
         """The images the account may use: every one to editors, to others their own uploads.

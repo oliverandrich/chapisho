@@ -15,7 +15,7 @@ from ithibati.models import AddressRequest, Invitation
 
 from chapisho import cards, images
 from chapisho.mentions import check_mention
-from chapisho.models import HourlyCount, Image, Mention, Page, Post
+from chapisho.models import Entry, HourlyCount, Image, Mention, Page, Post
 
 logger = structlog.get_logger(__name__)
 
@@ -95,6 +95,15 @@ def prune_unwritten_entries() -> None:
 
 
 @task
+def empty_trash() -> None:
+    """Delete posts and pages that lay in the trash for Entry.TRASH_DAYS."""
+
+    limit = timezone.now() - timedelta(days=Entry.TRASH_DAYS)
+    for model in (Post, Page):
+        model.everything.filter(trashed_at__lt=limit).delete()
+
+
+@task
 def prune_unchecked_mentions() -> None:
     """Delete webmentions whose first check never ended, such as after a crash of the worker.
 
@@ -105,7 +114,8 @@ def prune_unchecked_mentions() -> None:
     Mention.objects.filter(status=Mention.Status.NEW, received_at__lt=limit).delete()
     HourlyCount.objects.filter(hour__lt=limit).delete()
 
-    lost = Mention.objects.filter(requested_at__lt=timezone.now() - timedelta(hours=6))
+    limit = timezone.now() - timedelta(hours=6)
+    lost = Mention.objects.all().outside_trash().filter(requested_at__lt=limit)
     for pk in lost.values_list("pk", flat=True):
         check_mention.enqueue(pk)
 

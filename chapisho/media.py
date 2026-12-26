@@ -19,11 +19,11 @@ from django.views.decorators.http import require_http_methods, require_POST
 from chapisho import content, images
 from chapisho.folders import back_to_media, by_folder
 from chapisho.forms import ImageForm
-from chapisho.lists import chosen, filtered, search_words, selected, with_filters
+from chapisho.lists import chosen, filtered, search_words, selected, with_filters, with_query
 from chapisho.models import Entry, Image, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
-from chapisho.writing import entry_url
+from chapisho.writing import TRASH, entry_url, list_url
 
 PER_PAGE = 48
 # The key in the session for somebody's choice of small tiles.
@@ -52,7 +52,8 @@ def references(site: Site) -> References:
 
     found: References = defaultdict(set)
     for model in (Post, Page):
-        entries = model.objects.filter(site=site).order_by()
+        # The trash may give an entry back, which then needs its images.
+        entries = model.everything.filter(site=site).order_by()
         for value in (
             ImageValues("content"),
             ImageValues("public_content"),
@@ -82,7 +83,7 @@ def uses(
     candidates = set().union(*(known.get(number, ()) for number in found))
     for model in (Post, Page):
         keys = [pk for other, pk in candidates if other is model]
-        for entry in model.objects.select_related("site").in_bulk(keys).values():
+        for entry in model.everything.select_related("site").in_bulk(keys).values():
             # A draft has no public content.
             readers = content.with_cover(entry.public_content or {}, entry.public_cover)
             shown = entry.image_ids | content.image_ids(readers) | {entry.card_image_id}
@@ -106,10 +107,17 @@ def shown_image(
         "image": image,
         "picture": images.picture(image),
         "is_used": bool(entries) or image.pk in on_site,
-        "links": [
-            (entry.label, entry_url("edit", entry)) for entry in entries if access.may_edit(entry)
-        ],
+        "links": [use_link(entry) for entry in entries if access.may_edit(entry)],
     }
+
+
+def use_link(entry: Entry) -> tuple[str, str]:
+    if entry.trashed_at is None:
+        return entry.label, entry_url("edit", entry)
+
+    # Nobody can open an entry in the trash.
+    label = _("%(entry)s (trash)") % {"entry": entry.label}
+    return label, with_query(list_url(entry.site, type(entry)), f"status={TRASH}")
 
 
 @site_view(Right.WRITE)

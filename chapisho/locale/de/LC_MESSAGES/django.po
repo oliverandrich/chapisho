@@ -892,10 +892,6 @@ msgstr "Planung aufheben"
 msgid "Unpublish"
 msgstr "Zurückziehen"
 
-#: chapisho/templates/studio/_details.html
-msgid "The text is gone for good. This cannot be undone."
-msgstr "Der Text ist dann endgültig weg. Das lässt sich nicht rückgängig machen."
-
 #: chapisho/forms.py
 msgid "Choose a date between 1900 and 2999."
 msgstr "Wähle ein Datum zwischen 1900 und 2999."
@@ -2103,3 +2099,80 @@ msgid "%(number)s tag is deleted."
 msgid_plural "%(number)s tags are deleted."
 msgstr[0] "%(number)s Schlagwort ist gelöscht."
 msgstr[1] "%(number)s Schlagwörter sind gelöscht."
+
+#: chapisho/publishing.py
+#, python-format
+msgid "%(number)s entry is in the trash."
+msgid_plural "%(number)s entries are in the trash."
+msgstr[0] "%(number)s Eintrag liegt im Papierkorb."
+msgstr[1] "%(number)s Einträge liegen im Papierkorb."
+
+#: chapisho/publishing.py
+#, python-format
+msgid "%(number)s entry is back."
+msgid_plural "%(number)s entries are back."
+msgstr[0] "%(number)s Eintrag ist wieder da."
+msgstr[1] "%(number)s Einträge sind wieder da."
+
+#: chapisho/publishing.py
+#, python-format
+msgid "%(number)s entry is deleted."
+msgid_plural "%(number)s entries are deleted."
+msgstr[0] "%(number)s Eintrag ist gelöscht."
+msgstr[1] "%(number)s Einträge sind gelöscht."
+
+#: chapisho/publishing.py
+#, python-format
+msgid "“%(entry)s” has the address %(address)s now. The old one is taken."
+msgstr "„%(entry)s“ hat jetzt die Adresse %(address)s. Die alte ist vergeben."
+
+#: chapisho/writing.py
+msgid "Trash"
+msgstr "Papierkorb"
+
+#: chapisho/media.py
+#, python-format
+msgid "%(entry)s (trash)"
+msgstr "%(entry)s (Papierkorb)"
+
+#: chapisho/templates/studio/_entries.html
+#, python-format
+msgid "In the trash since %(date)s"
+msgstr "Im Papierkorb seit %(date)s"
+
+#: chapisho/templates/studio/_entries.html
+#, python-format
+msgid "Gone for good on %(date)s"
+msgstr "Endgültig weg am %(date)s"
+
+#: chapisho/templates/studio/_entry_buttons.html
+msgid "Restore"
+msgstr "Wiederherstellen"
+
+#: chapisho/templates/studio/_entry_buttons.html
+#, python-format
+msgid "Restore %(name)s"
+msgstr "%(name)s wiederherstellen"
+
+#: chapisho/templates/studio/_entry_buttons.html
+msgid "Move to the trash"
+msgstr "In den Papierkorb"
+
+#: chapisho/templates/studio/_entry_buttons.html
+#, python-format
+msgid "Move %(name)s to the trash"
+msgstr "%(name)s in den Papierkorb legen"
+
+#: chapisho/templates/studio/_entry_buttons.html
+msgid "View on the blog"
+msgstr "Im Blog ansehen"
+
+#: chapisho/templates/studio/_entry_buttons.html
+#, python-format
+msgid "View %(name)s on the blog"
+msgstr "%(name)s im Blog ansehen"
+
+#: chapisho/templates/studio/_entries.html
+#, python-format
+msgid "Before: %(state)s"
+msgstr "Vorher: %(state)s"

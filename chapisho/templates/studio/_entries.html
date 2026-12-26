@@ -1,23 +1,36 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<ul class="mt-2 sm:grid sm:grid-cols-[1fr_auto_auto] divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-    {% for entry, url, thumbnail in rows %}
+    {% for entry, url, public_url, label, thumbnail, may_edit in rows %}
         <li class="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:col-span-3 sm:grid-cols-subgrid has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
-            <div class="min-w-0">
-                <p class="font-medium">
-                    {% if url %}
-                        <a href="{{ url }}" hx-boost="false" class="flex gap-3 after:absolute after:inset-0">{% include "studio/_label.html" %}</a>
-                    {% else %}
-                        <span class="flex gap-3">{% include "studio/_label.html" %}</span>
-                    {% endif %}
-                </p>
-                <p class="{% if is_posts %}pl-8 {% endif %}mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
-                    {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
-                    <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
-                    {% if entry.is_scheduled %}
-                        <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Appears on {{ date }}{% endblocktranslate %}</span>
-                    {% elif entry.is_public %}
-                        <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Published on {{ date }}{% endblocktranslate %}</span>
-                    {% endif %}
-                </p>
+            <div class="flex min-w-0 gap-3">
+                {# The link covers the row, so the controls lie above it. #}
+                {% if selection_url %}
+                    <div class="relative z-1 -my-2.5 -mr-3 -ml-3 w-11 flex-none">
+                        {% if may_edit %}{% include "studio/_select.html" with value=entry.pk name=label only %}{% endif %}
+                    </div>
+                {% endif %}
+                <div class="min-w-0 flex-1">
+                    <p class="font-medium">
+                        {% if url %}
+                            <a href="{{ url }}" hx-boost="false" class="flex gap-3 after:absolute after:inset-0">{% include "studio/_label.html" %}</a>
+                        {% else %}
+                            <span class="flex gap-3">{% include "studio/_label.html" %}</span>
+                        {% endif %}
+                    </p>
+                    <p class="{% if is_posts %}pl-8 {% endif %}mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                        {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
+                        {% if entry.trashed_at %}
+                            <span>{% blocktranslate with date=entry.trashed_at|date:"SHORT_DATE_FORMAT" %}In the trash since {{ date }}{% endblocktranslate %}</span>
+                            <span>{% blocktranslate with date=entry.deleted_on|date:"SHORT_DATE_FORMAT" %}Gone for good on {{ date }}{% endblocktranslate %}</span>
+                        {% else %}
+                            <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+                            {% if entry.is_scheduled %}
+                                <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Appears on {{ date }}{% endblocktranslate %}</span>
+                            {% elif entry.is_public %}
+                                <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Published on {{ date }}{% endblocktranslate %}</span>
+                            {% endif %}
+                        {% endif %}
+                    </p>
+                </div>
             </div>
             {% if thumbnail %}
                 {# The title beside it names the entry, so the image needs no text. #}
@@ -26,10 +39,17 @@
                     <img src="{{ thumbnail.src }}" alt="" width="{{ thumbnail.width }}" height="{{ thumbnail.height }}" loading="lazy" decoding="async" class="h-12 w-16 rounded-md bg-zinc-100 object-cover dark:bg-zinc-800">
                 </picture>
             {% endif %}
-            <p class="{% if is_posts %}max-sm:pl-8 {% endif %}col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:flex-col-reverse sm:items-end">
-                {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Changed" %}</span>{% endif %}
-                {% include "studio/_state.html" %}
-            </p>
+            <div class="{% if is_posts %}{% if selection_url %}max-sm:pl-16 {% else %}max-sm:pl-8 {% endif %}{% elif selection_url %}max-sm:pl-8 {% endif %}col-span-2 flex items-center justify-between gap-2 sm:col-span-1 sm:col-start-3 sm:justify-end">
+                <p class="flex flex-wrap gap-1.5 sm:flex-col-reverse sm:items-end">
+                    {% if entry.trashed_at %}
+                        <span class="badge" data-stage="hidden">{% blocktranslate with state=entry.state %}Before: {{ state }}{% endblocktranslate %}</span>
+                    {% else %}
+                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Changed" %}</span>{% endif %}
+                        {% include "studio/_state.html" %}
+                    {% endif %}
+                </p>
+                {% if selection_url %}{% include "studio/_entry_buttons.html" %}{% endif %}
+            </div>
         </li>
     {% endfor %}
 </ul>

@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Posts and pages in the trash: out of sight, whole again after a restoration, gone in the end."""
+
+from datetime import timedelta
+from typing import cast
+from unittest import mock
+
+from django.urls import reverse
+from django.utils import timezone
+
+from chapisho import announcing, tasks
+from chapisho.models import (
+    Domain,
+    Entry,
+    Image,
+    Link,
+    Mention,
+    Page,
+    PageAddress,
+    Post,
+    SentMention,
+    Tag,
+    User,
+)
+from tests.test_media import single
+from tests.test_publishing import PublishingCase
+from tests.test_writing import Role, written
+
+Status = Entry.Status
+
+
+class TrashCase(PublishingCase):
+    def list_url(self, model: type[Entry] = Post, query: str = "") -> str:
+        return reverse(f"{model._meta.model_name}s", args=["ada"]) + query
+
+    def change(self, action: str, *entries: Entry, query: str = ""):
+        model = type(entries[0])
+        url = reverse(f"change_{model._meta.model_name}s", args=["ada"]) + query
+        data = {"action": action, "selected": [entry.pk for entry in entries]}
+        return self.client.post(url, data, follow=True)
+
+    def trashed(self, author: User | None = None, **fields) -> Post | Page:
+        entry = self.entry(author=author, **fields)
+        type(entry).everything.filter(pk=entry.pk).update(trashed_at=timezone.now())
+        return entry
+
+    def shown(self, query: str = "", model: type[Entry] = Post) -> set[str]:
+        response = self.client.get(self.list_url(model, query))
+        return {row.entry.title for row in response.context["rows"]}
+
+
+class TrashTest(TrashCase):
+    def test_several_go_into_the_trash_and_back(self):
+        self.sign_in(Role.EDITOR)
+        for model in (Post, Page):
+            with self.subTest(model):
+                first, second, _rest = (
+                    self.entry(model, title=title) for title in ("One", "Two", "Three")
+                )
+                response = self.change("trash", first, second, query="?q=o")
+                self.assertRedirects(response, self.list_url(model, "?q=o"))
+                self.assertContains(response, "2 entries are in the trash.")
+                self.assertEqual(self.shown(model=model), {"Three"})
+                self.assertEqual(self.shown("?status=trash", model), {"One", "Two"})
+                self.assertEqual(self.shown("?status=trash&q=two", model), {"Two"})
+
+                response = self.change("restore", first, query="?status=trash")
+                self.assertRedirects(response, self.list_url(model, "?status=trash"))
+                self.assertEqual(self.shown(model=model), {"One", "Three"})
+
+                response = self.change("delete", second)
+                self.assertEqual(model.everything.count(), 2)
+
+    def test_the_editor_uses_the_trash(self):
+        post = self.published(self.sign_in(Role.AUTHOR))
+        response = self.act(post, "trash")
+        self.assertRedirects(response, self.list_url())
+        self.assertFalse(Post.objects.exists())
+        self.assertTrue(Post.everything.exists())
+        for name in ("edit", "preview", "card"):
+            with self.subTest(name):
+                self.assertEqual(self.client.get(self.url(name, post)).status_code, 404)
+        self.assertEqual(self.save(post).status_code, 404)
+
+    def test_only_what_is_in_the_trash_is_deleted_or_restored(self):
+        post = self.draft(self.sign_in(Role.EDITOR))
+        self.change("delete", post)
+        self.assertTrue(Post.objects.exists())
+        self.assertNotContains(self.change("restore", post), "is back")
+        self.assertEqual(self.change("explode", post).status_code, 400)
+        url = reverse("change_posts", args=["ada"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+
+    def test_nobody_changes_what_they_may_not_edit(self):
+        contributor = self.sign_in(Role.CONTRIBUTOR)
+        own = self.draft(contributor, title="Own")
+        published = self.published(contributor, title="Published")
+        other = self.draft(title="Other")
+        foreign = self.draft(title="Foreign", site=self.other_site)
+
+        response = self.client.get(self.list_url())
+        self.assertContains(
+            response, f'type="checkbox" form="selection" name="selected" value="{own.pk}"'
+        )
+        self.assertNotContains(response, f'name="selected" value="{published.pk}"')
+        self.change("trash", own, published, other, foreign)
+        self.assertEqual(set(Post.objects.all()), {published, other, foreign})
+
+        # The trash shows and changes the same ones.
+        Post.everything.update(trashed_at=timezone.now())
+        self.assertEqual(self.shown("?status=trash"), {"Own", "Published"})
+        self.change("restore", published, other, foreign)
+        self.change("delete", published, other, foreign)
+        self.assertEqual(Post.everything.count(), 4)
+        self.assertFalse(Post.objects.exists())
+
+        url = reverse("change_pages", args=["ada"])
+        self.assertEqual(self.client.post(url, {"action": "trash"}).status_code, 403)
+
+    def test_a_restored_post_is_as_it_was(self):
+        post = cast(Post, self.published(self.sign_in(Role.AUTHOR)))
+        post.set_tags(["Sea"])
+        fields = ("status", "published_at", "slug", "code", "updated_at", "public_updated_at")
+        before = Post.objects.filter(pk=post.pk).values(*fields).get()
+
+        self.change("trash", post)
+        self.assertFalse(Post.objects.all().public().exists())
+        self.assertContains(self.change("restore", post), "1 entry is back.")
+        self.assertEqual(Post.objects.all().public().values(*fields).get(), before)
+        self.assertEqual(post.tags.get().name, "Sea")
+
+    def test_a_page_in_the_trash_gives_its_address_away(self):
+        self.sign_in(Role.EDITOR)
+        old = self.published(model=Page)
+        self.change("trash", old)
+        new = self.published(model=Page)
+
+        response = self.change("restore", old)
+        self.assertContains(response, "“Hello” has the address hello-2 now")
+        old.refresh_from_db()
+        self.assertEqual((old.slug, new.slug, old.status), ("hello-2", "hello", Status.PUBLISHED))
+        self.assertTrue(PageAddress.objects.filter(page=old, slug="hello-2").exists())
+
+    def test_a_long_address_leaves_room_for_the_number(self):
+        self.sign_in(Role.EDITOR)
+        slug = "a" * 100
+        old = self.trashed(model=Page, slug=slug)
+        self.entry(Page, slug=slug)
+
+        self.change("restore", old)
+        old.refresh_from_db()
+        self.assertEqual(old.slug, "a" * 98 + "-2")
+
+    def test_the_calendar_covers_the_trash_too(self):
+        # A change of the status brings new rows, but no new calendar.
+        self.sign_in(Role.EDITOR)
+        self.entry()
+        old = self.trashed()
+        Post.everything.filter(pk=old.pk).update(updated_at="2020-05-05T12:00Z")
+        for query in ("", "?status=trash"):
+            with self.subTest(query):
+                years = self.client.get(self.list_url(query=query)).context["calendar"]
+                self.assertEqual(len(years), 2)
+
+    def test_the_trash_is_emptied_after_30_days(self):
+        old, recent = self.trashed(title="Old"), self.trashed(title="Recent")
+        kept = self.draft()
+        limit = timezone.now() - timedelta(days=30, minutes=1)
+        Post.everything.filter(pk=old.pk).update(trashed_at=limit)
+        tasks.empty_trash.call()
+        self.assertEqual(set(Post.everything.all()), {recent, kept})
+
+
+class EverywhereElseTest(TrashCase):
+    def test_its_images_count_as_used(self):
+        self.sign_in(Role.EDITOR)
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+        self.trashed(title="Beach", content=single(image))
+
+        response = self.client.get("/sites/ada/media/")
+        self.assertContains(response, "Beach (trash)")
+        self.assertContains(response, f'href="{self.list_url(query="?status=trash")}"')
+        self.client.post("/sites/ada/media/delete/", {"selected": [image.pk]})
+        self.assertTrue(Image.objects.exists())
+
+    def test_its_webmentions_wait_with_it(self):
+        self.sign_in(Role.EDITOR)
+        post = self.draft()
+        for status in ("waiting", "shown"):
+            source = f"https://eve.example/{status}"
+            Mention.objects.create(
+                site=self.site, post=post, source=source, host="eve.example", status=status
+            )
+        pages = ("/sites/ada/mentions/", "/sites/ada/mentions/checked/")
+        for path in pages:
+            self.assertContains(self.client.get(path), "eve.example")
+
+        self.change("trash", post)
+        for path in (*pages, "/sites/ada/"):
+            with self.subTest(path):
+                page = self.client.get(path)
+                self.assertNotContains(page, "eve.example")
+                self.assertNotContains(page, "waiting</span>")
+
+        self.change("restore", post)
+        self.assertEqual(Mention.objects.all().waiting().count(), 1)
+
+    def test_tags_and_menus_leave_it_out(self):
+        self.sign_in(Role.EDITOR)
+        post, page = cast(Post, self.draft()), self.published(model=Page)
+        post.set_tags(["Sea"])
+        Link.objects.create(site=self.site, place="menu", page=page)
+        self.change("trash", post)
+        self.change("trash", page)
+
+        self.assertContains(self.client.get("/sites/ada/tags/"), "0 posts")
+        self.assertTrue(Tag.objects.exists())
+        response = self.client.get("/sites/ada/settings/menus/")
+        self.assertEqual(response.status_code, 403)
+        self.sign_in(Role.ADMIN)
+        response = self.client.get("/sites/ada/settings/menus/")
+        self.assertContains(response, "Not published, so the blog leaves it out")
+
+    def test_other_sites_learn_about_it(self):
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        self.sign_in(Role.EDITOR)
+        post = self.published()
+        content = written("x")
+        link = {"type": "link", "url": "https://bob.example/", "children": []}
+        content["root"]["children"][0]["children"].append(link)
+        Post.objects.filter(pk=post.pk).update(public_content=content)
+
+        with mock.patch.object(announcing, "send_mention"):
+            announcing.announce_links.call()
+            sent = SentMention.objects.get()
+            for action, is_withdrawn in (("trash", True), ("restore", False)):
+                with self.subTest(action):
+                    self.change(action, post)
+                    announcing.announce_links.call()
+                    sent.refresh_from_db()
+                    self.assertEqual(sent.is_withdrawn, is_withdrawn)

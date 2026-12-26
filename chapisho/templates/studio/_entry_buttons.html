@@ -1,0 +1,27 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# At the end of a row in _entries.html. The link of the row covers it, so they lie above it. #}
+<form method="post" action="{{ selection_url }}" class="relative z-1 -mr-2 flex flex-none">
+    {% if may_edit %}
+        {% csrf_token %}
+        <input type="hidden" name="selected" value="{{ entry.pk }}">
+    {% endif %}
+    {% if is_trash and may_edit %}
+        <button name="action" value="restore" title="{% translate 'Restore' %}" aria-label="{% blocktranslate with name=label %}Restore {{ name }}{% endblocktranslate %}" class="row-button">{% lucide "undo-2" size=18 aria_hidden="true" %}</button>
+        <button type="button" popovertarget="delete-{{ entry.pk }}" title="{% translate 'Delete for good' %}" aria-label="{% blocktranslate with name=label %}Delete {{ name }}{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+        <div id="delete-{{ entry.pk }}" popover class="popup-panel text-sm">
+            <p>{% translate "Nobody can undo this." %}</p>
+            <button name="action" value="delete" class="button-delete mt-3">{% translate "Delete for good" %}</button>
+        </div>
+    {% elif not is_trash %}
+        {% if public_url %}
+            <a href="{{ public_url }}" hx-boost="false" title="{% translate 'View on the blog' %}" aria-label="{% blocktranslate with name=label %}View {{ name }} on the blog{% endblocktranslate %}" class="row-button">{% lucide "external-link" size=18 aria_hidden="true" %}</a>
+        {% else %}
+            {# An empty place keeps the icons of all rows in columns. #}
+            <span class="row-button invisible"></span>
+        {% endif %}
+        {% if may_edit %}
+            <button name="action" value="trash" title="{% translate 'Move to the trash' %}" aria-label="{% blocktranslate with name=label %}Move {{ name }} to the trash{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+        {% else %}
+            <span class="row-button invisible"></span>
+        {% endif %}
+    {% endif %}
+</form>

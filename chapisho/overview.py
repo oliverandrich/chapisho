@@ -74,7 +74,7 @@ def overview(request: HttpRequest, access: Access) -> HttpResponse:
     sections = sections_of(access)
     # All rows at once, since their images take one query.
     shown = [post for section in sections for post in section.posts[:PER_SECTION]]
-    rows = {row[0].pk: row for row in entry_rows(request, access, shown)}
+    rows = {row.entry.pk: row for row in entry_rows(request, access, shown)}
     for section in sections:
         section.rows = [rows[post.pk] for post in section.posts[:PER_SECTION]]
 

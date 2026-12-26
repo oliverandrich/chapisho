@@ -71,13 +71,11 @@ class PublishingTest(EditorCase):
         post.refresh_from_db()
         self.assertEqual(post.status, "draft")
 
-    def test_deleting_asks_once_more(self):
+    def test_the_details_lead_to_the_trash(self):
         post = self.new_post()
         self.write("Text")
         self.page.get_by_role("button", name="Details").click()
-        expect(self.page.get_by_role("button", name="Delete for good")).to_be_hidden()
-        self.page.get_by_text("Delete", exact=True).click()
-        self.page.get_by_role("button", name="Delete for good").click()
+        self.page.get_by_role("button", name="Move to the trash").click()
         self.page.wait_for_url(self.url("/sites/ada/posts/"))
         self.assertFalse(Post.objects.filter(pk=post.pk).exists())
 
@@ -415,7 +413,7 @@ class PublishingTest(EditorCase):
         self.upload("a.jpg")
         expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
 
-        # "Delete for good" is the confirmation, so the browser asks nothing.
+        # The trash keeps the text, so the browser asks nothing.
         questions: list[str] = []
 
         def answer(dialog: Dialog) -> None:
@@ -424,8 +422,7 @@ class PublishingTest(EditorCase):
 
         self.page.on("dialog", answer)
         self.open_details()
-        self.page.get_by_text("Delete", exact=True).click()
-        self.page.get_by_role("button", name="Delete for good").click()
+        self.page.get_by_role("button", name="Move to the trash").click()
         self.page.wait_for_url(self.url("/sites/ada/posts/"))
         self.assertFalse(Post.objects.filter(pk=post.pk).exists())
         self.assertEqual(questions, [])
@@ -438,9 +435,8 @@ class PublishingTest(EditorCase):
         # The browser keeps the page after a 204 response.
         self.page.route(action, lambda route: route.fulfill(status=204))
         self.open_details()
-        self.page.get_by_text("Delete", exact=True).click()
         with self.page.expect_request(action):
-            self.page.get_by_role("button", name="Delete for good").click()
+            self.page.get_by_role("button", name="Move to the trash").click()
 
         self.page.keyboard.press("Escape")
         self.text.click()

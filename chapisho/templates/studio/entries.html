@@ -14,6 +14,7 @@
 
     {% include "studio/_count.html" %}
     {% if rows %}
+        {% include "studio/_selection.html" with actions="studio/_entry_actions.html" %}
         {% include "studio/_entries.html" %}
     {% elif is_filtered %}
         <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
@@ -24,4 +25,5 @@
     {% include "studio/_pages.html" %}
     </div>
     <script type="module" src="{% static 'js/period.mjs' %}"></script>
+    <script type="module" src="{% static 'js/selection.js' %}"></script>
 {% endblock page %}

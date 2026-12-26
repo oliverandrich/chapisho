@@ -113,7 +113,7 @@ def mentions(request: HttpRequest, access: Access) -> HttpResponse:
 def decided_mentions(request: HttpRequest, access: Access) -> HttpResponse:
     """What somebody decided on, and what came from a site approved before."""
 
-    found = Mention.objects.filter(site=access.site, status__in=dict(DECIDED))
+    found = Mention.objects.filter(site=access.site, status__in=dict(DECIDED)).outside_trash()
     if status := chosen(request, "status", dict(DECIDED)):
         found = found.filter(status=status)
     selects = [("status", _("Status"), status, [("", _("Every status")), *DECIDED])]

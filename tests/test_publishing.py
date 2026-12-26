@@ -277,7 +277,7 @@ class FiltersTest(PublishingCase):
         self.assertRedirects(self.client.get(self.url("change", self.post)), edit_url)
         refused = self.act(self.post, "save", slug="?")
         self.assertContains(refused, f'href="{escape(self.list_url)}"')
-        self.assertRedirects(self.act(self.post, "delete"), self.list_url)
+        self.assertRedirects(self.act(self.post, "trash"), self.list_url)
 
 
 class ReferenceTest(PublishingCase):
@@ -417,8 +417,8 @@ class ReviewTest(PublishingCase):
         self.assertTrue(Post.objects.all().written().filter(pk=post.pk).exists())
 
     def test_who_may_do_what(self):
-        everything = {"save", "submit", "draft", "publish", "delete"}
-        writing = {"save", "submit", "delete"}
+        everything = {"save", "submit", "draft", "publish", "trash"}
+        writing = {"save", "submit", "trash"}
         cases = {
             (Role.CONTRIBUTOR, "own", Status.DRAFT): writing,
             (Role.CONTRIBUTOR, "own", Status.PUBLISHED): set(),
@@ -442,19 +442,19 @@ class ReviewTest(PublishingCase):
     def test_the_editor_offers_only_what_is_possible(self):
         def actions(entry) -> set[str]:
             page = self.client.get(self.url("edit", entry)).content.decode()
-            names = ("save", "submit", "draft", "publish", "delete")
+            names = ("save", "submit", "draft", "publish", "trash")
             return {name for name in names if f'name="action" value="{name}"' in page}
 
         contributor = self.sign_in(Role.CONTRIBUTOR)
-        self.assertEqual(actions(self.draft(contributor)), {"save", "submit", "delete"})
+        self.assertEqual(actions(self.draft(contributor)), {"save", "submit", "trash"})
         in_review = self.draft(contributor, status="review")
-        self.assertEqual(actions(in_review), {"save", "draft", "delete"})
+        self.assertEqual(actions(in_review), {"save", "draft", "trash"})
 
         author = self.sign_in(Role.AUTHOR)
-        self.assertEqual(actions(self.draft(author)), {"save", "publish", "delete"})
-        self.assertEqual(actions(self.published(author)), {"draft", "publish", "delete"})
+        self.assertEqual(actions(self.draft(author)), {"save", "publish", "trash"})
+        self.assertEqual(actions(self.published(author)), {"draft", "publish", "trash"})
         self.sign_in(Role.EDITOR)
-        self.assertEqual(actions(in_review), {"save", "draft", "publish", "delete"})
+        self.assertEqual(actions(in_review), {"save", "draft", "publish", "trash"})
 
     def test_an_unknown_action_is_refused(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
@@ -471,7 +471,7 @@ class WithdrawTest(PublishingCase):
 
     def test_deleting(self):
         post = self.published(self.sign_in(Role.AUTHOR))
-        response = self.act(post, "delete")
+        response = self.act(post, "trash")
         self.assertRedirects(response, reverse("posts", args=["ada"]))
         self.assertFalse(Post.objects.exists())
 

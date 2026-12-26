@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from functools import wraps
 from http import HTTPStatus
-from typing import Any
+from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 from django.core import signing
@@ -47,6 +47,8 @@ from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
 
 PER_PAGE = 50
+# In the filter for the status, although it is none: a restored entry has the one it had.
+TRASH = "trash"
 
 # Every text of assets/js/editor. The page hands their translations to the editor.
 # The page of the editor holds them all.
@@ -188,7 +190,10 @@ def list_url(site: Site, model: type[Entry]) -> str:
 
 
 def list_context(access: Access, model: type[Entry]) -> dict[str, Any]:
-    """What `_entries.html` and `_new_entry.html` need besides the rows."""
+    """What `_entries.html` and `_new_entry.html` need besides the rows.
+
+    With a `selection_url`, each row also gets a box and its buttons.
+    """
 
     return {
         "is_posts": model is Post,
@@ -198,24 +203,34 @@ def list_context(access: Access, model: type[Entry]) -> dict[str, Any]:
     }
 
 
-def entry_rows(
-    request: HttpRequest, access: Access, shown: Iterable[Entry]
-) -> list[tuple[Entry, str, content.Picture | None]]:
-    """What a list shows: each entry with the address of its editor and its image.
+class Row(NamedTuple):
+    """An entry in a list."""
 
-    An entry the account may not edit has no address.
-    """
+    entry: Entry
+    # Of its editor. Empty if the account may not open it.
+    url: str
+    # On the blog. Empty while readers cannot open it.
+    public_url: str
+    # Finding it may render the whole text, so nothing does it twice.
+    label: str
+    thumbnail: content.Picture | None
+    may_edit: bool
 
+
+def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> list[Row]:
     shown = list(shown)
     thumbnails = sharing.thumbnails(access.site, shown)
-    return [
-        (
-            entry,
-            with_filters(request, entry_url("edit", entry)) if access.may_edit(entry) else "",
-            thumbnails.get(entry.pk),
-        )
-        for entry in shown
-    ]
+    # Asked once, since each call reads the domain from the database.
+    blog = blog_url(access.site, "/")
+    rows = []
+    for entry in shown:
+        may_edit = access.may_edit(entry)
+        is_open = may_edit and entry.trashed_at is None
+        url = with_filters(request, entry_url("edit", entry)) if is_open else ""
+        public_url = blog + entry_path(entry).removeprefix("/") if blog and entry.is_public else ""
+        thumbnail = thumbnails.get(entry.pk)
+        rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit))
+    return rows
 
 
 def read_period(value: str, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
@@ -264,10 +279,16 @@ def calendar_of(
 @entry_view
 @filtered
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
-    found = entries(access, model).written()
+    stages = [*Entry.STAGES, (TRASH, _("Trash"))]
+    status = chosen(request, "status", dict(stages))
+    is_trash = status == TRASH
+    listed = access.trashed(model) if is_trash else entries(access, model).written()
+
     query = search_words(request)
-    found = found.containing(query)
-    if status := chosen(request, "status", dict(Entry.STAGES)):
+    found = listed.containing(query)
+    if is_trash:
+        found = found.order_by("-trashed_at", "-pk")
+    elif status:
         found = found.at_stage(status)
     kind = chosen(request, "kind", Post.Kind.values) if model is Post else ""
     if kind:
@@ -285,20 +306,26 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
         request.GET.get("page")
     )
-    shown = entries(access, model).select_related("author", "site").in_bulk(page.object_list)
+    shown = listed.select_related("author", "site").in_bulk(page.object_list)
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
-    selects = [("status", _("Status"), status, [("", _("Every status")), *Entry.STAGES])]
+    selects = [("status", _("Status"), status, [("", _("Every status")), *stages])]
     if model is Post:
         selects.append(("kind", _("Kind"), kind, [("", _("Every kind")), *Post.Kind.choices]))
+    # The filters stay on the page while the status changes, so the calendar covers the trash too.
+    dated = entries(access, model).written() | access.trashed(model)
     context = list_context(access, model) | {
         "query": query,
         "selects": selects,
         "period": period,
         "chosen": start,
-        "calendar": calendar_of(entries(access, model).written(), zone, start),
+        "calendar": calendar_of(dated, zone, start),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
         "rows": entry_rows(request, access, page),
+        "is_trash": is_trash,
+        "selection_url": with_filters(
+            request, reverse(f"change_{model._meta.model_name}s", args=[access.site.slug])
+        ),
     }
     return site_page(request, access, "studio/entries.html", context)
 

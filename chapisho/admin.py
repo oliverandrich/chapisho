@@ -50,9 +50,12 @@ class TagAdmin(admin.ModelAdmin):
 # The studio writes the content and publishes it. A change here would skip its checks.
 @admin.register(Post, Page)
 class EntryAdmin(admin.ModelAdmin):
-    list_display = ("__str__", "site", "author", "status", "published_at")
+    list_display = ("__str__", "site", "author", "status", "published_at", "trashed_at")
     list_filter = ("site", "status")
     search_fields = ("title",)
+
+    def get_queryset(self, request):
+        return self.model.everything.all()
 
     def has_add_permission(self, request) -> bool:
         return False

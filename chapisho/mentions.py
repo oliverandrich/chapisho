@@ -121,13 +121,17 @@ def check_mention(pk: int) -> None:
 
     One check answers every message that came before it. If another one comes meanwhile, the page
     may have changed, so this check writes nothing and the task of that message decides.
+
+    Nobody can link to an entry in the trash, so its mentions wait for the restoration. Then
+    prune_unchecked_mentions() repeats their checks.
     """
 
-    mention = Mention.objects.filter(pk=pk).select_related("site", "post", "page").first()
+    kept = Mention.objects.filter(pk=pk).outside_trash()
+    mention = kept.select_related("site", "post", "page").first()
     if mention is None or mention.requested_at is None:
         return
 
-    same = Mention.objects.filter(pk=pk, requested_at=mention.requested_at)
+    same = kept.filter(requested_at=mention.requested_at)
     try:
         answer = outbound.request(mention.source, accept="text/html")
     except outbound.FAILURES:
