@@ -1,0 +1,29 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<div data-calendar class="min-w-0 flex-auto sm:flex-none">
+    <input type="hidden" name="period" value="{{ period }}">
+    <button type="button" popovertarget="period" class="field-box field-arrow sm:w-44">
+        <span class="sr-only">{% translate "Period" %}:</span>
+        <span data-chosen>{% if not chosen %}{% translate "Any time" %}{% elif "-" in period %}{{ chosen|date:"F Y" }}{% else %}{{ period }}{% endif %}</span>
+    </button>
+    <div id="period" popover class="menu-below w-64 rounded-xl border border-zinc-200 bg-white p-2 text-inherit shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        {% for year in calendar %}
+            <div data-year role="group" aria-label="{{ year.number }}" {% if not year.is_open %}hidden{% endif %}>
+                <div class="flex items-center justify-between">
+                    <button type="button" data-step="older" aria-label="{% translate 'Earlier year' %}" class="calendar-button px-2" {% if forloop.last %}disabled{% endif %}>{% lucide "chevron-left" size=18 aria_hidden="true" %}</button>
+                    <span class="font-semibold">{{ year.number }}</span>
+                    <button type="button" data-step="newer" aria-label="{% translate 'Later year' %}" class="calendar-button px-2" {% if forloop.first %}disabled{% endif %}>{% lucide "chevron-right" size=18 aria_hidden="true" %}</button>
+                </div>
+                <div class="mt-1 grid grid-cols-3 gap-1">
+                    {% for month, has_entries in year.months %}
+                        {% with value=month|date:"Y-m" label=month|date:"F Y" %}
+                            <button type="button" data-period="{{ value }}" data-label="{{ label }}" aria-label="{{ label }}" aria-pressed="{% if value == period %}true{% else %}false{% endif %}" class="calendar-button" {% if not has_entries %}disabled{% endif %}>{{ month|date:"M" }}</button>
+                        {% endwith %}
+                    {% endfor %}
+                </div>
+                <button type="button" data-period="{{ year.number }}" data-label="{{ year.number }}" aria-label="{% blocktranslate with value=year.number %}All of {{ value }}{% endblocktranslate %}" aria-pressed="{% if year.number == period %}true{% else %}false{% endif %}" class="calendar-button mt-1 w-full">{% translate "Whole year" %}</button>
+            </div>
+        {% endfor %}
+        <div class="mt-2 border-t border-zinc-200 pt-2 dark:border-zinc-700">
+            <button type="button" data-period="" data-label="{% translate 'Any time' %}" class="calendar-button w-full">{% translate "Any time" %}</button>
+        </div>
+    </div>
+</div>

@@ -49,20 +49,7 @@
                 </select>
             </div>
         {% endif %}
-        <div class="min-w-0 flex-auto sm:flex-none">
-            <select name="period" aria-label="{% translate 'Period' %}">
-                <option value="">{% translate "Any time" %}</option>
-                {% if empty_period %}
-                    <option value="{{ period }}" selected>{% if "-" in period %}{{ empty_period|date:"F Y" }}{% else %}{% blocktranslate with value=period %}All of {{ value }}{% endblocktranslate %}{% endif %}</option>
-                {% endif %}
-                {% for year, months in years %}
-                    {% with value=year|stringformat:"d" %}<option value="{{ value }}"{% if value == period %} selected{% endif %}>{% blocktranslate %}All of {{ value }}{% endblocktranslate %}</option>{% endwith %}
-                    {% for month in months %}
-                        {% with value=month|date:"Y-m" %}<option value="{{ value }}"{% if value == period %} selected{% endif %}>{{ month|date:"F Y" }}</option>{% endwith %}
-                    {% endfor %}
-                {% endfor %}
-            </select>
-        </div>
+        {% if calendar %}{% include "studio/_calendar.html" %}{% endif %}
     </form>
 
     <div id="found">
@@ -108,4 +95,5 @@
 
     {% include "studio/_pages.html" %}
     </div>
+    <script type="module" src="{% static 'js/period.mjs' %}"></script>
 {% endblock page %}

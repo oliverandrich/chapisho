@@ -932,15 +932,27 @@ msgstr "Jeder Status"
 msgid "Every kind"
 msgstr "Jede Art"
 
-#: chapisho/templates/studio/entries.html
+#: chapisho/templates/studio/_calendar.html
 msgid "Period"
 msgstr "Zeitraum"
 
-#: chapisho/templates/studio/entries.html
+#: chapisho/templates/studio/_calendar.html
 msgid "Any time"
 msgstr "Jeder Zeitraum"
 
-#: chapisho/templates/studio/entries.html
+#: chapisho/templates/studio/_calendar.html
+msgid "Whole year"
+msgstr "Ganzes Jahr"
+
+#: chapisho/templates/studio/_calendar.html
+msgid "Earlier year"
+msgstr "Früheres Jahr"
+
+#: chapisho/templates/studio/_calendar.html
+msgid "Later year"
+msgstr "Späteres Jahr"
+
+#: chapisho/templates/studio/_calendar.html
 #, python-format
 msgid "All of %(value)s"
 msgstr "Ganzes Jahr %(value)s"

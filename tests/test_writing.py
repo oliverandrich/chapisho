@@ -445,26 +445,31 @@ class ListTest(WritingCase):
                 self.assertEqual(self.client.get(url, {"period": period}).status_code, 200)
         self.assertEqual(len(self.titles(self.client.get(url, {"period": "x"}))), 4)
 
-        # An address may name a period whose last entry moved on. The menu still shows it.
-        for period, label in (("2024", "All of 2024"), ("2025-11", "November 2025")):
+        # The calendar opens at the latest year, and only months with an entry can be chosen.
+        response = self.client.get(url)
+        self.assertEqual(
+            self.calendar(response),
+            {"2026": ["2026-01", "2026"], "2025": ["2025-05", "2025-12", "2025"]},
+        )
+        self.assertContains(response, 'aria-label="2025" hidden')
+        self.assertContains(response, "<span data-chosen>Any time</span>", html=True)
+
+        # An address may name a period whose last entry moved on. The calendar still shows it.
+        for period, label in (("2024", "2024"), ("2025-11", "November 2025")):
             with self.subTest(period):
                 response = self.client.get(url, {"period": period})
-                option = f'<option value="{period}" selected>{label}</option>'
-                self.assertContains(response, option, count=1, html=True)
+                self.assertContains(response, f"<span data-chosen>{label}</span>", html=True)
+                self.assertRegex(
+                    response.content.decode(), f'data-period="{period}"[^>]*aria-pressed="true"'
+                )
+                self.assertNotContains(response, f'aria-label="{period[:4]}" hidden')
 
-        # The menu names the months that have an entry, the latest first.
-        response = self.client.get(url)
-        menu = response.content.decode().split('name="period"')[1].split("</select>")[0]
-        found = re.findall(r'value="([^"]*)"[^>]*>([^<]*)<', menu)
-        expected = [
-            ("", "Any time"),
-            ("2026", "All of 2026"),
-            ("2026-01", "January 2026"),
-            ("2025", "All of 2025"),
-            ("2025-12", "December 2025"),
-            ("2025-05", "May 2025"),
-        ]
-        self.assertEqual(found, expected)
+    def calendar(self, response) -> dict[str, list[str]]:
+        """The periods to choose, by year."""
+
+        years = response.content.decode().split("data-year ")[1:]
+        choices = r'data-period="([\d-]+)"(?![^>]*disabled)'
+        return {year.split('aria-label="')[1][:4]: re.findall(choices, year) for year in years}
 
     def titles(self, response) -> set[str]:
         return set(re.findall(r">My ([^<]+)<", response.content.decode()))

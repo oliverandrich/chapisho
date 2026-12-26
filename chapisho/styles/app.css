@@ -104,6 +104,11 @@
   }
 }
 
+/* A month of the calendar, and the other choices in it. */
+@utility calendar-button {
+  @apply cursor-pointer rounded-md py-1.5 text-center hover:bg-zinc-100 disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:hover:bg-zinc-800 dark:disabled:text-zinc-700 dark:disabled:hover:bg-transparent;
+}
+
 /* The frame around a selected block of the editor. It is always there and transparent, since
    Safari draws one that appears later only in part. */
 @utility block-frame {
@@ -128,22 +133,31 @@
   @apply grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:popup-active focus-visible:outline-2 focus-visible:outline-accent aria-pressed:text-accent pointer-coarse:h-11 pointer-coarse:min-w-10;
 }
 
+/* The look of a field, also for a button that opens a menu. */
+@utility field-box {
+  @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;
+}
+
+/* Safari ignores the padding of its own select, so the arrow is drawn here. */
+@utility field-arrow {
+  @apply cursor-pointer appearance-none bg-no-repeat pr-9 text-left;
+  background-image:
+    linear-gradient(45deg, transparent 50%, currentColor 50%),
+    linear-gradient(-45deg, transparent 50%, currentColor 50%);
+  background-size: 5px 5px;
+  background-position:
+    right 17px center,
+    right 12px center;
+}
+
 /* The fields Django renders in the studio, which carry no classes. */
 @utility form-field {
   /* Without the weight of the class, so the parts of a field may have classes of their own. */
   :where(&) :is(input, select, textarea) {
-    @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;
+    @apply field-box;
   }
 
-  /* Safari ignores the padding of its own select, so the arrow is drawn here. */
   & select {
-    @apply appearance-none bg-no-repeat pr-9;
-    background-image:
-      linear-gradient(45deg, transparent 50%, currentColor 50%),
-      linear-gradient(-45deg, transparent 50%, currentColor 50%);
-    background-size: 5px 5px;
-    background-position:
-      right 17px center,
-      right 12px center;
+    @apply field-arrow;
   }
 }

@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import re
+from datetime import UTC, datetime
 
 from django.test import override_settings
+from django.utils import timezone
 from model_bakery import baker
 from playwright.sync_api import expect
 
@@ -84,7 +86,8 @@ class SearchTest(BrowserTestCase):
         expect(rows).to_have_count(1)
         expect(page).to_have_url(f"{start}?q=tea&status=review")
 
-        page.get_by_role("combobox", name="Period").select_option(index=1)
+        page.get_by_role("button", name="Period").click()
+        page.get_by_role("button", name="All of").click()
         page.get_by_role("combobox", name="Kind").select_option("Article")
         expect(page).to_have_url(re.compile(r"status=review&kind=article&period=\d{4}$"))
         expect(rows).to_have_count(1)
@@ -97,6 +100,41 @@ class SearchTest(BrowserTestCase):
         page.get_by_role("link", name="Reset the filters").click()
         expect(rows).to_have_count(3)
         expect(field).to_have_value("")
+        expect(page).to_have_url(start)
+
+    def test_the_calendar_turns_the_years_and_filters_by_month(self):
+        draft = Post.objects.get(title="Milk")
+        Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2024, 5, 9, tzinfo=UTC))
+        page, start = self.page, self.url("/sites/ada/posts/")
+        # The page before brings no script of its own, and htmx swaps this one in.
+        page.goto(self.url("/sites/ada/"))
+        page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+        opener = page.get_by_role("button", name="Period")
+        expect(opener).to_contain_text("Any time")
+
+        opener.focus()
+        page.keyboard.press("Enter")
+        expect(page.get_by_role("button", name="Later year")).to_be_disabled()
+        # Some browsers report a click on the icon of a disabled button.
+        page.get_by_role("button", name="Later year").locator("svg").dispatch_event("click")
+        expect(page.get_by_role("group", name=str(timezone.now().year))).to_be_visible()
+        page.get_by_role("button", name="Earlier year").press("Enter")
+        expect(page.get_by_role("group", name="2024")).to_be_visible()
+        expect(page.get_by_role("button", name="Later year")).to_be_focused()
+        expect(page.get_by_role("button", name="April 2024")).to_be_disabled()
+
+        page.get_by_role("button", name="May 2024").press("Enter")
+        expect(page.locator("#found li")).to_have_count(1)
+        expect(page).to_have_url(f"{start}?period=2024-05")
+        expect(page.locator("#period")).to_be_hidden()
+        expect(opener).to_contain_text("May 2024")
+        expect(opener).to_be_focused()
+
+        opener.press("Enter")
+        chosen = page.get_by_role("button", name="May 2024", exact=True)
+        expect(chosen).to_have_attribute("aria-pressed", "true")
+        page.locator("#period").get_by_role("button", name="Any time").click()
+        expect(page.locator("#found li")).to_have_count(3)
         expect(page).to_have_url(start)
 
 

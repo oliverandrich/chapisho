@@ -9,10 +9,9 @@ import re
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import date, datetime
 from functools import wraps
 from http import HTTPStatus
-from itertools import groupby
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -192,12 +191,33 @@ def read_period(value: str, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
     return start, datetime(year + 1, 1, 1, tzinfo=zone)
 
 
-def months_by_year(found: EntryQuerySet, zone: ZoneInfo) -> list[tuple[int, list[datetime]]]:
-    """The months that have an entry, the latest first."""
+@dataclass
+class CalendarYear:
+    """A year with its months. Each one comes with whether it has an entry."""
 
-    months = found.dated().annotate(month=TruncMonth("date", tzinfo=zone))
-    dates = months.order_by("-month").values_list("month", flat=True).distinct()
-    return [(year, list(group)) for year, group in groupby(dates, key=lambda date: date.year)]
+    # A text, as in the address, since a template would write 2,026 in English.
+    number: str
+    months: list[tuple[date, bool]]
+    is_open: bool
+
+
+def calendar_of(
+    found: EntryQuerySet, zone: ZoneInfo, chosen: datetime | None
+) -> list[CalendarYear]:
+    """The years that have an entry and the chosen one, the latest first."""
+
+    months = found.dated().annotate(month=TruncMonth("date", tzinfo=zone)).order_by()
+    used = {month.date() for month in months.values_list("month", flat=True).distinct()}
+    years = {month.year for month in used} | ({chosen.year} if chosen else set())
+    shown = chosen.year if chosen else max(years, default=0)
+    return [
+        CalendarYear(
+            number=str(year),
+            months=[(month, month in used) for month in (date(year, n, 1) for n in range(1, 13))],
+            is_open=year == shown,
+        )
+        for year in sorted(years, reverse=True)
+    ]
 
 
 @entry_view
@@ -230,10 +250,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         found = found.dated().filter(date__gte=span[0], date__lt=span[1])
     else:
         period = ""
-
-    years = months_by_year(entries(access, model).written(), zone)
-    offered = {f"{month:%Y-%m}" for _year, months in years for month in months}
-    offered |= {str(year) for year, _months in years}
+    chosen = span[0] if span else None
 
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context = {
@@ -245,9 +262,8 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "kind": kind,
         "all_kinds": [("", _("Every kind")), *Post.Kind.choices],
         "period": period,
-        "years": years,
-        # The address may name a period whose last entry got another date.
-        "empty_period": span[0] if span and period not in offered else None,
+        "chosen": chosen,
+        "calendar": calendar_of(entries(access, model).written(), zone, chosen),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
         # An entry the account may not edit has no address.
