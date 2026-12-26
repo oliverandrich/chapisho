@@ -246,19 +246,22 @@ class ListTest(WritingCase):
         self.sign_in(Role.EDITOR)
         public = {"public_content": {}, "content": {}, "public_title": "Hello"}
         now = timezone.now()
-        states: dict[str, dict[str, Any]] = {
-            "Draft": {},
-            "In review": {"status": "review"},
-            "Published": {"status": "published", "published_at": now} | public,
-            "Scheduled": {"status": "published", "published_at": now + timedelta(days=1)} | public,
+        later = now + timedelta(days=1)
+        states: dict[str, tuple[str, dict[str, Any]]] = {
+            "draft": ("Draft", {}),
+            "review": ("In review", {"status": "review"}),
+            "published": ("Published", {"status": "published", "published_at": now} | public),
+            "scheduled": ("Scheduled", {"status": "published", "published_at": later} | public),
         }
-        for label, fields in states.items():
-            with self.subTest(label):
+        for stage, (label, fields) in states.items():
+            with self.subTest(stage):
                 Post.objects.all().delete()
-                self.entry(slug="a", **fields)
+                post = self.entry(slug="a", **fields)
+                badge = f'<span class="badge" data-stage="{stage}">{label}</span>'
                 response = self.client.get(reverse("posts", args=["ada"]))
-                self.assertContains(response, f">{label}<")
+                self.assertContains(response, badge, html=True)
                 self.assertNotContains(response, "Unpublished changes")
+                self.assertContains(self.client.get(self.url("edit", post)), badge, html=True)
 
         Post.objects.update(title="Changed", published_at=now)
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Unpublished changes")

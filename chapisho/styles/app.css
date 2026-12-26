@@ -56,6 +56,36 @@
   @apply cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400;
 }
 
+/* The state of an entry. Most entries are published, so that one stays quiet. */
+@utility badge {
+  @apply inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap;
+
+  &::before {
+    @apply size-1.5 rounded-full bg-current;
+    content: "";
+  }
+
+  &[data-stage="draft"] {
+    @apply bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200;
+  }
+
+  &[data-stage="review"] {
+    @apply bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300;
+  }
+
+  &[data-stage="scheduled"] {
+    @apply bg-sky-100 text-sky-800 dark:bg-sky-400/15 dark:text-sky-300;
+  }
+
+  &[data-stage="published"] {
+    @apply text-zinc-600 dark:text-zinc-400;
+  }
+
+  &[data-stage="published"]::before {
+    @apply bg-green-600 dark:bg-green-400;
+  }
+}
+
 /* A surface above the page, such as a menu or a toolbar, and the chosen entry on it. */
 @utility popup {
   @apply rounded-lg bg-white shadow-xl ring-1 ring-zinc-200 dark:bg-zinc-800 dark:ring-zinc-700;

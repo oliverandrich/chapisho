@@ -27,21 +27,23 @@
     {% if rows %}
         <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {% for entry, url in rows %}
-                <li class="relative px-4 py-3 has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
-                    <p class="font-medium wrap-anywhere">
-                        {% if url %}
-                            <a href="{{ url }}" hx-boost="false" class="after:absolute after:inset-0">{{ entry.label }}</a>
-                        {% else %}
-                            {{ entry.label }}
-                        {% endif %}
-                    </p>
-                    <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 dark:text-zinc-400">
-                        <span>{{ entry.state }}</span>
-                        {% if is_posts and entry.kind != kinds.ARTICLE %}<span>{{ entry.get_kind_display }}</span>{% endif %}
-                        {% if entry.has_changes %}<span class="text-accent">{% translate "Unpublished changes" %}</span>{% endif %}
-                        {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
-                        <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
-                    </p>
+                <li class="relative flex items-center justify-between gap-4 px-4 py-3 has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
+                    <div class="min-w-0">
+                        <p class="font-medium wrap-anywhere">
+                            {% if url %}
+                                <a href="{{ url }}" hx-boost="false" class="after:absolute after:inset-0">{{ entry.label }}</a>
+                            {% else %}
+                                {{ entry.label }}
+                            {% endif %}
+                        </p>
+                        <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                            {% if is_posts and entry.kind != kinds.ARTICLE %}<span>{{ entry.get_kind_display }}</span>{% endif %}
+                            {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
+                            <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+                            {% if entry.has_changes %}<span class="text-accent">{% translate "Unpublished changes" %}</span>{% endif %}
+                        </p>
+                    </div>
+                    {% include "studio/_state.html" %}
                 </li>
             {% endfor %}
         </ul>

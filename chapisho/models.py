@@ -558,6 +558,12 @@ class Entry(models.Model):
         return self.status == self.Status.PUBLISHED and not self.is_scheduled
 
     @property
+    def stage(self) -> str:
+        """The status, or "scheduled" while readers wait for the entry."""
+
+        return "scheduled" if self.is_scheduled else self.status
+
+    @property
     def state(self) -> str:
         """What the studio calls the entry's place on the way to its readers."""
 

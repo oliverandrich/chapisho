@@ -17,7 +17,7 @@
                 {% heroicon_mini "arrow-left" size=18 aria_hidden="true" %}
                 <span class="max-sm:sr-only">{% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}</span>
             </a>
-            <p class="text-sm text-zinc-600 max-sm:hidden dark:text-zinc-400">{{ entry.state }}</p>
+            <p class="flex max-sm:hidden">{% include "studio/_state.html" %}</p>
             <p id="save-state" class="ml-auto min-w-0 truncate text-sm text-zinc-600 dark:text-zinc-400"></p>
             {% if preview_url %}
                 <a id="preview" href="{{ preview_url }}" target="_blank" aria-label="{% translate 'Preview' %}" class="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
