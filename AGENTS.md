@@ -48,7 +48,7 @@ Its `title` and `content` are the working copy; readers get `public_title` and `
 A new kind of block needs a method there and a node in `assets/js/editor/blocks.mjs`.
 It accepts the nestings that Lexical creates from pasted pages, since a refused state cannot be saved.
 `<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
-`<package>/overview.py` holds the first page of a site. It shows the same rows through `entry_rows()`.
+`<package>/overview.py` holds the first page of a site. It shows the same rows through `entry_rows()` and `mention_rows()`.
 `<package>/lists.py` reads the search and the filters of a list from its address.
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.

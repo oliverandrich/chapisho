@@ -22,7 +22,7 @@ from chapisho.writing import entry_url
 PER_PAGE = 50
 Status = Mention.Status
 # The pages with rows of mentions. The form of a row names its own.
-BACK = {"mentions", "decided_mentions"}
+BACK = {"site", "mentions", "decided_mentions"}
 DECIDED = [(each.value, each.label) for each in (Status.SHOWN, Status.HIDDEN)]
 
 

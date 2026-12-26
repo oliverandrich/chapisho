@@ -94,10 +94,10 @@ class OverviewTest(WritingCase):
     def test_mentions_wait_without_a_post(self):
         self.sign_in(Role.EDITOR)
         post = self.post("news", days=-1)
-        baker.make(Mention, site=self.site, post=post, status=Mention.Status.WAITING)
+        waiting = Mention.Status.WAITING
+        baker.make(Mention, site=self.site, post=post, status=waiting, author_name="My Eve")
 
-        self.assertIn("Waiting for you", self.sections())
-        self.assertContains(self.client.get(reverse("site", args=["ada"])), "1 webmention waits")
+        self.assertEqual(self.sections()["Waiting for you"], ["Eve"])
 
     def test_a_site_without_posts(self):
         self.sign_in(Role.EDITOR)

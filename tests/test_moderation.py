@@ -75,7 +75,7 @@ class ModerationTest(WritingCase):
     def test_the_status_is_shown_where_it_differs(self):
         self.mention()
         self.mention("Bob", Status.SHOWN)
-        for path, count in {"/sites/ada/mentions/": 0, CHECKED: 1}.items():
+        for path, count in {"/sites/ada/mentions/": 0, "/sites/ada/": 1, CHECKED: 1}.items():
             with self.subTest(path=path):
                 self.assertContains(self.client.get(path), "data-stage=", count=count)
 
@@ -98,6 +98,24 @@ class ModerationTest(WritingCase):
         self.mention()
         self.sign_in(Membership.Role.AUTHOR)
         self.assertNotContains(self.client.get("/sites/ada/posts/"), "waiting</span>")
+
+    def test_the_overview_shows_what_waits_and_stays(self):
+        self.mention("Shown", Status.SHOWN)
+        first, *_rest = [self.mention(f"M{number}") for number in range(5)]
+        self.assertEqual(self.names(path="/sites/ada/"), ["M4", "M3", "M2", "M1", "M0"])
+        self.assertNotContains(self.client.get("/sites/ada/"), "wait for approval")
+
+        self.mention("M5")
+        response = self.client.get("/sites/ada/")
+        self.assertEqual(self.names(path="/sites/ada/"), ["M5", "M4", "M3", "M2", "M1"])
+        self.assertContains(response, '<a href="/sites/ada/mentions/" class="button-link">')
+        self.assertContains(response, "6 webmentions wait for approval")
+
+        address = f"/sites/ada/mentions/{first.pk}/"
+        response = self.client.post(address, {"action": "show", "back": "site"})
+        self.assertRedirects(response, "/sites/ada/")
+        page = self.client.get("/sites/ada/").content.decode()
+        self.assertEqual(page.count('name="back" value="site"'), 5)
 
     def test_the_search_and_the_kind(self):
         self.mention("Eve", title="Five walks")
@@ -169,7 +187,7 @@ class ModerationTest(WritingCase):
         hint = "later ones from the same site appear at once"
         self.mention(status=Status.SHOWN)
         self.mention("Bob")
-        for path, count in {"/sites/ada/mentions/": 1, CHECKED: 0}.items():
+        for path, count in {"/sites/ada/mentions/": 1, "/sites/ada/": 1, CHECKED: 0}.items():
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).content.decode().count(hint), count)
 

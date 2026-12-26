@@ -94,12 +94,13 @@ class WebmentionTest(BrowserTestCase):
         expect(page.get_by_text("What I read")).to_have_count(0)
 
         self.sign_in_editor()
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/sites/ada/"))
+        expect(page.locator("[data-stage=waiting]")).to_be_visible()
         expect(page.get_by_text("What I read")).to_be_visible()
         page.get_by_role("button", name="Approve").click()
         expect(page.get_by_text("Readers see it now.")).to_be_visible()
-        expect(page).to_have_url(self.url("/sites/ada/mentions/"))
-        expect(page.get_by_text("Nothing waits for your approval.")).to_be_visible()
+        expect(page).to_have_url(self.url("/sites/ada/"))
+        expect(page.locator("[data-stage=waiting]")).to_have_count(0)
 
         # The second one needs no approval.
         self.link("One more link")

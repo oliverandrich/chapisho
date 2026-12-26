@@ -7,6 +7,7 @@ from django.http import HttpRequest, HttpResponse
 from django.utils.translation import gettext as _
 
 from chapisho.models import Entry, EntryQuerySet, Mention, Post
+from chapisho.moderation import mention_rows
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
 from chapisho.writing import entry_rows, list_context
@@ -23,8 +24,9 @@ class Section:
     posts: list[Post]
     # The filter of the list that shows the rest.
     status: str = ""
-    waiting_mentions: int = 0
     rows: list = field(default_factory=list)
+    mentions: list = field(default_factory=list)
+    waiting_mentions: int = 0
 
     @property
     def has_more(self) -> bool:
@@ -45,8 +47,17 @@ def sections_of(access: Access) -> list[Section]:
     sections = [Section(_("Go on writing"), first_of(own), Status.DRAFT if decides else "")]
     if decides:
         reviews = first_of(posts.at_stage(Status.REVIEW))
-        mentions = Mention.objects.filter(site=access.site, status=Mention.Status.WAITING)
-        sections.append(Section(_("Waiting for you"), reviews, Status.REVIEW, mentions.count()))
+        waiting = Mention.objects.filter(site=access.site).waiting()
+        first = waiting.with_entries()[:PER_SECTION]
+        sections.append(
+            Section(
+                _("Waiting for you"),
+                reviews,
+                Status.REVIEW,
+                mentions=mention_rows(access.site, first),
+                waiting_mentions=waiting.count(),
+            )
+        )
 
     planned = posts.at_stage(Entry.SCHEDULED).order_by("published_at", "pk")
     published = posts.public().order_by("-published_at", "-pk")
@@ -69,7 +80,7 @@ def overview(request: HttpRequest, access: Access) -> HttpResponse:
 
     context = list_context(access, Post) | {
         "address": blog_url(access.site, "/"),
-        "sections": [each for each in sections if each.rows or each.waiting_mentions],
+        "sections": [each for each in sections if each.rows or each.mentions],
         # The template calls it only if there is no section.
         "has_posts": access.posts().written().exists,
     }
