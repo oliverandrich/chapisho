@@ -4,6 +4,7 @@
 from urllib.parse import urlsplit
 
 from django.test import override_settings
+from django.urls import reverse
 from model_bakery import baker
 from playwright.sync_api import expect
 
@@ -75,7 +76,8 @@ class AIBotsTest(BrowserTestCase):
         self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (403, 403))
 
         exception.check()
-        with self.page.expect_response(lambda response: response.request.method == "POST"):
+        # The page also posts for the example of the preview images.
+        with self.page.expect_response(f"**{reverse('change_ai_bots', args=['ada'])}"):
             section.get_by_role("button", name="Save the choice").click()
         self.page.reload()
         expect(exception).to_be_checked()
