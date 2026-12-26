@@ -45,7 +45,7 @@ class SelectionTest(BrowserTestCase):
         page = self.page
         expect(self.bar).to_be_hidden()
         page.get_by_role("combobox", name="Use").select_option("Unused images")
-        expect(page.get_by_role("status")).to_have_text("4 entries")
+        expect(page.get_by_role("status")).to_have_text("4 results")
         self.box("tea 1").check()
         expect(self.bar).to_contain_text("1 selected")
         self.button("Select all").click()
@@ -61,7 +61,7 @@ class SelectionTest(BrowserTestCase):
     def test_the_texts_of_an_image_are_edited_in_a_dialog(self):
         page = self.page
         page.get_by_role("searchbox").fill("tea")
-        expect(page.get_by_role("status")).to_have_text("3 entries")
+        expect(page.get_by_role("status")).to_have_text("3 results")
         self.box("tea 5").check()
         dialog = page.get_by_role("dialog", name="Image")
         page.get_by_role("link", name="tea 1").click()
@@ -260,9 +260,14 @@ class SelectionTest(BrowserTestCase):
         expect(page.get_by_text("2 images are moved to “Trips”.")).to_be_visible()
 
         page.get_by_role("link", name="Trips").click()
-        expect(page.get_by_text("2 entries")).to_be_visible()
+        expect(page.get_by_role("checkbox")).to_have_count(2)
         page.get_by_role("searchbox").fill("tea 1")
-        expect(page.get_by_text("1 entry")).to_be_visible()
+        expect(page.get_by_text("1 result")).to_be_visible()
+        expect(page).to_have_url(re.compile("folder="))
+
+        # The filters go, and the folder stays.
+        page.get_by_role("link", name="Reset the filters").click()
+        expect(page.get_by_role("checkbox")).to_have_count(2)
         expect(page).to_have_url(re.compile("folder="))
 
         self.box("tea 1").check()

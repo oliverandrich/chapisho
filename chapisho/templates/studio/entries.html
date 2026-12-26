@@ -1,29 +1,15 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
-{% block title %}{% if is_posts %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}{% endblock %}
+{% block actions %}{% include "studio/_new_entry.html" %}{% endblock %}
 
 {% block page %}
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% if is_posts %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}</h1>
-        {% include "studio/_new_entry.html" %}
-    </div>
-
-    {% include "studio/_filters.html" %}
-
-    <div id="found">
-
-    {% include "studio/_count.html" %}
-    {% if rows %}
-        {% include "studio/_selection.html" with actions="studio/_entry_actions.html" %}
-        {% include "studio/_entries.html" %}
-    {% elif is_filtered %}
-        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
-    {% else %}
-        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% if is_posts %}{% translate "Nothing here yet. Write the first post." %}{% else %}{% translate "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint." %}{% endif %}</p>
-    {% endif %}
-
-    {% include "studio/_pages.html" %}
-    </div>
+    {{ block.super }}
     <script type="module" src="{% static 'js/period.mjs' %}"></script>
-    <script type="module" src="{% static 'js/selection.js' %}"></script>
 {% endblock page %}
+
+{% block list %}
+    {% include "studio/_selection.html" with actions="studio/_entry_actions.html" %}
+    {% include "studio/_entries.html" %}
+{% endblock list %}
+
+{% block empty %}{% if is_posts %}{% translate "Nothing here yet. Write the first post." %}{% else %}{% translate "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint." %}{% endif %}{% endblock %}

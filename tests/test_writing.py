@@ -437,7 +437,7 @@ class ListTest(WritingCase):
         self.assertContains(response, "Tea two")
         self.assertNotContains(response, "Tea one")
         self.assertNotContains(response, "Milk")
-        self.assertContains(response, "1 entry")
+        self.assertContains(response, "1 result")
         self.assertContains(
             response, '<option value="review" selected>In review</option>', html=True
         )

@@ -991,10 +991,10 @@ msgstr "Suchen"
 
 #: chapisho/templates/studio/entries.html
 #, python-format
-msgid "%(number)s entry"
-msgid_plural "%(number)s entries"
-msgstr[0] "%(number)s Eintrag"
-msgstr[1] "%(number)s Einträge"
+msgid "%(number)s result"
+msgid_plural "%(number)s results"
+msgstr[0] "%(number)s Treffer"
+msgstr[1] "%(number)s Treffer"
 
 #: chapisho/templates/studio/entries.html
 msgid "Reset the filters"

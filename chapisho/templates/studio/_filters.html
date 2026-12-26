@@ -1,8 +1,13 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Without JavaScript, Enter sends the form. #}
-<form action="{{ request.path }}" hx-get="{{ request.path }}" hx-trigger="input delay:250ms, submit" hx-target="#found" hx-select="#found" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace" class="form-field mt-6 flex flex-wrap gap-2 text-sm">
+<form action="{{ request.path }}" hx-get="{{ request.path }}" hx-trigger="input delay:250ms, submit" hx-target="#found" hx-select="#found" hx-select-oob="#hits:innerHTML,#reset:innerHTML" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace" class="form-field mt-6 flex flex-wrap gap-2 text-sm">
     <div class="relative min-w-0 flex-1 basis-60">
         {% lucide "search" size=16 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria_hidden="true" %}
-        <input type="search" name="q" value="{{ query }}" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pl-9">
+        <input type="search" name="q" value="{{ query }}" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pr-32 pl-9 [&::-webkit-search-cancel-button]:hidden">
+        {# Inside the field, so that nothing moves when they appear. #}
+        <div class="pointer-events-none absolute inset-y-0 right-0 flex items-center text-muted">
+            <p id="hits" role="status">{% if is_filtered %}{% include "studio/_number.html" %}{% endif %}</p>
+            <div id="reset" class="pointer-events-auto">{% if is_filtered %}<a href="{{ reset_url|default:request.path }}" title="{% translate 'Reset the filters' %}" aria-label="{% translate 'Reset the filters' %}" class="grid size-9 place-items-center rounded-md hover:text-accent">{% lucide "x" size=16 aria_hidden="true" %}</a>{% endif %}</div>
+        </div>
     </div>
     {% for name, label, chosen_value, options in selects %}
         <div class="min-w-0 flex-auto sm:flex-none">

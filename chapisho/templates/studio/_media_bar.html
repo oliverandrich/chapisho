@@ -1,6 +1,4 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The numbers in the row replace _count.html, but nobody hears them change. #}
-<p role="status" class="sr-only">{% include "studio/_number.html" %}</p>
-<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
     {% include "studio/_folders.html" %}
 
     <button type="button" popovertarget="new-folder" class="button-link inline-flex items-center gap-1 px-2 py-1.5">
@@ -14,10 +12,6 @@
             {% include "studio/_folder_name.html" with id="folder-name" %}
         </form>
     </div>
-
-    {% if is_searched %}
-        <a href="{% querystring q=None use=None page=None %}" class="button-link px-2 py-1.5">{% translate "Reset the filters" %}</a>
-    {% endif %}
 
     <div class="ml-auto flex items-center gap-1">
         {% if folder and may_edit_others %}

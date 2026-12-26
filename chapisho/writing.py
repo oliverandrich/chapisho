@@ -314,6 +314,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     # The filters stay on the page while the status changes, so the calendar covers the trash too.
     dated = entries(access, model).written() | access.trashed(model)
     context = list_context(access, model) | {
+        "title": _("Posts") if model is Post else _("Pages"),
         "query": query,
         "selects": selects,
         "period": period,

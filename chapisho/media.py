@@ -4,6 +4,7 @@
 from collections import defaultdict
 from collections.abc import Collection
 from typing import Any
+from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -136,19 +137,19 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
     used = uses(site, {image.pk for image in page}, known)
     rows = [shown_image(access, image, used[image.pk], on_site) for image in page]
 
-    is_searched = bool(query or use)
+    # The form with the search would drop the folder otherwise.
+    folder = {"folder": folder_context["folder_key"]} if folder_context["folder_key"] else {}
     context = {
         "title": _("Media"),
         "page": page,
         "rows": rows,
         **folder_context,
-        # The form with the search would drop the folder otherwise.
-        "kept": [("folder", folder_context["folder_key"])] if folder_context["folder_key"] else [],
+        "kept": list(folder.items()),
+        "reset_url": with_query(request.path, urlencode(folder)),
         "may_edit_others": access.may(Right.EDIT_OTHERS),
         "query": query,
         "selects": [("use", pgettext("filter", "Use"), use, [("", _("All images")), *USES])],
-        "is_searched": is_searched,
-        "is_filtered": is_searched or bool(folder_context["folder_key"]),
+        "is_filtered": bool(query or use),
         "has_small_tiles": request.session.get(SMALL_TILES_KEY, False),
         "tiles_url": with_filters(request, reverse("media_tiles", args=[site.slug])),
         "move_url": with_filters(request, reverse("move_images", args=[site.slug])),

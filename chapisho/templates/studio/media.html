@@ -6,11 +6,11 @@
     {% include "studio/_image_dialog.html" %}
 {% endblock page %}
 
-{% block count %}
+{% block bar %}
     {% if rows or is_filtered or folders %}{% include "studio/_media_bar.html" %}{% endif %}
-{% endblock count %}
+{% endblock bar %}
 
-{% block no_match %}{% if not is_searched %}{% translate "This folder is empty. Select images on this page and move them here." %}{% else %}{{ block.super }}{% endif %}{% endblock %}
+{% block no_match %}{% if not is_filtered %}{% translate "This folder is empty. Select images on this page and move them here." %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block list %}
     {% include "studio/_selection.html" with actions="studio/_image_actions.html" %}

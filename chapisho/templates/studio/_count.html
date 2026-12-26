@@ -1,6 +1,0 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if rows or is_filtered %}
-    <div class="mt-4 flex gap-4 text-sm text-muted">
-        <p role="status">{% include "studio/_number.html" %}</p>
-        {% if is_filtered %}<a href="{{ request.path }}" class="button-link">{% translate "Reset the filters" %}</a>{% endif %}
-    </div>
-{% endif %}

@@ -3,16 +3,20 @@
 {% block title %}{{ title }}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ title }}</h1>
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ title }}</h1>
+        {% block actions %}{% endblock %}
+    </div>
 
-    {% if rows or is_filtered %}
+    {# Only its filter leads to the trash, which may hold every entry. #}
+    {% if rows or is_filtered or kept or new_url %}
         {% include "studio/_filters.html" %}
     {% endif %}
     <div id="found">
-        {% block count %}{% include "studio/_count.html" %}{% endblock %}
+        {% block bar %}{% endblock %}
         {% if rows %}
             {% block list %}{% endblock %}
-        {% elif is_filtered %}
+        {% elif is_filtered or kept %}
             <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% block no_match %}{% translate "No entry matches these filters." %}{% endblock %}</p>
         {% else %}
             <p class="mt-8 max-w-xl text-zinc-600 dark:text-zinc-400">{% block empty %}{% endblock %}</p>
