@@ -317,7 +317,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         if (dirtyElements.size || dirtyLeaves.size) onChange();
     });
     registerMenu(editor, shell, items);
-    registerToolbar(editor, shell);
+    registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });
     registerAutolink(editor);
     // The bar sets the width of the code, and the other button stands in its corner.
     registerCodeBar(editor, shell);

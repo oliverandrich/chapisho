@@ -8,8 +8,10 @@ import {
     $isCodeNode,
     $isHeadingNode,
     $isLinkNode,
+    $isParagraphNode,
     $isQuoteNode,
     $isRangeSelection,
+    $isTextNode,
     $setBlocksType,
     COMMAND_PRIORITY_NORMAL,
     FORMAT_TEXT_COMMAND,
@@ -29,8 +31,26 @@ export function safeUrl(text) {
     return /^(https?:|mailto:|\/|#)/i.test(url) ? url : null;
 }
 
-/** The toolbar over selected text. On touch screens CSS docks it to the lower edge. */
-export function registerToolbar(editor, shell) {
+/** The address of a web page from what somebody typed, or nothing. */
+export function pageUrl(text) {
+    // Browsers accept other slashes at the start, but the server finds no host behind them.
+    const url = text && safeUrl(text)?.replace(/^(https?:)[\\/]*/i, "$1//");
+    return url && /^https?:/i.test(url) && URL.canParse(url) ? url : null;
+}
+
+/** The address of the page that `line` links to, if it holds nothing else. */
+function $onlyLink(line) {
+    if (!$isParagraphNode(line)) return null;
+
+    const [link, ...others] = line
+        .getChildren()
+        .filter((node) => !$isTextNode(node) || node.getTextContent().trim());
+    return !others.length && $isLinkNode(link) ? pageUrl(link.getURL()) : null;
+}
+
+/** The toolbar over selected text. On touch screens CSS docks it to the lower edge.
+ * `$toCard` puts a card for a page in place of a line. */
+export function registerToolbar(editor, shell, { $toCard }) {
     const format = (name) => () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, name);
     const block = (kind, $create) => () =>
         editor.update(() =>
@@ -62,6 +82,16 @@ export function registerToolbar(editor, shell) {
         ),
         quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode), BUTTON),
         link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
+        card: button(
+            gettext("Turn into a link card"),
+            icon("bookmark"),
+            () =>
+                editor.update(() => {
+                    const state = current();
+                    if (state?.page) $toCard(state.top, state.page);
+                }),
+            BUTTON,
+        ),
     };
     const buttons = el(
         "div",
@@ -130,6 +160,8 @@ export function registerToolbar(editor, shell) {
         return {
             ...Object.fromEntries(FORMATS.map((name) => [name, selection.hasFormat(name)])),
             link: link?.getURL(),
+            top,
+            page: top.is(selection.focus.getNode().getTopLevelElement()) ? $onlyLink(top) : null,
             block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(top) ? "quote" : "",
         };
     }
@@ -162,6 +194,7 @@ export function registerToolbar(editor, shell) {
         for (const name of ["h2", "h3", "quote"])
             controls[name].setAttribute("aria-pressed", state.block === name);
         controls.link.setAttribute("aria-pressed", Boolean(state.link));
+        controls.card.hidden = !state.page;
         place();
     }
 

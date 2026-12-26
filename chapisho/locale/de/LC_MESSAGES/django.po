@@ -1637,3 +1637,7 @@ msgstr "Titel der Seite"
 #: chapisho/writing.py
 msgid "Link to the page"
 msgstr "Link zur Seite"
+
+#: chapisho/writing.py
+msgid "Turn into a link card"
+msgstr "Als Link-Karte"

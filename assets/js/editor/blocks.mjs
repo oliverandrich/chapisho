@@ -20,7 +20,7 @@ import {
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { drawDiagram, imageData, loadBookmark, loadVideo, lookUp, sendImage } from "./images.mjs";
-import { safeUrl } from "./toolbar.mjs";
+import { pageUrl } from "./toolbar.mjs";
 
 const SOFT = "bg-zinc-100 dark:bg-zinc-800";
 const CAPTION = "block w-full px-6 pt-2 text-center text-base outline-none select-text";
@@ -582,7 +582,7 @@ const loadPreview = (editor, key, url) =>
     });
 
 /** The keys of new blocks that already have a link, such as a pasted one. */
-const pasted = new Set();
+const linked = new Set();
 
 export class EmbedNode extends Block {
     __url = "";
@@ -673,7 +673,7 @@ export class EmbedNode extends Block {
         });
         dom.append(bar(editor, key, ...sizes), form, poster, card);
         // Not before Lexical has finished drawing.
-        if (pasted.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown));
+        if (linked.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown));
 
         return (node) => {
             const pending = uploads.get(key);
@@ -696,13 +696,6 @@ export class EmbedNode extends Block {
             remove.hidden = !node.__image;
         };
     }
-}
-
-/** The address of a web page from what somebody typed, or nothing. */
-function pageUrl(text) {
-    // Browsers accept other slashes at the start, but the server finds no host behind them.
-    const url = text && safeUrl(text)?.replace(/^(https?:)[\\/]*/i, "$1//");
-    return url && /^https?:/i.test(url) && URL.canParse(url) ? url : null;
 }
 
 export class BookmarkNode extends Block {
@@ -835,6 +828,8 @@ export class BookmarkNode extends Block {
             if (apply()) continueBelow(editor, key);
         });
         dom.append(bar(editor, key, reload, remove), form, card);
+        // Not before Lexical has finished drawing.
+        if (linked.delete(key)) queueMicrotask(() => load());
 
         return (node) => {
             const pending = uploads.get(key);
@@ -1002,14 +997,16 @@ export class DiagramNode extends Block {
 const parseSvg = (svg) =>
     document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true);
 
-export const $bookmark = () => $applyNodeReplacement(new BookmarkNode());
+function $withLink(block, url) {
+    const node = $applyNodeReplacement(block);
+    node.__url = url;
+    if (url) linked.add(node.getKey());
+    return node;
+}
+
+export const $bookmark = (url = "") => $withLink(new BookmarkNode(), url);
 export const $diagram = () => $applyNodeReplacement(new DiagramNode());
 export const $image = () => $applyNodeReplacement(new ImageNode());
 export const $gallery = () => $applyNodeReplacement(new GalleryNode());
-export const $embed = (url = "") => {
-    const node = $applyNodeReplacement(new EmbedNode());
-    node.__url = url;
-    if (url) pasted.add(node.getKey());
-    return node;
-};
+export const $embed = (url = "") => $withLink(new EmbedNode(), url);
 export const isBlock = (node) => node instanceof Block;

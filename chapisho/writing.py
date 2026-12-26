@@ -111,6 +111,7 @@ EDITOR_TEXTS = [
     gettext_noop("This link is not supported."),
     gettext_noop("Title card"),
     gettext_noop("Title of the page"),
+    gettext_noop("Turn into a link card"),
     gettext_noop("Upload an image"),
     gettext_noop("Video"),
     gettext_noop("Wide"),

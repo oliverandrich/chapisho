@@ -177,6 +177,55 @@ class BookmarkTest(EditorCase):
         self.page.keyboard.type("More")
         self.assertIn(URL, self.saved(post))
 
+    def test_a_link_alone_in_its_line_becomes_a_card(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type(f"{URL} ")
+        expect(self.text.locator("a")).to_have_count(1)
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.get_by_role("button", name="Turn into a link card").click()
+        expect(self.title).to_have_value("Boats")
+        expect(self.image).to_be_visible()
+        expect(self.text.locator("a")).to_have_count(0)
+        self.assertEqual(self.node(post)["url"], URL)
+
+        # One step back, and the link is there again.
+        self.text.locator("p").last.click()
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(self.block).to_have_count(0)
+        expect(self.text.locator("a")).to_have_text(URL)
+
+    def test_the_address_of_a_link_is_repaired_for_the_card(self):
+        words = [{"type": "text", "text": "Boats"}]
+        link = {"type": "link", "url": "https:///sea.example/boats", "children": words}
+        content = showing({"type": "paragraph", "children": [link]})
+        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        self.open(post)
+        self.text.click()
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.get_by_role("button", name="Turn into a link card").click()
+        expect(self.image).to_be_visible()
+        self.assertEqual(self.node(post)["url"], URL)
+
+    def test_only_a_page_alone_in_its_line_can_become_a_card(self):
+        def link(url: str) -> dict:
+            return {"type": "link", "url": url, "children": [{"type": "text", "text": "Boats"}]}
+
+        words = {"type": "text", "text": "See "}
+        for name, children, tag in (
+            ("words beside it", [words, link(URL)], "paragraph"),
+            ("two links", [link(URL), words, link(URL)], "paragraph"),
+            ("no page", [link("mailto:ada@sea.example")], "paragraph"),
+            ("a quote", [link(URL)], "quote"),
+        ):
+            with self.subTest(name):
+                content = showing({"type": tag, "children": children})
+                self.open(Post.objects.create(site=self.site, author=self.user, content=content))
+                self.text.click()
+                self.page.keyboard.press("ControlOrMeta+a")
+                expect(self.page.get_by_role("button", name="Bold")).to_be_visible()
+                expect(self.page.get_by_role("button", name="Turn into a link card")).to_be_hidden()
+
     def test_a_pasted_address_stays_a_link(self):
         post = self.new_post()
         self.text.click()
