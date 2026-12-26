@@ -250,6 +250,9 @@ Lexical, the base of the editor, is vendored in `assets/vendor/lexical` as one m
 django-htmx provides `request.htmx` and, in `DEBUG`, shows error pages for failed htmx requests.
 Do not use its `{% htmx_script %}` tag: it loads the htmx bundled with django-htmx.
 htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in `hx-boost:inherited`.
+`assets/js/scroll.js` keeps the scroll position when a form leads back to its page.
+A view whose answer stands at the top sends `HX-Reswap: innerHTML show:top` instead.
+Messages float above the page, so they need no scrolling.
 `assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.

@@ -39,8 +39,7 @@
                     <span><a href="{{ entry_url }}" hx-boost="false" class="wrap-anywhere hover:underline">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</a></span>
                     <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
                 </p>
-                {# The page stays where it is, unlike after other boosted forms. #}
-                <form method="post" action="{{ change_url }}" hx-swap="innerHTML show:none" class="mt-3 flex flex-wrap gap-2 text-sm">
+                <form method="post" action="{{ change_url }}" class="mt-3 flex flex-wrap gap-2 text-sm">
                     {% csrf_token %}
                     <input type="hidden" name="back" value="{{ back }}">
                     {# A hidden one without an address is empty, since its page no longer links here. #}

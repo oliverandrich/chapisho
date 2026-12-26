@@ -60,7 +60,11 @@ def team(request: HttpRequest, access: Access) -> HttpResponse:
         "planned": planned.select_related("invitation").order_by("invitation__expires_at"),
         "roles": Membership.Role.choices,
     }
-    return site_page(request, access, "studio/team.html", context | shown)
+    response = site_page(request, access, "studio/team.html", context | shown)
+    if shown:
+        # The link stands at the top, far above the form. See scroll.js.
+        response["HX-Reswap"] = "innerHTML show:top"
+    return response
 
 
 @site_view(Right.MANAGE_TEAM)

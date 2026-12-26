@@ -9,7 +9,7 @@
                     <p id="block-{{ block.pk }}" class="font-medium wrap-anywhere">{{ block.host }}</p>
                     <p class="text-sm text-muted">{% blocktranslate with date=block.created_at|date:"SHORT_DATE_FORMAT" %}Blocked on {{ date }}{% endblocktranslate %}</p>
                 </div>
-                <form method="post" action="{{ lift_url }}" hx-swap="innerHTML show:none" class="text-sm">
+                <form method="post" action="{{ lift_url }}" class="text-sm">
                     {% csrf_token %}
                     <button aria-describedby="block-{{ block.pk }}" class="button-plain px-3 py-1.5">{% translate "Lift the block" %}</button>
                 </form>
