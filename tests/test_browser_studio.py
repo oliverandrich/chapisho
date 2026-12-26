@@ -3,7 +3,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from chapisho.models import Membership, Site, User
+from chapisho.models import Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 
 
@@ -51,6 +51,46 @@ class StudioTest(BrowserTestCase):
         self.page.get_by_role("button", name="Sign out").click()
         self.page.wait_for_url(self.url("/login/?next=/"))
         self.assertIsNone(self.logged_in_user())
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class SearchTest(BrowserTestCase):
+    def setUp(self):
+        super().setUp()
+        user = baker.make(User)
+        site = Site.objects.create(name="Ada", slug="ada")
+        baker.make(Membership, user=user, site=site, role="admin")
+        self.sign_in(user)
+        for title, status in (("Tea", "draft"), ("Green tea", "review"), ("Milk", "review")):
+            baker.make(Post, site=site, title=title, status=status, revision=1)
+
+    def test_the_list_follows_the_search_and_the_menu(self):
+        page, start = self.page, self.url("/sites/ada/posts/")
+        page.goto(start)
+        field, rows = page.get_by_role("searchbox"), page.locator("#found li")
+        expect(rows).to_have_count(3)
+
+        # Nobody presses Enter, and the field keeps its focus and its text.
+        field.press_sequentially("tea", delay=60)
+        expect(rows).to_have_count(2)
+        expect(page.get_by_role("status")).to_have_text("2 entries")
+        expect(field).to_be_focused()
+        expect(field).to_have_value("tea")
+        expect(page).to_have_url(f"{start}?q=tea")
+
+        page.get_by_role("combobox", name="Status").select_option("In review")
+        expect(rows).to_have_count(1)
+        expect(page).to_have_url(f"{start}?q=tea&status=review")
+
+        # The address alone brings the same list.
+        page.reload()
+        expect(rows).to_have_count(1)
+        expect(field).to_have_value("tea")
+
+        page.get_by_role("link", name="Reset the filters").click()
+        expect(rows).to_have_count(3)
+        expect(field).to_have_value("")
+        expect(page).to_have_url(start)
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")

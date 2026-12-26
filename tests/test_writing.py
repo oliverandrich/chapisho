@@ -2,10 +2,12 @@
 import json
 import re
 from datetime import timedelta
+from importlib import import_module
 from pathlib import Path
 from typing import Any, cast
 from unittest import mock
 
+from django.apps import apps
 from django.conf import settings
 from django.db import connection
 from django.test import SimpleTestCase, TestCase
@@ -310,8 +312,101 @@ class ListTest(WritingCase):
                 response = self.client.get(url, {"status": stage})
                 self.assertContains(response, f"My {stage}")
                 self.assertContains(response, "My ", count=1)
-                self.assertContains(self.client.get(url), f"?status={stage}")
+                self.assertContains(self.client.get(url), f'<option value="{stage}">')
         self.assertContains(self.client.get(url, {"status": "x"}), "My ", count=4)
+
+    def test_the_search_finds_every_word_somewhere_in_the_entry(self):
+        self.sign_in(Role.EDITOR)
+        caption = {"root": {"type": "root", "children": [{"type": "image", "caption": "Harbour"}]}}
+        first = self.entry(title="Entry one", content=written("A Zugfahrt north"))
+        self.entry(title="Entry two", excerpt="By Zug", content=caption, kind="photo")
+        self.entry(title="Entry three", reference="https://a.example/", reference_title="100% tea")
+
+        def found(query: str) -> set[str]:
+            response = self.client.get(reverse("posts", args=["ada"]), {"q": query})
+            return set(re.findall(r"Entry (\w+)", response.content.decode()))
+
+        cases = {
+            "zug": {"one", "two"},
+            "  ZUG   north ": {"one"},
+            "one zug": {"one"},
+            "harbour": {"two"},
+            "0% t": {"three"},
+            "a.example": {"three"},
+            "zug tea": set(),
+            "%": {"three"},
+            "": {"one", "two", "three"},
+            "\0": {"one", "two", "three"},
+        }
+        for query, expected in cases.items():
+            with self.subTest(query):
+                self.assertEqual(found(query), expected)
+
+        # A name copied from a Mac has its accents as characters of their own.
+        self.entry(title="Entry four Gru\u0308\u00dfe", cover={"image": 1, "caption": "Lighthouse"})
+        self.assertEqual(found("Gr\u00fc\u00dfe"), {"four"})
+        self.assertEqual(found("Gru\u0308\u00dfe"), {"four"})
+        self.assertEqual(found("lighthouse"), {"four"})
+
+        # Another site may write its title like that as well.
+        self.entry(title="Entry five", reference="https://b.example/", reference_title="Cafe\u0301")
+        self.assertEqual(found("caf\u00e9"), {"five"})
+
+        # The editor saves some fields only, and the search follows.
+        self.save(first, title="Entry one", content=written("A ship"))
+        self.assertEqual(found("ship"), {"one"})
+        self.assertEqual(found("zug"), {"two"})
+
+    def test_the_migration_makes_existing_entries_searchable(self):
+        fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"alt": "Rails"}}
+        post, page = (self.entry(model, **fields) for model in (Post, Page))
+        changed = post.updated_at
+        for model in (Post, Page):
+            model.objects.update(search_text="")
+
+        migration = import_module("chapisho.migrations.0025_search_text")
+        with connection.schema_editor() as editor:
+            migration.fill(apps, editor)
+
+        for entry in (post, page):
+            entry.refresh_from_db()
+            self.assertEqual(entry.search_text, "Hello North Zugfahrt Rails")
+        self.assertEqual(post.updated_at, changed)
+
+    def test_the_search_and_the_status_work_together(self):
+        self.sign_in(Role.EDITOR)
+        self.entry(title="Tea one")
+        self.entry(title="Tea two", status="review")
+        self.entry(title="Milk", status="review")
+
+        response = self.client.get(reverse("posts", args=["ada"]), {"q": "tea", "status": "review"})
+        self.assertContains(response, "Tea two")
+        self.assertNotContains(response, "Tea one")
+        self.assertNotContains(response, "Milk")
+        self.assertContains(response, "1 entry")
+        self.assertContains(
+            response, '<option value="review" selected>In review</option>', html=True
+        )
+        self.assertContains(response, 'value="tea"')
+
+    def test_the_address_of_a_search_names_only_what_is_set(self):
+        self.sign_in(Role.EDITOR)
+        url = reverse("posts", args=["ada"])
+        for query, address in {
+            "?q=tea&status=": f"{url}?q=tea",
+            "?q=&status=": url,
+            "?q=tea": None,
+            "": None,
+        }.items():
+            with self.subTest(query):
+                response = self.client.get(url + query)
+                self.assertEqual(response.headers.get("HX-Replace-Url"), address)
+
+        # A link with an empty field would replace the address too, and Back would skip a page.
+        for number in range(writing.PER_PAGE + 1):
+            self.entry(title=f"Tea {number}")
+        response = self.client.get(f"{url}?q=tea&status=")
+        self.assertContains(response, 'href="?q=tea&amp;page=2"')
 
     def test_a_long_list_has_pages(self):
         self.sign_in(Role.EDITOR)

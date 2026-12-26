@@ -7,6 +7,7 @@ admitted, every text is escaped, and an image is known by its number alone.
 
 import html
 import re
+import unicodedata
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
@@ -547,6 +548,46 @@ def links(content: Any) -> Iterator[str]:
         inside = node.get("children")
         if isinstance(inside, list):
             waiting += [child for child in reversed(inside) if isinstance(child, dict)]
+
+
+INLINE = {"text", "link", "autolink", "code-highlight"}
+WORDS = ("text", "title", "description", "site", "alt", "caption", "code")
+
+
+def words(content: Any) -> str:
+    """Everything a search may find, with the texts of images, cards and diagrams.
+
+    It reads any content, since it also runs for entries that no page can show.
+    """
+
+    parts: list[str] = []
+    waiting = [content.get("root")] if isinstance(content, dict) else []
+    while waiting:
+        node = waiting.pop()
+        if isinstance(node, str):
+            parts.append(node)
+        if not isinstance(node, dict):
+            continue
+
+        # A word with two formats consists of two nodes, so only blocks end one.
+        if node.get("type") not in INLINE:
+            parts.append(" ")
+            waiting.append(" ")
+        texts = [node.get(name) for name in WORDS]
+        parts.append(" ".join(text for text in texts if isinstance(text, str)))
+        for name in ("images", "children"):
+            inside = node.get(name)
+            if isinstance(inside, list):
+                waiting += reversed(inside)
+
+    return " ".join("".join(parts).split())
+
+
+def search_text(title: str, excerpt: str, content: Any, cover: dict) -> str:
+    """What the search in the studio reads of an entry. Accents may come as one character or two."""
+
+    parts = [title, excerpt, words(content), words({"root": cover})]
+    return unicodedata.normalize("NFC", " ".join(part for part in parts if part))
 
 
 def is_empty(content: Any) -> bool:

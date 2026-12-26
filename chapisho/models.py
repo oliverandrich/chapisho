@@ -3,6 +3,8 @@ import secrets
 import unicodedata
 from collections.abc import Callable, Iterable
 from datetime import datetime
+from functools import reduce
+from operator import or_
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -24,7 +26,7 @@ from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
-from chapisho.content import excerpt, image_ids, is_empty, with_cover
+from chapisho.content import excerpt, image_ids, is_empty, search_text, with_cover
 from chapisho.hosts import HostField, normalize_host
 
 
@@ -400,6 +402,10 @@ class Tag(models.Model):
         return self.name
 
 
+# Each word is a condition of its own, so a pasted page would make a huge query.
+SEARCH_WORDS = 10
+
+
 class EntryQuerySet(models.QuerySet):
     def public(self):
         """What readers see now. A published entry with a later date is scheduled."""
@@ -417,6 +423,21 @@ class EntryQuerySet(models.QuerySet):
         """Posts without likes, which would fill every list. They have their own address alone."""
 
         return self.exclude(~models.Q(reference=""), reference_kind=Post.Reference.LIKE)
+
+    def containing(self, query: str):
+        """The entries with every word of the query, in any of their texts."""
+
+        found, fields = self, ["search_text"]
+        if self.model is Post:
+            # The title comes from another site, which may compose its characters differently.
+            title = models.Func("reference_title", function="NORMALIZE")
+            found = found.alias(composed_title=title)
+            fields += ["reference", "composed_title"]
+
+        for word in unicodedata.normalize("NFC", query).split()[:SEARCH_WORDS]:
+            conditions = (models.Q((f"{field}__icontains", word)) for field in fields)
+            found = found.filter(reduce(or_, conditions))
+        return found
 
     def written(self):
         """Without those that somebody opened in the editor and left empty."""
@@ -460,6 +481,8 @@ class Entry(models.Model):
     title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
     content = models.JSONField(_("content"), default=dict, blank=True)
+    # The words of the working copy for the search in the studio. save() keeps it up to date.
+    search_text = models.TextField(blank=True, editable=False)
     # Empty stands for the beginning of the text.
     excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
     # The image above the text, as content.read_cover() returns it, or an empty object.
@@ -518,6 +541,15 @@ class Entry(models.Model):
 
     def __str__(self) -> str:
         return self.title or f"{self._meta.verbose_name} {self.pk}"
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is None or {"title", "excerpt", "content", "cover"} & set(fields):
+            self.search_text = search_text(self.title, self.excerpt, self.content, self.cover)
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, "search_text"}
+
+        super().save(*args, **kwargs)
 
     @property
     def label(self) -> str:

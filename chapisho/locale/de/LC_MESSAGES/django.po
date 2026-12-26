@@ -819,10 +819,6 @@ msgid "A tag can have up to %(limit)d characters."
 msgstr "Ein Schlagwort kann bis zu %(limit)d Zeichen haben."
 
 #: chapisho/writing.py
-msgid "All"
-msgstr "Alle"
-
-#: chapisho/writing.py
 msgid "Status"
 msgstr "Status"
 
@@ -927,6 +923,29 @@ msgstr "Erscheint am %(date)s"
 #: chapisho/templates/studio/entries.html
 msgid "More kinds of posts"
 msgstr "Weitere Arten von Beiträgen"
+
+#: chapisho/writing.py
+msgid "Every status"
+msgstr "Jeder Status"
+
+#: chapisho/templates/studio/entries.html
+msgid "Search"
+msgstr "Suchen"
+
+#: chapisho/templates/studio/entries.html
+#, python-format
+msgid "%(number)s entry"
+msgid_plural "%(number)s entries"
+msgstr[0] "%(number)s Eintrag"
+msgstr[1] "%(number)s Einträge"
+
+#: chapisho/templates/studio/entries.html
+msgid "Reset the filters"
+msgstr "Filter zurücksetzen"
+
+#: chapisho/templates/studio/entries.html
+msgid "No entry matches these filters."
+msgstr "Kein Eintrag passt zu diesen Filtern."
 
 #: chapisho/templates/studio/entries.html
 msgid "New note"

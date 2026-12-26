@@ -31,14 +31,29 @@
         </form>
     </div>
 
-    <nav class="mt-6 flex flex-wrap gap-x-5 gap-y-1 text-sm" aria-label="{% translate 'Status' %}">
-        {% for value, label in statuses %}
-            <a href="{% querystring page=None status=value|default:None %}" class="text-zinc-600 hover:text-accent aria-[current=true]:font-semibold aria-[current=true]:text-accent dark:text-zinc-400" {% if value == status %}aria-current="true"{% endif %}>{{ label }}</a>
-        {% endfor %}
-    </nav>
+    {# Without JavaScript, Enter sends the form. #}
+    <form action="{{ request.path }}" hx-get="{{ request.path }}" hx-trigger="input delay:250ms, submit" hx-target="#found" hx-select="#found" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace" class="form-field mt-6 flex flex-wrap gap-2 text-sm">
+        <div class="relative min-w-0 flex-1 basis-60">
+            {% lucide "search" size=16 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria_hidden="true" %}
+            <input type="search" name="q" value="{{ query }}" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pl-9">
+        </div>
+        <div class="min-w-0 flex-none">
+            <select name="status" aria-label="{% translate 'Status' %}">
+                {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
+            </select>
+        </div>
+    </form>
 
+    <div id="found">
+
+    {% if rows or is_filtered %}
+        <div class="mt-4 flex gap-4 text-sm text-muted">
+            <p role="status">{% blocktranslate count number=page.paginator.count %}{{ number }} entry{% plural %}{{ number }} entries{% endblocktranslate %}</p>
+            {% if is_filtered %}<a href="{{ request.path }}" class="button-link">{% translate "Reset the filters" %}</a>{% endif %}
+        </div>
+    {% endif %}
     {% if rows %}
-        <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
             {% for entry, url in rows %}
                 <li class="relative flex items-center justify-between gap-4 px-4 py-3 has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
                     <div class="min-w-0">
@@ -64,11 +79,12 @@
                 </li>
             {% endfor %}
         </ul>
-    {% elif status %}
-        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "Nothing here right now." %}</p>
+    {% elif is_filtered %}
+        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
     {% else %}
         <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% if is_posts %}{% translate "Nothing here yet. Write the first post." %}{% else %}{% translate "Nothing here yet. Pages hold what is not part of the timeline, such as an imprint." %}{% endif %}</p>
     {% endif %}
 
     {% include "studio/_pages.html" %}
+    </div>
 {% endblock page %}

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.test import SimpleTestCase
 
-from chapisho.content import ContentError, Picture, image_ids, render
+from chapisho.content import ContentError, Picture, image_ids, render, words
 
 PICTURE = Picture(src="/media/a.jpg", width=1200, height=800, srcset="/media/a/300w.avif 300w")
 PLAIN = Picture(src="/media/b.gif", width=10, height=20)
@@ -355,3 +355,26 @@ class RefusedContentTest(SimpleTestCase):
         for name, content in wrong.items():
             with self.subTest(name), self.assertRaises(ContentError):
                 render(content, {1: PICTURE})
+
+
+class WordsTest(SimpleTestCase):
+    def test_a_word_with_two_formats_stays_one(self):
+        block = node("paragraph", text("Zug", 1), text("fahrt"), {"type": "linebreak"}, text("ab"))
+        self.assertEqual(words(document(block, paragraph("Ende"))), "Zugfahrt ab Ende")
+
+    def test_the_texts_of_blocks_count_too(self):
+        content = document(
+            {"type": "image", "image": 1, "alt": "A boat", "caption": "Harbour"},
+            {"type": "gallery", "images": [{"image": 1, "alt": "Left"}, {"alt": "Right"}]},
+            {"type": "video", "url": "https://youtu.be/x", "title": "A film"},
+            {"type": "bookmark", "title": "Pele", "description": "Draws", "site": "pele.run"},
+            {"type": "diagram", "code": "pie"},
+            node("list", node("listitem", text("one")), node("listitem", text("two"))),
+        )
+        found = "A boat Harbour Left Right A film Pele Draws pele.run pie one two"
+        self.assertEqual(words(content), found)
+
+    def test_anything_else_has_no_words(self):
+        for content in (None, {}, [], {"root": 1}, document({"type": "image", "alt": 1})):
+            with self.subTest(content=content):
+                self.assertEqual(words(content), "")

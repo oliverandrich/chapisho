@@ -10,6 +10,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import wraps
 from http import HTTPStatus
+from urllib.parse import urlencode
 
 from django.core import signing
 from django.core.exceptions import PermissionDenied
@@ -174,7 +175,16 @@ def entry_url(name: str, entry: Entry) -> str:
 
 @entry_view
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
+    # The form sends its empty fields too. The links of the page shall not repeat them.
+    has_empty = "" in request.GET.values()
+    if has_empty:
+        given = [(name, value) for name, value in request.GET.items() if value]
+        request.GET = QueryDict(urlencode(given))
+
     found = entries(access, model).written().select_related("author", "site")
+    # PostgreSQL stores no NUL and refuses a query with one.
+    query = request.GET.get("q", "").replace("\0", "").strip()
+    found = found.containing(query)
     status = request.GET.get("status", "")
     if status in dict(Entry.STAGES):
         found = found.at_stage(status)
@@ -185,8 +195,10 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     context = {
         "is_posts": model is Post,
         "kinds": Post.Kind,
+        "query": query,
         "status": status,
-        "statuses": [("", _("All")), *Entry.STAGES],
+        "statuses": [("", _("Every status")), *Entry.STAGES],
+        "is_filtered": bool(query or status),
         "page": page,
         # An entry the account may not edit has no address.
         "rows": [
@@ -195,7 +207,12 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "new_url": reverse(f"new_{model._meta.model_name}", args=[access.site.slug]),
         "shows_authors": access.may(Right.EDIT_OTHERS),
     }
-    return site_page(request, access, "studio/entries.html", context)
+    response = site_page(request, access, "studio/entries.html", context)
+    if has_empty:
+        # htmx shows this address instead of the one with the empty fields.
+        response["HX-Replace-Url"] = f"{request.path}?{request.GET.urlencode()}".removesuffix("?")
+
+    return response
 
 
 @entry_view

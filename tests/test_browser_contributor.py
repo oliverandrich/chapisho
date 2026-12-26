@@ -57,7 +57,7 @@ class ContributorToReaderTest(BrowserTestCase):
 
         # The editor finds it, corrects the title and looks at the preview.
         self.open_posts(self.editor)
-        self.page.get_by_role("link", name="In review").click()
+        self.page.get_by_role("combobox", name="Status").select_option("In review")
         self.page.get_by_role("link", name="Our holiday").click()
         expect(text).to_contain_text("We went to the sea.")
         self.page.get_by_label("Title").fill("Our summer")
