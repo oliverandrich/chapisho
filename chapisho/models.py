@@ -1138,7 +1138,7 @@ class Image(models.Model):
     )
     width = models.PositiveIntegerField(editable=False)
     height = models.PositiveIntegerField(editable=False)
-    # The name of the uploaded file, to find the image again. Readers never see it.
+    # The name of the uploaded file in NFC, to find the image again. Readers never see it.
     name = models.CharField(_("name"), max_length=100, blank=True)
     is_animated = models.BooleanField(default=False, editable=False)
     has_variants = models.BooleanField(default=False, editable=False)

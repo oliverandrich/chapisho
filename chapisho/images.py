@@ -4,6 +4,7 @@
 import io
 import struct
 import threading
+import unicodedata
 from dataclasses import dataclass
 from typing import Any, cast
 
@@ -230,7 +231,9 @@ def store(site: Site, user: User, upload: UploadedFile) -> Image:
 
 
 def store_clean(site: Site, user: User, cleaned: CleanImage, name: str) -> Image:
-    image = Image(site=site, uploaded_by=user, name=name[-100:], is_animated=cleaned.is_animated)
+    # macOS writes an umlaut as two characters, and a search types one.
+    name = unicodedata.normalize("NFC", name)[-100:]
+    image = Image(site=site, uploaded_by=user, name=name, is_animated=cleaned.is_animated)
     try:
         with transaction.atomic():
             image.file.save(str(cleaned.file.name), cleaned.file)

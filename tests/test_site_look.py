@@ -185,12 +185,12 @@ class PictureTest(LookCase):
         self.upload()
         image = Image.objects.get()
         self.assertContains(self.client.get("/sites/ada/media/"), "In use")
-        self.post("delete_image", image.pk)
+        self.post("delete_images", selected=image.pk)
         self.assertTrue(Image.objects.exists())
 
         self.assertRedirects(self.post("remove_picture"), LOOK)
         self.assertNotContains(self.get(), image.file.url)
-        self.post("delete_image", image.pk)
+        self.post("delete_images", selected=image.pk)
         self.assertFalse(Image.objects.exists())
 
     def test_a_refused_picture_keeps_the_old_one(self):
@@ -314,11 +314,11 @@ class CardSettingsTest(LookCase):
         self.assertRedirects(self.save(**fields), CARDS)
         self.assertIsNotNone(self.example(**fields))
 
-        url = reverse("delete_image", args=["ada", image.pk])
-        self.client.post(url)
+        url = reverse("delete_images", args=["ada"])
+        self.client.post(url, {"selected": image.pk})
         self.assertTrue(Image.objects.exists())
         self.save()
-        self.client.post(url)
+        self.client.post(url, {"selected": image.pk})
         self.assertFalse(Image.objects.exists())
 
     def test_an_unusable_background_says_why(self):

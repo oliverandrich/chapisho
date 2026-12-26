@@ -87,9 +87,10 @@ class ScrollTest(BrowserTestCase):
             images.store(self.site, self.admin, image_file())
         self.open("media")
 
-        self.page.locator("summary", has_text="Delete").nth(8).click()
         rows = self.page.get_by_role("main").get_by_role("listitem")
-        self.assert_stays(self.button("Delete for good"), rows, ROWS - 1)
+        rows.nth(8).get_by_role("checkbox").check()
+        self.button("Delete").click()
+        self.assert_stays(self.button("Delete for good (1)"), rows, ROWS - 1)
 
     def test_the_menus(self):
         for number in range(ROWS):

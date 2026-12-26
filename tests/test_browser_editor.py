@@ -958,18 +958,8 @@ class KindTest(EditorCase):
         self.assertEqual(self.saved(post).count("<img"), 2)
 
         self.page.goto(self.url("/sites/ada/media/"))
-        expect(self.page.get_by_text("In use")).to_have_count(2)
+        expect(self.page.get_by_text("In use:")).to_have_count(2)
         expect(self.page.get_by_role("img", name="a.jpg")).to_be_visible()
-
-    def test_an_unused_image_is_deleted_after_a_second_click(self):
-        images.store(self.site, self.user, image_file())
-        self.page.goto(self.url("/sites/ada/media/"))
-        button = self.page.get_by_role("button", name="Delete for good")
-        expect(button).to_be_hidden()
-        self.page.locator("summary", has_text="Delete").click()
-        button.click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Deleted.")
-        self.assertFalse(Image.objects.exists())
 
     def test_undo_of_a_deleted_image_says_that_it_is_gone(self):
         post = self.new_post()

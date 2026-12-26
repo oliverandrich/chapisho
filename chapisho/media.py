@@ -1,26 +1,29 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The studio's overview of uploaded images. One that a post or page shows cannot be deleted."""
 
+from collections import defaultdict
 from collections.abc import Collection
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from chapisho import content, images
-from chapisho.models import Entry, Page, Post, Site
+from chapisho.lists import chosen, filtered, search_words, selected, with_filters
+from chapisho.models import Entry, Image, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
 from chapisho.writing import entry_url
 
 PER_PAGE = 48
+USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
 
 
 class ImageValues(Func):
@@ -30,23 +33,49 @@ class ImageValues(Func):
     output_field = JSONField()
 
 
-def uses(site: Site, numbers: Collection[int]) -> dict[int, list[Entry]]:
-    """The posts and pages that show each of these images, in the working copy or to readers."""
+# The numbers of the images that may be in use, each with its entries.
+type References = dict[int, set[tuple[type[Post | Page], int]]]
+
+
+def references(site: Site) -> References:
+    """Every number that a post or page of the site holds for an image.
+
+    Nodes that show no image may hold one too. uses() reads the entries to be sure.
+    """
+
+    found: References = defaultdict(set)
+    for model in (Post, Page):
+        entries = model.objects.filter(site=site).order_by()
+        for value in (
+            ImageValues("content"),
+            ImageValues("public_content"),
+            "card_image",
+            "cover__image",
+            "public_cover__image",
+        ):
+            for number, pk in entries.values_list(value, "pk").iterator():
+                if type(number) is int:
+                    found[number].add((model, pk))
+    return found
+
+
+def uses(
+    site: Site, numbers: Collection[int], known: References | None = None
+) -> dict[int, list[Entry]]:
+    """The posts and pages that show each of these images, in the working copy or to readers.
+
+    `known` saves a second search if the caller has the references already.
+    """
 
     found: dict[int, list[Entry]] = {number: [] for number in numbers}
+    if not found:
+        return found
+
+    known = references(site) if known is None else known
+    candidates = set().union(*(known.get(number, ()) for number in found))
     for model in (Post, Page):
-        entries = model.objects.filter(site=site)
-        candidates = set()
-        for field in ("content", "public_content"):
-            rows = entries.annotate(value=ImageValues(field)).values_list("value", "pk").order_by()
-            # Nodes that show no image may hold anything under this key.
-            candidates.update(pk for value, pk in rows if type(value) is int and value in found)
-
-        outside = Q(card_image__in=found) | Q(cover__image__in=found)
-        outside |= Q(public_cover__image__in=found)
-        candidates.update(entries.filter(outside).values_list("pk", flat=True))
-
-        for entry in entries.select_related("site").in_bulk(candidates).values():
+        keys = [pk for other, pk in candidates if other is model]
+        for entry in model.objects.select_related("site").in_bulk(keys).values():
             # A draft has no public content.
             readers = content.with_cover(entry.public_content or {}, entry.public_cover)
             shown = entry.image_ids | content.image_ids(readers) | {entry.card_image_id}
@@ -55,14 +84,25 @@ def uses(site: Site, numbers: Collection[int]) -> dict[int, list[Entry]]:
     return found
 
 
-@site_view(Right.WRITE)
-def media(request: HttpRequest, access: Access) -> HttpResponse:
-    found = access.images().select_related("uploaded_by")
-    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
-    used = uses(access.site, {image.pk for image in page})
+def shown_by_site(site: Site) -> set[int | None]:
+    """The picture of the site, and the background of its preview images."""
 
-    site = access.site
-    shown_by_site = {site.picture_id, site.card_background_id if site.uses_background else None}
+    return {site.picture_id, site.card_background_id if site.uses_background else None}
+
+
+@site_view(Right.WRITE)
+@filtered
+def media(request: HttpRequest, access: Access) -> HttpResponse:
+    site, query = access.site, search_words(request)
+    found = containing_words(access.images(), query, ["name"])
+    known, on_site = references(site), shown_by_site(site)
+    if use := chosen(request, "use", dict(USES)):
+        is_used = Q(pk__in=(known.keys() | on_site) - {None})
+        found = found.filter(is_used if use == "used" else ~is_used)
+
+    found = found.select_related("uploaded_by")
+    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    used = uses(site, {image.pk for image in page}, known)
     rows = []
     for image in page:
         entries = used[image.pk]
@@ -74,31 +114,47 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
             {
                 "image": image,
                 "picture": images.picture(image),
-                "is_used": bool(entries) or image.pk in shown_by_site,
+                "is_used": bool(entries) or image.pk in on_site,
                 "links": links,
             }
         )
 
-    context = {"page": page, "rows": rows, "shows_people": access.may(Right.EDIT_OTHERS)}
+    context = {
+        "title": _("Media"),
+        "page": page,
+        "rows": rows,
+        "shows_people": access.may(Right.EDIT_OTHERS),
+        "query": query,
+        "selects": [("use", pgettext("filter", "Use"), use, [("", _("All images")), *USES])],
+        "is_filtered": bool(query or use),
+        "delete_url": with_filters(request, reverse("delete_images", args=[site.slug])),
+    }
     return site_page(request, access, "studio/media.html", context)
 
 
 @site_view(Right.WRITE)
 @require_POST
 @transaction.atomic
-def delete_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
-    # writing.save() locks the images it adds, so no post can add this one after the check.
-    image = get_object_or_404(access.images().select_for_update(of=("self",)), pk=pk)
-    if uses(access.site, {pk})[pk]:
-        messages.error(request, _("A post or page shows this image, so it stays."))
-    elif Site.objects.filter(picture=image).exists():
-        messages.error(request, _("This is the picture of the site, so it stays."))
-    elif Site.objects.filter(card_background=image, card_style="background").exists():
-        messages.error(request, _("The preview images of the site show it, so it stays."))
-    else:
-        image.delete()
-        messages.success(request, _("Deleted."))
+def delete_images(request: HttpRequest, access: Access) -> HttpResponse:
+    """Deletes the selected images, except those that somebody has used meanwhile."""
 
-    url = reverse("media", args=[access.site.slug])
-    page = request.POST.get("page", "")
-    return redirect(f"{url}?{urlencode({'page': page})}" if page else url)
+    # writing.save() locks the images it adds, so no post can add one of these after the check.
+    found = access.images().filter(pk__in=selected(request)).select_for_update(of=("self",))
+    chosen_images = list(found)
+    used = uses(access.site, {image.pk for image in chosen_images})
+    on_site = shown_by_site(Site.objects.get(pk=access.site.pk))
+
+    unused = [each for each in chosen_images if not used[each.pk] and each.pk not in on_site]
+    Image.objects.filter(pk__in=[image.pk for image in unused]).delete()
+
+    if number := len(unused):
+        text = ngettext("%(number)s image is deleted.", "%(number)s images are deleted.", number)
+        messages.success(request, text % {"number": number})
+    if number := len(chosen_images) - len(unused):
+        text = ngettext(
+            "%(number)s image is in use and stays.",
+            "%(number)s images are in use and stay.",
+            number,
+        )
+        messages.error(request, text % {"number": number})
+    return redirect(with_filters(request, reverse("media", args=[access.site.slug])))

@@ -71,7 +71,8 @@
             {% include "studio/_account_menu.html" %}
         </aside>
 
-        <main class="mx-auto max-w-5xl px-4 py-8 sm:px-8 lg:py-12">
+        {# The room at the top is for the bar in _selection.html. #}
+        <main class="mx-auto max-w-5xl px-4 py-8 sm:px-8 lg:pt-20 lg:pb-12">
             {% block page %}{% endblock %}
         </main>
 

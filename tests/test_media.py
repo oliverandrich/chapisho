@@ -11,9 +11,10 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
-from chapisho import content, media
+from chapisho import content, images, media
 from chapisho.models import Entry, EntryQuerySet, Image, Membership, Page, Post, Site, User
 from tests.test_writing import Role, WritingCase, written
+from tests.utils import image_file
 
 
 def showing(*blocks: dict[str, Any]) -> dict:
@@ -37,8 +38,77 @@ class MediaTest(WritingCase):
     def page(self, **query):
         return self.client.get(reverse("media", args=["ada"]), query)
 
-    def delete(self, image: Image, **fields):
-        return self.client.post(reverse("delete_image", args=["ada", image.pk]), fields)
+    def delete(self, *images: Image, query: str = ""):
+        fields = {"selected": [image.pk for image in images]}
+        return self.client.post(reverse("delete_images", args=["ada"]) + query, fields)
+
+    def names(self, **query) -> set[str]:
+        return {str(row["image"]) for row in self.page(**query).context["rows"]}
+
+    def test_the_search_finds_names(self):
+        self.sign_in(Role.EDITOR)
+        for name in ("Sea in May.jpg", "Sea.png", "Tea.jpg"):
+            self.image(name=name)
+
+        self.assertEqual(self.names(q="sea"), {"Sea in May.jpg", "Sea.png"})
+        self.assertEqual(self.names(q="may SEA"), {"Sea in May.jpg"})
+        self.assertContains(self.page(q="coffee"), "No entry matches these filters.")
+
+    def test_a_name_from_a_mac_is_found(self):
+        # macOS writes an umlaut as two characters.
+        user = self.sign_in(Role.EDITOR)
+        file = image_file()
+        file.name = "Bu\u0308hne.jpg"
+        images.store(self.site, user, file)
+        self.assertEqual(self.names(q="b\u00fchne"), {"B\u00fchne.jpg"})
+
+    def test_the_filter_knows_every_use(self):
+        self.sign_in(Role.EDITOR)
+        self.image(name="unused")
+        shown = {name: self.image(name=name) for name in ("a", "b", "c", "d", "e", "f", "g")}
+        self.entry(content=single(shown["a"]))
+        gallery = showing({"type": "gallery", "images": [{"image": shown["b"].pk}]})
+        self.entry(Page, content=gallery)
+        self.entry(content=written("x"), public_content=single(shown["c"]))
+        self.entry(cover={"image": shown["d"].pk})
+        self.entry(card_image=shown["e"])
+        self.site.picture = shown["f"]
+        self.site.card_background = shown["g"]
+        self.site.card_style = "background"
+        self.site.save()
+
+        self.assertEqual(self.names(use="used"), set(shown))
+        self.assertEqual(self.names(use="unused"), {"unused"})
+        self.assertEqual(self.names(use="nonsense"), {"unused", *shown})
+
+        # Another style leaves the background unused.
+        self.site.card_style = "lines"
+        self.site.save()
+        self.assertEqual(self.names(use="unused"), {"unused", "g"})
+
+    def test_several_go_at_once_and_those_in_use_stay(self):
+        self.sign_in(Role.EDITOR)
+        kept, *others = [self.image() for _number in range(4)]
+        self.entry(content=single(kept))
+        foreign = self.image(site=self.other_site)
+
+        response = self.delete(kept, foreign, *others, query="?q=x&page=2")
+
+        self.assertEqual(response["Location"], reverse("media", args=["ada"]) + "?q=x&page=2")
+        self.assertEqual(set(Image.objects.all()), {kept, foreign})
+        response = self.page()
+        self.assertContains(response, "3 images are deleted.")
+        self.assertContains(response, "1 image is in use and stays.")
+
+    def test_a_strange_selection_deletes_nothing(self):
+        self.sign_in(Role.EDITOR)
+        self.image()
+        url = reverse("delete_images", args=["ada"])
+        for value in ("", "x", "-1", "\u0663", "9" * 40, "0"):
+            with self.subTest(value=value):
+                self.assertEqual(self.client.post(url, {"selected": value}).status_code, 302)
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(Image.objects.count(), 1)
 
     def test_everybody_sees_the_images_they_may_use(self):
         author = self.people[Role.AUTHOR]
@@ -127,7 +197,7 @@ class MediaTest(WritingCase):
             with self.subTest(role, owner=owner):
                 self.sign_in(role)
                 image = self.image(uploaded_by=self.people[owner])
-                self.assertEqual(self.delete(image).status_code, 302 if deletes else 404)
+                self.delete(image)
                 self.assertNotEqual(Image.objects.filter(pk=image.pk).exists(), deletes)
 
     def test_a_use_in_the_post_of_another_names_no_title(self):
@@ -156,11 +226,6 @@ class MediaTest(WritingCase):
             self.entry(content=single(image))
         self.assertEqual(count(), before)
 
-    def test_deleting_returns_to_the_same_page(self):
-        self.sign_in(Role.EDITOR)
-        response = self.delete(self.image(), page="3")
-        self.assertEqual(response["Location"], reverse("media", args=["ada"]) + "?page=3")
-
     def test_saving_locks_the_images_it_adds(self):
         # A deletion waits for the lock, and then finds the use.
         post = self.entry(author=self.sign_in(Role.EDITOR))
@@ -181,7 +246,7 @@ class DeletionDuringSaveTest(TransactionTestCase):
 
         def delete() -> None:
             self.client.force_login(user)
-            self.client.post(reverse("delete_image", args=["ada", image.pk]))
+            self.client.post(reverse("delete_images", args=["ada"]), {"selected": image.pk})
             connection.close()
 
         thread = threading.Thread(target=delete)

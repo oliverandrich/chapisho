@@ -136,7 +136,7 @@ urlpatterns = [
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
     path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
     path("sites/<slug:site>/media/", media.media, name="media"),
-    path("sites/<slug:site>/media/<int:pk>/delete/", media.delete_image, name="delete_image"),
+    path("sites/<slug:site>/media/delete/", media.delete_images, name="delete_images"),
     path("sites/<slug:site>/mentions/", moderation.mentions, name="mentions"),
     path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
     path(

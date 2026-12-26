@@ -133,6 +133,35 @@
   }
 }
 
+/* The box that selects a row of a list. Fingers need more room than the box they see. */
+@utility select-box {
+  @apply grid size-11 cursor-pointer appearance-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent forced-colors:appearance-auto;
+
+  &::before {
+    @apply col-start-1 row-start-1 size-5 rounded border border-zinc-400 bg-white shadow-sm dark:border-zinc-500 dark:bg-zinc-900;
+    content: "";
+  }
+
+  &:checked::before {
+    @apply border-accent bg-accent;
+  }
+
+  /* The check mark. */
+  &:checked::after {
+    @apply z-1 col-start-1 row-start-1 mb-0.5 h-2.5 w-1.5 rotate-45 border-r-2 border-b-2 border-on-accent;
+    content: "";
+  }
+}
+
+/* The bar for the selected rows. */
+@utility selection-bar {
+  display: none;
+
+  body:has(input[form="selection"]:checked) & {
+    display: block;
+  }
+}
+
 /* A month of the calendar, and the other choices in it. */
 @utility calendar-button {
   @apply cursor-pointer rounded-md py-1.5 text-center hover:popup-active disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:disabled:text-zinc-600;

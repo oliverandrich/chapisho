@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """What the studio's lists with a search and filters share. The address holds the filters."""
 
+import re
 from collections.abc import Callable, Iterable
 from functools import wraps
 from urllib.parse import urlencode
@@ -39,6 +40,13 @@ def filtered(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
 def search_words(request: HttpRequest) -> str:
     # PostgreSQL stores no NUL and refuses a query with one.
     return request.GET.get("q", "").replace("\0", "").strip()
+
+
+def selected(request: HttpRequest) -> list[int]:
+    """The keys of the rows somebody selected with _select.html."""
+
+    values = request.POST.getlist("selected")
+    return [int(value) for value in values if re.fullmatch(r"[0-9]{1,18}", value)]
 
 
 def chosen(request: HttpRequest, name: str, values: Iterable[str]) -> str:

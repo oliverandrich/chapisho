@@ -49,7 +49,7 @@ OPEN_TO_CONTRIBUTORS = {
     "draw_diagram",
     "image",
     "media",
-    "delete_image",
+    "delete_images",
 }
 
 

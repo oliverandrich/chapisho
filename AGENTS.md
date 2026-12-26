@@ -256,6 +256,7 @@ htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in
 A view whose answer stands at the top sends `HX-Reswap: innerHTML show:top` instead.
 Messages float above the page, so they need no scrolling.
 `assets/js/select.js` loads the page anew if an answer lacks the part that `hx-select` names.
+A list whose rows can be selected includes `_select.html` in each row, `_selection.html` once and `assets/js/selection.js`. `lists.selected()` reads the keys.
 `assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.

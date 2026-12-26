@@ -1,41 +1,35 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
-
-{% block title %}{% translate "Media" %}{% endblock %}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Media" %}</h1>
-    {% if rows %}
-        <ul class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
-            {% for row in rows %}
-                <li class="min-w-0 text-sm">
-                    <a href="{{ row.picture.src }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
-                        <picture>
-                            {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 1024px) 240px, 50vw">{% endif %}
-                            <img src="{{ row.picture.src }}" alt="{{ row.image }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="aspect-square w-full object-contain">
-                        </picture>
-                    </a>
-                    <p class="mt-2 truncate font-medium" title="{{ row.image }}">{{ row.image }}</p>
-                    <p class="text-zinc-600 wrap-anywhere dark:text-zinc-400">
-                        <time datetime="{{ row.image.created_at|date:'c' }}">{{ row.image.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if shows_people and row.image.uploaded_by %} · {{ row.image.uploaded_by }}{% endif %}
-                    </p>
-                    {% if row.is_used %}
-                        <p class="mt-1 wrap-anywhere">{% translate "In use" %}{% for label, url in row.links %}{% if forloop.first %}: {% else %}, {% endif %}<a href="{{ url }}" hx-boost="false" class="text-accent hover:underline">{{ label }}</a>{% endfor %}</p>
-                    {% else %}
-                        <details class="mt-1">
-                            <summary class="button-danger" aria-label="{% blocktranslate with name=row.image %}Delete {{ name }}{% endblocktranslate %}">{% translate "Delete" %}</summary>
-                            <form method="post" action="{% url 'delete_image' site.slug row.image.pk %}" class="mt-2">
-                                {% csrf_token %}
-                                {% if page.number > 1 %}<input type="hidden" name="page" value="{{ page.number }}">{% endif %}
-                                <button class="button-plain text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
-                            </form>
-                        </details>
-                    {% endif %}
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "Nothing here yet. Images appear here once somebody adds them to a post." %}</p>
-    {% endif %}
-
-    {% include "studio/_pages.html" %}
+    {{ block.super }}
+    <script type="module" src="{% static 'js/selection.js' %}"></script>
 {% endblock page %}
+
+{% block list %}
+    {% include "studio/_selection.html" with action=delete_url actions="studio/_delete_selected.html" %}
+    <ul class="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4">
+        {% for row in rows %}
+            <li id="image-{{ row.image.pk }}" class="group relative min-w-0 text-sm">
+                {# Devices without a pointer cannot hover, so they always see the box. #}
+                <div class="absolute top-0 left-0 focus-within:opacity-100 group-hover:opacity-100 has-checked:opacity-100 [@media(hover:hover)]:opacity-0">
+                    {% include "studio/_select.html" with value=row.image.pk name=row.image stays=row.is_used %}
+                </div>
+                <a href="{{ row.picture.src }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-zinc-100 group-has-checked:ring-2 group-has-checked:ring-accent group-has-checked:ring-offset-2 dark:bg-zinc-800 dark:ring-offset-zinc-950">
+                    <picture>
+                        {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 1024px) 240px, 50vw">{% endif %}
+                        <img src="{{ row.picture.src }}" alt="{{ row.image }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="aspect-square w-full object-contain">
+                    </picture>
+                </a>
+                <p class="mt-2 truncate font-medium" title="{{ row.image }}">{{ row.image }}</p>
+                <p class="text-zinc-600 wrap-anywhere dark:text-zinc-400">
+                    <time datetime="{{ row.image.created_at|date:'c' }}">{{ row.image.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if shows_people and row.image.uploaded_by %} · {{ row.image.uploaded_by }}{% endif %}
+                </p>
+                {% if row.is_used %}
+                    <p class="mt-1 wrap-anywhere">{% translate "In use" %}{% for label, url in row.links %}{% if forloop.first %}: {% else %}, {% endif %}<a href="{{ url }}" hx-boost="false" class="text-accent hover:underline">{{ label }}</a>{% endfor %}</p>
+                {% endif %}
+            </li>
+        {% endfor %}
+    </ul>
+{% endblock list %}
+
+{% block empty %}{% translate "Nothing here yet. Images appear here once somebody adds them to a post." %}{% endblock %}

@@ -916,10 +916,6 @@ msgstr "%(name)s löschen"
 msgid "Nothing here yet. Images appear here once somebody adds them to a post."
 msgstr "Noch nichts da. Bilder erscheinen hier, sobald jemand sie in einen Beitrag einfügt."
 
-#: chapisho/media.py
-msgid "A post or page shows this image, so it stays."
-msgstr "Ein Beitrag oder eine Seite zeigt dieses Bild, deshalb bleibt es."
-
 #: chapisho/templates/studio/entries.html
 #, python-format
 msgid "Appears on %(date)s"
@@ -1058,10 +1054,6 @@ msgstr "Das ist keine Adresse einer Seite."
 #: chapisho/forms.py
 msgid "Choose a page or enter an address."
 msgstr "Wähle eine Seite oder gib eine Adresse ein."
-
-#: chapisho/media.py
-msgid "This is the picture of the site, so it stays."
-msgstr "Dies ist das Bild der Site, deshalb bleibt es."
 
 #: chapisho/templates/studio/look_settings.html
 msgid "Picture of the site"
@@ -1533,10 +1525,6 @@ msgstr "Wähle ein Bild aus."
 msgid "The first walk of the year"
 msgstr "Der erste Spaziergang des Jahres"
 
-#: chapisho/media.py
-msgid "The preview images of the site show it, so it stays."
-msgstr "Die Vorschaubilder der Site zeigen es, deshalb bleibt es."
-
 #: chapisho/templates/studio/card_settings.html
 msgid "Preview images"
 msgstr "Vorschaubilder"
@@ -1856,3 +1844,63 @@ msgstr "Website"
 #: chapisho/templates/studio/_links.html
 msgid "The blog shows them as icons."
 msgstr "Der Blog zeigt sie als Icons."
+
+#: chapisho/media.py
+msgid "All images"
+msgstr "Alle Bilder"
+
+#: chapisho/media.py
+msgid "Used images"
+msgstr "Verwendete Bilder"
+
+#: chapisho/media.py
+msgid "Unused images"
+msgstr "Nicht verwendete Bilder"
+
+#: chapisho/templates/studio/_selection.html
+msgid "Selection"
+msgstr "Auswahl"
+
+#: chapisho/templates/studio/_selection.html
+msgid "selected"
+msgstr "ausgewählt"
+
+#: chapisho/templates/studio/_selection.html
+msgid "Select all"
+msgstr "Alle auswählen"
+
+#: chapisho/templates/studio/_selection.html
+msgid "Clear the selection"
+msgstr "Auswahl aufheben"
+
+#: chapisho/templates/studio/_selection.html
+msgid "Nobody can undo this."
+msgstr "Das lässt sich nicht rückgängig machen."
+
+#: chapisho/templates/studio/_select.html
+#, python-format
+msgid "Select %(name)s"
+msgstr "%(name)s auswählen"
+
+#: chapisho/media.py
+#, python-format
+msgid "%(number)s image is deleted."
+msgid_plural "%(number)s images are deleted."
+msgstr[0] "%(number)s Bild ist gelöscht."
+msgstr[1] "%(number)s Bilder sind gelöscht."
+
+#: chapisho/media.py
+#, python-format
+msgid "%(number)s image is in use and stays."
+msgid_plural "%(number)s images are in use and stay."
+msgstr[0] "%(number)s Bild wird verwendet und bleibt."
+msgstr[1] "%(number)s Bilder werden verwendet und bleiben."
+
+#: chapisho/media.py
+msgctxt "filter"
+msgid "Use"
+msgstr "Verwendung"
+
+#: chapisho/templates/studio/_delete_selected.html
+msgid "Images in use stay."
+msgstr "Verwendete Bilder bleiben."

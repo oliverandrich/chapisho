@@ -454,7 +454,7 @@ class DetailsForm(forms.Form):
         super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
-        # media.delete_image() waits for the lock, and then finds the image in use.
+        # media.delete_images() waits for the lock, and then finds the image in use.
         found = usable_images.select_for_update(of=("self",), no_key=True)
         cast(forms.ModelChoiceField, self.fields["card_image"]).queryset = found
         if entry.status == Entry.Status.PUBLISHED:
