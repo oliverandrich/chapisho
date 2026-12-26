@@ -39,3 +39,13 @@ class HostField(models.CharField):
     def to_python(self, value):
         value = super().to_python(value)
         return normalize_host(value) if value else value
+
+
+def covering_hosts(host: str) -> list[str]:
+    """`host` itself and each one above it, such as `example.org` for `blog.example.org`.
+
+    Its address with "www." counts as well, since both usually lead to one site.
+    """
+
+    labels = host.split(".")
+    return [f"www.{host}", *(".".join(labels[start:]) for start in range(len(labels)))]

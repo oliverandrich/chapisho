@@ -888,6 +888,12 @@ class MentionQuerySet(models.QuerySet):
     def waiting(self):
         return self.filter(status=Mention.Status.WAITING)
 
+    def from_host(self, host: str):
+        """Those from `host` and all hosts below it, the reverse of `covering_hosts()`."""
+
+        same = [host, host.removeprefix("www.")]
+        return self.filter(models.Q(host__in=same) | models.Q(host__endswith=f".{host}"))
+
     def with_entries(self):
         """Loads what names an entry and leads to it. A title may come from the content."""
 
@@ -966,6 +972,25 @@ class Mention(models.Model):
     @property
     def entry(self) -> Post | Page:
         return cast(Post | Page, self.post or self.page)
+
+
+class BlockedHost(models.Model):
+    """A site whose webmentions the blog refuses, with all hosts below `host`."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="blocked_hosts")
+    host = models.CharField(max_length=253)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = _("blocked site")
+        verbose_name_plural = _("blocked sites")
+        constraints = [
+            models.UniqueConstraint(fields=["site", "host"], name="blocked_host_once"),
+        ]
+
+    def __str__(self) -> str:
+        return self.host
 
 
 class SentMention(models.Model):

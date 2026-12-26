@@ -79,8 +79,8 @@ class WebmentionTest(BrowserTestCase):
         baker.make(Membership, user=editor, site=self.ada, role="editor")
         self.sign_in(editor)
 
-    def waiting(self, host: str) -> None:
-        source = f"https://{host}/"
+    def waiting(self, host: str, path: str = "") -> None:
+        source = f"https://{host}/{path}"
         fields = {"source": source, "url": source, "host": host}
         Mention.objects.create(site=self.ada, post=self.post, status="waiting", **fields)
 
@@ -142,3 +142,23 @@ class WebmentionTest(BrowserTestCase):
         expect(page.get_by_role("button", name="Hide")).to_have_count(11)
         # The message above the list may move the page by its own height.
         self.assertAlmostEqual(page.evaluate("scrollY"), before, delta=100)
+
+    def test_a_site_is_blocked_and_let_in_again(self):
+        for path in ("a/", "b/"):
+            self.waiting("eve.example", path)
+        self.sign_in_editor()
+
+        page = self.page
+        page.goto(self.url("/sites/ada/mentions/"))
+        page.get_by_role("button", name="More actions").first.click()
+        expect(
+            page.get_by_text("This deletes 2 webmentions from eve.example").first
+        ).to_be_visible()
+        page.get_by_role("button", name="Block the site").click()
+        expect(page.get_by_text("Blocked eve.example.")).to_be_visible()
+        self.assertFalse(Mention.objects.exists())
+
+        page.get_by_role("link", name="Blocked sites").click()
+        page.get_by_role("button", name="Lift the block").click()
+        expect(page.get_by_text("eve.example may send webmentions again.")).to_be_visible()
+        expect(page.get_by_text("No site is blocked.")).to_be_visible()

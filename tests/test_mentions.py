@@ -11,7 +11,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from chapisho import mentions, outbound, tasks
-from chapisho.models import Domain, HourlyCount, Mention, Page
+from chapisho.models import BlockedHost, Domain, HourlyCount, Mention, Page
 from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
 
@@ -312,6 +312,60 @@ class TrustTest(MentionCase):
         self.assertEqual(self.second("https://bsky.brid.gy/1"), Status.WAITING)
         Mention.objects.update(status=Status.SHOWN)
         self.assertEqual(self.second("https://bsky.brid.gy/2"), Status.WAITING)
+
+
+class BlockedHostTest(MentionCase):
+    def setUp(self):
+        super().setUp()
+        BlockedHost.objects.create(site=self.site, host="eve.example")
+
+    def test_a_blocked_site_is_refused_without_a_visit(self):
+        for source in (SOURCE, "https://blog.eve.example/a/", "https://www.EVE.example/a/"):
+            with self.subTest(source):
+                self.assertEqual(self.send(source).status_code, 400)
+        self.assertEqual(self.visits, [])
+        self.assertFalse(Mention.objects.exists())
+
+    def test_others_get_through(self):
+        for source in ("https://noteve.example/", "https://eve.example.org/a/"):
+            with self.subTest(source):
+                self.write(url=source)
+                self.assertEqual(self.send(source).status_code, 202)
+        self.assertEqual(Mention.objects.count(), 2)
+
+    def test_a_blocked_www_host(self):
+        BlockedHost.objects.update(host="www.eve.example")
+        hosts = {"www.eve.example": 400, "eve.example": 400, "blog.eve.example": 202}
+        for host, status in hosts.items():
+            with self.subTest(host=host):
+                self.assertEqual(self.send(f"https://{host}/a/").status_code, status)
+
+    def test_a_redirect_to_a_blocked_site(self):
+        source = "https://short.example/a/"
+        self.write(url=source, final=SOURCE)
+        self.send(source)
+        self.assertEqual(self.visits, [source])
+        self.assertFalse(Mention.objects.exists())
+
+    def test_a_block_belongs_to_one_site(self):
+        BlockedHost.objects.update(site=self.other)
+        self.send()
+        self.assertTrue(Mention.objects.exists())
+
+    def test_a_site_blocked_before_the_check(self):
+        mention = Mention.objects.create(
+            site=self.site,
+            post=self.post,
+            source=SOURCE,
+            target=self.target,
+            host="eve.example",
+            requested_at=timezone.now(),
+        )
+        self.write(final="https://elsewhere.example/a/")
+
+        mentions.check_mention.func(mention.pk)
+
+        self.assertFalse(Mention.objects.exists())
 
 
 class LimitTest(MentionCase):

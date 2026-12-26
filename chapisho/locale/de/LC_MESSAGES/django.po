@@ -1726,6 +1726,52 @@ msgstr "Link zur Seite"
 msgid "Turn into a link card"
 msgstr "Als Link-Karte"
 
+#: chapisho/models.py
+msgid "blocked site"
+msgstr "blockierte Website"
+
+#: chapisho/models.py
+msgid "blocked sites"
+msgstr "blockierte Websites"
+
+#: chapisho/moderation.py
+#, python-format
+msgid "Blocked %(host)s. Its webmentions are deleted, and new ones are refused."
+msgstr "%(host)s ist blockiert. Die Webmentions von dort sind gelöscht, neue werden abgelehnt."
+
+#: chapisho/moderation.py
+#, python-format
+msgid "%(host)s may send webmentions again."
+msgstr "%(host)s darf wieder Webmentions senden."
+
+#: chapisho/templates/studio/_mentions.html
+#, python-format
+msgid "This deletes %(number)s webmention from %(host)s and refuses new ones."
+msgid_plural "This deletes %(number)s webmentions from %(host)s and refuses new ones."
+msgstr[0] "Damit löschst du %(number)s Webmention von %(host)s, und neue werden abgelehnt."
+msgstr[1] "Damit löschst du %(number)s Webmentions von %(host)s, und neue werden abgelehnt."
+
+#: chapisho/templates/studio/_mentions.html
+msgid "Block the site"
+msgstr "Website blockieren"
+
+#: chapisho/moderation.py chapisho/templatetags/studio.py
+msgid "Blocked sites"
+msgstr "Blockierte Websites"
+
+#: chapisho/templates/studio/blocked_hosts.html
+msgid "The blog refuses webmentions from them. After you lift a block, deleted ones do not come back."
+msgstr "Der Blog lehnt Webmentions von dort ab. Hebst du eine Blockierung auf, kommen gelöschte nicht zurück."
+
+#: chapisho/templates/studio/blocked_hosts.html
+#, python-format
+msgid "Blocked on %(date)s"
+msgstr "Blockiert am %(date)s"
+
+#: chapisho/templates/studio/blocked_hosts.html
+msgid "Lift the block"
+msgstr "Blockierung aufheben"
+
 #: chapisho/moderation.py
 msgid "Webmentions to check"
 msgstr "Webmentions zu prüfen"
@@ -1753,3 +1799,7 @@ msgstr "Gerade wartet nichts auf deine Freigabe."
 #: chapisho/templates/studio/mentions.html
 msgid "Nothing here yet. You find the webmentions here that you approved or hid, and later ones from approved sites."
 msgstr "Hier ist noch nichts. Hier findest du die Webmentions, die du freigegeben oder ausgeblendet hast, und spätere von freigegebenen Websites."
+
+#: chapisho/templates/studio/blocked_hosts.html
+msgid "No site is blocked. You can block one in the menu of its webmentions."
+msgstr "Keine Website ist blockiert. Blockieren kannst du eine im Menü ihrer Webmentions."

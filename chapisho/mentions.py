@@ -18,10 +18,10 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from chapisho import blog, content, outbound
-from chapisho.hosts import normalize_host
+from chapisho.hosts import covering_hosts, normalize_host
 from chapisho.microformats import MAX_URL, Description, describe
 from chapisho.middleware import SiteRequest, find_domain
-from chapisho.models import Domain, Entry, HourlyCount, Mention, Post, Site
+from chapisho.models import BlockedHost, Domain, Entry, HourlyCount, Mention, Post, Site
 
 # Each message makes the server visit a page that a stranger chose. A limit for each source host
 # would let anybody lock a host out, since the sender is not known.
@@ -45,7 +45,12 @@ def host_of(address: str) -> str:
 
 
 def is_shared(host: str) -> bool:
-    return any(host == shared or host.endswith(f".{shared}") for shared in SHARED_HOSTS)
+    return not set(SHARED_HOSTS).isdisjoint(covering_hosts(host))
+
+
+def is_blocked(site: Site, *hosts: str) -> bool:
+    covering = {each for host in hosts for each in covering_hosts(host)}
+    return BlockedHost.objects.filter(site=site, host__in=covering).exists()
 
 
 def is_usable(address: str) -> bool:
@@ -78,6 +83,9 @@ def receive(request: SiteRequest) -> HttpResponse:
     domain = find_domain(host)
     if domain and domain.site_id == site.pk:
         return refused("The source belongs to this blog.")
+
+    if is_blocked(site, host):
+        return refused("This blog accepts no webmentions from the source.")
 
     entry = find_target(site, target)
     if entry is None:
@@ -131,12 +139,17 @@ def check_mention(pk: int) -> None:
         same.update(requested_at=None)
         return
 
+    host = host_of(answer.url)
+    # Somebody may have blocked the source after its message came.
+    if is_blocked(mention.site, host_of(mention.source), host):
+        same.delete()
+        return
+
     found = None if is_gone else read(answer, mention)
     if found is None:
         remove(same)
         return
 
-    host = host_of(answer.url)
     if mention.status == Mention.Status.NEW and is_copy(mention, found, host):
         same.delete()
         return

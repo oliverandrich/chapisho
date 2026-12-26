@@ -87,7 +87,7 @@ The editor sends the text to `draw_diagram()` in `writing.py` and shows the same
 `assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
-`mentions.py` receives webmentions, and its task checks them. `microformats.py` reads the foreign page.
+`mentions.py` receives webmentions, and its task checks them. It refuses the hosts of `BlockedHost` and all below them. `microformats.py` reads the foreign page.
 `announcing.py` sends webmentions. Its schedule compares what readers see with `SentMention`.
 Requests to addresses from strangers go through `outbound.request()`, which refuses private networks.
 Foreign HTML may be built to take long to parse. `microformats.py` stays linear, which mf2py, Beautiful Soup and html5lib do not.

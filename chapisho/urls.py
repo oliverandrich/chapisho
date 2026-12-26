@@ -116,6 +116,8 @@ urlpatterns = [
     path(
         "sites/<slug:site>/mentions/checked/", moderation.decided_mentions, name="decided_mentions"
     ),
+    path("sites/<slug:site>/mentions/blocked/", moderation.blocked_hosts, name="blocked_hosts"),
+    path("sites/<slug:site>/mentions/blocked/<int:pk>/", moderation.lift_block, name="lift_block"),
     path("sites/<slug:site>/tags/", tags.tags, name="tags"),
     path("sites/<slug:site>/tags/<int:pk>/rename/", tags.rename_tag, name="rename_tag"),
     path("sites/<slug:site>/tags/<int:pk>/delete/", tags.delete_tag, name="delete_tag"),

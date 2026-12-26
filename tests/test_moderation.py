@@ -7,11 +7,12 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils.html import escape
 
-from chapisho.models import Membership, Mention, Page, Post
+from chapisho.models import BlockedHost, Membership, Mention, Page, Post
 from tests.test_writing import WritingCase
 
 Status = Mention.Status
 CHECKED = "/sites/ada/mentions/checked/"
+BLOCKED = "/sites/ada/mentions/blocked/"
 
 
 class ModerationTest(WritingCase):
@@ -88,10 +89,11 @@ class ModerationTest(WritingCase):
         elsewhere = self.client.get("/sites/ada/posts/")
         self.assertContains(elsewhere, '2<span class="sr-only"> waiting</span>')
         self.assertNotContains(elsewhere, f'href="{CHECKED}"')
-        for path in ("/sites/ada/mentions/", CHECKED):
+        for path in ("/sites/ada/mentions/", CHECKED, BLOCKED):
             with self.subTest(path=path):
                 page = self.client.get(path)
                 self.assertContains(page, f'href="{CHECKED}"')
+                self.assertContains(page, f'href="{BLOCKED}"')
                 self.assertContains(page, 'aria-current="page"', count=1)
 
     def test_an_author_sees_no_number(self):
@@ -190,6 +192,65 @@ class ModerationTest(WritingCase):
         for path, count in {"/sites/ada/mentions/": 1, "/sites/ada/": 1, CHECKED: 0}.items():
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).content.decode().count(hint), count)
+
+    def test_a_block_removes_every_mention_of_the_site(self):
+        first = self.mention("Eve", host="eve.example")
+        self.mention("Cleo", Status.SHOWN, host="blog.eve.example")
+        self.mention("Dan", Status.NEW, host="eve.example")
+        self.mention("Bob", host="bobeve.example")
+        foreign = self.entry(site=self.other_site)
+        self.mention("Fay", site=self.other_site, post=foreign, host="eve.example")
+
+        response = self.client.get("/sites/ada/mentions/")
+        self.assertContains(response, "deletes 2 webmentions from eve.example")
+        self.assertContains(response, "deletes 1 webmention from bobeve.example")
+        address = f"/sites/ada/mentions/{first.pk}/?q=e"
+        response = self.client.post(address, {"action": "block"}, follow=True)
+        self.assertRedirects(response, "/sites/ada/mentions/?q=e")
+        self.assertContains(response, "Blocked eve.example.")
+
+        self.assertEqual(self.names(), ["Bob"])
+        left = Mention.objects.values_list("author_name", flat=True)
+        self.assertEqual(set(left), {"Bob", "Fay"})
+        self.assertEqual(BlockedHost.objects.get().host, "eve.example")
+
+    def test_a_block_of_a_www_host_spares_its_neighbours(self):
+        # Without "www." the host may be a suffix that many sites share.
+        first = self.mention("Eve", host="www.gov.example")
+        self.mention("Bare", host="gov.example")
+        self.mention("Town", host="town.gov.example")
+
+        response = self.client.get("/sites/ada/mentions/")
+        self.assertContains(response, "deletes 2 webmentions from www.gov.example")
+        self.change(first, "block")
+
+        self.assertEqual(self.names(), ["Town"])
+
+    def test_a_block_is_found_and_lifted(self):
+        self.assertContains(self.client.get(BLOCKED), "No site is blocked.")
+        block = BlockedHost.objects.create(site=self.site, host="eve.example")
+        BlockedHost.objects.create(site=self.site, host="spam.example")
+        foreign = BlockedHost.objects.create(site=self.other_site, host="other.example")
+
+        page = self.client.get(BLOCKED)
+        self.assertContains(page, "spam.example")
+        self.assertNotContains(page, "other.example")
+        found = self.client.get(f"{BLOCKED}?q=example+EVE")
+        self.assertContains(found, "eve.example")
+        self.assertNotContains(found, "spam.example")
+        self.assertContains(self.client.get(f"{BLOCKED}?q=zebra"), "No entry matches")
+
+        self.assertEqual(self.client.post(f"{BLOCKED}{foreign.pk}/").status_code, 404)
+        self.assertEqual(self.client.get(f"{BLOCKED}{block.pk}/").status_code, 405)
+        response = self.client.post(f"{BLOCKED}{block.pk}/?q=e", follow=True)
+        self.assertRedirects(response, f"{BLOCKED}?q=e")
+        self.assertFalse(BlockedHost.objects.filter(pk=block.pk).exists())
+
+    def test_a_shared_host_cannot_be_blocked(self):
+        mention = self.mention(host="eve.medium.com")
+        self.assertNotContains(self.client.get("/sites/ada/mentions/"), "Block the site")
+        self.assertEqual(self.change(mention, "block").status_code, 400)
+        self.assertFalse(BlockedHost.objects.exists())
 
     def test_the_number_of_queries_stays(self):
         def fill() -> None:

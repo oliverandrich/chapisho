@@ -1,20 +1,27 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The studio's lists of received webmentions. mentions.py receives and checks them."""
+"""The studio's lists of received webmentions and of blocked sites.
 
+mentions.py receives and checks them.
+"""
+
+from collections import Counter
 from collections.abc import Iterable
 from typing import NamedTuple
 
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from chapisho.hosts import covering_hosts
 from chapisho.lists import chosen, filtered, search_words, with_filters, with_query
 from chapisho.mentions import is_shared
-from chapisho.models import Mention, MentionQuerySet, Site
+from chapisho.models import BlockedHost, Mention, MentionQuerySet, Site, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
 from chapisho.writing import entry_url
@@ -30,16 +37,57 @@ class Row(NamedTuple):
     mention: Mention
     entry_url: str
     change_url: str
+    # What a block of the site would name, or an empty string if nobody can block it.
+    block_host: str
+    # How many mentions the block would delete.
+    block_count: int
 
 
 def mention_rows(site: Site, mentions: Iterable[Mention], query: str = "") -> list[Row]:
     """`query` holds the filters of the list, so that a decision leads back to them."""
 
+    mentions = list(mentions)
+    counts = counts_by_host(site) if mentions else Counter()
     rows = []
     for mention in mentions:
         change_url = reverse("change_mention", args=[site.slug, mention.pk])
-        rows.append(Row(mention, entry_url("edit", mention.entry), with_query(change_url, query)))
+        host = blockable(mention.host)
+        rows.append(
+            Row(
+                mention,
+                entry_url("edit", mention.entry),
+                with_query(change_url, query),
+                host,
+                counts[host],
+            )
+        )
     return rows
+
+
+def blockable(host: str) -> str:
+    """`host`, or an empty string if its block would shut out many people.
+
+    Bridgy, for example, passes on whole networks.
+    """
+
+    return "" if is_shared(host) else host
+
+
+def counts_by_host(site: Site) -> Counter[str]:
+    """The number of checked mentions from each host and all hosts below it."""
+
+    found = Mention.objects.filter(site=site).checked().order_by()
+    counts = Counter()
+    for host, number in found.values_list("host").annotate(Count("pk")):
+        for covering in covering_hosts(host):
+            counts[covering] += number
+    return counts
+
+
+def block(site: Site, host: str) -> None:
+    with transaction.atomic():
+        BlockedHost.objects.get_or_create(site=site, host=host)
+        Mention.objects.filter(site=site).from_host(host).delete()
 
 
 @site_view(Right.EDIT_OTHERS)
@@ -119,9 +167,43 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
         case "delete":
             same.delete()
             messages.success(request, _("Deleted."))
+        case "block" if host := blockable(mention.host):
+            block(access.site, host)
+            message = _("Blocked %(host)s. Its webmentions are deleted, and new ones are refused.")
+            messages.success(request, message % {"host": host})
         case _other:
             return HttpResponseBadRequest()
 
     back = request.POST.get("back")
     name = back if back in BACK else "mentions"
     return redirect(with_filters(request, reverse(name, args=[access.site.slug])))
+
+
+@site_view(Right.EDIT_OTHERS)
+@filtered
+def blocked_hosts(request: HttpRequest, access: Access) -> HttpResponse:
+    query = search_words(request)
+    found = containing_words(BlockedHost.objects.filter(site=access.site), query, ["host"])
+    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    rows = [
+        (block, with_filters(request, reverse("lift_block", args=[access.site.slug, block.pk])))
+        for block in page
+    ]
+    context = {
+        "title": _("Blocked sites"),
+        "query": query,
+        "is_filtered": bool(query),
+        "page": page,
+        "rows": rows,
+    }
+    return site_page(request, access, "studio/blocked_hosts.html", context)
+
+
+@site_view(Right.EDIT_OTHERS)
+@require_POST
+def lift_block(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    found = get_object_or_404(BlockedHost, site=access.site, pk=pk)
+    found.delete()
+    message = _("%(host)s may send webmentions again.")
+    messages.success(request, message % {"host": found.host})
+    return redirect(with_filters(request, reverse("blocked_hosts", args=[access.site.slug])))

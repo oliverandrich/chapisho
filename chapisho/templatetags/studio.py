@@ -53,6 +53,7 @@ def mention_pages(site: Site, path: str) -> dict:
         for label, name in (
             (_("To check"), "mentions"),
             (_("Checked"), "decided_mentions"),
+            (_("Blocked sites"), "blocked_hosts"),
         )
     )
     is_open = path in dict(children).values()
