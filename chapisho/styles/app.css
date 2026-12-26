@@ -56,7 +56,7 @@
   @apply cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400;
 }
 
-/* The state of an entry. Most entries are published, so that one stays quiet. */
+/* The state of an entry. */
 @utility badge {
   @apply inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap;
 
@@ -78,11 +78,7 @@
   }
 
   &[data-stage="published"] {
-    @apply text-zinc-600 dark:text-zinc-400;
-  }
-
-  &[data-stage="published"]::before {
-    @apply bg-green-600 dark:bg-green-400;
+    @apply bg-green-100 text-green-800 dark:bg-green-400/15 dark:text-green-300;
   }
 }
 
