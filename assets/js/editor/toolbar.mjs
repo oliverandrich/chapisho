@@ -23,6 +23,8 @@ import { button, el, gettext, icon } from "./dom.mjs";
 const FORMATS = ["bold", "italic", "strikethrough", "code"];
 
 export function safeUrl(text) {
+    if (/\s/.test(text)) return null;
+
     const url = /^[a-z][a-z0-9+.-]*:/i.test(text) || /^[/#]/.test(text) ? text : `https://${text}`;
     return /^(https?:|mailto:|\/|#)/i.test(url) ? url : null;
 }

@@ -21,7 +21,6 @@ import {
     CodeExtension,
     COMMAND_PRIORITY_HIGH,
     COMMAND_PRIORITY_LOW,
-    configExtension,
     defineExtension,
     DRAG_DROP_PASTE,
     HistoryExtension,
@@ -59,11 +58,12 @@ import {
     uploadInto,
     redrawBlocks,
 } from "./blocks.mjs";
+import { registerAutolink } from "./autolink.mjs";
 import { registerCodeBar } from "./code.mjs";
 import { gettext } from "./dom.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
-import { registerToolbar, safeUrl } from "./toolbar.mjs";
+import { registerToolbar } from "./toolbar.mjs";
 
 /** Typing `---` draws a divider. */
 const divider = {
@@ -183,9 +183,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 ListExtension,
                 CodeExtension,
                 HorizontalRuleExtension,
-                configExtension(LinkExtension, {
-                    validateUrl: (url) => Boolean(safeUrl(url)) && !/\s/.test(url),
-                }),
+                LinkExtension,
             ],
         }),
     );
@@ -320,6 +318,7 @@ export function mountEditor(root, { state, kind, onChange }) {
     });
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell);
+    registerAutolink(editor);
     // The bar sets the width of the code, and the other button stands in its corner.
     registerCodeBar(editor, shell);
     registerLanguages(editor, shell);
