@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import datetime
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -388,6 +389,9 @@ class PageURLField(forms.URLField):
     # Django's own field admits FTP too.
     default_validators = [URLValidator(schemes=["http", "https"])]  # noqa: RUF012
 
+    def widget_attrs(self, widget: forms.Widget) -> dict[str, Any]:
+        return {**super().widget_attrs(widget), "placeholder": "https://"}
+
 
 class CardImageField(forms.ModelChoiceField):
     def clean(self, value: Any) -> Image | None:
@@ -398,10 +402,39 @@ class CardImageField(forms.ModelChoiceField):
 
 
 class LineField(forms.CharField):
-    """Text without line breaks, whatever its field in the browser accepts."""
+    """Text without line breaks, whatever its field in the browser accepts.
+
+    It is in NFC, since containing_words() finds no other text.
+    """
 
     def to_python(self, value: Any) -> str:
-        return " ".join((super().to_python(value) or "").split())
+        return " ".join(unicodedata.normalize("NFC", super().to_python(value) or "").split())
+
+
+class ImageForm(forms.ModelForm):
+    """The name and the texts of an image."""
+
+    class Meta:
+        model = Image
+        fields = ("name", "alt", "credit", "credit_url")
+        field_classes = {  # noqa: RUF012
+            "name": LineField,
+            "alt": LineField,
+            "credit": LineField,
+            "credit_url": PageURLField,
+        }
+        widgets = {"alt": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
+        help_texts = {"alt": _("For people who cannot see the image.")}  # noqa: RUF012
+
+    def __init__(self, *args, **kwargs):
+        # The media page has other fields around the dialog.
+        super().__init__(*args, auto_id="image-%s", **kwargs)
+
+    def clean(self) -> dict[str, Any]:
+        cleaned = super().clean() or self.cleaned_data
+        if cleaned.get("credit_url") and cleaned.get("credit") == "":
+            self.add_error("credit", _("The link needs a text."))
+        return cleaned
 
 
 class DetailsForm(forms.Form):
@@ -454,8 +487,6 @@ class DetailsForm(forms.Form):
         label=_("Address of the page"),
         max_length=1000,
         required=False,
-        assume_scheme="https",
-        widget=forms.URLInput(attrs={"placeholder": "https://"}),
         help_text=_("The other site learns about your post."),
     )
     reference_kind = forms.ChoiceField(

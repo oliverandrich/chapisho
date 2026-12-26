@@ -58,6 +58,100 @@ class SelectionTest(BrowserTestCase):
         self.assertEqual(set(Image.objects.values_list("name", flat=True)), {"tea 3", "sea 2"})
         expect(page).to_have_url(self.url("/sites/ada/media/?use=unused"))
 
+    def test_the_texts_of_an_image_are_edited_in_a_dialog(self):
+        page = self.page
+        page.get_by_role("searchbox").fill("tea")
+        expect(page.get_by_role("status")).to_have_text("3 entries")
+        self.box("tea 5").check()
+        dialog = page.get_by_role("dialog", name="Image")
+        page.get_by_role("link", name="tea 1").click()
+        expect(dialog.get_by_label("Name")).to_have_value("tea 1")
+        dialog.get_by_label("Description").fill("At six")
+        dialog.get_by_label("Link of the credit").fill("https://example.org/")
+        self.button("Save changes").click()
+
+        # The dialog tells what is missing and keeps the rest.
+        expect(dialog.get_by_text("The link needs a text.")).to_be_visible()
+        expect(dialog.get_by_label("Description")).to_have_value("At six")
+        dialog.get_by_label("Credit", exact=True).fill("Jane")
+        self.button("Save changes").click()
+        expect(dialog).to_be_hidden()
+        expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
+        image = Image.objects.get(name="tea 1")
+        self.assertEqual((image.alt, image.credit), ("At six", "Jane"))
+
+        # The list is as it was.
+        expect(page).to_have_url(self.url("/sites/ada/media/?q=tea"))
+        expect(self.box("tea 5")).to_be_checked()
+
+        # The next image has its own texts, and closing drops them.
+        page.get_by_role("link", name="tea 3").click()
+        expect(dialog.get_by_label("Description")).to_have_value("")
+        expect(dialog.get_by_role("link", name="Post")).to_be_visible()
+        dialog.get_by_label("Description").fill("Lost")
+        # A click beside the dialog closes it only while nothing is written.
+        page.mouse.click(5, 300)
+        expect(dialog).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+        page.get_by_role("link", name="tea 3").click()
+        expect(dialog.get_by_label("Description")).to_have_value("")
+        page.mouse.click(5, 300)
+        expect(dialog).to_be_hidden()
+
+    def test_a_text_that_was_not_saved_stays_in_the_dialog(self):
+        page = self.page
+        dialog = page.get_by_role("dialog", name="Image")
+        page.get_by_role("link", name="tea 1").click()
+        dialog.get_by_label("Description").fill("Fog")
+        dialog.get_by_label("Link of the credit").fill("https://example.org/")
+        self.button("Save changes").click()
+        expect(dialog.get_by_text("The link needs a text.")).to_be_visible()
+        # The answer holds the text, but nobody saved it.
+        page.mouse.click(5, 300)
+        expect(dialog).to_be_visible()
+
+        # The answers after a sign-out and after an error hold no list.
+        dialog.get_by_label("Credit", exact=True).fill("Jane")
+        cookies = self.context.cookies()
+        self.context.clear_cookies(name="sessionid")
+        self.button("Save changes").click()
+        expect(dialog.get_by_role("alert")).to_contain_text("Nothing was saved.")
+        expect(dialog.get_by_label("Description")).to_have_value("Fog")
+        expect(page.get_by_role("link", name="tea 5", include_hidden=True)).to_have_count(1)
+
+        self.context.add_cookies([{**cookie} for cookie in cookies])  # type: ignore[arg-type]
+        self.button("Save changes").click()
+        expect(dialog).to_be_hidden()
+        self.assertEqual(Image.objects.get(name="tea 1").alt, "Fog")
+
+        page.get_by_role("link", name="tea 1").click()
+        expect(dialog.get_by_label("Description")).to_have_value("Fog")
+        expect(dialog.get_by_role("alert")).to_have_count(0)
+
+    def test_an_image_deleted_meanwhile_opens_no_dialog(self):
+        Image.objects.get(name="tea 1").delete()
+        self.page.get_by_role("link", name="tea 1").click()
+        expect(self.page.get_by_role("link", name="tea 1")).to_have_count(0)
+        expect(self.page.get_by_role("link", name="tea 5")).to_be_visible()
+        expect(self.page.get_by_role("dialog")).to_have_count(0)
+
+    def test_an_image_has_a_page_of_its_own(self):
+        image = Image.objects.get(name="tea 1")
+        address = self.url(f"/sites/ada/media/{image.pk}/?q=tea")
+        self.page.goto(address)
+        self.page.get_by_label("Link of the credit").fill("https://example.org/")
+        self.button("Save changes").click()
+        expect(self.page.get_by_text("The link needs a text.")).to_be_visible()
+        expect(self.page.get_by_role("heading", name="Image")).to_be_visible()
+
+        self.page.get_by_label("Credit", exact=True).fill("Jane")
+        self.button("Save changes").click()
+        expect(self.page).to_have_url(self.url("/sites/ada/media/?q=tea"))
+        expect(self.page.get_by_role("heading", name="Media")).to_be_visible()
+        image.refresh_from_db()
+        self.assertEqual(image.credit, "Jane")
+
     def test_the_selection_follows_the_list(self):
         self.box("tea 1").check()
         # A click with Shift selects everything since the last one.

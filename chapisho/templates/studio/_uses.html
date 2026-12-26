@@ -1,0 +1,1 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if row.is_used %}<p class="mt-1 wrap-anywhere">{% translate "In use" %}{% for label, url in row.links %}{% if forloop.first %}: {% else %}, {% endif %}<a href="{{ url }}" hx-boost="false" class="text-accent hover:underline">{{ label }}</a>{% endfor %}</p>{% endif %}

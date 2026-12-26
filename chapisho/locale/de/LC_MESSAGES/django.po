@@ -2004,3 +2004,35 @@ msgstr "Bilder"
 #: chapisho/templates/studio/_picker_images.html
 msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
+
+#: chapisho/models.py
+msgid "description"
+msgstr "Beschreibung"
+
+#: chapisho/models.py
+msgid "credit"
+msgstr "Bildnachweis"
+
+#: chapisho/models.py
+msgid "link of the credit"
+msgstr "Link zum Bildnachweis"
+
+#: chapisho/forms.py
+msgid "For people who cannot see the image."
+msgstr "Für alle, die das Bild nicht sehen können."
+
+#: chapisho/forms.py
+msgid "The link needs a text."
+msgstr "Der Link braucht einen Text."
+
+#: chapisho/templates/studio/image.html
+msgid "Open the file"
+msgstr "Datei öffnen"
+
+#: chapisho/templates/studio/media.html
+msgid ""
+"Nothing was saved. You may be signed out. Sign in again in another tab, then "
+"save once more."
+msgstr ""
+"Es wurde nichts gespeichert. Vielleicht bist du abgemeldet. Melde dich in "
+"einem anderen Tab wieder an und speichere dann noch einmal."

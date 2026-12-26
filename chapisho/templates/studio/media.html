@@ -2,7 +2,17 @@
 
 {% block page %}
     {{ block.super }}
+    {# Outside of the list, which the answer to the form replaces. #}
+    <dialog id="image" aria-labelledby="image-heading" class="m-auto max-h-dvh w-full max-w-none overflow-y-auto overscroll-contain bg-white text-zinc-900 backdrop:bg-zinc-950/50 max-sm:h-dvh sm:max-h-[calc(100dvh-3rem)] sm:w-[min(100%-3rem,60rem)] sm:rounded-2xl dark:bg-zinc-900 dark:text-zinc-100">
+        <header class="flex items-center gap-3 px-4 pt-4 sm:px-6">
+            <h2 id="image-heading" class="text-lg font-semibold">{% translate "Image" %}</h2>
+            <button type="button" data-close aria-label="{% translate 'Close' %}" class="tool-button -mr-2 ml-auto cursor-pointer">{% lucide "x" size=20 aria_hidden="true" %}</button>
+        </header>
+        <div data-content class="px-4 pt-3 pb-6 sm:px-6"></div>
+        <p data-problem role="alert" class="error-message sticky bottom-0 m-4 sm:m-6" hidden>{% translate "Nothing was saved. You may be signed out. Sign in again in another tab, then save once more." %}</p>
+    </dialog>
     <script type="module" src="{% static 'js/selection.js' %}"></script>
+    <script type="module" src="{% static 'js/image.js' %}"></script>
 {% endblock page %}
 
 {% block count %}
@@ -13,6 +23,8 @@
 
 {% block list %}
     {% include "studio/_selection.html" with action=delete_url actions="studio/_image_actions.html" %}
+    {# The link of each image takes them along, and saving leads back to them. #}
+    {% querystring as filters %}
     <ul class="mt-6 grid {% if has_small_tiles %}grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6{% else %}grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4{% endif %}">
         {% for row in rows %}
             <li id="image-{{ row.image.pk }}" class="group relative min-w-0 text-sm">
@@ -20,7 +32,8 @@
                 <div class="absolute top-0 left-0 focus-within:opacity-100 group-hover:opacity-100 has-checked:opacity-100 [@media(hover:hover)]:opacity-0">
                     {% include "studio/_select.html" with value=row.image.pk name=row.image stays=row.is_used %}
                 </div>
-                <a href="{{ row.picture.src }}" target="_blank" rel="noopener" class="block overflow-hidden rounded-lg bg-zinc-100 group-has-checked:ring-2 group-has-checked:ring-accent group-has-checked:ring-offset-2 dark:bg-zinc-800 dark:ring-offset-zinc-950">
+                {% url 'edit_image' site.slug row.image.pk as image_url %}
+                <a href="{{ image_url }}{{ filters }}" hx-get="{{ image_url }}{{ filters }}" hx-target="#image [data-content]" hx-select="#image-details" hx-swap="innerHTML" hx-push-url="false" class="block overflow-hidden rounded-lg bg-zinc-100 group-has-checked:ring-2 group-has-checked:ring-accent group-has-checked:ring-offset-2 dark:bg-zinc-800 dark:ring-offset-zinc-950">
                     <picture>
                         {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="{% if has_small_tiles %}(min-width: 1024px) 160px, 33vw{% else %}(min-width: 1024px) 240px, 50vw{% endif %}">{% endif %}
                         <img src="{{ row.picture.src }}" alt="{{ row.image }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="aspect-square w-full object-contain">
@@ -34,9 +47,7 @@
                     <p class="text-zinc-600 wrap-anywhere dark:text-zinc-400">
                         <time datetime="{{ row.image.created_at|date:'c' }}">{{ row.image.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if may_edit_others and row.image.uploaded_by %} · {{ row.image.uploaded_by }}{% endif %}{% if row.image.folder and not folder_key %} · {{ row.image.folder }}{% endif %}
                     </p>
-                    {% if row.is_used %}
-                        <p class="mt-1 wrap-anywhere">{% translate "In use" %}{% for label, url in row.links %}{% if forloop.first %}: {% else %}, {% endif %}<a href="{{ url }}" hx-boost="false" class="text-accent hover:underline">{{ label }}</a>{% endfor %}</p>
-                    {% endif %}
+                    {% include "studio/_uses.html" %}
                 {% endif %}
             </li>
         {% endfor %}

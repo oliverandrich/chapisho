@@ -27,7 +27,14 @@ from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
 from chapisho import social
-from chapisho.content import excerpt, image_ids, is_empty, search_text, with_cover
+from chapisho.content import (
+    COVER_TEXT_LENGTH,
+    excerpt,
+    image_ids,
+    is_empty,
+    search_text,
+    with_cover,
+)
 from chapisho.hosts import HostField, normalize_host
 
 
@@ -1178,8 +1185,13 @@ class Image(models.Model):
     )
     width = models.PositiveIntegerField(editable=False)
     height = models.PositiveIntegerField(editable=False)
-    # The name of the uploaded file in NFC, to find the image again. Readers never see it.
+    # At first the name of the uploaded file, to find the image again. Readers never see it.
     name = models.CharField(_("name"), max_length=100, blank=True)
+    # What the image shows, for people who cannot see it. A caption belongs to the post.
+    alt = models.CharField(_("description"), max_length=COVER_TEXT_LENGTH, blank=True)
+    # Whom readers see as the source, wherever the image is.
+    credit = models.CharField(_("credit"), max_length=200, blank=True)
+    credit_url = models.URLField(_("link of the credit"), max_length=1000, blank=True)
     is_animated = models.BooleanField(default=False, editable=False)
     has_variants = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)

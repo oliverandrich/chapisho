@@ -50,6 +50,7 @@ OPEN_TO_CONTRIBUTORS = {
     "image",
     "media",
     "choose_images",
+    "edit_image",
     "delete_images",
     "move_images",
     "media_tiles",

@@ -3,20 +3,22 @@
 
 from collections import defaultdict
 from collections.abc import Collection
+from typing import Any
 
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import render
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 
 from chapisho import content, images
 from chapisho.folders import back_to_media, by_folder
+from chapisho.forms import ImageForm
 from chapisho.lists import chosen, filtered, search_words, selected, with_filters
 from chapisho.models import Entry, Image, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
@@ -26,6 +28,8 @@ from chapisho.writing import entry_url
 PER_PAGE = 48
 # The key in the session for somebody's choice of small tiles.
 SMALL_TILES_KEY = "media.small_tiles"
+# containing_words() looks for every word in any of these.
+SEARCHED = ["name", "alt", "credit"]
 USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
 
 
@@ -93,11 +97,26 @@ def shown_by_site(site: Site) -> set[int | None]:
     return {site.picture_id, site.card_background_id if site.uses_background else None}
 
 
+def shown_image(
+    access: Access, image: Image, entries: list[Entry], on_site: set[int | None]
+) -> dict[str, Any]:
+    """An image with its uses. The title of somebody else's draft stays hidden."""
+
+    return {
+        "image": image,
+        "picture": images.picture(image),
+        "is_used": bool(entries) or image.pk in on_site,
+        "links": [
+            (entry.label, entry_url("edit", entry)) for entry in entries if access.may_edit(entry)
+        ],
+    }
+
+
 @site_view(Right.WRITE)
 @filtered
 def media(request: HttpRequest, access: Access) -> HttpResponse:
     site, query = access.site, search_words(request)
-    found = containing_words(access.images(), query, ["name"])
+    found = containing_words(access.images(), query, SEARCHED)
     known, on_site = references(site), shown_by_site(site)
     if use := chosen(request, "use", dict(USES)):
         is_used = Q(pk__in=(known.keys() | on_site) - {None})
@@ -107,21 +126,7 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
     found = found.select_related("uploaded_by", "folder")
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     used = uses(site, {image.pk for image in page}, known)
-    rows = []
-    for image in page:
-        entries = used[image.pk]
-        # The title of somebody else's draft stays hidden.
-        links = [
-            (entry.label, entry_url("edit", entry)) for entry in entries if access.may_edit(entry)
-        ]
-        rows.append(
-            {
-                "image": image,
-                "picture": images.picture(image),
-                "is_used": bool(entries) or image.pk in on_site,
-                "links": links,
-            }
-        )
+    rows = [shown_image(access, image, used[image.pk], on_site) for image in page]
 
     is_searched = bool(query or use)
     context = {
@@ -142,6 +147,36 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         "delete_url": with_filters(request, reverse("delete_images", args=[site.slug])),
     }
     return site_page(request, access, "studio/media.html", context)
+
+
+@site_view(Right.WRITE)
+@require_http_methods(["GET", "POST"])
+def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    """The name and the texts of an image, in the dialog of the media page or as a page."""
+
+    image = get_object_or_404(access.images().select_related("uploaded_by"), pk=pk)
+    form = ImageForm(request.POST or None, instance=image)
+    if form.is_valid():
+        form.save()
+        messages.success(request, _("Saved."))
+        return back_to_media(request, access)
+
+    # Outside of the dialog, a link or a form replaces the whole body.
+    is_in_dialog = not request.headers.get("HX-Target", "body").startswith("body")
+    context = {
+        "form": form,
+        "is_in_dialog": is_in_dialog,
+        "row": shown_image(access, image, uses(access.site, [pk])[pk], shown_by_site(access.site)),
+        "may_edit_others": access.may(Right.EDIT_OTHERS),
+        "save_url": with_filters(request, request.path),
+        "back_url": with_filters(request, reverse("media", args=[access.site.slug])),
+    }
+    response = site_page(request, access, "studio/image.html", context)
+    if form.errors and is_in_dialog:
+        # The form expects the list. This keeps the dialog open.
+        response["HX-Retarget"] = response["HX-Reselect"] = "#image-details"
+        response["HX-Reswap"] = "outerHTML"
+    return response
 
 
 @site_view(Right.WRITE)
@@ -177,7 +212,7 @@ def choose_images(request: HttpRequest, access: Access) -> HttpResponse:
     """The images that picker.mjs offers in the editor."""
 
     query = search_words(request)
-    found = containing_words(access.images(), query, ["name"])
+    found = containing_words(access.images(), query, SEARCHED)
     found, context = by_folder(request, access.site, found)
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context |= {
