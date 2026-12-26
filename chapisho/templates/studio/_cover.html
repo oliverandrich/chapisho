@@ -11,14 +11,16 @@
     <figure class="group/cover"{% if not entry.cover %} hidden{% endif %}>
         {# A click selects the image, as it does with a block in the text. #}
         <div data-picture tabindex="0" role="group" aria-label="{% translate 'Cover image' %}" class="block-frame relative rounded-md focus:outline-accent">
-            <img alt="" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
+            <img alt="{{ cover_picture.alt|default:'' }}" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
             {# Without a picture, there is nothing to click on, so the bar is always there. #}
             <div role="toolbar" aria-label="{% translate 'Cover image' %}" class="block-bar bottom-full left-1/2 mb-3 hidden group-focus-within/cover:block [img[hidden]+&]:static [img[hidden]+&]:mb-0 [img[hidden]+&]:block [img[hidden]+&]:translate-x-0">
-                <button type="button" data-remove class="tool-button">{% translate "Remove image" %}</button>
+                <div class="flex">
+                    <button type="button" data-details class="details-button tool-button" hidden>{% translate "Image details" %}</button>
+                    <button type="button" data-remove class="tool-button">{% translate "Remove image" %}</button>
+                </div>
             </div>
         </div>
         <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">
-        <input type="text" data-alt{% if cover_is_fixed %} readonly{% endif %} value="{{ cover_picture.alt|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Describe the image for people who cannot see it' %}" placeholder="{% translate 'Describe the image for people who cannot see it' %}" class="block w-full pt-0.5 text-center text-[0.8125rem] text-muted outline-none placeholder:text-faint">
     </figure>
     <p data-problem role="alert" class="error-message mt-2 empty:hidden"></p>
 </section>

@@ -20,7 +20,7 @@ from django.db import connection
 from django.test import override_settings, tag
 from django.urls import reverse
 from ithibati.testing import enrol, sign_in_confirmed
-from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import Locator, Page, expect, sync_playwright
 from chapisho.models import User
 
 AUTHENTICATOR = {
@@ -138,6 +138,15 @@ class BrowserTestCase(StaticLiveServerTestCase):
 
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
+
+    def describe_image(self, part: Locator, text: str) -> None:
+        """Describe an image of the editor in the dialog that a button in `part` opens."""
+
+        part.get_by_role("button", name="Image details").click()
+        dialog = self.page.get_by_role("dialog", name="Image")
+        dialog.get_by_label("Description").fill(text)
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(dialog).to_be_hidden()
 
     def sign_in(self, user) -> None:
         """Gives the page's browser a session of `user`, without the login page."""

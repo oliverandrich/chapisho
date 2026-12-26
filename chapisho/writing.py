@@ -63,7 +63,6 @@ EDITOR_TEXTS = [
     gettext_noop("Code"),
     gettext_noop("Content"),
     gettext_noop("Delete block"),
-    gettext_noop("Describe the image for people who cannot see it"),
     gettext_noop("Describe the diagram for people who cannot see it"),
     gettext_noop("Description (optional)"),
     gettext_noop("Description of the page"),
@@ -77,6 +76,7 @@ EDITOR_TEXTS = [
     gettext_noop("Gallery"),
     gettext_noop("Heading"),
     gettext_noop("Image"),
+    gettext_noop("Image details"),
     gettext_noop("Insert"),
     gettext_noop("Insert a block"),
     gettext_noop("Italic"),
@@ -126,6 +126,7 @@ EDITOR_TEXTS = [
     gettext_noop("Wide"),
     gettext_noop("You are signed out. Sign in again in another tab, then go on here."),
     gettext_noop("You may no longer change this text."),
+    gettext_noop("no description yet"),
     gettext_noop("or drop an image here"),
     gettext_noop("or drop images here"),
 ]
@@ -144,6 +145,7 @@ EDITOR_ICONS = [
     "list-ordered",
     "minus",
     "panel-right",
+    "pencil",
     "plus",
     "square-play",
     "text-quote",
@@ -364,7 +366,6 @@ def editor_page(
             number: images.block_data(picture) | {"isFixed": number not in own}
             for number, picture in shown.items()
         },
-        "descriptionLength": content.COVER_TEXT_LENGTH,
         "videos": [
             {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
         ],
@@ -375,6 +376,8 @@ def editor_page(
             "save": entry_url("save", entry),
             "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
+            # The number of an image follows.
+            "details": reverse("media", args=[access.site.slug]),
             "media": reverse("choose_images", args=[access.site.slug]),
             "videos": reverse("load_video", args=[access.site.slug]),
             "bookmarks": reverse("load_bookmark", args=[access.site.slug]),
@@ -393,7 +396,6 @@ def editor_page(
         "change_url": with_filters(request, entry_url("change", entry)),
         "form": form,
         "cover_picture": shown.get(entry.cover.get("image", 0)),
-        "cover_is_fixed": bool(entry.cover) and entry.cover["image"] not in own,
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
@@ -497,7 +499,7 @@ class State:
     """What the editor sends.
 
     `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
-    `shown` are the signed images of its page. `descriptions` holds the new ones, by image.
+    `shown` are the signed images of its page.
     """
 
     title: str
@@ -506,22 +508,6 @@ class State:
     content: dict
     revision: int
     shown: object
-    descriptions: dict[int, str]
-
-
-def read_descriptions(value: object) -> dict[int, str]:
-    if not isinstance(value, dict):
-        raise ValueError("The descriptions are no object.")
-
-    found = {}
-    for number, text in value.items():
-        if not isinstance(text, str):
-            raise ValueError("A description is no text.")
-        text = content.one_line(text)
-        if len(text) > content.COVER_TEXT_LENGTH or content.UNSTORABLE.search(text):
-            raise ValueError("A description cannot be stored.")
-        found[content.image_id({"image": int(number)})] = text
-    return found
 
 
 def read_state(body: bytes) -> State:
@@ -554,10 +540,7 @@ def read_state(body: bytes) -> State:
     # Refuses everything that no page could show later.
     if len(content.render(state.get("content"), {})) > content.MAX_HTML:
         raise content.TooLongError("The content is too long.")
-    descriptions = read_descriptions(state.get("descriptions", {}))
-    return State(
-        title, excerpt, cover, state["content"], revision, state.get("shown"), descriptions
-    )
+    return State(title, excerpt, cover, state["content"], revision, state.get("shown"))
 
 
 @entry_view
@@ -582,12 +565,11 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     if state.cover is None or not entry.may_have_cover:
         state.cover = entry.cover
     sent = (state.title, state.excerpt, state.cover, state.content)
-    # A new description alone, or the same state again after the first answer got lost.
-    if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
-        images.describe(access, state.descriptions)
-        return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
-
     if state.revision != entry.revision:
+        # The same state again: the answer to the first request got lost.
+        if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
+            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
+
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -604,7 +586,6 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
     entry.revision += 1
     entry.save(update_fields=["title", "excerpt", "cover", "content", "revision", "updated_at"])
-    images.describe(access, state.descriptions)
     # The address follows the title, and only the server knows how.
     answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:

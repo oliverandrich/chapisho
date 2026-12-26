@@ -9,7 +9,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Func, JSONField, Q
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -152,12 +152,18 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.WRITE)
 @require_http_methods(["GET", "POST"])
 def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
-    """The name and the texts of an image, in the dialog of the media page or as a page."""
+    """The name and the texts of an image, in a dialog or as a page.
+
+    `assets/js/editor/details.mjs` asks for JSON, and gets the image once it is saved.
+    """
 
     image = get_object_or_404(access.images().select_related("uploaded_by"), pk=pk)
     form = ImageForm(request.POST or None, instance=image)
     if form.is_valid():
         form.save()
+        if request.get_preferred_type(["text/html", "application/json"]) == "application/json":
+            return JsonResponse(images.block_data(images.picture(image)))
+
         messages.success(request, _("Saved."))
         return back_to_media(request, access)
 

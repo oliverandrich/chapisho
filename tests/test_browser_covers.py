@@ -39,7 +39,8 @@ class CoverTest(EditorCase):
         self.choose("Upload")
         expect(self.picture).to_have_js_property("naturalWidth", 1200)
         self.section.get_by_label("Caption").fill("At six")
-        self.section.get_by_label("Describe the image").fill("Fog")
+        self.picture.click()
+        self.describe_image(self.section, "Fog")
         cover = self.cover(post)
         first = Image.objects.get()
         self.assertEqual(cover, {"image": first.pk, "caption": "At six"})
@@ -49,7 +50,7 @@ class CoverTest(EditorCase):
         self.open(post)
         expect(self.picture).to_be_visible()
         expect(self.section.get_by_label("Caption")).to_have_value("At six")
-        expect(self.section.get_by_label("Describe the image")).to_have_value("Fog")
+        expect(self.picture).to_have_attribute("alt", "Fog")
         self.assertEqual(self.cover(post)["image"], first.pk)
 
         # Its bar appears with a click, as the one of a block in the text does.
@@ -72,6 +73,8 @@ class CoverTest(EditorCase):
         block = self.page.locator("[data-block=image]")
         looks = []
         for image in (block.locator("img"), self.picture):
+            # The bar is above the image, which may be as high as the window.
+            image.evaluate("(node) => node.scrollIntoView({ block: 'center' })")
             image.click()
             frames = self.page.locator(".block-frame").evaluate_all(
                 """(nodes) => nodes
@@ -197,11 +200,10 @@ class CoverTest(EditorCase):
         cover = {"image": old.pk, "caption": ""}
         post = Post.objects.create(site=self.site, author=self.user, cover=cover)
         self.open(post)
-        description = self.section.get_by_label("Describe the image")
-        expect(description).to_have_value("Fog")
+        expect(self.picture).to_have_attribute("alt", "Fog")
 
         self.drop("[data-title]", "JPEG")
-        expect(description).to_have_value("")
+        expect(self.picture).to_have_attribute("alt", "")
         self.assertNotEqual(self.cover(post)["image"], old.pk)
         self.assertEqual(sorted(Image.objects.values_list("alt", flat=True)), ["", "Fog"])
 
@@ -215,7 +217,6 @@ class CoverTest(EditorCase):
         self.page.route("**/lexical.mjs", held.append)
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
         self.section.get_by_label("Caption").fill("Early")
-        self.section.get_by_label("Describe the image").fill("Fog")
 
         while not held:
             self.page.wait_for_timeout(20)
@@ -223,8 +224,6 @@ class CoverTest(EditorCase):
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         post.refresh_from_db()
         self.assertEqual(post.cover, cover | {"caption": "Early"})
-        image.refresh_from_db()
-        self.assertEqual(image.alt, "Fog")
 
     def test_a_cover_deleted_meanwhile_can_be_removed(self):
         post = Post.objects.create(

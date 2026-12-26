@@ -61,7 +61,7 @@ class ContributorToReaderTest(BrowserTestCase):
         page.keyboard.press("Enter")
         text.get_by_role("button", name="From the media").click()
         page.locator("#picker [data-image]").click()
-        expect(text.get_by_label("Describe the image")).to_have_value("The sea at noon")
+        expect(text.get_by_role("img", name="The sea at noon")).to_be_visible()
         expect(text.get_by_label("Caption")).to_have_value("")
         text.get_by_label("Caption").fill("At six")
         self.banner_button("Publish").click()
@@ -89,9 +89,9 @@ class ContributorToReaderTest(BrowserTestCase):
         self.sign_in(self.contributor)
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
         self.page.locator("[data-block=image] > img").click()
-        field = self.page.get_by_label("Describe the image")
-        expect(field).to_have_value("The sea")
-        expect(field).not_to_be_editable()
+        text = self.page.locator("#text")
+        expect(text.get_by_role("button", name="Remove image")).to_be_visible()
+        expect(text.get_by_role("button", name="Image details")).to_be_hidden()
 
     def banner_button(self, name: str):
         return self.page.get_by_role("banner").get_by_role("button", name=name)
@@ -114,8 +114,7 @@ class ContributorToReaderTest(BrowserTestCase):
             self.page.locator("[data-upload]").click()
         photo = image_file((600, 400)).read()
         chooser.value.set_files({"name": "sea.jpg", "mimeType": "image/jpeg", "buffer": photo})
-        self.page.get_by_label("Describe the image").fill("The sea at noon")
-        expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
+        self.describe_image(text, "The sea at noon")
 
         expect(self.banner_button("Publish")).to_have_count(0)
         self.banner_button("Submit for review").click()

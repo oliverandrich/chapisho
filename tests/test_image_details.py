@@ -45,6 +45,18 @@ class ImageDetailsTest(WritingCase):
         for text in TEXTS.values():
             self.assertContains(page, text)
 
+    def test_the_editor_gets_the_image_and_no_page(self):
+        self.sign_in(Role.EDITOR)
+        image = self.image()
+        wanted = {"Accept": "application/json"}
+        response = self.change(image, headers=wanted)
+        self.assertEqual((response.status_code, response.json()["alt"]), (200, TEXTS["alt"]))
+        # Nobody has seen this one, so it must not appear on the next page.
+        self.assertNotContains(self.client.get(self.address(image)), "Saved.")
+
+        # A refused form comes back as a page.
+        self.assertEqual({*self.errors(self.change(image, headers=wanted, credit=""))}, {"credit"})
+
     def test_every_text_may_be_empty(self):
         self.sign_in(Role.EDITOR)
         image = self.image(**TEXTS)

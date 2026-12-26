@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The cover image above the title. The template draws it, so the page does not move while it loads.
+import { mountDetails, syncDetails } from "./details.mjs";
 import { el, gettext } from "./dom.mjs";
-import { describe, imageData, sendImage } from "./images.mjs";
+import { imageData, sendImage } from "./images.mjs";
 import { pickImages } from "./picker.mjs";
 
 /** A cover as the page sends it. An empty object stands for none. */
@@ -11,12 +12,15 @@ export const coverOf = ({ image = 0, caption = "" }) => (image ? { image, captio
 export function mountCover(section, { cover, changed, uploadEnded }) {
     const figure = section.querySelector("figure");
     const image = section.querySelector("img");
-    const alt = section.querySelector("[data-alt]");
     const caption = section.querySelector("[data-caption]");
     const problem = section.querySelector("[data-problem]");
-    const [add, library, picture, remove] = ["add", "library", "picture", "remove"].map((name) =>
-        section.querySelector(`[data-${name}]`),
-    );
+    const [add, library, picture, edit, remove] = [
+        "add",
+        "library",
+        "picture",
+        "details",
+        "remove",
+    ].map((name) => section.querySelector(`[data-${name}]`));
     let number = cover.image ?? 0;
     let preview = "";
 
@@ -38,10 +42,9 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
                 else image.removeAttribute(side);
             }
         }
-        alt.hidden = caption.hidden = isMissing;
-        alt.readOnly = !preview && Boolean(stored?.isFixed);
-        // During the upload, the field keeps what somebody writes.
-        if (!preview && alt.value !== (stored?.alt ?? "")) alt.value = stored?.alt ?? "";
+        caption.hidden = isMissing;
+        image.alt = (!preview && stored?.alt) || "";
+        syncDetails(edit, preview ? 0 : number);
         if (isMissing) problem.textContent = gettext("This image no longer exists.");
     }
 
@@ -54,14 +57,12 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     section.append(file);
 
     async function upload(chosen) {
-        // It described the image before.
-        problem.textContent = alt.value = "";
+        problem.textContent = "";
         preview = URL.createObjectURL(chosen);
         draw();
         let failure = "";
         try {
             number = await sendImage(chosen);
-            if (alt.value) describe(number, alt.value);
         } catch (error) {
             failure = error.message;
         }
@@ -120,12 +121,7 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         changed();
     });
     caption.addEventListener("input", changed);
-    alt.addEventListener("input", () => {
-        if (!preview) describe(number, alt.value);
-    });
-    // People type before this script arrives.
-    if (imageData(number) && !alt.readOnly && alt.value !== imageData(number).alt)
-        describe(number, alt.value);
+    mountDetails(edit);
     draw();
 
     return {

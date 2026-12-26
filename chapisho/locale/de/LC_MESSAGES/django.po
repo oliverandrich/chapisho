@@ -524,8 +524,12 @@ msgid "or drop an image here"
 msgstr "oder ein Bild hier ablegen"
 
 #: chapisho/writing.py
-msgid "Describe the image for people who cannot see it"
-msgstr "Beschreibe das Bild für alle, die es nicht sehen können"
+msgid "Image details"
+msgstr "Bilddetails"
+
+#: chapisho/writing.py
+msgid "no description yet"
+msgstr "noch keine Beschreibung"
 
 #: chapisho/writing.py
 msgid "Caption (optional)"

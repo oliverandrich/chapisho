@@ -121,7 +121,7 @@ Its template tag assumes a grid of columns, so `<package>/content.py` renders `<
 A description and a credit belong to the image, a caption to its use in a post. Contents store no description.
 Readers see the credit after the caption, through `Renderer.caption()` or, for a cover, `caption.liquid` of the theme.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
-The editor sends new descriptions along with its autosave, and `images.describe()` stores them.
+`media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
 Code that adds an image to a content locks its row, as `writing.save()` does, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.

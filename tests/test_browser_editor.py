@@ -7,7 +7,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import FilePayload, Locator, Route, expect
+from playwright.sync_api import FilePayload, Locator, expect
 
 from chapisho import content, images, videos
 from chapisho.models import Image, Membership, Post, Site, User
@@ -86,6 +86,13 @@ class EditorCase(BrowserTestCase):
         with self.page.expect_file_chooser() as chooser:
             self.page.locator("[data-upload]").click()
         chooser.value.set_files(files)
+
+    @property
+    def finished_tiles(self) -> Locator:
+        """The images of a gallery. A tile has buttons after its upload."""
+
+        tile = self.page.locator("[data-tile]")
+        return tile.filter(has=self.page.get_by_role("button", name="Image details"))
 
     def insert(self, name: str) -> None:
         self.page.keyboard.type(f"/{name}")
@@ -416,9 +423,9 @@ class BlockTest(EditorCase):
         self.page.locator("#text > p").last.click()
         self.insert("gallery")
         self.drop("[data-block=gallery] [data-upload]", "PNG")
-        expect(self.page.locator("[data-tile] input")).to_have_count(1)
+        expect(self.finished_tiles).to_have_count(1)
         self.drop("[data-tile] img", "PNG", "JPEG")
-        expect(self.page.locator("[data-tile] input")).to_have_count(3)
+        expect(self.finished_tiles).to_have_count(3)
         self.assertEqual(Image.objects.count(), 4)
 
         self.saved(post)
@@ -437,7 +444,7 @@ class BlockTest(EditorCase):
             "buffer": image_file((600, 400)).read(),
         }
         chooser.value.set_files([good, {**good, "buffer": b"no image"}])
-        expect(self.page.locator("[data-tile] input")).to_have_count(1)
+        expect(self.finished_tiles).to_have_count(1)
         expect(self.page.locator("[data-block]").get_by_role("alert")).to_contain_text("JPEG")
 
     def test_many_images_do_not_all_travel_at_once(self):
@@ -457,7 +464,7 @@ class BlockTest(EditorCase):
         self.page.on("request", lambda request: count(is_upload(request)))
         self.page.on("requestfinished", lambda request: count(-is_upload(request)))
         self.upload(*(f"{number}.jpg" for number in range(8)))
-        expect(self.page.locator("[data-tile] input")).to_have_count(8)
+        expect(self.finished_tiles).to_have_count(8)
         self.assertLessEqual(most, 2)
 
     def test_a_video_link_leaves_the_cursor_where_somebody_clicked(self):
@@ -479,7 +486,7 @@ class BlockTest(EditorCase):
         self.insert("image")
         self.upload("a.jpg")
         self.page.get_by_label("Caption (optional)").fill("A caption")
-        self.page.get_by_label("Describe the image").fill("A blue area")
+        self.describe_image(self.text, "A blue area")
         self.page.get_by_role("button", name="Wide").click()
 
         html = self.saved(post)
@@ -499,11 +506,8 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("gallery")
         self.upload("a.jpg", "b.jpg", "c.jpg")
-        expect(self.page.locator("[data-tile] input")).to_have_count(3)
-
         first = self.page.locator("[data-tile]").first
-        first.get_by_label("Describe the image").click()
-        self.page.keyboard.type("the first")
+        self.describe_image(first, "the first")
         first.hover()
         first.get_by_role("button", name="Move right").click()
         self.page.locator("[data-tile]").last.hover()
@@ -516,94 +520,64 @@ class BlockTest(EditorCase):
         self.assertEqual(gallery["images"][1], described)
         self.assertEqual(Image.objects.filter(alt="").count(), 2)
 
-    def test_the_descriptions_in_a_gallery_cover_nothing_else(self):
-        found = [images.store(self.site, self.user, image_file((900, 600))) for _ in range(2)]
-        post = self.new_post()
-        gallery = {"type": "gallery", "images": [{"image": image.pk} for image in found]}
-        post.content = showing(gallery)
-        post.save()
-        # On a phone, each image has a row of its own.
-        for width in (1200, 390):
-            with self.subTest(width=width):
-                self.page.set_viewport_size({"width": width, "height": 900})
-                self.open(post)
-                tiles = self.text.locator("[data-tile]")
-                before = tiles.last.bounding_box()
-                tiles.first.hover()
-                # Playwright refuses to click on something that lies behind another element.
-                tiles.first.get_by_label("Describe the image").click(timeout=3000)
-                self.assertEqual(tiles.last.bounding_box(), before)
-                self.text.get_by_label("Caption").click(timeout=3000)
-
-    def test_one_description_for_every_use_of_an_image(self):
+    def test_the_details_of_an_image_are_edited_beside_the_text(self):
         image = images.store(self.site, self.user, image_file((600, 400)))
-        Image.objects.filter(pk=image.pk).update(alt="Fog")
-        other = Post.objects.create(
-            site=self.site, author=self.user, content=showing({"type": "image", "image": image.pk})
-        )
         post = self.new_post()
-        block = {"type": "image", "image": image.pk}
         gallery = {"type": "gallery", "images": [{"image": image.pk}]}
-        post.content = showing(block | {"caption": "Here"}, gallery)
+        post.content = showing({"type": "image", "image": image.pk, "caption": "Here"}, gallery)
         post.save()
         self.open(post)
+        page = self.page
+        block = self.text.locator("[data-block=image]")
+        block.locator("img").click()
+        details = block.get_by_role("button", name="Image details")
+        # The dot is there as long as nobody has described the image.
+        dots = self.text.locator("[data-undescribed]")
+        expect(dots).to_have_count(2)
 
-        fields = self.text.get_by_label("Describe the image")
-        self.text.locator("[data-block=image] > img").click()
-        expect(fields.first).to_have_value("Fog")
-        fields.first.click()
-        fields.first.evaluate("(field) => field.setSelectionRange(3, 3)")
-        self.page.keyboard.type(" at sea")
-        # The cursor stays, and the gallery follows.
-        expect(fields.first).to_be_focused()
-        expect(fields.last).to_have_value("Fog at sea")
-        expect(self.text.locator("[data-tile] img")).to_have_attribute("alt", "Fog at sea")
+        # An error stays in the dialog, and so does what somebody wrote.
+        details.click()
+        dialog = page.get_by_role("dialog", name="Image")
+        dialog.get_by_label("Description").fill("Fog at sea")
+        dialog.get_by_label("Link of the credit").fill("https://example.org/")
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(dialog.get_by_text("The link needs a text.")).to_be_visible()
+        page.mouse.click(5, 300)
+        expect(dialog.get_by_label("Description")).to_have_value("Fog at sea")
 
-        html = self.saved(post)
-        self.assertEqual(html.count('alt="Fog at sea"'), 2)
+        # So it does while somebody is signed out.
+        dialog.get_by_label("Credit", exact=True).fill("Jane")
+        cookies = self.context.cookies()
+        self.context.clear_cookies(name="sessionid")
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(dialog.get_by_role("alert").last).to_contain_text("Nothing was saved")
+        self.context.add_cookies([dict(cookie) for cookie in cookies])  # ty: ignore[invalid-argument-type]
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(dialog).to_be_hidden()
+
+        # Every use of the image knows it, and the text goes on where it was.
+        expect(dots).to_have_count(0)
+        expect(self.text.locator("img[alt='Fog at sea']")).to_have_count(2)
+        expect(details).to_be_visible()
+        image.refresh_from_db()
+        self.assertEqual((image.alt, image.credit), ("Fog at sea", "Jane"))
+        self.assertEqual(self.saved(post).count('alt="Fog at sea"'), 2)
         self.assertNotIn("Fog", json.dumps(post.content))
-        self.open(other)
-        self.text.locator("[data-block=image] > img").click()
-        expect(fields).to_have_value("Fog at sea")
 
-    def test_a_failed_upload_leaves_no_description_behind(self):
-        other = images.store(self.site, self.user, image_file((600, 400)))
-        Image.objects.filter(pk=other.pk).update(alt="Fog")
-        post = self.new_post()
-        self.text.click()
-        self.insert("image")
-        block = self.page.locator("[data-block=image]")
-        held: list[Route] = []
-        self.page.route("**/images/", held.append)
-        self.upload("a.jpg")
-        block.get_by_label("Describe the image").fill("A boat")
-        while not held:
-            self.page.wait_for_timeout(20)
-        held[0].abort()
-        expect(block.get_by_role("alert")).to_contain_text("The upload failed")
-
-        block.get_by_role("button", name="From the media").click()
-        self.page.locator("#picker [data-image]").click()
-        expect(block.get_by_label("Describe the image")).to_have_value("Fog")
-        self.saved(post)
-        other.refresh_from_db()
-        self.assertEqual(other.alt, "Fog")
-
-    def test_a_description_survives_a_lost_answer(self):
+    def test_the_details_of_an_image_deleted_meanwhile(self):
         image = images.store(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
         post.content = showing({"type": "image", "image": image.pk})
         post.save()
         self.open(post)
-
-        self.page.route("**/save/", lambda route: route.abort(), times=1)
         self.text.locator("[data-block=image] > img").click()
-        self.text.get_by_label("Describe the image").fill("Fog")
-        expect(self.page.locator("#save-problem")).to_contain_text("Not saved yet")
-        self.saved(post)
-        expect(self.page.locator("#save-problem")).to_be_empty()
-        image.refresh_from_db()
-        self.assertEqual(image.alt, "Fog")
+        image.delete()
+        self.text.get_by_role("button", name="Image details").click()
+        dialog = self.page.get_by_role("dialog", name="Image")
+        expect(dialog).to_contain_text("This image no longer exists.")
+        # Beside the dialog.
+        self.page.mouse.click(5, 300)
+        expect(dialog).to_be_hidden()
 
     def test_a_refused_file_is_explained(self):
         self.new_post()
@@ -1047,7 +1021,7 @@ class KindTest(EditorCase):
         self.assertEqual(post.revision, 0)
 
         self.upload("a.jpg", "b.jpg")
-        expect(self.page.locator("[data-tile] input")).to_have_count(2)
+        expect(self.finished_tiles).to_have_count(2)
         self.assertEqual(self.saved(post).count("<img"), 2)
 
         self.page.goto(self.url("/sites/ada/media/"))
@@ -1075,8 +1049,8 @@ class KindTest(EditorCase):
         expect(block).to_have_attribute("aria-busy", "false")
         block.get_by_role("button", name="Wide").click()
         block.get_by_label("Caption").fill("At six")
-        block.get_by_label("Describe the image").fill("Fog")
         block.locator("img").click()
+        self.describe_image(block, "Fog")
         # On a phone, the bar has two rows, so that no button is cut off.
         self.page.set_viewport_size({"width": 390, "height": 800})
         bar = self.page.get_by_role("toolbar", name="Block").bounding_box()
@@ -1102,7 +1076,7 @@ class KindTest(EditorCase):
         self.page.keyboard.press("ControlOrMeta+z")
         expect(block.locator("img")).to_be_visible()
         expect(block.get_by_label("Caption")).to_have_value("At six")
-        expect(block.get_by_label("Describe the image")).to_have_value("Fog")
+        expect(block.locator("img")).to_have_attribute("alt", "Fog")
         self.assertIn("At six", self.saved(post))
 
     def test_undo_of_a_deleted_image_says_that_it_is_gone(self):
@@ -1128,7 +1102,7 @@ class KindTest(EditorCase):
 
 
 class BlockPositionTest(EditorCase):
-    def test_a_click_on_an_image_moves_only_what_follows(self):
+    def test_a_click_on_an_image_moves_nothing(self):
         post = self.new_post()
         first, second = (
             images.store(self.site, self.user, image_file((900, 600))) for _number in range(2)
@@ -1151,9 +1125,9 @@ class BlockPositionTest(EditorCase):
         self.page.keyboard.press("ControlOrMeta+Home")
         before = top(0), top(1)
         shown.first.click()
-        expect(self.text.get_by_label("Describe the image").first).to_be_visible()
+        expect(self.text.get_by_role("toolbar").first).to_be_visible()
         self.assertAlmostEqual(top(0), before[0], delta=0.5)
-        self.assertGreater(top(1), before[1])
+        self.assertAlmostEqual(top(1), before[1], delta=0.5)
 
     def test_the_caret_before_an_image_shows_where_text_goes(self):
         post = self.new_post()

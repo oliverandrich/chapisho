@@ -4,9 +4,10 @@ import { hasUploads } from "./blocks.mjs";
 import { mountCard } from "./card.mjs";
 import { mountCover } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
+import { whenEdited } from "./details.mjs";
 import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
-import { forget, whenDescribed } from "./images.mjs";
+import { forget } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
 
@@ -93,10 +94,7 @@ saving = startSaving({
     },
 });
 
-whenDescribed(() => {
-    redrawImages();
-    saving.changed();
-});
+whenEdited(redrawImages);
 
 const lines = [title, excerpt];
 // Firefox does not know field-sizing, which lets the fields grow with their text.

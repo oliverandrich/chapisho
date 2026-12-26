@@ -14,7 +14,6 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
-from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from PIL import Image as Pillow
@@ -299,13 +298,6 @@ def block_data(picture: content.Picture) -> dict:
         "height": picture.height,
         "alt": picture.alt,
     }
-
-
-def describe(access: Access, descriptions: dict[int, str]) -> None:
-    """Change what images show. Those that the account may not edit keep their description."""
-
-    for number, text in descriptions.items():
-        access.images().filter(pk=number).update(alt=text, texts_changed_at=timezone.now())
 
 
 @site_view(Right.WRITE)

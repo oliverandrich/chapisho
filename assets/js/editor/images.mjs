@@ -10,33 +10,8 @@ const pending = new Map();
 
 export const imageData = (number) => known.get(number);
 
-// The descriptions that the server does not have yet, by the number of the image.
-const unsaved = new Map();
-let onDescribed = () => {};
-
-/** Note the address, the size and the description of an image. One that is not saved yet is newer. */
-export const learn = (number, details) =>
-    known.set(number, { ...details, alt: unsaved.get(number) ?? details.alt });
-
-/** Let `callback` run after every new description. */
-export function whenDescribed(callback) {
-    onDescribed = callback;
-}
-
-/** Change the description of an image. It belongs to the image, so every use shows it. */
-export function describe(number, text) {
-    known.set(number, { ...known.get(number), alt: text });
-    unsaved.set(number, text);
-    onDescribed();
-}
-
-export const unsavedDescriptions = () => Object.fromEntries(unsaved);
-
-/** The server has these descriptions now. Somebody may have written on meanwhile. */
-export function descriptionsSaved(saved) {
-    for (const [number, text] of Object.entries(saved))
-        if (unsaved.get(Number(number)) === text) unsaved.delete(Number(number));
-}
+/** Note the address, the size and the description of an image. */
+export const learn = (number, details) => known.set(number, details);
 
 /** Note images that the server no longer has. */
 export function forget(numbers) {

@@ -3,7 +3,6 @@
 import { coverOf } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
-import { descriptionsSaved, unsavedDescriptions } from "./images.mjs";
 
 const PAUSE = 1000;
 const RETRY = 5000;
@@ -39,28 +38,25 @@ export async function formProblem() {
  * missing() receives the numbers of added images that the server no longer has.
  * One request runs at a time. A state that got no answer goes out again unchanged,
  * so the server recognizes it if only the answer was lost.
- * New descriptions of images travel along, once each.
  * isBusy() tells whether something unfinished, such as an upload, would be lost with the page.
  */
 export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     let revision = data.revision;
-    const current = () => JSON.stringify({ ...read(), descriptions: unsavedDescriptions() });
     // The fields may hold more by now: people type before the scripts arrive.
     let saved = JSON.stringify({
         ...read(),
         title: data.title,
         excerpt: data.excerpt,
         cover: data.cover && coverOf(data.cover),
-        descriptions: {},
     });
     let unanswered = null;
     let timer = null;
     let running = false;
-    let request = Promise.resolve();
+    let current = Promise.resolve();
     let stopped = false;
     let isLeaving = false;
 
-    const isDirty = () => unanswered !== null || current() !== saved;
+    const isDirty = () => unanswered !== null || JSON.stringify(read()) !== saved;
 
     function plan(delay) {
         if (stopped || running || timer !== null) return;
@@ -86,8 +82,8 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     }
 
     function send(options) {
-        if (!running) request = attempt(options);
-        return request;
+        if (!running) current = attempt(options);
+        return current;
     }
 
     async function attempt({ keepalive = false } = {}) {
@@ -95,7 +91,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
         timer = null;
         if (stopped) return;
 
-        const state = unanswered ?? current();
+        const state = unanswered ?? JSON.stringify(read());
         if (state === saved) {
             problem("");
             return void show(gettext("Saved"));
@@ -109,9 +105,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
 
         if (answer.status === 200) {
             revision = answer.revision;
-            const { descriptions, ...rest } = JSON.parse(state);
-            descriptionsSaved(descriptions);
-            saved = JSON.stringify({ ...rest, descriptions: {} });
+            saved = state;
             unanswered = null;
             problem("");
             suggest(answer.slug);
@@ -127,7 +121,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
             unanswered = null;
             show("");
             problem(answer.message);
-            if (current() !== state) plan(PAUSE);
+            if (JSON.stringify(read()) !== state) plan(PAUSE);
         } else {
             // The server refused the state for sure, so the next attempt may send a newer one.
             if (!LOST.has(answer.status)) unanswered = null;
@@ -161,7 +155,7 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     async function flush() {
         // Somebody may write on during a request.
         for (let attempt = 0; attempt < 5; attempt += 1) {
-            await request;
+            await current;
             if (stopped) return null;
             if (!isDirty()) return revision;
 

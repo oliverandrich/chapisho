@@ -9,3 +9,12 @@ export function csrfToken() {
         document.querySelector('meta[name="csrf-token"]').content
     );
 }
+
+/** Ask the studio. Throws an error with the `status` of a refusal, also if the session has ended. */
+export async function request(url, options) {
+    const response = await fetch(url, options);
+    // Without a session, the answer is the page to sign in.
+    if (response.ok && !response.redirected) return response;
+
+    throw Object.assign(new Error(String(response.status)), { status: response.status });
+}

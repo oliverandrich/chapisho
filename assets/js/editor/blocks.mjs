@@ -18,9 +18,9 @@ import {
     withField,
 } from "../../vendor/lexical/lexical.mjs";
 import { data } from "./data.mjs";
+import { detailsButton, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import {
-    describe,
     drawDiagram,
     imageData,
     loadBookmark,
@@ -173,8 +173,8 @@ function continueBelow(editor, key) {
     });
 }
 
-/** A text field inside a block, which stores nothing. `rows` gives it several lines. */
-function textField(editor, key, label, className, { placeholder = label, rows = 0 } = {}) {
+/** A text field inside a block. set() stores its value in the node. `rows` gives it several lines. */
+function field(editor, key, label, className, set, { placeholder = label, rows = 0 } = {}) {
     const input = el(rows ? "textarea" : "input", {
         ...(rows ? { rows } : { type: "text" }),
         className,
@@ -193,44 +193,8 @@ function textField(editor, key, label, className, { placeholder = label, rows = 
             paragraph.select();
         });
     });
-    return input;
-}
-
-/** A text field that is a part of the text. set() stores its value in the node. */
-function field(editor, key, label, className, set, options) {
-    const input = textField(editor, key, label, className, options);
     input.addEventListener("input", () => change(editor, key, (node) => set(node, input.value)));
     return input;
-}
-
-/** The field for the description of an image. sync() gets the number of the image and its details,
- * and hasFailed after an upload that gave none. */
-function altField(editor, key, className) {
-    const label = gettext("Describe the image for people who cannot see it");
-    const input = textField(editor, key, label, className);
-    input.maxLength = data.descriptionLength;
-    let image = 0;
-    // What somebody writes during the upload, before the image has a number.
-    let early = "";
-    input.addEventListener("input", () => {
-        if (image) describe(image, input.value);
-        else early = input.value;
-    });
-
-    const sync = (number, { alt = "", isFixed = false } = {}, hasFailed = false) => {
-        // The next image is another one.
-        if (!number && (image || hasFailed)) early = input.value = "";
-        image = number;
-        input.readOnly = isFixed;
-        if (!number) return;
-
-        const text = early;
-        early = "";
-        show(input, text || alt);
-        // Outside of the update that draws the block.
-        if (text) queueMicrotask(() => describe(number, text));
-    };
-    return { input, sync };
 }
 
 function show(input, value) {
@@ -386,7 +350,6 @@ export class ImageNode extends Block {
                 "block-frame block h-auto w-full rounded-md group-aria-busy/block:animate-pulse group-data-[size=full]/block:rounded-none",
             draggable: false,
         });
-        const alt = altField(editor, key, `${ALT} px-6 pt-0.5 text-center`);
         const caption = field(
             editor,
             key,
@@ -396,6 +359,7 @@ export class ImageNode extends Block {
                 node.__caption = value;
             },
         );
+        const edit = detailsButton(gettext("Image details"), "tool-button");
         const remove = button(
             gettext("Remove image"),
             gettext("Remove image"),
@@ -419,10 +383,11 @@ export class ImageNode extends Block {
         );
         const own = el(
             "div",
-            { className: "border-zinc-200 px-0.5 sm:border-x dark:border-zinc-700" },
+            { className: "flex border-zinc-200 px-0.5 sm:border-x dark:border-zinc-700" },
+            edit,
             remove,
         );
-        dom.append(bar(editor, key, ...sizes, own), input, zone, error, image, caption, alt.input);
+        dom.append(bar(editor, key, ...sizes, own), input, zone, error, image, caption);
 
         return (node) => {
             const pending = uploads.get(key);
@@ -431,7 +396,8 @@ export class ImageNode extends Block {
             markSize(node.__size);
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
-            image.hidden = caption.hidden = alt.input.hidden = own.hidden = !src;
+            image.hidden = caption.hidden = own.hidden = !src;
+            syncDetails(edit, node.__image);
             remove.disabled = Boolean(pending?.previews.length);
             if (src && image.getAttribute("src") !== src) image.src = src;
             // The browser reserves the space before the image arrives.
@@ -440,7 +406,6 @@ export class ImageNode extends Block {
             image.alt = stored?.alt ?? "";
             error.textContent =
                 pending?.error ?? (stored?.missing ? gettext("This image no longer exists.") : "");
-            alt.sync(node.__image, stored, Boolean(pending?.error));
             show(caption, node.__caption);
         };
     }
@@ -522,12 +487,11 @@ export class GalleryNode extends Block {
             // Until the upload ends, the document has no image that a control could change.
             if (item.isPreview) return cell;
 
-            const alt = altField(
-                editor,
-                key,
-                `absolute bottom-2 left-2 w-[calc(100%-16px)] rounded-md bg-zinc-900/85 px-2.5 py-1.5 text-[0.8125rem] text-white outline-none select-text placeholder:text-zinc-300 ${ON_TILE}`,
+            const edit = detailsButton(
+                icon("pencil"),
+                "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-white",
             );
-            alts.push(alt);
+            edits.push(edit);
             const TILE_BUTTON = {
                 className: "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-base text-white",
             };
@@ -543,6 +507,7 @@ export class GalleryNode extends Block {
                     ...(last
                         ? []
                         : [button(gettext("Move right"), "→", () => reorder(index, index + 1), TILE_BUTTON)]),
+                    edit,
                     button(
                         gettext("Remove image"),
                         icon("x"),
@@ -553,7 +518,6 @@ export class GalleryNode extends Block {
                         TILE_BUTTON,
                     ),
                 ),
-                alt.input,
             );
             // The share of a row follows the aspect ratio, so all images of a row get the same height.
             cell.style.flexGrow = String(item.width / item.height || 1);
@@ -578,29 +542,29 @@ export class GalleryNode extends Block {
             return cell;
         };
 
-        // Those of the drawn tiles, in the same order.
-        let alts = [];
+        // The buttons for the details of the drawn tiles, in the same order.
+        let edits = [];
         let drawn = null;
         return (node) => {
             const pending = uploads.get(key);
             const unknown = { src: "", width: 3, height: 2 };
             const stored = node.__images.map(({ image }) => details(editor, key, image));
             const images = [
-                // A new description changes a field, not the tiles.
+                // A new description changes a button, not the tiles.
                 ...stored.map((image) => ({ ...unknown, ...image, alt: undefined })),
                 ...(pending?.previews ?? []).map((src) => ({ ...unknown, src, isPreview: true })),
             ];
             const state = JSON.stringify(images);
             if (state !== drawn) {
-                alts = [];
+                edits = [];
                 rows.replaceChildren(
                     ...images.map((item, index) => tile(item, index, index === images.length - 1)),
                 );
             }
             drawn = state;
-            // Apart from the tiles, whose fields would lose the cursor if they were built anew.
+            // Apart from the tiles. The focus returns from the dialog to the pressed button.
             stored.forEach((image, index) => {
-                alts[index].sync(node.__images[index].image, image);
+                syncDetails(edits[index], node.__images[index].image);
                 rows.children[index].querySelector("img").alt = image?.alt ?? "";
             });
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));

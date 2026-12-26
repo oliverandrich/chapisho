@@ -24,6 +24,7 @@ document.addEventListener("click", ({ target }) => {
     if (!image?.open) return;
 
     // A click beside the dialog hits its backdrop. It must not cost somebody a text.
-    const isBeside = target === image && !isChanged(image.querySelector("form"));
+    const form = image.querySelector("form");
+    const isBeside = target === image && !(form && isChanged(form));
     if (isBeside || target.closest("#image [data-close]")) image.close();
 });

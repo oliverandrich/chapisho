@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The dialog that offers the images of the media page.
-import { data } from "./data.mjs";
+import { data, request as ask } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import { learn } from "./images.mjs";
 
@@ -46,10 +46,7 @@ async function load(wanted) {
     list.setAttribute("aria-busy", "true");
     problem.textContent = "";
     try {
-        const response = await fetch(`${data.urls.media}?${query}`, { signal });
-        // Without a session, the answer is the page to sign in.
-        if (!response.ok || response.redirected) throw new Error(String(response.status));
-
+        const response = await ask(`${data.urls.media}?${query}`, { signal });
         const page = new DOMParser().parseFromString(await response.text(), "text/html");
         list.replaceChildren(...page.body.children);
         list.scrollTop = 0;

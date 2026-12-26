@@ -177,6 +177,11 @@
   @apply popup absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1;
 }
 
+/* Opens the details of an image. A dot tells that nobody has described it. */
+@utility details-button {
+  @apply relative data-undescribed:after:absolute data-undescribed:after:top-1 data-undescribed:after:right-1 data-undescribed:after:size-1.5 data-undescribed:after:rounded-full data-undescribed:after:bg-accent;
+}
+
 /* The frame around a selected block of the editor. It is always there and transparent, since
    Safari draws one that appears later only in part. */
 @utility block-frame {
