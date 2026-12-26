@@ -12,6 +12,7 @@ from django.urls import include, path, re_path
 
 from chapisho import (
     bookmarks,
+    folders,
     images,
     media,
     moderation,
@@ -137,6 +138,19 @@ urlpatterns = [
     path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
     path("sites/<slug:site>/media/", media.media, name="media"),
     path("sites/<slug:site>/media/delete/", media.delete_images, name="delete_images"),
+    path("sites/<slug:site>/media/tiles/", media.choose_tiles, name="media_tiles"),
+    path("sites/<slug:site>/media/move/", folders.move_images, name="move_images"),
+    path("sites/<slug:site>/media/folders/", folders.create_folder, name="create_folder"),
+    path(
+        "sites/<slug:site>/media/folders/<int:pk>/rename/",
+        folders.rename_folder,
+        name="rename_folder",
+    ),
+    path(
+        "sites/<slug:site>/media/folders/<int:pk>/delete/",
+        folders.delete_folder,
+        name="delete_folder",
+    ),
     path("sites/<slug:site>/mentions/", moderation.mentions, name="mentions"),
     path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
     path(

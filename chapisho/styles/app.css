@@ -133,6 +133,11 @@
   }
 }
 
+/* A choice in a row, such as a folder. */
+@utility chip {
+  @apply inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 aria-[current=true]:border-accent aria-[current=true]:text-accent dark:border-zinc-700 dark:hover:bg-zinc-800 dark:aria-[current=true]:border-accent;
+}
+
 /* The box that selects a row of a list. Fingers need more room than the box they see. */
 @utility select-box {
   @apply grid size-11 cursor-pointer appearance-none place-items-center rounded-lg focus-visible:outline-2 focus-visible:-outline-offset-4 focus-visible:outline-accent forced-colors:appearance-auto;

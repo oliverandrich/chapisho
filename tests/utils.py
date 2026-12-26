@@ -50,6 +50,9 @@ OPEN_TO_CONTRIBUTORS = {
     "image",
     "media",
     "delete_images",
+    "move_images",
+    "media_tiles",
+    "create_folder",
 }
 
 

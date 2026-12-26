@@ -417,6 +417,21 @@ def containing_words(found: models.QuerySet, query: str, fields: Iterable[str]) 
     return found
 
 
+def clean_name(name: str) -> str:
+    """The name of a tag or a folder as it is stored."""
+
+    return " ".join(name.split())
+
+
+def called[T: models.Model](found: models.QuerySet[T], name: str) -> models.QuerySet[T]:
+    """Those with this name in any case.
+
+    The database compares, as in the constraints. Python lowers some letters differently.
+    """
+
+    return found.alias(key=Lower("name")).filter(key=Lower(models.Value(name)))
+
+
 class EntryQuerySet(models.QuerySet):
     def public(self):
         """What readers see now. A published entry with a later date is scheduled."""
@@ -795,12 +810,11 @@ class Post(Entry):
 
         chosen = []
         for name in names:
-            name = " ".join(name.split())
+            name = clean_name(name)
             if not name:
                 continue
 
-            # The database compares, as in the constraint. Python lowers some letters differently.
-            tag = tags.alias(key=Lower("name")).filter(key=Lower(models.Value(name))).first()
+            tag = called(tags, name).first()
             if tag is None:
                 base = make_slug(name, "tag", self.site.language)
                 taken = set(tags.filter(slug__startswith=base).values_list("slug", flat=True))
@@ -1113,6 +1127,24 @@ class ImageFileField(PictureField):
     attr_class = ImageFile
 
 
+class Folder(models.Model):
+    """A folder for images in the studio. It changes no address, and readers never see it."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="folders")
+    name = models.CharField(_("name"), max_length=60)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("folder")
+        verbose_name_plural = _("folders")
+        constraints = [
+            models.UniqueConstraint("site", Lower("name"), name="one_folder_per_name"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Image(models.Model):
     """An uploaded image. images.py admits, stores and shows them."""
 
@@ -1124,6 +1156,14 @@ class Image(models.Model):
         blank=True,
         related_name="images",
         verbose_name=_("uploaded by"),
+    )
+    folder = models.ForeignKey(
+        Folder,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="images",
+        verbose_name=_("folder"),
     )
     # Variants of 300, 600, 900, 1200, 1800 and 2400 pixels, up to the width of the image.
     file = ImageFileField(

@@ -9,13 +9,13 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from chapisho import content, images
+from chapisho.folders import back_to_media, by_folder
 from chapisho.lists import chosen, filtered, search_words, selected, with_filters
 from chapisho.models import Entry, Image, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
@@ -23,6 +23,8 @@ from chapisho.studio import site_page
 from chapisho.writing import entry_url
 
 PER_PAGE = 48
+# The key in the session for somebody's choice of small tiles.
+SMALL_TILES_KEY = "media.small_tiles"
 USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
 
 
@@ -100,7 +102,8 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         is_used = Q(pk__in=(known.keys() | on_site) - {None})
         found = found.filter(is_used if use == "used" else ~is_used)
 
-    found = found.select_related("uploaded_by")
+    found, folder_context = by_folder(request, site, found)
+    found = found.select_related("uploaded_by", "folder")
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     used = uses(site, {image.pk for image in page}, known)
     rows = []
@@ -119,14 +122,22 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
             }
         )
 
+    is_searched = bool(query or use)
     context = {
         "title": _("Media"),
         "page": page,
         "rows": rows,
-        "shows_people": access.may(Right.EDIT_OTHERS),
+        **folder_context,
+        # The form with the search would drop the folder otherwise.
+        "kept": [("folder", folder_context["folder_key"])] if folder_context["folder_key"] else [],
+        "may_edit_others": access.may(Right.EDIT_OTHERS),
         "query": query,
         "selects": [("use", pgettext("filter", "Use"), use, [("", _("All images")), *USES])],
-        "is_filtered": bool(query or use),
+        "is_searched": is_searched,
+        "is_filtered": is_searched or bool(folder_context["folder_key"]),
+        "has_small_tiles": request.session.get(SMALL_TILES_KEY, False),
+        "tiles_url": with_filters(request, reverse("media_tiles", args=[site.slug])),
+        "move_url": with_filters(request, reverse("move_images", args=[site.slug])),
         "delete_url": with_filters(request, reverse("delete_images", args=[site.slug])),
     }
     return site_page(request, access, "studio/media.html", context)
@@ -157,4 +168,13 @@ def delete_images(request: HttpRequest, access: Access) -> HttpResponse:
             number,
         )
         messages.error(request, text % {"number": number})
-    return redirect(with_filters(request, reverse("media", args=[access.site.slug])))
+    return back_to_media(request, access)
+
+
+@site_view(Right.WRITE)
+@require_POST
+def choose_tiles(request: HttpRequest, access: Access) -> HttpResponse:
+    """Remembers the size of the tiles until the person signs out."""
+
+    request.session[SMALL_TILES_KEY] = request.POST.get("tiles") == "small"
+    return back_to_media(request, access)

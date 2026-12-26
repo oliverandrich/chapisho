@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
+from chapisho.forms import FolderForm
+from chapisho.models import Domain, Folder, Image, Membership, Page, Post, Site, Tag, User
 
 
 @admin.register(User)
@@ -58,6 +59,18 @@ class EntryAdmin(admin.ModelAdmin):
 
     def has_change_permission(self, request, obj=None) -> bool:
         return False
+
+
+@admin.register(Folder)
+class FolderAdmin(admin.ModelAdmin):
+    # Django does not check the constraint, since the site is read-only.
+    form = FolderForm
+    list_display = ("name", "site")
+    list_filter = ("site",)
+
+    def get_readonly_fields(self, request, obj=None):
+        # The images in a folder belong to its site.
+        return ("site",) if obj else ()
 
 
 @admin.register(Image)

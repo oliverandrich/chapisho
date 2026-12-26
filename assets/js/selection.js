@@ -42,7 +42,14 @@ document.addEventListener("mousedown", (event) => {
 
 // Enter on a box would press the first button of the form, such as the one that deletes.
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && isBox(event.target)) event.preventDefault();
+    const { key, target } = event;
+    const field = key === "Enter" && target.closest("#selection [data-enter]");
+    if (key === "Enter" && isBox(target)) event.preventDefault();
+    // Enter in a field belongs to the button beside it.
+    if (field && target.matches("input") && !event.isComposing) {
+        event.preventDefault();
+        field.querySelector("button").click();
+    }
 });
 
 // A morph may reuse the box of one row for another row, which nobody selected.

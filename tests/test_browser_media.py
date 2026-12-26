@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The media page of the studio, in Chromium."""
 
+import re
+
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Image, Membership, Post, Site, User
+from chapisho.models import Folder, Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 
 
@@ -129,3 +131,59 @@ class SelectionTest(BrowserTestCase):
                 self.box("tea 1").check()
                 expect(self.bar).to_contain_text("2 selected")
                 self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), width)
+
+    def test_small_tiles_keep_the_selection(self):
+        image = self.page.locator("li img").first
+        width = image.evaluate("(node) => node.clientWidth")
+        self.box("tea 1").check()
+        self.button("Small tiles").click()
+        expect(self.button("Small tiles")).to_have_attribute("aria-pressed", "true")
+        self.assertLess(image.evaluate("(node) => node.clientWidth"), width)
+        expect(self.bar).to_contain_text("1 selected")
+
+    def test_images_move_into_folders(self):
+        page = self.page
+        self.box("tea 1").check()
+        self.box("tea 3").check()
+        self.button("Move").click()
+        page.get_by_label("New folder").fill("Trips")
+        # This Enter only ends the input of a word, such as in Japanese.
+        page.get_by_label("New folder").evaluate(
+            """(node) => node.dispatchEvent(new KeyboardEvent("keydown",
+                { key: "Enter", isComposing: true, bubbles: true, cancelable: true }))"""
+        )
+        page.wait_for_timeout(300)
+        self.assertFalse(Folder.objects.exists())
+
+        # Enter creates the folder. It neither deletes nor does nothing.
+        page.get_by_label("New folder").press("Enter")
+        expect(page.get_by_text("2 images are moved to “Trips”.")).to_be_visible()
+
+        page.get_by_role("link", name="Trips").click()
+        expect(page.get_by_text("2 entries")).to_be_visible()
+        page.get_by_role("searchbox").fill("tea 1")
+        expect(page.get_by_text("1 entry")).to_be_visible()
+        expect(page).to_have_url(re.compile("folder="))
+
+        self.box("tea 1").check()
+        self.button("Move").click()
+        self.button("No folder").click()
+        expect(page.get_by_text("1 image is in no folder now.")).to_be_visible()
+        self.assertEqual(Image.objects.get(folder__name="Trips").name, "tea 3")
+
+    def test_a_folder_is_created_renamed_and_deleted(self):
+        page = self.page
+        self.button("New folder").click()
+        page.get_by_label("Name of the folder").fill("Trips")
+        self.button("Create the folder").click()
+        expect(page.get_by_text("This folder is empty.")).to_be_visible()
+
+        self.button("Change the folder Trips").click()
+        page.locator("#change-folder").get_by_label("Name of the folder").fill("Travel")
+        self.button("Save the name").click()
+        expect(page.get_by_role("link", name="Travel")).to_be_visible()
+
+        self.button("Change the folder Travel").click()
+        self.button("Delete the folder").click()
+        expect(page.get_by_role("link", name="Travel")).to_have_count(0)
+        self.assertEqual(Image.objects.count(), 5)

@@ -9,11 +9,11 @@
         {% include "studio/_filters.html" %}
     {% endif %}
     <div id="found">
-        {% include "studio/_count.html" %}
+        {% block count %}{% include "studio/_count.html" %}{% endblock %}
         {% if rows %}
             {% block list %}{% endblock %}
         {% elif is_filtered %}
-            <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
+            <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% block no_match %}{% translate "No entry matches these filters." %}{% endblock %}</p>
         {% else %}
             <p class="mt-8 max-w-xl text-zinc-600 dark:text-zinc-400">{% block empty %}{% endblock %}</p>
         {% endif %}

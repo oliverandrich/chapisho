@@ -1,0 +1,46 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The numbers in the row replace _count.html, but nobody hears them change. #}
+<p role="status" class="sr-only">{% include "studio/_number.html" %}</p>
+<div class="mt-4 flex flex-wrap items-center gap-2 text-sm">
+    {% include "studio/_folders.html" %}
+
+    <button type="button" popovertarget="new-folder" class="button-link inline-flex items-center gap-1 px-2 py-1.5">
+        {% lucide "plus" size=16 aria_hidden="true" %}
+        {% translate "New folder" %}
+    </button>
+    <div id="new-folder" popover class="popup menu-below w-72 rounded-xl p-4 text-inherit">
+        <form method="post" action="{% url 'create_folder' site.slug %}" class="form-field flex flex-col gap-3">
+            {% csrf_token %}
+            {% translate "Create the folder" as button %}
+            {% include "studio/_folder_name.html" with id="folder-name" %}
+        </form>
+    </div>
+
+    {% if is_searched %}
+        <a href="{% querystring q=None use=None page=None %}" class="button-link px-2 py-1.5">{% translate "Reset the filters" %}</a>
+    {% endif %}
+
+    <div class="ml-auto flex items-center gap-1">
+        {% if folder and may_edit_others %}
+            <button type="button" popovertarget="change-folder" aria-label="{% blocktranslate with name=folder %}Change the folder {{ name }}{% endblocktranslate %}" class="tool-button cursor-pointer text-muted">
+                {% lucide "ellipsis" size=18 aria_hidden="true" %}
+            </button>
+            <div id="change-folder" popover class="popup menu-below w-72 rounded-xl p-4 text-inherit">
+                <form method="post" action="{% url 'rename_folder' site.slug folder.pk %}" class="form-field flex flex-col gap-3">
+                    {% csrf_token %}
+                    {% translate "Save the name" as button %}
+                    {% include "studio/_folder_name.html" with id="new-name" value=folder %}
+                </form>
+                <form method="post" action="{% url 'delete_folder' site.slug folder.pk %}" class="mt-4 border-t border-zinc-200 pt-4 dark:border-zinc-700">
+                    {% csrf_token %}
+                    <p>{% translate "The images stay and are in no folder then." %}</p>
+                    <button class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Delete the folder" %}</button>
+                </form>
+            </div>
+        {% endif %}
+        <form method="post" action="{{ tiles_url }}" hx-post="{{ tiles_url }}" hx-target="#found" hx-select="#found" hx-swap="outerMorph" class="flex gap-1">
+            {% csrf_token %}
+            <button name="tiles" value="large" aria-label="{% translate 'Large tiles' %}" aria-pressed="{{ has_small_tiles|yesno:'false,true' }}" class="tool-button cursor-pointer text-faint">{% lucide "grid-2x2" size=18 aria_hidden="true" %}</button>
+            <button name="tiles" value="small" aria-label="{% translate 'Small tiles' %}" aria-pressed="{{ has_small_tiles|yesno:'true,false' }}" class="tool-button cursor-pointer text-faint">{% lucide "grid-3x3" size=18 aria_hidden="true" %}</button>
+        </form>
+    </div>
+</div>

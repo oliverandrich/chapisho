@@ -1901,6 +1901,89 @@ msgctxt "filter"
 msgid "Use"
 msgstr "Verwendung"
 
-#: chapisho/templates/studio/_delete_selected.html
+#: chapisho/templates/studio/_image_actions.html
 msgid "Images in use stay."
 msgstr "Verwendete Bilder bleiben."
+
+#: chapisho/models.py
+msgid "folder"
+msgstr "Ordner"
+
+#: chapisho/models.py
+msgid "folders"
+msgstr "Ordner"
+
+#: chapisho/forms.py
+msgid "Another folder has this name."
+msgstr "Ein anderer Ordner heißt schon so."
+
+#: chapisho/templates/studio/_folders.html
+msgid "Folders"
+msgstr "Ordner"
+
+#: chapisho/folders.py
+msgid "All"
+msgstr "Alle"
+
+#: chapisho/folders.py
+msgid "No folder"
+msgstr "Ohne Ordner"
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "New folder"
+msgstr "Neuer Ordner"
+
+#: chapisho/templates/studio/_folder_name.html
+msgid "Name of the folder"
+msgstr "Name des Ordners"
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "Create the folder"
+msgstr "Ordner anlegen"
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "Delete the folder"
+msgstr "Ordner löschen"
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "The images stay and are in no folder then."
+msgstr "Die Bilder bleiben und sind dann in keinem Ordner."
+
+#: chapisho/templates/studio/_media_bar.html
+#, python-format
+msgid "Change the folder %(name)s"
+msgstr "Ordner %(name)s ändern"
+
+#: chapisho/templates/studio/_image_actions.html
+msgid "Move"
+msgstr "Verschieben"
+
+#: chapisho/templates/studio/_image_actions.html
+msgid "Create and move"
+msgstr "Anlegen und verschieben"
+
+#: chapisho/templates/studio/media.html
+msgid "This folder is empty. Select images on this page and move them here."
+msgstr "Dieser Ordner ist leer. Wähle auf dieser Seite Bilder aus und verschiebe sie hierher."
+
+#: chapisho/folders.py
+#, python-format
+msgid "%(number)s image is moved to “%(folder)s”."
+msgid_plural "%(number)s images are moved to “%(folder)s”."
+msgstr[0] "%(number)s Bild ist jetzt in „%(folder)s“."
+msgstr[1] "%(number)s Bilder sind jetzt in „%(folder)s“."
+
+#: chapisho/folders.py
+#, python-format
+msgid "%(number)s image is in no folder now."
+msgid_plural "%(number)s images are in no folder now."
+msgstr[0] "%(number)s Bild ist jetzt in keinem Ordner."
+msgstr[1] "%(number)s Bilder sind jetzt in keinem Ordner."
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "Large tiles"
+msgstr "Große Kacheln"
+
+#: chapisho/templates/studio/_media_bar.html
+msgid "Small tiles"
+msgstr "Kleine Kacheln"

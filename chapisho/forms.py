@@ -11,9 +11,9 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import URLValidator
-from django.db.models import QuerySet, Value
-from django.db.models.functions import Lower
+from django.db.models import QuerySet
 from django.utils import timezone
+from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 from ithibati import conf
@@ -21,7 +21,21 @@ from ithibati.validators import AddressValidator
 
 from chapisho import cards, content, images, social
 from chapisho.invitations import open_invitations
-from chapisho.models import Domain, Entry, Image, Link, Membership, Page, Post, Site, Tag, User
+from chapisho.models import (
+    Domain,
+    Entry,
+    Folder,
+    Image,
+    Link,
+    Membership,
+    Page,
+    Post,
+    Site,
+    Tag,
+    User,
+    called,
+    clean_name,
+)
 
 
 class SiteForm(forms.ModelForm):
@@ -301,7 +315,31 @@ class RoleForm(forms.ModelForm):
         fields = ("role",)
 
 
-class TagForm(forms.ModelForm):
+class NameForm(forms.ModelForm):
+    """The name of something that its site has only once, whatever the case."""
+
+    # The error for a name that another one has.
+    taken: str | Promise
+
+    def clean_name(self) -> str:
+        name = clean_name(self.cleaned_data["name"])
+        others = self._meta.model.objects.filter(site=self.instance.site_id)
+        if called(others.exclude(pk=self.instance.pk), name).exists():
+            raise ValidationError(str(self.taken))
+        return name
+
+
+class FolderForm(NameForm):
+    taken = _("Another folder has this name.")
+
+    class Meta:
+        model = Folder
+        fields = ("name",)
+
+
+class TagForm(NameForm):
+    taken = _("Another tag has this name.")
+
     class Meta:
         model = Tag
         fields = ("name",)
@@ -309,14 +347,6 @@ class TagForm(forms.ModelForm):
     def __init__(self, *args, instance: Tag, **kwargs):
         # A page shows the forms of many tags.
         super().__init__(*args, instance=instance, auto_id=f"tag-{instance.pk}-%s", **kwargs)
-
-    def clean_name(self) -> str:
-        name = " ".join(self.cleaned_data["name"].split())
-        others = Tag.objects.filter(site=self.instance.site_id).exclude(pk=self.instance.pk)
-        # The database compares, as in the constraint.
-        if others.alias(key=Lower("name")).filter(key=Lower(Value(name))).exists():
-            raise ValidationError(_("Another tag has this name."))
-        return name
 
 
 def details_version(entry: Entry) -> str:
