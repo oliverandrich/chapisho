@@ -1605,3 +1605,35 @@ msgstr "Ersetzen"
 #: chapisho/bookmarks.py
 msgid "The page could not be loaded. You can write the title yourself."
 msgstr "Die Seite konnte nicht geladen werden. Du kannst den Titel selbst eintragen."
+
+#: chapisho/writing.py
+msgid "Description (optional)"
+msgstr "Beschreibung (optional)"
+
+#: chapisho/writing.py
+msgid "Description of the page"
+msgstr "Beschreibung der Seite"
+
+#: chapisho/writing.py
+msgid "Link card"
+msgstr "Link-Karte"
+
+#: chapisho/writing.py
+msgid "Load again"
+msgstr "Neu laden"
+
+#: chapisho/writing.py
+msgid "Loading the page …"
+msgstr "Die Seite wird geladen …"
+
+#: chapisho/writing.py
+msgid "Paste the address of a page"
+msgstr "Adresse einer Seite einfügen"
+
+#: chapisho/writing.py
+msgid "Title of the page"
+msgstr "Titel der Seite"
+
+#: chapisho/writing.py
+msgid "Link to the page"
+msgstr "Link zur Seite"

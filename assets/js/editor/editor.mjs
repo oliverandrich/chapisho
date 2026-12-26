@@ -42,11 +42,13 @@ import {
     TRANSFORMERS,
 } from "../../vendor/lexical/lexical.mjs";
 import {
+    $bookmark,
     $diagram,
     $embed,
     $gallery,
     $image,
     addPictures,
+    BookmarkNode,
     DiagramNode,
     EmbedNode,
     GalleryNode,
@@ -135,7 +137,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         defineExtension({
             name: "chapisho",
             namespace: "chapisho",
-            nodes: [ImageNode, GalleryNode, EmbedNode, DiagramNode],
+            nodes: [ImageNode, GalleryNode, EmbedNode, DiagramNode, BookmarkNode],
             theme: {
                 blockCursor: "block-caret",
                 heading: {
@@ -210,6 +212,13 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["video", "youtube", "vimeo", "embed"],
             icon: "embed",
             run: (at) => $place(at, $embed()),
+            after: inBlock("input"),
+        },
+        {
+            label: gettext("Link card"),
+            words: ["bookmark", "link", "card"],
+            icon: "bookmark",
+            run: (at) => $place(at, $bookmark()),
             after: inBlock("input"),
         },
         {
@@ -315,7 +324,15 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerCodeBar(editor, shell);
     registerLanguages(editor, shell);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
-    for (const kind of [HorizontalRuleNode, ImageNode, GalleryNode, EmbedNode, DiagramNode]) {
+    const blocks = [
+        HorizontalRuleNode,
+        ImageNode,
+        GalleryNode,
+        EmbedNode,
+        DiagramNode,
+        BookmarkNode,
+    ];
+    for (const kind of blocks) {
         editor.registerNodeTransform(kind, (node) => {
             const top = node.getTopLevelElement();
             if (top && !top.is(node)) top.insertAfter(node);

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Images, galleries, videos and diagrams in the text.
+// Images, galleries, videos, diagrams and cards for other pages in the text.
 import {
     $applyNodeReplacement,
     $createParagraphNode,
@@ -9,6 +9,7 @@ import {
     DecoratorNode,
     enumValue,
     HISTORY_MERGE_TAG,
+    HISTORY_PUSH_TAG,
     nodeSchema,
     numberValue,
     objectValue,
@@ -18,7 +19,8 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
-import { drawDiagram, imageData, loadVideo, lookUp, sendImage } from "./images.mjs";
+import { drawDiagram, imageData, loadBookmark, loadVideo, lookUp, sendImage } from "./images.mjs";
+import { safeUrl } from "./toolbar.mjs";
 
 const SOFT = "bg-zinc-100 dark:bg-zinc-800";
 const CAPTION = "block w-full px-6 pt-2 text-center text-base outline-none select-text";
@@ -163,9 +165,14 @@ function continueBelow(editor, key) {
     });
 }
 
-/** A text field inside a block. */
-function field(editor, key, label, className, set) {
-    const input = el("input", { type: "text", className, placeholder: label, "aria-label": label });
+/** A text field inside a block. `rows` gives it several lines. */
+function field(editor, key, label, className, set, { placeholder = label, rows = 0 } = {}) {
+    const input = el(rows ? "textarea" : "input", {
+        ...(rows ? { rows } : { type: "text" }),
+        className,
+        placeholder,
+        "aria-label": label,
+    });
     isolate(input);
 
     input.addEventListener("input", () => change(editor, key, (node) => set(node, input.value)));
@@ -538,8 +545,10 @@ const VIDEOS = data.videos.map(({ name, pattern }) => [
 ]);
 export const provider = (url) => VIDEOS.find(([, pattern]) => pattern.test(url))?.[0];
 
-/** Let the server fetch the preview image. Publishing waits for it, as it does for an upload. */
-async function loadPreview(editor, key, url) {
+/** Let the server fetch what belongs to a link. Publishing waits for it, as it does for an upload.
+ * `store` puts the answer of `load` into the node. Undo takes it back along with the link,
+ * unless `tag` asks for a step of its own. */
+async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TAG) {
     if (uploads.get(key)?.url === url) return;
 
     const state = { url, previews: [url], error: "" };
@@ -548,7 +557,7 @@ async function loadPreview(editor, key, url) {
     uploads.set(key, state);
     refresh(editor, key);
     try {
-        const { image, title } = await loadVideo(url);
+        const answer = await load(url);
         if (!isCurrent()) return;
 
         uploads.delete(key);
@@ -556,17 +565,21 @@ async function loadPreview(editor, key, url) {
             editor,
             key,
             (node) => {
-                if (node.__url !== url) return;
-                node.__image = image;
-                node.__title = title;
+                if (node.__url === url) store(node, answer);
             },
-            HISTORY_MERGE_TAG,
+            tag,
         );
     } catch (error) {
         if (isCurrent()) uploads.set(key, { previews: [], error: error.message });
     }
     refresh(editor, key);
 }
+
+const loadPreview = (editor, key, url) =>
+    loadDetails(editor, key, url, loadVideo, (node, { image, title }) => {
+        node.__image = image;
+        node.__title = title;
+    });
 
 /** The keys of new blocks that already have a link, such as a pasted one. */
 const pasted = new Set();
@@ -680,6 +693,167 @@ export class EmbedNode extends Block {
                 pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
             // An image can be missing, such as one deleted among the media.
             load.hidden = isLoading || (node.__image > 0 && !image?.missing);
+            remove.hidden = !node.__image;
+        };
+    }
+}
+
+/** The address of a web page from what somebody typed, or nothing. */
+function pageUrl(text) {
+    // Browsers accept other slashes at the start, but the server finds no host behind them.
+    const url = text && safeUrl(text)?.replace(/^(https?:)[\\/]*/i, "$1//");
+    return url && /^https?:/i.test(url) && URL.canParse(url) ? url : null;
+}
+
+export class BookmarkNode extends Block {
+    __url = "";
+    __title = "";
+    __description = "";
+    __site = "";
+    __image = 0;
+
+    $config() {
+        return this.config("bookmark", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                url: withField(stringValue(), { field: "__url" }),
+                title: withField(stringValue(), { field: "__title" }),
+                description: withField(stringValue(), { field: "__description" }),
+                site: withField(stringValue(), { field: "__site" }),
+                image: withField(numberValue(), { field: "__image" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        dom.classList.add("block-frame", "rounded-lg");
+        let shown = "";
+        const load = (tag) => {
+            const [oldTitle, oldDescription] = [title.value, description.value];
+            const store = (node, answer) => {
+                // Somebody may have typed while the page was on its way.
+                if (answer.title && node.__title === oldTitle) node.__title = answer.title;
+                if (answer.description && node.__description === oldDescription)
+                    node.__description = answer.description;
+                node.__site = answer.site;
+                node.__image = answer.image;
+            };
+            loadDetails(editor, key, shown, loadBookmark, store, tag);
+        };
+        const TOOL = { className: "tool-button" };
+        const reload = button(gettext("Load again"), gettext("Load again"), () => load(HISTORY_PUSH_TAG), TOOL);
+        const remove = button(
+            gettext("Remove image"),
+            gettext("Remove image"),
+            () => {
+                // The button goes away, and the focus would go with it.
+                title.focus();
+                change(editor, key, (node) => {
+                    node.__image = 0;
+                });
+            },
+            TOOL,
+        );
+
+        const title = field(
+            editor,
+            key,
+            gettext("Title of the page"),
+            "w-full text-base/snug font-bold outline-none select-text",
+            (node, value) => {
+                node.__title = value;
+            },
+        );
+        const description = field(
+            editor,
+            key,
+            gettext("Description of the page"),
+            "w-full resize-none text-[0.9375rem]/normal text-muted outline-none select-text pointer-coarse:text-base",
+            (node, value) => {
+                node.__description = value;
+            },
+            { placeholder: gettext("Description (optional)"), rows: 2 },
+        );
+        const site = el("span", { className: "block truncate text-[0.8125rem] text-muted" });
+        const state = el("span", { className: "block text-sm text-muted empty:hidden", role: "status" });
+        const problem = el("span", { className: ERROR, role: "alert" });
+        const image = el("img", {
+            className: "object-cover max-sm:aspect-[1200/630] max-sm:w-full sm:absolute sm:size-full",
+            draggable: false,
+            alt: "",
+        });
+        // The words set the height of the card, as on the website.
+        const picture = el("div", { className: "relative flex-none sm:w-[36%]" }, image);
+        const card = el(
+            "div",
+            {
+                className:
+                    "flex overflow-hidden rounded-lg border border-zinc-200 max-sm:flex-col-reverse dark:border-zinc-700",
+            },
+            el(
+                "div",
+                { className: "flex min-w-0 flex-1 flex-col justify-center gap-1 px-5 py-4" },
+                title,
+                description,
+                site,
+                state,
+                problem,
+            ),
+            picture,
+        );
+
+        const error = el("span", { className: ERROR, role: "alert" });
+        const input = el("input", {
+            type: "url",
+            className: "w-full text-base outline-none",
+            placeholder: gettext("Paste the address of a page"),
+            "aria-label": gettext("Link to the page"),
+        });
+        const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
+        isolate(input);
+
+        /** Store a usable address, and tell whether it is one. */
+        const apply = () => {
+            const text = input.value.trim();
+            const url = pageUrl(text);
+            error.textContent = !text || url ? "" : gettext("This link is not supported.");
+            // Leaving the field after Enter reports the same address again.
+            if (url && url !== shown) {
+                change(editor, key, (node) => {
+                    node.__url = url;
+                });
+                shown = url;
+                load();
+            }
+            return Boolean(url);
+        };
+        input.addEventListener("change", apply);
+        input.addEventListener("keydown", (event) => {
+            if (event.key !== "Enter") return;
+
+            event.preventDefault();
+            if (apply()) continueBelow(editor, key);
+        });
+        dom.append(bar(editor, key, reload, remove), form, card);
+
+        return (node) => {
+            const pending = uploads.get(key);
+            const isLoading = Boolean(pending?.previews.length);
+            const stored = details(editor, key, node.__image);
+            const src = stored?.src ?? "";
+            shown = node.__url;
+            form.hidden = Boolean(node.__url);
+            card.hidden = reload.hidden = !node.__url;
+            picture.hidden = !src;
+            if (src && image.getAttribute("src") !== src) image.src = src;
+            show(title, node.__title);
+            show(description, node.__description);
+            site.textContent = node.__site || node.__url;
+            state.textContent = isLoading ? gettext("Loading the page …") : "";
+            problem.textContent =
+                pending?.error || (stored?.missing ? gettext("This image no longer exists.") : "");
+            // A disabled button would lose the focus, and loadDetails() ignores a second press.
+            reload.setAttribute("aria-disabled", isLoading);
             remove.hidden = !node.__image;
         };
     }
@@ -828,6 +1002,7 @@ export class DiagramNode extends Block {
 const parseSvg = (svg) =>
     document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true);
 
+export const $bookmark = () => $applyNodeReplacement(new BookmarkNode());
 export const $diagram = () => $applyNodeReplacement(new DiagramNode());
 export const $image = () => $applyNodeReplacement(new ImageNode());
 export const $gallery = () => $applyNodeReplacement(new GalleryNode());

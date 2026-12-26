@@ -28,6 +28,7 @@ const PATHS = {
     image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
     gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
     embed: "M4 5h16v14H4zM10 9l5 3-5 3z",
+    bookmark: "M3 6h18v12H3zM14 6v12M6 10h5M6 14h3",
     rule: "M4 12h16",
     quote: "M5 6v12M9 8h10M9 12h10M9 16h6",
     diagram: "M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3",

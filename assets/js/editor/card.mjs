@@ -4,9 +4,10 @@ import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
 
-/** The numbers of the images in a cover and a text, also of those in galleries and behind videos. */
+/** The numbers of the images in a cover and a text, also of those in galleries and behind videos.
+ * The image of a bookmark stands for the other page. */
 function* numbersIn(node) {
-    if (!node || typeof node !== "object") return;
+    if (!node || typeof node !== "object" || node.type === "bookmark") return;
 
     if (Number.isInteger(node.image) && node.image > 0) yield node.image;
     for (const child of Object.values(node)) yield* numbersIn(child);

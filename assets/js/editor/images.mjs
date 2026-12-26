@@ -64,6 +64,17 @@ export const loadVideo = (url) =>
         gettext("The server does not answer. Please try again in a moment."),
     );
 
+/** Let the server read a page. Returns its title, description, site and image, which is 0 without one. */
+export async function loadBookmark(url) {
+    const failure = gettext("The server does not answer. Please try again in a moment.");
+    const { isOk, answer } = await ask(data.urls.bookmarks, "url", url, failure);
+    if (!isOk || !("title" in answer)) throw new Error(answer.message ?? failure);
+
+    const { title, description, site, image, ...details } = answer;
+    if (image) known.set(image, details);
+    return { title, description, site, image };
+}
+
 /** Let the server draw a diagram. Returns the SVG, or the reason why there is none.
  * `isLost` tells that no answer came, so another attempt may help. */
 export async function drawDiagram(code) {
