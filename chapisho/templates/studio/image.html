@@ -9,7 +9,7 @@
         {% translate "Media" %}
     </a>
     <h1 class="mt-2 mb-6 text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Image" %}</h1>
-    <div id="image-details" class="grid items-start gap-x-8 gap-y-6 text-sm md:grid-cols-2">
+    <div id="image-details" class="grid max-w-240 items-start gap-x-8 gap-y-6 text-sm md:grid-cols-2">
         <div class="min-w-0">
             <picture>
                 {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 768px) 440px, 100vw">{% endif %}

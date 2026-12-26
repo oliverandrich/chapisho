@@ -20,49 +20,54 @@
                     {% lucide "link" size=20 aria_hidden="true" %}
                 {% endif %}
             </span>
-            <div class="min-w-0 flex-1">
-                <div class="flex items-start justify-between gap-4">
+            <div class="flex min-w-0 flex-1 flex-wrap justify-between gap-x-4 gap-y-1">
+                <div class="min-w-0 max-w-3xl basis-full sm:flex-1 sm:basis-0">
                     <p id="mention-{{ mention.pk }}" class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                         <span class="sr-only">{{ mention.get_kind_display }}:</span>
                         {% if mention.author_name %}<span class="font-medium wrap-anywhere">{{ mention.author_name }}</span>{% endif %}
                         <a href="{{ mention.url|default:mention.source }}" class="button-link wrap-anywhere" target="_blank" rel="nofollow ugc noopener noreferrer">{{ mention.host }}</a>
                     </p>
-                    {% if not hides_status %}<span class="badge" data-stage="{{ mention.status }}">{{ mention.get_status_display }}</span>{% endif %}
+                    {% if mention.title %}<p class="mt-1 font-medium wrap-anywhere">{{ mention.title }}</p>{% endif %}
+                    {% if mention.text|length > 160 %}
+                        <details class="group mt-1">
+                            <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                                <span class="line-clamp-2 wrap-anywhere group-open:line-clamp-none">{{ mention.text }}</span>
+                                <span class="button-link group-open:hidden">{% translate "Show more" %}</span>
+                            </summary>
+                        </details>
+                    {% elif mention.text %}
+                        <p class="mt-1 wrap-anywhere">{{ mention.text }}</p>
+                    {% endif %}
+                    <p class="mt-1 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                        <span><a href="{{ entry_url }}" hx-boost="false" class="wrap-anywhere hover:underline">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</a></span>
+                        <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+                    </p>
                 </div>
-                {% if mention.title %}<p class="mt-1 font-medium wrap-anywhere">{{ mention.title }}</p>{% endif %}
-                {% if mention.text|length > 160 %}
-                    <details class="group mt-1">
-                        <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
-                            <span class="line-clamp-2 wrap-anywhere group-open:line-clamp-none">{{ mention.text }}</span>
-                            <span class="button-link group-open:hidden">{% translate "Show more" %}</span>
-                        </summary>
-                    </details>
-                {% elif mention.text %}
-                    <p class="mt-1 wrap-anywhere">{{ mention.text }}</p>
-                {% endif %}
-                <p class="mt-1 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
-                    <span><a href="{{ entry_url }}" hx-boost="false" class="wrap-anywhere hover:underline">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</a></span>
-                    <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
-                </p>
-                <form method="post" action="{{ change_url }}" class="mt-3 flex flex-wrap gap-2 text-sm">
+                <form method="post" action="{{ change_url }}" class="-mr-2 flex items-center self-start text-sm max-sm:-ml-2 sm:-my-1.5">
                     {% csrf_token %}
                     <input type="hidden" name="back" value="{{ back }}">
+                    {% if not hides_status %}<span class="badge mx-2" data-stage="{{ mention.status }}">{{ mention.get_status_display }}</span>{% endif %}
                     {# A hidden one without an address is empty, since its page no longer links here. #}
                     {% if mention.url and mention.status != "shown" %}
-                        <button name="action" value="show" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-3 py-1.5">{% if mention.status == "waiting" %}{% translate "Approve" %}{% else %}{% translate "Show again" %}{% endif %}</button>
+                        {% if mention.status == "waiting" %}{% translate "Approve" as show %}{% else %}{% translate "Show again" as show %}{% endif %}
+                        <button name="action" value="show" title="{{ show }}" aria-label="{{ show }}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
+                            {% if mention.status == "waiting" %}{% lucide "check" size=18 aria_hidden="true" %}{% else %}{% lucide "eye" size=18 aria_hidden="true" %}{% endif %}
+                        </button>
                     {% endif %}
                     {% if mention.status != "hidden" %}
-                        <button name="action" value="hide" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-3 py-1.5">{% translate "Hide" %}</button>
+                        <button name="action" value="hide" title="{% translate 'Hide' %}" aria-label="{% translate 'Hide' %}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
+                            {% lucide "eye-off" size=18 aria_hidden="true" %}
+                        </button>
                     {% endif %}
-                    <button type="button" popovertarget="more-{{ mention.pk }}" aria-label="{% translate 'More actions' %}" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-2 py-1.5">
+                    <button type="button" popovertarget="more-{{ mention.pk }}" title="{% translate 'More actions' %}" aria-label="{% translate 'More actions' %}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
                         {% lucide "ellipsis" size=18 aria_hidden="true" %}
                     </button>
-                    <div id="more-{{ mention.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-sm text-inherit">
+                    <div id="more-{{ mention.pk }}" popover class="popup-panel text-sm">
                         <p>{% translate "This removes everything stored about it. The other site may send it again; to keep it away, hide it." %}</p>
-                        <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
+                        <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
                         {% if block_host %}
                             <p class="mt-4 border-t border-zinc-200 pt-4 wrap-anywhere dark:border-zinc-700">{% blocktranslate count number=block_count with host=block_host %}This deletes {{ number }} webmention from {{ host }} and refuses new ones.{% plural %}This deletes {{ number }} webmentions from {{ host }} and refuses new ones.{% endblocktranslate %}</p>
-                            <button name="action" value="block" aria-describedby="mention-{{ mention.pk }}" class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Block the site" %}</button>
+                            <button name="action" value="block" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Block the site" %}</button>
                         {% endif %}
                     </div>
                 </form>

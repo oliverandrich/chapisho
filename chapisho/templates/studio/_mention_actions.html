@@ -2,7 +2,7 @@
 <input type="hidden" name="back" value="{{ back }}">
 {% if is_waiting %}{% translate "Approve" as show %}{% else %}{% translate "Show again" as show %}{% endif %}
 <button name="action" value="show" aria-label="{{ show }}" class="button-plain inline-flex items-center gap-2">
-    {% lucide "check" size=18 aria_hidden="true" %}
+    {% if is_waiting %}{% lucide "check" size=18 aria_hidden="true" %}{% else %}{% lucide "eye" size=18 aria_hidden="true" %}{% endif %}
     <span class="max-sm:hidden">{{ show }}</span>
 </button>
 <button name="action" value="hide" aria-label="{% translate 'Hide' %}" class="button-plain inline-flex items-center gap-2">

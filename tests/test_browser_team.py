@@ -108,12 +108,14 @@ class InvitationTest(PasskeyBrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/team/"))
-        page.get_by_role("combobox", name=f"Role of {author}").select_option("editor")
         page.get_by_role("button", name=f"Change the role of {author}").click()
+        page.get_by_role("combobox", name=f"Role of {author}").select_option("editor")
+        page.get_by_role("button", name="Save the role").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
         membership.refresh_from_db()
         self.assertEqual(membership.role, "editor")
 
         page.get_by_role("button", name=f"Remove {author}").click()
-        expect(page.get_by_role("combobox", name=f"Role of {author}")).to_have_count(0)
+        page.get_by_role("button", name="Remove from the team").click()
+        expect(page.get_by_role("button", name=f"Remove {author}")).to_have_count(0)
         self.assertFalse(Membership.objects.filter(user=author).exists())

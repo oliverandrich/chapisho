@@ -57,9 +57,11 @@ class ScrollTest(BrowserTestCase):
             baker.make(Membership, user=user, site=self.site, role="author")
         self.open("team")
 
+        self.button("Change the role of user10").click()
         self.page.get_by_role("combobox", name="Role of user10", exact=True).select_option("editor")
-        self.assert_stays(self.button("Change the role of user10"), self.page.get_by_text("Saved."))
-        self.assert_stays(self.button("Remove user09"), self.button("Remove user09"), 0)
+        self.assert_stays(self.button("Save the role"), self.page.get_by_text("Saved."))
+        self.button("Remove user09").click()
+        self.assert_stays(self.button("Remove from the team"), self.button("Remove user09"), 0)
 
     def test_a_new_invitation_link_comes_into_view(self):
         for number in range(ROWS):

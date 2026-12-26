@@ -343,8 +343,16 @@ msgid "Role of %(name)s"
 msgstr "Rolle von %(name)s"
 
 #: chapisho/templates/studio/team.html
-msgid "Change"
-msgstr "Ändern"
+msgid "Save the role"
+msgstr "Rolle speichern"
+
+#: chapisho/templates/studio/team.html
+msgid "This person can no longer work on the site. Their posts stay."
+msgstr "Diese Person kann nicht mehr an der Site arbeiten. Ihre Beiträge bleiben."
+
+#: chapisho/templates/studio/team.html
+msgid "Remove from the team"
+msgstr "Aus dem Team entfernen"
 
 #: chapisho/templates/studio/team.html
 #, python-format

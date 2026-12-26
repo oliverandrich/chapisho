@@ -1,0 +1,5 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Removes a row at once. #}
+<form method="post" action="{{ url }}">
+    {% csrf_token %}
+    <button title="{{ title }}" aria-label="{{ label }}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+</form>

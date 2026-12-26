@@ -139,7 +139,13 @@ class SelectionTest(BrowserTestCase):
     def test_an_image_has_a_page_of_its_own(self):
         image = Image.objects.get(name="tea 1")
         address = self.url(f"/sites/ada/media/{image.pk}/?q=tea")
+        self.page.set_viewport_size({"width": 1920, "height": 1000})
         self.page.goto(address)
+        # The form stays as narrow as the variant of the image that its `sizes` ask for.
+        box = self.page.get_by_role("main").locator("img").bounding_box()
+        assert box
+        self.assertLessEqual(box["width"], 470)
+
         self.page.get_by_label("Link of the credit").fill("https://example.org/")
         self.button("Save changes").click()
         expect(self.page.get_by_text("The link needs a text.")).to_be_visible()

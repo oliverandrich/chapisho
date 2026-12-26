@@ -20,25 +20,25 @@
                 <div class="-mr-2 flex flex-none">
                     {% blocktranslate asvar rename with name=tag.name %}Rename {{ name }}{% endblocktranslate %}
                     {% blocktranslate asvar delete with name=tag.name %}Delete {{ name }}{% endblocktranslate %}
-                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} title="{{ rename }}" aria-label="{{ rename }}" class="tool-button cursor-pointer text-muted">
+                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} title="{{ rename }}" aria-label="{{ rename }}" class="row-button">
                         {% lucide "pencil" size=18 aria_hidden="true" %}
                     </button>
-                    <button type="button" popovertarget="delete-{{ tag.pk }}" title="{{ delete }}" aria-label="{{ delete }}" class="tool-button cursor-pointer text-muted hover:text-red-600 dark:hover:text-red-400">
+                    <button type="button" popovertarget="delete-{{ tag.pk }}" title="{{ delete }}" aria-label="{{ delete }}" data-removes class="row-button">
                         {% lucide "trash-2" size=18 aria_hidden="true" %}
                     </button>
                 </div>
-                <div id="rename-{{ tag.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-inherit">
+                <div id="rename-{{ tag.pk }}" popover class="popup-panel">
                     <form method="post" action="{% url 'rename_tag' site.slug tag.pk %}{% querystring %}" class="flex flex-col gap-3 text-sm" novalidate>
                         {% csrf_token %}
                         {% include "studio/_field.html" with field=form.name %}
                         <button class="button-plain self-start">{% translate "Save the name" %}</button>
                     </form>
                 </div>
-                <div id="delete-{{ tag.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-sm text-inherit">
+                <div id="delete-{{ tag.pk }}" popover class="popup-panel text-sm">
                     <form method="post" action="{{ selection_url }}">
                         {% csrf_token %}
                         <p>{% translate "The posts stay and lose this tag." %}</p>
-                        <button name="selected" value="{{ tag.pk }}" class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
+                        <button name="selected" value="{{ tag.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
                     </form>
                 </div>
             </li>

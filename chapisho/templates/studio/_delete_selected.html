@@ -1,9 +1,9 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Deletes the rows selected in _selection.html. `effect` says what happens to the rest. #}
-<button type="button" popovertarget="selection-delete" aria-label="{% translate 'Delete' %}" class="button-plain inline-flex items-center gap-2 text-red-600 dark:text-red-400">
+<button type="button" popovertarget="selection-delete" aria-label="{% translate 'Delete' %}" class="button-delete inline-flex items-center gap-2">
     {% lucide "trash-2" size=18 aria_hidden="true" %}
     <span class="max-sm:hidden">{% translate "Delete" %}</span>
 </button>
-<div id="selection-delete" popover class="popup menu-below w-72 rounded-xl p-4 text-sm whitespace-normal text-inherit">
+<div id="selection-delete" popover class="popup-panel text-sm whitespace-normal">
     <p>{{ effect }} {% translate "Nobody can undo this." %}</p>
-    <button name="action" value="delete" data-delete class="button-plain mt-3 text-red-600 disabled:cursor-default disabled:opacity-50 dark:text-red-400">{% translate "Delete for good" %} (<span data-count="deletable">0</span>)</button>
+    <button name="action" value="delete" data-delete class="button-delete mt-3 disabled:cursor-default disabled:opacity-50">{% translate "Delete for good" %} (<span data-count="deletable">0</span>)</button>
 </div>

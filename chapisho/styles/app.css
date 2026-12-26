@@ -16,6 +16,8 @@
   --color-muted: var(--color-zinc-500);
   /* Hints in empty fields that have a label as well. */
   --color-faint: var(--color-zinc-400);
+  /* The room beside the sidebar on a Full HD screen. */
+  --container-studio: 104rem;
 }
 
 /* The browser draws its own controls, such as the calendar button, in the scheme of the page. */
@@ -45,6 +47,11 @@
 
 @utility button-plain {
   @apply inline-block cursor-pointer rounded-md border border-zinc-300 px-4 py-2 font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800;
+}
+
+/* Confirms that something goes for good. */
+@utility button-delete {
+  @apply button-plain text-red-600 dark:text-red-400;
 }
 
 /* Buttons that look like links, such as in the rows of a list. */
@@ -133,6 +140,11 @@
   }
 }
 
+/* A short question or form that a button opens below itself. */
+@utility popup-panel {
+  @apply popup menu-below w-72 rounded-xl p-4 text-inherit;
+}
+
 /* A choice in a row, such as a folder. */
 @utility chip {
   @apply inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 aria-[current=true]:border-accent aria-[current=true]:text-accent dark:border-zinc-700 dark:hover:bg-zinc-800 dark:aria-[current=true]:border-accent;
@@ -204,6 +216,15 @@
 /* A button of a toolbar. Fingers need a larger one than the mouse. */
 @utility tool-button {
   @apply grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:popup-active focus-visible:outline-2 focus-visible:outline-accent aria-pressed:text-accent pointer-coarse:h-11 pointer-coarse:min-w-10;
+}
+
+/* An icon alone, such as at the end of a row. */
+@utility row-button {
+  @apply tool-button cursor-pointer text-muted;
+
+  &[data-removes] {
+    @apply hover:text-red-600 dark:hover:text-red-400;
+  }
 }
 
 /* The look of a field, also for a button that opens a menu. */

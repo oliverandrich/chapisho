@@ -16,7 +16,7 @@
     {% include "studio/_selection.html" with actions="studio/_image_actions.html" %}
     {# The link of each image takes them along, and saving leads back to them. #}
     {% querystring as filters %}
-    <ul class="mt-6 grid {% if has_small_tiles %}grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6{% else %}grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4{% endif %}">
+    <ul class="mt-6 grid {% if has_small_tiles %}grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]{% else %}grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))]{% endif %}">
         {% for row in rows %}
             <li id="image-{{ row.image.pk }}" class="group relative min-w-0 text-sm">
                 {# Devices without a pointer cannot hover, so they always see the box. #}
@@ -26,7 +26,7 @@
                 {% url 'edit_image' site.slug row.image.pk as image_url %}
                 <a href="{{ image_url }}{{ filters }}" hx-get="{{ image_url }}{{ filters }}" hx-target="#image [data-content]" hx-select="#image-details" hx-swap="innerHTML" hx-push-url="false" class="block overflow-hidden rounded-lg bg-zinc-100 group-has-checked:ring-2 group-has-checked:ring-accent group-has-checked:ring-offset-2 dark:bg-zinc-800 dark:ring-offset-zinc-950">
                     <picture>
-                        {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="{% if has_small_tiles %}(min-width: 1024px) 160px, 33vw{% else %}(min-width: 1024px) 240px, 50vw{% endif %}">{% endif %}
+                        {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="{% if has_small_tiles %}(min-width: 1024px) 180px, 33vw{% else %}(min-width: 1024px) 270px, 50vw{% endif %}">{% endif %}
                         <img src="{{ row.picture.src }}" alt="{{ row.image }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="aspect-square w-full object-contain">
                     </picture>
                 </a>

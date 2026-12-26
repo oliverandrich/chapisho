@@ -1,34 +1,33 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="{{ place.name }}" hx-target:inherited="#{{ place.name }}" hx-select:inherited="#{{ place.name }}" hx-swap:inherited="outerHTML" class="mt-8 max-w-xl" aria-labelledby="{{ place.name }}-heading">
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="{{ place.name }}" hx-target:inherited="#{{ place.name }}" hx-select:inherited="#{{ place.name }}" hx-swap:inherited="outerHTML" class="mt-8" aria-labelledby="{{ place.name }}-heading">
     <h2 id="{{ place.name }}-heading" class="text-lg font-semibold">{{ place.title }}</h2>
     <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
         {% if place.name == "menu" %}{% translate "These links stand at the top of every page of the blog." %}{% elif place.name == "social" %}{% translate "The blog shows them as icons." %}{% else %}{% translate "These links stand at the bottom of every page, such as the imprint." %}{% endif %}
     </p>
     {# The list swaps alone, so a new link that somebody is typing stays. #}
     <ul id="{{ place.name }}-links" hx-target:inherited="#{{ place.name }}-links" hx-select:inherited="#{{ place.name }}-links" class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for link in place.links %}
-        <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-            <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
+        <li class="flex items-center gap-4 px-4 py-2">
+            <div class="min-w-0 flex-1 wrap-anywhere">
                 <p class="flex items-center gap-2 font-medium">{{ link.icon }}{{ link }}</p>
                 <p class="text-sm text-zinc-600 dark:text-zinc-400">{% if link.page %}{% translate "Page" %}{% if not link.page.is_public %} · {% translate "Not published, so the blog leaves it out" %}{% endif %}{% else %}{{ link.url }}{% endif %}</p>
             </div>
-            {% if not forloop.first %}
+            <div class="-mr-2 flex flex-none">
+                {# The first and the last row keep the room, so that the arrows form columns. #}
                 <form method="post" action="{% url 'move_link' site.slug link.pk %}">
                     {% csrf_token %}
-                    <button name="direction" value="up" class="button-link" aria-label="{% blocktranslate %}Move {{ link }} up{% endblocktranslate %}">{% translate "Up" %}</button>
+                    <button name="direction" value="up"{% if forloop.first %} disabled{% endif %} title="{% translate 'Up' %}" aria-label="{% blocktranslate %}Move {{ link }} up{% endblocktranslate %}" class="row-button disabled:invisible">{% lucide "arrow-up" size=18 aria_hidden="true" %}</button>
                 </form>
-            {% endif %}
-            {% if not forloop.last %}
                 <form method="post" action="{% url 'move_link' site.slug link.pk %}">
                     {% csrf_token %}
-                    <button name="direction" value="down" class="button-link" aria-label="{% blocktranslate %}Move {{ link }} down{% endblocktranslate %}">{% translate "Down" %}</button>
+                    <button name="direction" value="down"{% if forloop.last %} disabled{% endif %} title="{% translate 'Down' %}" aria-label="{% blocktranslate %}Move {{ link }} down{% endblocktranslate %}" class="row-button disabled:invisible">{% lucide "arrow-down" size=18 aria_hidden="true" %}</button>
                 </form>
-            {% endif %}
-            <form method="post" action="{% url 'delete_link' site.slug link.pk %}">
-                {% csrf_token %}
-                <button class="button-danger" aria-label="{% blocktranslate with host=link %}Remove {{ host }}{% endblocktranslate %}">{% translate "Remove" %}</button>
-            </form>
+                {% url 'delete_link' site.slug link.pk as url %}
+                {% blocktranslate asvar label with host=link %}Remove {{ host }}{% endblocktranslate %}
+                {% translate "Remove" as title %}
+                {% include "studio/_remove_button.html" %}
+            </div>
         </li>
     {% endfor %}</ul>
-    <details class="mt-4" {% if place.form.errors %}open{% endif %}>
+    <details class="mt-4 max-w-xl" {% if place.form.errors %}open{% endif %}>
         <summary class="button-link">{% translate "New link" %}</summary>
         <form method="post" action="{% url 'add_link' site.slug place.name %}" class="mt-4 flex flex-col gap-3" novalidate>
             {% csrf_token %}
