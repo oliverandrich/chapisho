@@ -4,6 +4,7 @@ import json
 import re
 from datetime import datetime
 from typing import Any, cast
+from urllib.parse import urlsplit
 
 from django import forms
 from django.core.exceptions import ValidationError
@@ -18,7 +19,7 @@ from django.utils.translation import pgettext_lazy
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import cards, content, images
+from chapisho import cards, content, images, social
 from chapisho.invitations import open_invitations
 from chapisho.models import Domain, Entry, Image, Link, Membership, Page, Post, Site, Tag, User
 
@@ -144,7 +145,32 @@ class PageField(forms.ModelChoiceField):
         return obj.label
 
 
-class LinkForm(forms.ModelForm):
+class AddressForm(forms.ModelForm):
+    """A link in the menu `place`."""
+
+    def __init__(self, *args, site: Site, place: str, **kwargs):
+        link = Link(site=site, place=place)
+        super().__init__(*args, instance=link, prefix=place, **kwargs)
+
+    def clean_url(self) -> str:
+        url = self.cleaned_data["url"].strip()
+        # What people type without the technical part.
+        if re.fullmatch(r"[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+", url):
+            url = f"mailto:{url}"
+        elif re.fullmatch(r"[^\s@/:]+\.[^\s@/:]+(:\d+)?(/\S*)?", url):
+            url = f"https://{url}"
+
+        try:
+            urlsplit(url)
+            is_usable = not url or (content.SAFE_URL.match(url) and not re.search(r"\s", url))
+        except ValueError:
+            is_usable = False
+        if not is_usable:
+            raise ValidationError(_("This is no address of a page."))
+        return url
+
+
+class LinkForm(AddressForm):
     """A link to a page of the site or to another address, but not to both."""
 
     class Meta:
@@ -152,27 +178,14 @@ class LinkForm(forms.ModelForm):
         fields = ("page", "url", "title")
         field_classes = {"page": PageField}  # noqa: RUF012
 
-    def __init__(self, *args, site: Site, place: str, **kwargs):
-        link = Link(site=site, place=place)
-        super().__init__(*args, instance=link, prefix=place, **kwargs)
+    def __init__(self, *args, site: Site, **kwargs):
+        super().__init__(*args, site=site, **kwargs)
 
         pages = cast(PageField, self.fields["page"])
         pages.queryset = Page.objects.filter(site=site).written().order_by("title")
         pages.empty_label = _("Another address")
         self.fields["url"].help_text = _("Only for a link to another address.")
         self.fields["title"].help_text = _("Leave it empty to use the title of the page.")
-
-    def clean_url(self) -> str:
-        url = self.cleaned_data["url"].strip()
-        if not url or (content.SAFE_URL.match(url) and not re.search(r"\s", url)):
-            return url
-
-        # What people type without the technical part.
-        if re.fullmatch(r"[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+", url):
-            return f"mailto:{url}"
-        if re.fullmatch(r"[^\s@/:]+\.[^\s@/:]+(:\d+)?(/\S*)?", url):
-            return f"https://{url}"
-        raise ValidationError(_("This is no address of a page."))
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or self.cleaned_data
@@ -183,6 +196,44 @@ class LinkForm(forms.ModelForm):
             raise ValidationError({"page": _("Choose a page or enter an address.")})
         if data.get("url") and not data.get("title") and "title" not in self.errors:
             raise ValidationError({"title": _("This field is required.")})
+        return data
+
+
+class SocialLinkForm(AddressForm):
+    """A link that shows the icon of a service. The address alone is enough for most of them."""
+
+    service = forms.ChoiceField(
+        label=_("Service"),
+        required=False,
+        choices=[
+            ("", _("Automatic")),
+            *((name, service.label) for name, service in social.SERVICES.items()),
+        ],
+        help_text=_("The address usually tells it. Choose one if the wrong icon appears."),
+    )
+
+    class Meta:
+        model = Link
+        fields = ("url", "service")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["url"].required = True
+        self.fields["url"].help_text = _("Such as your profile at Mastodon or GitHub.")
+
+    def clean_url(self) -> str:
+        # People know their name at Mastodon better than its address.
+        handle = re.fullmatch(r"@([\w.-]+)@([\w.-]+)", self.cleaned_data["url"].strip())
+        if handle:
+            self.cleaned_data["url"] = f"https://{handle[2]}/@{handle[1]}"
+        return super().clean_url()
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or self.cleaned_data
+        if self.errors:
+            return data
+
+        data["service"] = data["service"] or social.detect(data["url"])
         return data
 
 

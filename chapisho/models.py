@@ -26,6 +26,7 @@ from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
+from chapisho import social
 from chapisho.content import excerpt, image_ids, is_empty, search_text, with_cover
 from chapisho.hosts import HostField, normalize_host
 
@@ -1048,21 +1049,24 @@ class HourlyCount(models.Model):
 
 
 class Link(models.Model):
-    """A link in the menu or the footer of a blog, to one of its pages or to any address."""
+    """A link in a menu of a blog, to one of its pages or to any address."""
 
     class Place(models.TextChoices):
-        MENU = "menu", _("Menu")
+        MENU = "menu", _("Main menu")
         FOOTER = "footer", _("Footer")
+        SOCIAL = "social", _("Social media")
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="links")
     place = models.CharField(_("place"), max_length=10, choices=Place.choices)
     position = models.PositiveIntegerField(default=0)
-    # Empty for a page that is called by its own title.
+    # Empty for a page that is called by its own title, and for a service.
     title = models.CharField(_("text"), max_length=60, blank=True)
     page = models.ForeignKey(
         Page, on_delete=models.CASCADE, null=True, blank=True, verbose_name=_("page")
     )
     url = models.CharField(_("address"), max_length=500, blank=True)
+    # The key in social.SERVICES, for the icon. Other menus leave it empty.
+    service = models.CharField(_("service"), max_length=20, blank=True)
 
     class Meta:
         ordering = ["position", "pk"]
@@ -1071,13 +1075,23 @@ class Link(models.Model):
         constraints = [
             models.CheckConstraint(
                 condition=models.Q(page__isnull=False, url="")
-                | (models.Q(page__isnull=True) & ~models.Q(url="") & ~models.Q(title="")),
+                | (
+                    models.Q(page__isnull=True)
+                    & ~models.Q(url="")
+                    & (~models.Q(title="") | ~models.Q(service=""))
+                ),
                 name="link_has_one_target",
             ),
         ]
 
     def __str__(self) -> str:
+        if self.service:
+            return social.title(self.service, self.url)
         return self.title or (self.page.label if self.page else self.url)
+
+    @property
+    def icon(self) -> str:
+        return social.icon(self.service) if self.service else ""
 
 
 def image_path(image: Image, name: str) -> str:

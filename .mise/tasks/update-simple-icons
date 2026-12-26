@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: AGPL-3.0-or-later
+#MISE description="Vendor the logos of the social media menu from npm: mise run update-simple-icons 16.41.0"
+set -euo pipefail
+
+cd "${MISE_PROJECT_ROOT:-$PWD}"
+
+version="${1:-}"
+if ! [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+    echo "Usage: mise run update-simple-icons <version>, with a release such as 16.41.0." >&2
+    exit 64
+fi
+target=chapisho/vendor/simple_icons
+# PeerTube's logo is missing on purpose: its license, CC BY-SA, asks every blog for a credit.
+icons=(bluesky codeberg facebook flickr github gitlab instagram mastodon pixelfed threads twitch x youtube)
+
+tmp="$(mktemp -d)"
+trap 'rm -rf "$tmp"' EXIT
+
+# The registry metadata names the tarball and the sha512 the download must match.
+curl -fsSL "https://registry.npmjs.org/simple-icons/$version" -o "$tmp/meta.json"
+# A command substitution, not a process substitution, so set -e stops on a parse failure.
+dist="$(python3 -I -c 'import json, sys; d = json.load(open(sys.argv[1]))["dist"]; print(d["tarball"], d["integrity"])' "$tmp/meta.json")"
+read -r tarball integrity <<<"$dist"
+curl -fsSL "$tarball" -o "$tmp/icons.tgz"
+actual="sha512-$(openssl dgst -sha512 -binary "$tmp/icons.tgz" | base64 | tr -d '\n')"
+if [ "$actual" != "$integrity" ]; then
+    echo "Checksum mismatch for simple-icons@$version: expected $integrity, got $actual" >&2
+    exit 1
+fi
+
+files=("${icons[@]/#/package/icons/}")
+tar -xzf "$tmp/icons.tgz" -C "$tmp" package/LICENSE.md "${files[@]/%/.svg}"
+rm -rf "$target"
+mkdir -p "$target"
+for icon in "${icons[@]}"; do
+    # Only the path is used, so nothing else of a file can reach a blog.
+    python3 -I -c '
+import re, sys
+found = re.fullmatch(r"<svg [^<>]*><title>[^<>]*</title><path d=\"([-MmLlHhVvCcSsQqTtAaZz0-9., ]+)\"/></svg>\s*", open(sys.argv[1]).read())
+sys.exit(f"{sys.argv[1]} is no single path.") if not found else print(found[1])
+' "$tmp/package/icons/$icon.svg" >"$target/$icon.path"
+done
+cp "$tmp/package/LICENSE.md" "$target/LICENSE.md"
+printf '%s\n' "$version" >"$target/VERSION"
+
+echo "Vendored ${#icons[@]} logos of Simple Icons $version into $target."

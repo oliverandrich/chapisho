@@ -23,6 +23,9 @@
                 {% for item in site.footer %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
                 <a href="{{ site.feed_url }}">{{ 'feed' | t }}</a>
             </nav>
+            {% if site.social.size > 0 %}
+                <nav class="social" aria-label="{{ 'social' | t }}">{% for item in site.social %}<a href="{{ item.url }}"{% if item.is_profile %} rel="me"{% endif %} title="{{ item.title }}" aria-label="{{ item.title }}">{{ item.icon }}</a>{% endfor %}</nav>
+            {% endif %}
         </footer>
     </body>
 </html>

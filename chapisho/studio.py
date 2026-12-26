@@ -26,6 +26,7 @@ from ithibati.confirmation import confirmation_required
 
 from chapisho import cards, images, sharing, theme
 from chapisho.forms import (
+    AddressForm,
     AIBotsForm,
     CardForm,
     CoversForm,
@@ -34,6 +35,7 @@ from chapisho.forms import (
     LinkForm,
     PictureForm,
     SiteForm,
+    SocialLinkForm,
 )
 from chapisho.models import Domain, Link, Site, User
 from chapisho.rights import Access, Right, site_view
@@ -261,7 +263,11 @@ def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
     return render(request, "studio/_card_preview.html", {"form": form, "data": data})
 
 
-def menu_page(request: HttpRequest, access: Access, **refused: LinkForm) -> HttpResponse:
+def link_form(place: str) -> type[AddressForm]:
+    return SocialLinkForm if place == Link.Place.SOCIAL else LinkForm
+
+
+def menu_page(request: HttpRequest, access: Access, **refused: AddressForm) -> HttpResponse:
     """The menus, with the `refused` form of a request instead of an empty one."""
 
     links = Link.objects.filter(site=access.site).select_related("page")
@@ -270,7 +276,8 @@ def menu_page(request: HttpRequest, access: Access, **refused: LinkForm) -> Http
             "name": place.value,
             "title": place.label,
             "links": [link for link in links if link.place == place],
-            "form": refused.get(place.value) or LinkForm(site=access.site, place=place.value),
+            "form": refused.get(place.value)
+            or link_form(place.value)(site=access.site, place=place.value),
         }
         for place in Link.Place
     ]
@@ -290,7 +297,7 @@ def add_link(request: HttpRequest, access: Access, place: str) -> HttpResponse:
     if request.method != "POST":
         return redirect("menu_settings", site=access.site.slug)
 
-    form = LinkForm(request.POST, site=access.site, place=place)
+    form = link_form(place)(request.POST, site=access.site, place=place)
     if not form.is_valid():
         return menu_page(request, access, **{place: form})
 

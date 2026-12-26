@@ -55,7 +55,13 @@ class SiteLookTest(BrowserTestCase):
         expect(page.get_by_role("button", name="Remove the picture")).to_be_visible()
 
         page.get_by_role("link", name="Menus").click()
-        menu = page.get_by_role("region", name="Menu")
+        social = page.get_by_role("region", name="Social media")
+        social.get_by_text("New link").click()
+        social.get_by_label("Address").fill("@ada@chaos.example")
+        social.get_by_role("button", name="Add the link").click()
+        expect(social.get_by_role("listitem")).to_contain_text("https://chaos.example/@ada")
+
+        menu = page.get_by_role("region", name="Main menu")
         menu.get_by_text("New link").click()
         menu.get_by_label("Page").select_option("About me")
         menu.get_by_role("button", name="Add the link").click()
@@ -76,6 +82,10 @@ class SiteLookTest(BrowserTestCase):
         expect(page.get_by_role("navigation", name="Menu").get_by_role("link")).to_have_text(
             ["Code", "About me"]
         )
+        profile = page.get_by_role("navigation", name="Social media").get_by_role("link")
+        expect(profile).to_have_accessible_name("Mastodon")
+        self.assertGreaterEqual((profile.bounding_box() or {"width": 0})["width"], 40)
+
         # The photo is wider than high, and the circle cuts its sides off.
         picture = page.locator(".intro img")
         self.assertTrue(picture.evaluate("(img) => img.decode().then(() => img.complete)"))

@@ -1819,3 +1819,40 @@ msgstr "Menüs"
 #: chapisho/templates/studio/look_settings.html
 msgid "Cover images"
 msgstr "Titelbilder"
+
+#: chapisho/models.py
+msgid "Main menu"
+msgstr "Hauptmenü"
+
+#: chapisho/models.py
+msgid "Social media"
+msgstr "Social Media"
+
+#: chapisho/models.py
+msgid "service"
+msgstr "Dienst"
+
+#: chapisho/forms.py
+msgid "Service"
+msgstr "Dienst"
+
+#: chapisho/forms.py
+msgid "The address usually tells it. Choose one if the wrong icon appears."
+msgstr "Meistens verrät ihn die Adresse. Wähl ihn aus, wenn das falsche Icon erscheint."
+
+#: chapisho/forms.py
+msgid "Such as your profile at Mastodon or GitHub."
+msgstr "Zum Beispiel dein Profil bei Mastodon oder GitHub."
+
+#: chapisho/social.py
+msgctxt "link"
+msgid "Email"
+msgstr "E-Mail"
+
+#: chapisho/social.py
+msgid "Website"
+msgstr "Website"
+
+#: chapisho/templates/studio/_links.html
+msgid "The blog shows them as icons."
+msgstr "Der Blog zeigt sie als Icons."

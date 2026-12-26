@@ -20,7 +20,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
-from chapisho import cards, content, images, sharing, theme
+from chapisho import cards, content, images, sharing, social, theme
 from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
@@ -55,10 +55,15 @@ POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE
 def site_data(site: Site) -> dict[str, Any]:
     """What a theme gets about the site: its name, its picture and its links."""
 
-    links: dict[str, list[dict[str, str]]] = {place.value: [] for place in Link.Place}
+    links: dict[str, list[dict[str, Any]]] = {place.value: [] for place in Link.Place}
     found = Link.objects.filter(site=site).select_related("page")
     for link in found.defer("page__content", "page__public_content", "page__search_text"):
-        if link.page is None:
+        if link.service:
+            is_profile = social.service(link.service).is_profile
+            links[link.place].append(
+                {"title": str(link), "url": link.url, "icon": link.icon, "is_profile": is_profile}
+            )
+        elif link.page is None:
             links[link.place].append({"title": link.title, "url": link.url})
         elif link.page.is_public:
             title = link.title or link.page.public_title or link.page.address
@@ -244,8 +249,8 @@ def blog_page(
     """
 
     site = request.current_site
-    data = {"site": site_data(site)} | data
     with translation.override(site.language), timezone.override(site.time_zone):
+        data = {"site": site_data(site)} | data
         data["content_for_head"] = head(request, template, data, feeds, card)
         html = render(site, template, data)
 

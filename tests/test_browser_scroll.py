@@ -118,7 +118,7 @@ class ScrollTest(BrowserTestCase):
             Link.objects.create(site=self.site, place="menu", position=number, **fields)
         self.open("menu_settings")
         page = self.page
-        menu, footer = (page.get_by_role("region", name=name) for name in ("Menu", "Footer"))
+        menu, footer = (page.get_by_role("region", name=name) for name in ("Main menu", "Footer"))
         for place in (menu, footer):
             place.get_by_text("New link").click()
             place.get_by_label("Address").fill("half.exam")
@@ -152,7 +152,7 @@ class ScrollTest(BrowserTestCase):
         fields = {"site": self.site, "place": "menu", "url": "https://sea.example/"}
         links = [Link.objects.create(title=f"Link {n}", position=n, **fields) for n in range(2)]
         self.open("menu_settings")
-        rows = self.page.get_by_role("region", name="Menu").get_by_role("listitem")
+        rows = self.page.get_by_role("region", name="Main menu").get_by_role("listitem")
 
         # Another tab has removed the link meanwhile, so the answer is an error page.
         links[0].delete()
