@@ -26,6 +26,7 @@ MAX_URL = 1000
 NAME_LENGTH = 100
 TITLE_LENGTH = 200
 TEXT_LENGTH = 500
+DESCRIPTION_LENGTH = 300
 # Of the links to the same entry on one page.
 MAX_LINKS = 20
 # Of the elements inside each other. Deeper ones count as siblings.
@@ -238,6 +239,43 @@ def title_of(html: bytes, headers: Message) -> str:
         if element.name == "title" and all(each.name != "svg" for each in element.parents()):
             return text_of(element, TITLE_LENGTH)
     return ""
+
+
+@dataclass(frozen=True)
+class Preview:
+    """What other sites may show with a link to a page. `site` is never empty."""
+
+    title: str
+    description: str
+    site: str
+    image: str
+
+
+def preview_of(html: bytes, headers: Message, url: str) -> Preview:
+    """What the page at `url` says about itself, in Open Graph or in plain HTML."""
+
+    elements = [each for each in parse(html, headers).walk() if isinstance(each, Element)]
+    metas: dict[str, str] = {}
+    for element in elements:
+        if element.name == "meta":
+            # Many pages mix up the two attributes. The first of several images is the main one.
+            names = (element.attributes.get("property"), element.attributes.get("name"))
+            name = next(filter(None, names), "").lower()
+            metas[name] = metas.get(name) or element.attributes.get("content", "")
+
+    def first(*names: str) -> str:
+        return next(filter(None, (metas.get(name, "").strip() for name in names)), "")
+
+    image = first("og:image", "og:image:url", "og:image:secure_url", "twitter:image")
+    image = join(base_of(elements, url), image) if image else ""
+    if not image.startswith(("http://", "https://")) or content.UNSTORABLE.search(image):
+        image = ""
+    return Preview(
+        title_of(html, headers),
+        clean(first("og:description", "description", "twitter:description"), DESCRIPTION_LENGTH),
+        clean(first("og:site_name"), NAME_LENGTH) or content.host_name(url),
+        image,
+    )
 
 
 def base_of(elements: Iterable[Element], url: str) -> str:

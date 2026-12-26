@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 from itertools import groupby
 from typing import Any
+from urllib.parse import urlsplit
 
 from django.utils.html import format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
@@ -38,6 +39,8 @@ SIZES = {
     "wide": "auto, (min-width: 1068px) 1020px, 100vw",
     "full": "auto, 100vw",
 }
+
+BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 
 # An allow-list from the first character on: browsers skip blanks inside "java script:".
 SAFE_URL = re.compile(r"(?:https?://|mailto:|/|#)", re.IGNORECASE)
@@ -112,6 +115,36 @@ def read_size(node: dict) -> str:
     return size
 
 
+def host_name(url: str) -> str:
+    """The host of a web page without "www.", or an empty string for any other address."""
+
+    try:
+        parts = urlsplit(url)
+        host = parts.hostname or ""
+    except ValueError:
+        return ""
+    return host.removeprefix("www.") if parts.scheme in {"http", "https"} else ""
+
+
+def read_bookmark(node: dict) -> tuple[str, str, list[str]] | None:
+    """The address, the title and the other words of a card, or None without a web page."""
+
+    url = read(node, "url", str, "").strip()
+    title, description, site = (
+        read(node, name, str, "").strip() for name in ("title", "description", "site")
+    )
+    # Checked in any case, since the image counts as used.
+    image_id(node)
+    host = host_name(url)
+    if not host:
+        return None
+
+    # Without a title, the name of the site stands there once.
+    site = site or host
+    others = [description, site] if title else [description]
+    return url, title or site, [part for part in others if part]
+
+
 def sized(name: str, size: str) -> str:
     """The classes of a figure. The regular size has none of its own."""
 
@@ -176,6 +209,7 @@ def element(tag: str, content: str) -> SafeString:
 class Renderer:
     def __init__(self, pictures: Mapping[int, Picture], *, on_page: bool = False):
         self.pictures = pictures
+        self.on_page = on_page
         self.highlighter = Highlighter() if on_page else None
         self.diagrams = Diagrams() if on_page else None
         self.text_blocks: dict[str, Callable[[dict, int], SafeString]] = {
@@ -191,6 +225,7 @@ class Renderer:
             "gallery": self.gallery,
             "embed": self.video,
             "diagram": self.diagram,
+            "bookmark": self.bookmark,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
             "text": self.text,
@@ -301,8 +336,11 @@ class Renderer:
             return format_html('<ol start="{}">{}</ol>', str(start), html)
         return element(tag, html)
 
-    def picture(self, node: dict, size: str) -> SafeString | None:
-        """The image `node` names, or None if the site has none with this number."""
+    def picture(self, node: dict, sizes: str) -> SafeString | None:
+        """The image `node` names, or None if the site has none with this number.
+
+        `sizes` tells the browser how wide it will be.
+        """
 
         picture = self.pictures.get(image_id(node))
         alt = read(node, "alt", str, "")
@@ -321,7 +359,7 @@ class Renderer:
         return format_html(
             '<picture><source type="image/avif" srcset="{}" sizes="{}">{}</picture>',
             picture.srcset,
-            SIZES[size],
+            sizes,
             image,
         )
 
@@ -332,14 +370,14 @@ class Renderer:
 
     def image(self, node: dict, depth: int) -> SafeString:
         size, caption = read_size(node), read(node, "caption", str, "")
-        picture = self.picture(node, size)
+        picture = self.picture(node, SIZES[size])
         if picture is None:
             return mark_safe("")
         return self.figure(sized("image", size), picture, caption)
 
     def gallery(self, node: dict, depth: int) -> SafeString:
         caption = read(node, "caption", str, "")
-        pictures = [self.picture(item, "regular") for item in gallery_items(node)]
+        pictures = [self.picture(item, SIZES["regular"]) for item in gallery_items(node)]
         found = [picture for picture in pictures if picture is not None]
         if not found:
             return mark_safe("")
@@ -349,7 +387,7 @@ class Renderer:
         url = read(node, "url", str, "")
         title, size = read(node, "title", str, ""), read_size(node)
         # The title in the same link describes the image, which needs no other text.
-        picture = self.picture({"image": image_id(node)}, size) or mark_safe("")
+        picture = self.picture({"image": image_id(node)}, SIZES[size]) or mark_safe("")
         for provider, name, pattern in VIDEOS:
             if match := pattern.fullmatch(url):
                 key = match.groupdict().get("key")
@@ -382,6 +420,28 @@ class Renderer:
         elif alt:
             shown = format_html('<div role="img" aria-label="{}">{}</div>', alt, shown)
         return self.figure(sized("diagram", size), shown, caption)
+
+    def bookmark(self, node: dict, depth: int) -> SafeString:
+        found = read_bookmark(node)
+        if found is None:
+            return mark_safe("")
+
+        url, title, others = found
+        if not self.on_page:
+            # Without the CSS of a theme, a card would be a pile of its parts.
+            link = format_html('<a href="{}">{}</a>', url, title)
+            return element(
+                "p",
+                format_html_join(mark_safe("<br>"), "{}", ((part,) for part in [link, *others])),
+            )
+
+        # The spaces separate the words in a text without the elements.
+        words = format_html_join("", " <span>{}</span>", ((part,) for part in others))
+        picture = self.picture({"image": image_id(node)}, BOOKMARK_SIZES) or mark_safe("")
+        link = format_html(
+            '<a href="{}"><span><strong>{}</strong>{}</span>{}</a>', url, title, words, picture
+        )
+        return self.figure("bookmark", link, "")
 
 
 def gallery_items(node: dict) -> list[dict]:
@@ -436,7 +496,7 @@ def image_ids(content: Any) -> set[int]:
     ids = set()
     # Images stand at the top level only; render() refuses them elsewhere.
     for node in root_nodes(content):
-        if node.get("type") in {"image", "embed"}:
+        if node.get("type") in {"image", "embed", "bookmark"}:
             ids.add(image_id(node))
         elif node.get("type") == "gallery":
             ids.update(image_id(item) for item in gallery_items(node))
@@ -444,7 +504,10 @@ def image_ids(content: Any) -> set[int]:
 
 
 def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
-    """The numbers of the images in a content, in order, with their alternative texts."""
+    """The numbers of the images in a content, in order, with their alternative texts.
+
+    That of a bookmark is left out, since it stands for the other page.
+    """
 
     for node in root_nodes(content):
         # The title of a video describes its preview image.
@@ -479,6 +542,8 @@ def links(content: Any) -> Iterator[str]:
         url = node.get("url")
         if kind in {"link", "autolink"} and isinstance(url, str) and SAFE_URL.match(url):
             yield url
+        if kind == "bookmark" and isinstance(url, str) and host_name(url.strip()):
+            yield url.strip()
         inside = node.get("children")
         if isinstance(inside, list):
             waiting += [child for child in reversed(inside) if isinstance(child, dict)]
@@ -496,11 +561,11 @@ EXCERPT_LENGTH = 100
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
-# A heading, or a video, whose text is its title.
+# A heading, a video, whose text is its title, or a card for another page.
 NO_SENTENCE = re.compile(
-    r"""<(h[2-6])>.*?</\1>|<figure class="video[^>]*>.*?</figure>""", re.DOTALL
+    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark)[^>]*>.*?</figure>""", re.DOTALL
 )
-BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre)>|<br>")
+BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre|figure)>|<br>")
 
 
 def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
@@ -519,7 +584,7 @@ def plain_text(source: str) -> str:
 def teaser(source: str, length: int) -> str:
     """The first words of rendered content.
 
-    Headings and the titles of videos stand for a text without other words alone.
+    Headings, the titles of videos and bookmarks stand for a text without other words alone.
     """
 
     text = plain_text(NO_SENTENCE.sub(" ", source))

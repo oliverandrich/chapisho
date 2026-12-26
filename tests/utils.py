@@ -45,6 +45,7 @@ OPEN_TO_CONTRIBUTORS = {
     "card_post",
     "upload_image",
     "load_video",
+    "load_bookmark",
     "draw_diagram",
     "image",
     "media",

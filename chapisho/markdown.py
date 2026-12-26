@@ -25,6 +25,7 @@ from chapisho.content import (
     gallery_items,
     image_id,
     read,
+    read_bookmark,
     root_nodes,
 )
 
@@ -170,6 +171,7 @@ class MarkdownRenderer:
             "gallery": self.images,
             "embed": self.video,
             "diagram": self.diagram,
+            "bookmark": self.bookmark,
         }
 
     def address(self, url: str) -> str:
@@ -343,6 +345,15 @@ class MarkdownRenderer:
         if name and (title := read(node, "title", str, "")):
             name = f"{name}: {escape(title)}"
         return f"[{name or escape(url)}]({self.address(url)})"
+
+    def bookmark(self, node: dict) -> str:
+        found = read_bookmark(node)
+        if found is None:
+            return ""
+
+        url, title, others = found
+        link = f"[{escape(title)}]({self.address(url)})"
+        return lines_of("\n".join([link, *map(escape, others)]))
 
     def diagram(self, node: dict) -> str:
         code = NEWLINE.sub("\n", read(node, "code", str, "").strip())
