@@ -238,7 +238,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         given = [(name, value) for name, value in request.GET.items() if value]
         request.GET = QueryDict(urlencode(given))
 
-    found = entries(access, model).written().select_related("author", "site")
+    found = entries(access, model).written()
     # PostgreSQL stores no NUL and refuses a query with one.
     query = request.GET.get("q", "").replace("\0", "").strip()
     found = found.containing(query)
@@ -262,7 +262,12 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         period = ""
     chosen = span[0] if span else None
 
-    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    # Counting the entries apart from loading them would search all texts twice.
+    page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
+        request.GET.get("page")
+    )
+    shown = entries(access, model).select_related("author", "site").in_bulk(page.object_list)
+    page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
     thumbnails = sharing.thumbnails(access.site, page)
     context = {
         "is_posts": model is Post,

@@ -396,14 +396,20 @@ class ListTest(WritingCase):
         self.assertEqual(found("Gru\u0308\u00dfe"), {"four"})
         self.assertEqual(found("lighthouse"), {"four"})
 
-        # Another site may write its title like that as well.
-        self.entry(title="Entry five", reference="https://b.example/", reference_title="Cafe\u0301")
-        self.assertEqual(found("caf\u00e9"), {"five"})
-
         # The editor saves some fields only, and the search follows.
         self.save(first, title="Entry one", content=written("A ship"))
         self.assertEqual(found("ship"), {"one"})
         self.assertEqual(found("zug"), {"two"})
+
+    def test_a_search_reads_the_texts_once_and_loads_none(self):
+        self.sign_in(Role.EDITOR)
+        self.entry(title="Tea")
+
+        with CaptureQueriesContext(connection) as queries:
+            self.client.get(reverse("posts", args=["ada"]), {"q": "tea"})
+        using = [query["sql"] for query in queries if "search_text" in query["sql"]]
+        self.assertEqual(len(using), 1, using)
+        self.assertNotIn("search_text", using[0].partition(" FROM ")[0])
 
     def test_the_migration_makes_existing_entries_searchable(self):
         fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"alt": "Rails"}}

@@ -57,7 +57,7 @@ def site_data(site: Site) -> dict[str, Any]:
 
     links: dict[str, list[dict[str, str]]] = {place.value: [] for place in Link.Place}
     found = Link.objects.filter(site=site).select_related("page")
-    for link in found.defer("page__content", "page__public_content"):
+    for link in found.defer("page__content", "page__public_content", "page__search_text"):
         if link.page is None:
             links[link.place].append({"title": link.title, "url": link.url})
         elif link.page.is_public:

@@ -71,6 +71,9 @@ class TitleTest(PublishingCase):
             ('<meta property="og:title" content=" "><title>B</title>', "B"),
             ("<svg><title>Icon</title></svg>", ""),
             ("<title><b>x</b></title>", "<b>x</b>"),
+            # The search compares composed characters.
+            ("<title>Cafe\u0301</title>", "Caf\u00e9"),
+            ('<meta property="og:title" content="Cafe\u0301">', "Caf\u00e9"),
             (f"<title>{'long ' * 100}</title>", ("long " * 40)[:199] + "…"),
         ):
             with self.subTest(body[:50]):

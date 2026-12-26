@@ -429,10 +429,7 @@ class EntryQuerySet(models.QuerySet):
 
         found, fields = self, ["search_text"]
         if self.model is Post:
-            # The title comes from another site, which may compose its characters differently.
-            title = models.Func("reference_title", function="NORMALIZE")
-            found = found.alias(composed_title=title)
-            fields += ["reference", "composed_title"]
+            fields += ["reference", "reference_title"]
 
         for word in unicodedata.normalize("NFC", query).split()[:SEARCH_WORDS]:
             conditions = (models.Q((f"{field}__icontains", word)) for field in fields)
@@ -448,6 +445,13 @@ class EntryQuerySet(models.QuerySet):
         """Without those that somebody opened in the editor and left empty."""
 
         return self.filter(revision__gt=0)
+
+
+class EntryManager(models.Manager.from_queryset(EntryQuerySet)):  # ty: ignore[unsupported-base]
+    """Leaves out the text for the search, which is long and which only the database reads."""
+
+    def get_queryset(self):
+        return super().get_queryset().defer("search_text")
 
 
 class Entry(models.Model):
@@ -531,7 +535,7 @@ class Entry(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
-    objects = EntryQuerySet.as_manager()
+    objects = EntryManager()
 
     class Meta:
         abstract = True
