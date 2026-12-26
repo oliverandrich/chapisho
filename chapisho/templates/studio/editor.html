@@ -46,9 +46,9 @@
 
         <main class="editor overflow-x-clip pt-10" data-editor>
             <div class="mx-auto max-w-3xl px-4">{% include "studio/_messages.html" %}</div>
-            <textarea data-title class="mx-auto w-[min(100%-48px,720px)] mb-6 block resize-none text-[clamp(2rem,5vw,2.8rem)]/[1.15] font-[750] tracking-tight outline-none field-sizing-content has-[+div:not([hidden])]:mb-2.5" rows="1" autocomplete="off" maxlength="{{ entry.TITLE_LENGTH }}" aria-label="{% translate 'Title' %}" placeholder="{% translate 'Title' %}"{% if is_note %} hidden{% elif not entry.title %} autofocus{% endif %}>{{ entry.title }}</textarea>
+            <textarea data-title class="placeholder:text-faint mx-auto w-[min(100%-48px,720px)] mb-6 block resize-none text-[clamp(2rem,5vw,2.8rem)]/[1.15] font-[750] tracking-tight outline-none field-sizing-content has-[+div:not([hidden])]:mb-2.5" rows="1" autocomplete="off" maxlength="{{ entry.TITLE_LENGTH }}" aria-label="{% translate 'Title' %}" placeholder="{% translate 'Title' %}"{% if is_note %} hidden{% elif not entry.title %} autofocus{% endif %}>{{ entry.title }}</textarea>
             <div class="relative mx-auto w-[min(100%-48px,720px)] mb-7"{% if not entry.has_excerpt %} hidden{% endif %}>
-                <textarea data-excerpt class="block w-full resize-none text-xl text-muted italic outline-none field-sizing-content" rows="1" autocomplete="off" maxlength="{{ entry.EXCERPT_LENGTH }}" aria-label="{% translate 'Excerpt' %}" placeholder="{% translate 'Add an excerpt (optional)' %}">{{ entry.excerpt }}</textarea>
+                <textarea data-excerpt class="placeholder:text-faint block w-full resize-none text-xl text-muted italic outline-none field-sizing-content" rows="1" autocomplete="off" maxlength="{{ entry.EXCERPT_LENGTH }}" aria-label="{% translate 'Excerpt' %}" placeholder="{% translate 'Add an excerpt (optional)' %}">{{ entry.excerpt }}</textarea>
                 <span aria-hidden="true" class="absolute top-full right-0 text-xs text-muted"></span>
             </div>
             <div class="relative"><div id="text" class="content" role="textbox"></div></div>

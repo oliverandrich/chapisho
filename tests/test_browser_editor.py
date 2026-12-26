@@ -252,6 +252,18 @@ class WritingTest(EditorCase):
         self.page.keyboard.press("ArrowUp")
         expect(self.page.get_by_role("option", name="Divider")).to_be_in_viewport(ratio=1)
 
+    def test_the_hints_of_an_empty_article_are_lighter_than_written_text(self):
+        self.new_post()
+        color = "(node, part) => getComputedStyle(node, part).color"
+        excerpt = self.page.locator("[data-excerpt]")
+        hints = {
+            self.page.locator("[data-title]").evaluate(color, "::placeholder"),
+            excerpt.evaluate(color, "::placeholder"),
+            self.text.evaluate(color, "::before"),
+        }
+        self.assertEqual(len(hints), 1)
+        self.assertNotIn(excerpt.evaluate(color), hints)
+
     def test_the_toolbar_formats_selected_text(self):
         post = self.new_post()
         self.text.click()

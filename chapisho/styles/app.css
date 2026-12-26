@@ -14,6 +14,8 @@
   --color-accent-strong: var(--color-pink-800);
   --color-on-accent: var(--color-white);
   --color-muted: var(--color-zinc-500);
+  /* Hints in empty fields that have a label as well. */
+  --color-faint: var(--color-zinc-400);
 }
 
 /* The browser draws its own controls, such as the calendar button, in the scheme of the page. */
@@ -27,6 +29,7 @@
     --color-accent-strong: var(--color-pink-300);
     --color-on-accent: var(--color-pink-950);
     --color-muted: var(--color-zinc-400);
+    --color-faint: var(--color-zinc-600);
   }
 }
 

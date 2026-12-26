@@ -54,7 +54,7 @@
       content: attr(data-placeholder);
       grid-column: text;
       grid-row: 1;
-      color: var(--color-muted);
+      color: var(--color-faint);
       pointer-events: none;
     }
     .content.empty > * {
