@@ -2,7 +2,7 @@
     {% for entry, url, thumbnail in rows %}
         <li class="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:col-span-3 sm:grid-cols-subgrid has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
             <div class="min-w-0">
-                <p class="font-medium wrap-anywhere">
+                <p class="font-medium">
                     {% if url %}
                         <a href="{{ url }}" hx-boost="false" class="flex gap-3 after:absolute after:inset-0">{% include "studio/_label.html" %}</a>
                     {% else %}

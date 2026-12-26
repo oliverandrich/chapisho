@@ -102,6 +102,22 @@ class SearchTest(BrowserTestCase):
         expect(field).to_have_value("")
         expect(page).to_have_url(start)
 
+    def test_a_long_title_stays_on_one_line(self):
+        long = "A walk along the river to the old lighthouse and back again before breakfast"
+        Post.objects.filter(title="Milk").update(title=long)
+        page = self.page
+        page.set_viewport_size({"width": 380, "height": 800})
+
+        for path in ("/sites/ada/", "/sites/ada/posts/"):
+            page.goto(self.url(path))
+            heights = [
+                page.get_by_role("link", name=name).evaluate("link => link.offsetHeight")
+                for name in ("Green tea", long)
+            ]
+            self.assertEqual(heights[0], heights[1], path)
+            width = page.evaluate("document.documentElement.scrollWidth")
+            self.assertEqual(width, 380, path)
+
     def test_the_overview_leads_to_a_post_and_to_a_new_note(self):
         page = self.page
         page.goto(self.url("/sites/ada/"))
