@@ -291,6 +291,49 @@ class ListTest(WritingCase):
         Post.objects.filter(pk=post.pk).update(status="draft")
         self.assertNotContains(self.client.get(url), " on ")
 
+    def test_the_image_beside_an_entry(self):
+        self.sign_in(Role.EDITOR)
+        Site.objects.filter(pk=self.site.pk).update(shows_covers=True)
+        names = ("chosen", "cover", "first", "second")
+        images = {
+            name: baker.make(Image, site=self.site, file=f"{name}.jpg", width=4, height=3)
+            for name in names
+        }
+        foreign = baker.make(Image, site=self.other_site, file="foreign.jpg", width=4, height=3)
+
+        def showing(*found: Image) -> dict:
+            items = [{"image": image.pk} for image in found]
+            return {"root": {"type": "root", "children": [{"type": "gallery", "images": items}]}}
+
+        text = showing(images["first"], images["second"])
+        cover = {"image": images["cover"].pk}
+        cases: dict[str, tuple[str | None, dict[str, Any]]] = {
+            "the chosen one": (
+                "chosen",
+                {"content": text, "cover": cover, "card_image": images["chosen"]},
+            ),
+            "a drawn card": (
+                "cover",
+                {
+                    "content": text,
+                    "cover": cover,
+                    "card_image": images["chosen"],
+                    "card_is_drawn": True,
+                },
+            ),
+            "the cover": ("cover", {"content": text, "cover": cover}),
+            "the first in the text": ("first", {"content": text}),
+            "one of another site": ("second", {"content": showing(foreign, images["second"])}),
+            "none": (None, {"content": written("a")}),
+        }
+        for case, (name, fields) in cases.items():
+            with self.subTest(case):
+                Post.objects.all().delete()
+                self.entry(**fields)
+                response = self.client.get(reverse("posts", args=["ada"]))
+                shown = re.findall(r'<img src="[^"]*?(\w+)\.jpg"', response.content.decode())
+                self.assertEqual(shown, [name] if name else [])
+
     def test_the_kind_of_a_post(self):
         self.sign_in(Role.EDITOR)
         for kind in Post.Kind:
@@ -513,14 +556,18 @@ class ListTest(WritingCase):
     def test_the_number_of_queries_does_not_grow(self):
         self.sign_in(Role.EDITOR)
         url = reverse("posts", args=["ada"])
-        self.entry(author=baker.make(User))
+        image = baker.make(Image, site=self.site, file="a.jpg", width=4, height=3)
+        self.entry(author=baker.make(User), card_image=image)
         # The first request writes the site into the session.
         self.client.get(url)
         with CaptureQueriesContext(connection) as one:
             self.client.get(url)
 
         for _number in range(5):
-            self.entry(author=baker.make(User))
+            image = baker.make(Image, site=self.site, file="a.jpg", width=4, height=3)
+            shown = {"type": "image", "image": image.pk}
+            content = {"root": {"type": "root", "children": [shown]}}
+            self.entry(author=baker.make(User), content=content)
         with self.assertNumQueries(len(one)):
             self.client.get(url)
 

@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Which image stands for a page of a blog on other sites. cards.py draws it."""
+"""Which image stands for a page of a blog, on other sites and in the lists of the studio.
 
-from collections.abc import Callable
+cards.py draws the one for other sites.
+"""
+
+from collections.abc import Callable, Iterable
 from dataclasses import replace
 from typing import Any
 
@@ -12,7 +15,7 @@ from django.utils.translation import gettext as _
 
 from chapisho import cards, content
 from chapisho.cards import Card
-from chapisho.images import DAMAGED
+from chapisho.images import DAMAGED, picture
 from chapisho.models import Entry, Image, Post, Site, Tag, User
 
 ONE_YEAR = 60 * 60 * 24 * 365
@@ -97,6 +100,28 @@ def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
         if image := found.get(number):
             return replace(card, image=str(image.file.name), photo="", alt=alt)
     return card
+
+
+def thumbnails(site: Site, entries: Iterable[Entry]) -> dict[int, content.Picture]:
+    """The image to recognise each entry by in the studio, with the number of the entry as key.
+
+    It is chosen as for the card of the working copy. Small images count too, and an entry with
+    a drawn card shows its first image.
+    """
+
+    candidates = {}
+    for entry in entries:
+        numbers = [number for number, _alt in content.shown_image_ids(entry.shown_content)]
+        if entry.card_image_id and not entry.card_is_drawn:
+            numbers.insert(0, entry.card_image_id)
+        candidates[entry.pk] = numbers
+
+    found = Image.objects.filter(site=site).in_bulk(set().union(*candidates.values()))
+    return {
+        pk: picture(image)
+        for pk, numbers in candidates.items()
+        if (image := next(filter(None, map(found.get, numbers)), None))
+    }
 
 
 def made(card: Card, make: Callable[[Card], bytes]) -> bytes:

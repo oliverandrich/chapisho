@@ -253,6 +253,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     chosen = span[0] if span else None
 
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    thumbnails = sharing.thumbnails(access.site, page)
     context = {
         "is_posts": model is Post,
         "kinds": Post.Kind,
@@ -268,7 +269,12 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "page": page,
         # An entry the account may not edit has no address.
         "rows": [
-            (entry, entry_url("edit", entry) if access.may_edit(entry) else "") for entry in page
+            (
+                entry,
+                entry_url("edit", entry) if access.may_edit(entry) else "",
+                thumbnails.get(entry.pk),
+            )
+            for entry in page
         ],
         "new_url": reverse(f"new_{model._meta.model_name}", args=[access.site.slug]),
         "shows_authors": access.may(Right.EDIT_OTHERS),
