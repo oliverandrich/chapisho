@@ -14,9 +14,6 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
 
-// In pixels: the menu at its largest.
-const HEIGHT = 360;
-
 /** The empty or "/..." paragraph the cursor is in, or null. */
 function $line() {
     const selection = $getSelection();
@@ -29,7 +26,7 @@ function $line() {
 /** The slash menu and the plus button that opens it. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
-        className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1.5",
+        className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1",
         id: "block-menu",
         role: "listbox",
         "aria-label": gettext("Insert a block"),
@@ -111,7 +108,7 @@ export function registerMenu(editor, shell, items) {
                         id: `block-menu-${index}`,
                         role: "option",
                         className:
-                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 aria-selected:popup-active",
+                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 aria-selected:popup-active pointer-coarse:py-2",
                         onclick: () => choose(index),
                         onmousemove: () => {
                             if (active !== index) mark(index);
@@ -128,7 +125,8 @@ export function registerMenu(editor, shell, items) {
 
         const box = line.getBoundingClientRect(),
             shellBox = shell.getBoundingClientRect();
-        list.style.maxHeight = `${HEIGHT}px`;
+        // Without the limit from the last time, to measure the full height.
+        list.style.maxHeight = "";
         const { isAbove, room } = roomFor(list.offsetHeight, box);
         list.style.maxHeight = `${Math.max(room, 120)}px`;
         const top = isAbove ? box.top - list.offsetHeight - 8 : box.bottom + 8;

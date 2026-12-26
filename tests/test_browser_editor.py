@@ -247,6 +247,31 @@ class WritingTest(EditorCase):
                 self.page.keyboard.press("Escape")
                 self.page.keyboard.press("Backspace")
 
+    def test_the_block_menu_shows_all_blocks_wherever_its_line_is(self):
+        self.page.set_viewport_size({"width": 1280, "height": 800})
+        line = {"type": "paragraph", "children": []}
+        post = Post(site=self.site, author=self.user, content=showing(*[line] * 40))
+        post.save()
+        self.open(post)
+        menu = self.page.get_by_role("listbox", name="Insert a block")
+        self.text.locator("> p").nth(20).scroll_into_view_if_needed()
+
+        shown = [
+            line
+            for line in self.text.locator("> p").all()
+            if (box := line.bounding_box()) and 60 < box["y"] < 760
+        ]
+        self.assertGreater(len(shown), 8)
+        for number, line in enumerate(shown):
+            with self.subTest(number):
+                line.click()
+                self.page.keyboard.type("/")
+                expect(menu).to_be_in_viewport(ratio=1)
+                hidden = menu.evaluate("(node) => node.scrollHeight - node.clientHeight")
+                self.assertEqual(hidden, 0)
+                self.page.keyboard.press("Escape")
+                self.page.keyboard.press("Backspace")
+
     def test_the_block_menu_fits_into_a_low_window(self):
         self.page.set_viewport_size({"width": 900, "height": 560})
         self.new_post()
