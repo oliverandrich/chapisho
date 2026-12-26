@@ -5,18 +5,23 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 """
 
 import json
+import re
 from base64 import b64encode
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import datetime
 from functools import wraps
 from http import HTTPStatus
+from itertools import groupby
 from urllib.parse import urlencode
+from zoneinfo import ZoneInfo
 
 from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, Q, QuerySet
+from django.db.models.functions import TruncMonth
 from django.http import (
     Http404,
     HttpRequest,
@@ -173,6 +178,28 @@ def entry_url(name: str, entry: Entry) -> str:
     return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
 
 
+def read_period(value: str, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
+    """The start of a year or a month, such as "2026" or "2026-05", and that of the next one."""
+
+    match = re.fullmatch(r"([12][0-9]{3})(?:-(0[1-9]|1[0-2]))?", value)
+    if match is None:
+        return None
+
+    year, month = int(match[1]), int(match[2] or 1)
+    start = datetime(year, month, 1, tzinfo=zone)
+    if match[2] and month < 12:
+        return start, start.replace(month=month + 1)
+    return start, datetime(year + 1, 1, 1, tzinfo=zone)
+
+
+def months_by_year(found: EntryQuerySet, zone: ZoneInfo) -> list[tuple[int, list[datetime]]]:
+    """The months that have an entry, the latest first."""
+
+    months = found.dated().annotate(month=TruncMonth("date", tzinfo=zone))
+    dates = months.order_by("-month").values_list("month", flat=True).distinct()
+    return [(year, list(group)) for year, group in groupby(dates, key=lambda date: date.year)]
+
+
 @entry_view
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
     # The form sends its empty fields too. The links of the page shall not repeat them.
@@ -191,6 +218,23 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     else:
         status = ""
 
+    kind = request.GET.get("kind", "") if model is Post else ""
+    if kind in Post.Kind:
+        found = found.filter(kind=kind)
+    else:
+        kind = ""
+
+    zone = ZoneInfo(access.site.time_zone)
+    period = request.GET.get("period", "")
+    if span := read_period(period, zone):
+        found = found.dated().filter(date__gte=span[0], date__lt=span[1])
+    else:
+        period = ""
+
+    years = months_by_year(entries(access, model).written(), zone)
+    offered = {f"{month:%Y-%m}" for _year, months in years for month in months}
+    offered |= {str(year) for year, _months in years}
+
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context = {
         "is_posts": model is Post,
@@ -198,7 +242,13 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "query": query,
         "status": status,
         "statuses": [("", _("Every status")), *Entry.STAGES],
-        "is_filtered": bool(query or status),
+        "kind": kind,
+        "all_kinds": [("", _("Every kind")), *Post.Kind.choices],
+        "period": period,
+        "years": years,
+        # The address may name a period whose last entry got another date.
+        "empty_period": span[0] if span and period not in offered else None,
+        "is_filtered": bool(query or status or kind or period),
         "page": page,
         # An entry the account may not edit has no address.
         "rows": [

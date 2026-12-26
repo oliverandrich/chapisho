@@ -1,4 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import re
+
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import expect
@@ -81,6 +83,11 @@ class SearchTest(BrowserTestCase):
         page.get_by_role("combobox", name="Status").select_option("In review")
         expect(rows).to_have_count(1)
         expect(page).to_have_url(f"{start}?q=tea&status=review")
+
+        page.get_by_role("combobox", name="Period").select_option(index=1)
+        page.get_by_role("combobox", name="Kind").select_option("Article")
+        expect(page).to_have_url(re.compile(r"status=review&kind=article&period=\d{4}$"))
+        expect(rows).to_have_count(1)
 
         # The address alone brings the same list.
         page.reload()

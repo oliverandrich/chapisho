@@ -1,6 +1,7 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if page.has_other_pages %}
-    <nav class="mt-6 flex items-center justify-between text-sm" aria-label="{% translate 'More entries' %}">
+    <nav class="mt-6 grid grid-cols-3 items-center text-sm *:nth-2:text-center *:last:text-right" aria-label="{% translate 'More entries' %}">
         <span>{% if page.has_previous %}<a href="{% querystring page=page.previous_page_number %}" class="button-link">{% translate "Newer" %}</a>{% endif %}</span>
+        <span class="text-muted">{% blocktranslate with number=page.number count=page.paginator.num_pages %}Page {{ number }} of {{ count }}{% endblocktranslate %}</span>
         <span>{% if page.has_next %}<a href="{% querystring page=page.next_page_number %}" class="button-link">{% translate "Older" %}</a>{% endif %}</span>
     </nav>
 {% endif %}

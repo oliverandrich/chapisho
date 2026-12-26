@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import json
 import re
-from datetime import timedelta
+from datetime import UTC, datetime, timedelta
 from importlib import import_module
 from pathlib import Path
 from typing import Any, cast
@@ -15,6 +15,7 @@ from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.formats import date_format
+from django.utils.text import slugify
 from model_bakery import baker
 
 from chapisho import tasks, writing
@@ -389,6 +390,85 @@ class ListTest(WritingCase):
         )
         self.assertContains(response, 'value="tea"')
 
+    def test_the_filter_for_each_kind(self):
+        self.sign_in(Role.EDITOR)
+        for kind in Post.Kind:
+            self.entry(title=f"My {kind}", kind=kind)
+
+        url = reverse("posts", args=["ada"])
+        for kind in Post.Kind:
+            with self.subTest(kind):
+                response = self.client.get(url, {"kind": kind})
+                self.assertContains(response, f"My {kind}")
+                self.assertContains(response, "My ", count=1)
+                self.assertContains(response, f'<option value="{kind}" selected>')
+        self.assertContains(self.client.get(url, {"kind": "x"}), "My ", count=3)
+
+        # Pages have no kind.
+        self.entry(Page, title="My page")
+        response = self.client.get(reverse("pages", args=["ada"]), {"kind": "note"})
+        self.assertContains(response, "My page")
+        self.assertNotContains(response, 'name="kind"')
+
+    def test_the_filter_for_a_year_and_a_month(self):
+        self.sign_in(Role.EDITOR)
+        Site.objects.filter(pk=self.site.pk).update(time_zone="Europe/Berlin")
+        public: dict[str, Any] = {"status": "published", "public_content": {}}
+        # In Berlin the new year has begun.
+        dates = {
+            "new year": datetime(2025, 12, 31, 23, 30, tzinfo=UTC),
+            "december": datetime(2025, 12, 5, tzinfo=UTC),
+            "may": datetime(2025, 5, 5, tzinfo=UTC),
+        }
+        for title, date in dates.items():
+            self.entry(title=f"My {title}", slug=slugify(title), published_at=date, **public)
+        # A draft counts by its last change.
+        draft = self.entry(title="My draft")
+        Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2025, 5, 9, tzinfo=UTC))
+        self.entry(site=self.other_site, title="Elsewhere")
+
+        url = reverse("posts", args=["ada"])
+        for period, titles in {
+            "2026": {"new year"},
+            "2026-01": {"new year"},
+            "2025": {"december", "may", "draft"},
+            "2025-12": {"december"},
+            "2025-05": {"may", "draft"},
+            "2024": set(),
+        }.items():
+            with self.subTest(period):
+                response = self.client.get(url, {"period": period})
+                self.assertEqual(self.titles(response), titles)
+
+        for period in ("x", "2025-13", "2025-00", "0", "0000", "9999", "9999-12", "2025-1-1", "²"):
+            with self.subTest(period):
+                self.assertEqual(self.client.get(url, {"period": period}).status_code, 200)
+        self.assertEqual(len(self.titles(self.client.get(url, {"period": "x"}))), 4)
+
+        # An address may name a period whose last entry moved on. The menu still shows it.
+        for period, label in (("2024", "All of 2024"), ("2025-11", "November 2025")):
+            with self.subTest(period):
+                response = self.client.get(url, {"period": period})
+                option = f'<option value="{period}" selected>{label}</option>'
+                self.assertContains(response, option, count=1, html=True)
+
+        # The menu names the months that have an entry, the latest first.
+        response = self.client.get(url)
+        menu = response.content.decode().split('name="period"')[1].split("</select>")[0]
+        found = re.findall(r'value="([^"]*)"[^>]*>([^<]*)<', menu)
+        expected = [
+            ("", "Any time"),
+            ("2026", "All of 2026"),
+            ("2026-01", "January 2026"),
+            ("2025", "All of 2025"),
+            ("2025-12", "December 2025"),
+            ("2025-05", "May 2025"),
+        ]
+        self.assertEqual(found, expected)
+
+    def titles(self, response) -> set[str]:
+        return set(re.findall(r">My ([^<]+)<", response.content.decode()))
+
     def test_the_address_of_a_search_names_only_what_is_set(self):
         self.sign_in(Role.EDITOR)
         url = reverse("posts", args=["ada"])
@@ -416,6 +496,7 @@ class ListTest(WritingCase):
         url = reverse("posts", args=["ada"])
         self.assertContains(self.client.get(url), "Post number", count=writing.PER_PAGE)
         self.assertContains(self.client.get(url), "?page=2")
+        self.assertContains(self.client.get(url), "Page 1 of 2")
         self.assertContains(self.client.get(f"{url}?page=2"), "Post number", count=1)
         # A page that vanished, or was never there.
         self.assertEqual(self.client.get(f"{url}?page=x").status_code, 200)

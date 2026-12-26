@@ -16,7 +16,7 @@ from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
 from django.core.validators import RegexValidator
 from django.db import models, transaction
-from django.db.models.functions import Lower
+from django.db.models.functions import Coalesce, Lower
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext
@@ -438,6 +438,11 @@ class EntryQuerySet(models.QuerySet):
             conditions = (models.Q((f"{field}__icontains", word)) for field in fields)
             found = found.filter(reduce(or_, conditions))
         return found
+
+    def dated(self):
+        """With the `date` that people look for: the publication, or else the last change."""
+
+        return self.alias(date=Coalesce("published_at", "updated_at"))
 
     def written(self):
         """Without those that somebody opened in the editor and left empty."""

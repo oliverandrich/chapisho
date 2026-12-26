@@ -928,6 +928,28 @@ msgstr "Weitere Arten von Beiträgen"
 msgid "Every status"
 msgstr "Jeder Status"
 
+#: chapisho/writing.py
+msgid "Every kind"
+msgstr "Jede Art"
+
+#: chapisho/templates/studio/entries.html
+msgid "Period"
+msgstr "Zeitraum"
+
+#: chapisho/templates/studio/entries.html
+msgid "Any time"
+msgstr "Jeder Zeitraum"
+
+#: chapisho/templates/studio/entries.html
+#, python-format
+msgid "All of %(value)s"
+msgstr "Ganzes Jahr %(value)s"
+
+#: chapisho/templates/studio/_pages.html
+#, python-format
+msgid "Page %(number)s of %(count)s"
+msgstr "Seite %(number)s von %(count)s"
+
 #: chapisho/templates/studio/entries.html
 msgid "Search"
 msgstr "Suchen"
