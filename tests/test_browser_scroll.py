@@ -77,8 +77,8 @@ class ScrollTest(BrowserTestCase):
             Tag.objects.create(site=self.site, name=f"tag{number:02}", slug=f"tag{number:02}")
         self.open("tags")
 
-        self.page.locator("summary", has_text="Rename").nth(5).click()
-        self.page.get_by_role("textbox").last.fill("Sea")
+        self.button("Rename tag05").click()
+        self.page.get_by_role("textbox", name="Name").fill("Sea")
         self.assert_stays(self.button("Save the name"), self.page.get_by_text("Sea", exact=True))
 
     def test_the_media(self):

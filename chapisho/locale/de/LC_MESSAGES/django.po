@@ -1135,7 +1135,7 @@ msgstr "Ein neues Schlagwort entsteht in den Details eines Beitrags. Beim Umbene
 msgid "Rename %(name)s"
 msgstr "%(name)s umbenennen"
 
-#: chapisho/templates/studio/tags.html
+#: chapisho/templates/ithibati/passkeys.html
 msgid "Rename"
 msgstr "Umbenennen"
 
@@ -2040,3 +2040,58 @@ msgid ""
 msgstr ""
 "Es wurde nichts gespeichert. Vielleicht bist du abgemeldet. Melde dich in "
 "einem anderen Tab wieder an und speichere dann noch einmal."
+
+#: chapisho/moderation.py
+#, python-format
+msgid "Readers see %(number)s webmention now."
+msgid_plural "Readers see %(number)s webmentions now."
+msgstr[0] "Leser sehen jetzt %(number)s Webmention."
+msgstr[1] "Leser sehen jetzt %(number)s Webmentions."
+
+#: chapisho/moderation.py
+#, python-format
+msgid "%(number)s webmention stays hidden, since its page no longer links here."
+msgid_plural "%(number)s webmentions stay hidden, since their pages no longer link here."
+msgstr[0] "%(number)s Webmention bleibt ausgeblendet, weil ihre Seite nicht mehr hierher verlinkt."
+msgstr[1] "%(number)s Webmentions bleiben ausgeblendet, weil ihre Seiten nicht mehr hierher verlinken."
+
+#: chapisho/moderation.py
+#, python-format
+msgid "%(number)s webmention is hidden."
+msgid_plural "%(number)s webmentions are hidden."
+msgstr[0] "%(number)s Webmention ist ausgeblendet."
+msgstr[1] "%(number)s Webmentions sind ausgeblendet."
+
+#: chapisho/moderation.py
+#, python-format
+msgid "%(number)s webmention is deleted."
+msgid_plural "%(number)s webmentions are deleted."
+msgstr[0] "%(number)s Webmention ist gelöscht."
+msgstr[1] "%(number)s Webmentions sind gelöscht."
+
+#: chapisho/templates/studio/_mention_actions.html
+msgid "The other sites may send them again; to keep them away, hide them."
+msgstr "Die anderen Websites können sie erneut senden. Sollen sie wegbleiben, blende sie aus."
+
+#: chapisho/templates/studio/tags.html
+msgid "The posts stay and lose these tags."
+msgstr "Die Beiträge bleiben und verlieren diese Schlagwörter."
+
+#: chapisho/tags.py
+msgid "With posts"
+msgstr "Mit Beiträgen"
+
+#: chapisho/tags.py
+msgid "Without posts"
+msgstr "Ohne Beiträge"
+
+#: chapisho/tags.py
+msgid "All tags"
+msgstr "Alle Schlagwörter"
+
+#: chapisho/tags.py
+#, python-format
+msgid "%(number)s tag is deleted."
+msgid_plural "%(number)s tags are deleted."
+msgstr[0] "%(number)s Schlagwort ist gelöscht."
+msgstr[1] "%(number)s Schlagwörter sind gelöscht."

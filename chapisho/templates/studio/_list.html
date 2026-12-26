@@ -19,4 +19,6 @@
         {% endif %}
         {% include "studio/_pages.html" %}
     </div>
+    {# Outside of the list, which the filters replace. #}
+    {% if selection_url %}<script type="module" src="{% static 'js/selection.js' %}"></script>{% endif %}
 {% endblock page %}

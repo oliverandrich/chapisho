@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from django.utils.html import escape
 
 from chapisho.forms import details_version
 from chapisho.models import Image, Membership, Page, Post, Tag
@@ -139,6 +140,10 @@ class TagManagementTest(WritingCase):
     def rename(self, tag: Tag, name: str):
         return self.client.post(f"/sites/ada/tags/{tag.pk}/rename/", {"name": name})
 
+    def delete(self, *tags: Tag):
+        data = {"selected": [tag.pk for tag in tags]}
+        return self.client.post("/sites/ada/tags/selected/", data, follow=True)
+
     def test_editors_manage_the_tags(self):
         for role, status in ((Membership.Role.EDITOR, 200), (Membership.Role.AUTHOR, 403)):
             self.sign_in(role)
@@ -188,7 +193,7 @@ class TagManagementTest(WritingCase):
     def test_a_deletion_waits_for_a_post_that_is_being_saved(self):
         self.sign_in(Membership.Role.EDITOR)
         with CaptureQueriesContext(connection) as queries:
-            self.client.post(f"/sites/ada/tags/{self.sea.pk}/delete/")
+            self.delete(self.sea)
         statements = [query["sql"] for query in queries]
         lock = next(n for n, sql in enumerate(statements) if "FOR UPDATE" in sql)
         read = next(n for n, sql in enumerate(statements) if 'FROM "chapisho_tag"' in sql)
@@ -197,15 +202,66 @@ class TagManagementTest(WritingCase):
     def test_deleting_a_tag_leaves_the_posts(self):
         self.sign_in(Membership.Role.EDITOR)
         self.assertContains(self.client.get("/sites/ada/tags/"), "1 post")
-        self.client.post(f"/sites/ada/tags/{self.sea.pk}/delete/")
+        self.assertContains(self.delete(self.sea), "1 tag is deleted.")
         self.assertEqual([tag.name for tag in self.post.tags.all()], ["Sun"])
+
+    def test_the_filters_find_tags(self):
+        self.sign_in(Membership.Role.EDITOR)
+        Tag.objects.create(site=self.site, name="Seal", slug="seal")
+        for query, names in {
+            "": ["Sea", "Seal", "Sun"],
+            "?q=SEA": ["Sea", "Seal"],
+            "?use=unused": ["Seal"],
+            "?use=used": ["Sea", "Sun"],
+            "?use=x": ["Sea", "Seal", "Sun"],
+            "?q=sun&use=unused": [],
+        }.items():
+            with self.subTest(query=query):
+                response = self.client.get(f"/sites/ada/tags/{query}")
+                self.assertEqual([tag.name for tag, _form in response.context["rows"]], names)
+        self.assertContains(response, "No entry matches")
+
+    def test_a_change_leads_back_to_the_same_list(self):
+        self.sign_in(Membership.Role.EDITOR)
+        query = "?q=s&use=used"
+        page = self.client.get(f"/sites/ada/tags/{query}")
+        for path in ("selected/", f"{self.sea.pk}/rename/"):
+            with self.subTest(path=path):
+                address = f"/sites/ada/tags/{path}{query}"
+                self.assertContains(page, f'action="{escape(address)}"')
+                response = self.client.post(address, {"name": "Seas"})
+                self.assertRedirects(response, f"/sites/ada/tags/{query}")
+
+    def test_a_refused_name_stays_in_the_list(self):
+        self.sign_in(Membership.Role.EDITOR)
+        response = self.rename(self.sea, "sun")
+        self.assertContains(response, 'value="sun"')
+        self.assertEqual([tag for tag, _form in response.context["rows"]], [self.sea, self.sun])
+
+        # A filter there asks for the page of the form.
+        response = self.client.get(f"/sites/ada/tags/{self.sea.pk}/rename/?q=sea")
+        self.assertRedirects(response, "/sites/ada/tags/?q=sea")
+
+    def test_several_tags_are_deleted(self):
+        foreign = Tag.objects.create(site=self.other_site, name="Foreign", slug="foreign")
+        seal = Tag.objects.create(site=self.site, name="Seal", slug="seal")
+        self.sign_in(Membership.Role.AUTHOR)
+        self.assertEqual(self.delete(self.sea).status_code, 403)
+
+        self.sign_in(Membership.Role.EDITOR)
+        self.assertEqual(self.client.get("/sites/ada/tags/selected/").status_code, 405)
+        response = self.delete(self.sea, seal, foreign)
+        # The number leaves out the posts that lost a tag.
+        self.assertContains(response, "2 tags are deleted.")
+        self.assertEqual(set(Tag.objects.all()), {self.sun, foreign})
+        self.assertEqual(self.post.tags.get(), self.sun)
 
     def test_the_tags_of_another_site_are_out_of_reach(self):
         self.sign_in(Membership.Role.EDITOR)
         foreign = Tag.objects.create(site=self.other_site, name="Foreign", slug="foreign")
         self.assertNotContains(self.client.get("/sites/ada/tags/"), "Foreign")
         self.assertEqual(self.rename(foreign, "Mine").status_code, 404)
-        self.assertEqual(self.client.post(f"/sites/ada/tags/{foreign.pk}/delete/").status_code, 404)
+        self.delete(foreign)
         self.assertTrue(Tag.objects.filter(name="Foreign").exists())
 
     def test_the_editor_suggests_only_tags_that_the_person_can_see(self):

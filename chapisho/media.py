@@ -144,7 +144,7 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         "has_small_tiles": request.session.get(SMALL_TILES_KEY, False),
         "tiles_url": with_filters(request, reverse("media_tiles", args=[site.slug])),
         "move_url": with_filters(request, reverse("move_images", args=[site.slug])),
-        "delete_url": with_filters(request, reverse("delete_images", args=[site.slug])),
+        "selection_url": with_filters(request, reverse("delete_images", args=[site.slug])),
     }
     return site_page(request, access, "studio/media.html", context)
 

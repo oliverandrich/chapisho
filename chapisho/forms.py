@@ -346,6 +346,7 @@ class TagForm(NameForm):
     def __init__(self, *args, instance: Tag, **kwargs):
         # A page shows the forms of many tags.
         super().__init__(*args, instance=instance, auto_id=f"tag-{instance.pk}-%s", **kwargs)
+        self.fields["name"].widget.attrs["autofocus"] = True
 
 
 def details_version(entry: Entry) -> str:

@@ -4,6 +4,11 @@
 <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
     {% for mention, entry_url, change_url, block_host, block_count in rows %}
         <li class="flex gap-3 px-4 py-3">
+            {% if is_selectable %}
+                <div class="-my-2.5 -mr-3 -ml-3 flex-none">
+                    {% include "studio/_select.html" with value=mention.pk name=mention.author_name|default:mention.host only %}
+                </div>
+            {% endif %}
             <span class="mt-0.5 flex-none text-muted">
                 {% if mention.kind == "reply" %}
                     {% lucide "reply" size=20 aria_hidden="true" %}

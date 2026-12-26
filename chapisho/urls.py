@@ -154,6 +154,9 @@ urlpatterns = [
         name="delete_folder",
     ),
     path("sites/<slug:site>/mentions/", moderation.mentions, name="mentions"),
+    path(
+        "sites/<slug:site>/mentions/selected/", moderation.change_mentions, name="change_mentions"
+    ),
     path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
     path(
         "sites/<slug:site>/mentions/checked/", moderation.decided_mentions, name="decided_mentions"
@@ -161,8 +164,8 @@ urlpatterns = [
     path("sites/<slug:site>/mentions/blocked/", moderation.blocked_hosts, name="blocked_hosts"),
     path("sites/<slug:site>/mentions/blocked/<int:pk>/", moderation.lift_block, name="lift_block"),
     path("sites/<slug:site>/tags/", tags.tags, name="tags"),
+    path("sites/<slug:site>/tags/selected/", tags.delete_tags, name="delete_tags"),
     path("sites/<slug:site>/tags/<int:pk>/rename/", tags.rename_tag, name="rename_tag"),
-    path("sites/<slug:site>/tags/<int:pk>/delete/", tags.delete_tag, name="delete_tag"),
     path("photo/", photo.photo, name="photo"),
     path("photo/delete/", photo.remove_photo, name="remove_photo"),
     path("join/", team.join_site, name="join"),

@@ -1,0 +1,13 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# For the webmentions selected in _selection.html. #}
+<input type="hidden" name="back" value="{{ back }}">
+{% if is_waiting %}{% translate "Approve" as show %}{% else %}{% translate "Show again" as show %}{% endif %}
+<button name="action" value="show" aria-label="{{ show }}" class="button-plain inline-flex items-center gap-2">
+    {% lucide "check" size=18 aria_hidden="true" %}
+    <span class="max-sm:hidden">{{ show }}</span>
+</button>
+<button name="action" value="hide" aria-label="{% translate 'Hide' %}" class="button-plain inline-flex items-center gap-2">
+    {% lucide "eye-off" size=18 aria_hidden="true" %}
+    <span class="max-sm:hidden">{% translate "Hide" %}</span>
+</button>
+{% translate "The other sites may send them again; to keep them away, hide them." as effect %}
+{% include "studio/_delete_selected.html" %}

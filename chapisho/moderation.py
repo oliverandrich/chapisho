@@ -16,10 +16,11 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from chapisho.hosts import covering_hosts
-from chapisho.lists import chosen, filtered, search_words, with_filters, with_query
+from chapisho.lists import chosen, filtered, search_words, selected, with_filters, with_query
 from chapisho.mentions import is_shared
 from chapisho.models import BlockedHost, Mention, MentionQuerySet, Site, containing_words
 from chapisho.rights import Access, Right, site_view
@@ -141,6 +142,7 @@ def listing(
         "is_filtered": bool(query or any(select[2] for select in selects)),
         "page": page,
         "rows": mention_rows(access.site, page, request.GET.urlencode()),
+        "selection_url": with_filters(request, reverse("change_mentions", args=[access.site.slug])),
     }
     return site_page(request, access, "studio/mentions.html", context)
 
@@ -174,6 +176,50 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
         case _other:
             return HttpResponseBadRequest()
 
+    return back_to_list(request, access)
+
+
+@site_view(Right.EDIT_OTHERS)
+@require_POST
+def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
+    """Decides on the selected mentions at once."""
+
+    found = Mention.objects.filter(site=access.site, pk__in=selected(request)).checked()
+    match request.POST.get("action"):
+        case "show":
+            # One without an address is empty, since its page no longer links here.
+            number = found.exclude(url="").update(status=Status.SHOWN)
+            text = ngettext(
+                "Readers see %(number)s webmention now.",
+                "Readers see %(number)s webmentions now.",
+                number,
+            )
+            if empty := found.filter(url="").count():
+                stays = ngettext(
+                    "%(number)s webmention stays hidden, since its page no longer links here.",
+                    "%(number)s webmentions stay hidden, since their pages no longer link here.",
+                    empty,
+                )
+                messages.error(request, stays % {"number": empty})
+        case "hide":
+            number = found.update(status=Status.HIDDEN)
+            text = ngettext(
+                "%(number)s webmention is hidden.", "%(number)s webmentions are hidden.", number
+            )
+        case "delete":
+            number, _models = found.delete()
+            text = ngettext(
+                "%(number)s webmention is deleted.", "%(number)s webmentions are deleted.", number
+            )
+        case _other:
+            return HttpResponseBadRequest()
+
+    if number:
+        messages.success(request, text % {"number": number})
+    return back_to_list(request, access)
+
+
+def back_to_list(request: HttpRequest, access: Access) -> HttpResponse:
     back = request.POST.get("back")
     name = back if back in BACK else "mentions"
     return redirect(with_filters(request, reverse(name, args=[access.site.slug])))

@@ -143,6 +143,36 @@ class WebmentionTest(BrowserTestCase):
         # The message above the list may move the page by its own height.
         self.assertAlmostEqual(page.evaluate("scrollY"), before, delta=100)
 
+    def test_several_mentions_are_decided_at_once(self):
+        for number in range(4):
+            self.waiting(f"eve{number}.example")
+        self.sign_in_editor()
+
+        page = self.page
+        page.goto(self.url("/sites/ada/mentions/"))
+        bar = page.get_by_role("form", name="Selection")
+        for number in (0, 1):
+            page.get_by_role("checkbox", name=f"Select eve{number}.example").check()
+        expect(bar).to_contain_text("2 selected")
+        bar.get_by_role("button", name="Approve").click()
+        expect(page.get_by_text("Readers see 2 webmentions now.")).to_be_visible()
+        expect(bar).to_be_hidden()
+        self.assertEqual(Mention.objects.filter(status="shown").count(), 2)
+
+        page.get_by_role("checkbox", name="Select eve2.example").check()
+        bar.get_by_role("button", name="Select all").click()
+        bar.get_by_role("button", name="Delete", exact=True).click()
+        bar.get_by_role("button", name="Delete for good (2)").click()
+        expect(page.get_by_text("2 webmentions are deleted.")).to_be_visible()
+        self.assertFalse(Mention.objects.filter(status="waiting").exists())
+
+        page.get_by_role("link", name="Checked", exact=True).click()
+        page.get_by_role("checkbox", name="Select eve0.example").check()
+        page.set_viewport_size({"width": 360, "height": 800})
+        expect(bar.get_by_role("button", name="Delete", exact=True)).to_be_in_viewport(ratio=1)
+        bar.get_by_role("button", name="Hide").click()
+        expect(page.get_by_text("1 webmention is hidden.")).to_be_visible()
+
     def test_a_site_is_blocked_and_let_in_again(self):
         for path in ("a/", "b/"):
             self.waiting("eve.example", path)

@@ -1,42 +1,49 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
-
-{% block title %}{% translate "Tags" %}{% endblock %}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Tags" %}</h1>
-    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}</p>
-    {% if rows %}
-        <ul class="mt-8 max-w-xl divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {% for tag, form in rows %}
-                <li class="px-4 py-3">
-                    <p class="flex flex-wrap items-baseline gap-x-3">
-                        <span class="font-medium wrap-anywhere">{{ tag.name }}</span>
-                        <span class="text-sm text-zinc-600 dark:text-zinc-400">{% blocktranslate count number=tag.post_count %}{{ number }} post{% plural %}{{ number }} posts{% endblocktranslate %}</span>
-                    </p>
-                    <div class="mt-1 flex flex-wrap gap-x-4 gap-y-2">
-                        <details class="open:basis-full" {% if form.errors %}open{% endif %}>
-                            <summary class="button-link" aria-label="{% blocktranslate with name=tag.name %}Rename {{ name }}{% endblocktranslate %}">{% translate "Rename" %}</summary>
-                            <form method="post" action="{% url 'rename_tag' site.slug tag.pk %}" class="my-3 flex flex-col gap-3" novalidate>
-                                {% csrf_token %}
-                                {% include "studio/_field.html" with field=form.name %}
-                                <div><button class="button-plain">{% translate "Save the name" %}</button></div>
-                            </form>
-                        </details>
-                        <details class="open:basis-full">
-                            <summary class="button-danger" aria-label="{% blocktranslate with name=tag.name %}Delete {{ name }}{% endblocktranslate %}">{% translate "Delete" %}</summary>
-                            <form method="post" action="{% url 'delete_tag' site.slug tag.pk %}" class="my-3">
-                                {% csrf_token %}
-                                <p class="mb-3 text-sm">{% translate "The posts stay and lose this tag." %}</p>
-                                <button class="button-plain text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
-                            </form>
-                        </details>
-                    </div>
-                </li>
-            {% endfor %}
-        </ul>
-    {% else %}
-        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "Nothing here yet." %}</p>
-    {% endif %}
-
-    {% include "studio/_pages.html" %}
+    {{ block.super }}
+    <script type="module" src="{% static 'js/popovers.js' %}"></script>
 {% endblock page %}
+
+{% block list %}
+    {% translate "The posts stay and lose these tags." as effect %}
+    {% include "studio/_selection.html" with actions="studio/_delete_selected.html" %}
+    <p class="mt-2 text-sm text-muted">{% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}</p>
+    <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        {% for tag, form in rows %}
+            <li class="flex items-center gap-3 px-4 py-2">
+                <div class="-mx-3 flex-none">{% include "studio/_select.html" with value=tag.pk name=tag.name only %}</div>
+                <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
+                    <span class="font-medium wrap-anywhere">{{ tag.name }}</span>
+                    <span class="text-sm text-zinc-600 dark:text-zinc-400">{% blocktranslate count number=tag.post_count %}{{ number }} post{% plural %}{{ number }} posts{% endblocktranslate %}</span>
+                </p>
+                <div class="-mr-2 flex flex-none">
+                    {% blocktranslate asvar rename with name=tag.name %}Rename {{ name }}{% endblocktranslate %}
+                    {% blocktranslate asvar delete with name=tag.name %}Delete {{ name }}{% endblocktranslate %}
+                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} title="{{ rename }}" aria-label="{{ rename }}" class="tool-button cursor-pointer text-muted">
+                        {% lucide "pencil" size=18 aria_hidden="true" %}
+                    </button>
+                    <button type="button" popovertarget="delete-{{ tag.pk }}" title="{{ delete }}" aria-label="{{ delete }}" class="tool-button cursor-pointer text-muted hover:text-red-600 dark:hover:text-red-400">
+                        {% lucide "trash-2" size=18 aria_hidden="true" %}
+                    </button>
+                </div>
+                <div id="rename-{{ tag.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-inherit">
+                    <form method="post" action="{% url 'rename_tag' site.slug tag.pk %}{% querystring %}" class="flex flex-col gap-3 text-sm" novalidate>
+                        {% csrf_token %}
+                        {% include "studio/_field.html" with field=form.name %}
+                        <button class="button-plain self-start">{% translate "Save the name" %}</button>
+                    </form>
+                </div>
+                <div id="delete-{{ tag.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-sm text-inherit">
+                    <form method="post" action="{{ selection_url }}">
+                        {% csrf_token %}
+                        <p>{% translate "The posts stay and lose this tag." %}</p>
+                        <button name="selected" value="{{ tag.pk }}" class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
+                    </form>
+                </div>
+            </li>
+        {% endfor %}
+    </ul>
+{% endblock list %}
+
+{% block empty %}{% translate "Nothing here yet." %} {% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}{% endblock %}

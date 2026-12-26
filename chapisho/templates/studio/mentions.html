@@ -1,5 +1,8 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
-{% block list %}{% include "studio/_mentions.html" %}{% endblock %}
+{% block list %}
+    {% include "studio/_selection.html" with actions="studio/_mention_actions.html" %}
+    {% include "studio/_mentions.html" with is_selectable=True %}
+{% endblock list %}
 
 {% block empty %}{% if not is_waiting %}{% translate "Nothing here yet. You find the webmentions here that you approved or hid, and later ones from approved sites." %}{% elif has_any %}{% translate "Nothing waits for your approval." %}{% else %}{% translate "Other sites tell your blog when they link to a post or page. The first mention from a site waits for your approval. Later ones from there appear at once." %}{% endif %}{% endblock %}

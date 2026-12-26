@@ -284,11 +284,66 @@ class ModerationTest(WritingCase):
         self.change(mention, "delete")
         self.assertFalse(Mention.objects.exists())
 
+    def change_selected(self, action: str, *mentions: Mention, query: str = "", **data):
+        data |= {"action": action, "selected": [mention.pk for mention in mentions]}
+        return self.client.post(f"/sites/ada/mentions/selected/{query}", data, follow=True)
+
+    def test_a_decision_about_several(self):
+        first, second, other = (self.mention(name) for name in ("A", "B", "C"))
+        for action, status, message in (
+            ("show", Status.SHOWN, "Readers see 2 webmentions now."),
+            ("hide", Status.HIDDEN, "2 webmentions are hidden."),
+        ):
+            with self.subTest(action):
+                response = self.change_selected(action, first, second)
+                self.assertContains(response, message)
+                found = Mention.objects.filter(status=status)
+                self.assertEqual(set(found), {first, second})
+
+        self.assertEqual(self.client.get("/sites/ada/mentions/selected/").status_code, 405)
+        self.assertEqual(self.change_selected("block", first).status_code, 400)
+        response = self.change_selected("delete", first, second)
+        self.assertContains(response, "2 webmentions are deleted.")
+        self.assertEqual(Mention.objects.get(), other)
+
+    def test_a_decision_about_several_leads_back_to_the_same_list(self):
+        mention = self.mention(status=Status.SHOWN)
+        query = "?q=by&status=shown"
+        page = self.client.get(CHECKED + query)
+        self.assertContains(page, f'action="/sites/ada/mentions/selected/{escape(query)}"')
+        response = self.change_selected("hide", mention, query=query, back="decided_mentions")
+        self.assertRedirects(response, CHECKED + query)
+
+    def test_an_empty_one_is_not_shown_with_others(self):
+        full = self.mention(status=Status.HIDDEN)
+        empty = self.mention("Gone", Status.HIDDEN, url="", text="")
+        response = self.change_selected("show", full, empty)
+        self.assertContains(response, "Readers see 1 webmention now.")
+        self.assertContains(response, "1 webmention stays hidden")
+        self.assertEqual(Mention.objects.get(status=Status.SHOWN), full)
+
+    def test_only_checked_mentions_of_the_site_are_changed_with_others(self):
+        foreign, unchecked = self.mention("A", site=self.other_site), self.mention("B", Status.NEW)
+        self.change_selected("show", foreign, unchecked)
+        self.change_selected("delete", foreign, unchecked)
+        self.assertEqual(Mention.objects.filter(status=Status.SHOWN).count(), 0)
+        self.assertEqual(Mention.objects.count(), 2)
+
+        mention = self.mention()
+        self.sign_in(Membership.Role.AUTHOR)
+        self.assertEqual(self.change_selected("delete", mention).status_code, 403)
+
+    def test_the_overview_selects_nothing(self):
+        self.mention()
+        self.assertContains(self.client.get("/sites/ada/mentions/"), 'name="selected"')
+        self.assertNotContains(self.client.get("/sites/ada/"), 'name="selected"')
+
     def test_a_hidden_one_whose_page_is_gone_stays_hidden(self):
         mention = self.mention(status=Status.HIDDEN, url="", text="")
         response = self.client.get(CHECKED)
         self.assertContains(response, "eve.example")
-        self.assertNotContains(response, "Show again")
+        # The bar for several mentions has the button too.
+        self.assertNotContains(response, 'value="show" aria-describedby')
         self.assertEqual(self.change(mention, "show").status_code, 400)
 
     def test_a_shared_host_promises_no_trust(self):

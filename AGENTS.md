@@ -264,7 +264,7 @@ htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in
 A view whose answer stands at the top sends `HX-Reswap: innerHTML show:top` instead.
 Messages float above the page, so they need no scrolling.
 `assets/js/select.js` loads the page anew if an answer lacks the part that `hx-select` names.
-A list whose rows can be selected includes `_select.html` in each row, `_selection.html` once and `assets/js/selection.js`. `lists.selected()` reads the keys.
+A list whose rows can be selected includes `_select.html` in each row and `_selection.html` once. With `selection_url`, `_list.html` loads `assets/js/selection.js`. `lists.selected()` reads the keys. `_delete_selected.html` is its button that deletes.
 The folders of the media page are in `folders.py`. A folder changes no address of an image.
 `assets/js/editor/picker.mjs` opens the dialog with the images of the media page. `media.choose_images()` renders its content.
 `assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.

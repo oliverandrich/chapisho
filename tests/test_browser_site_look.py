@@ -8,7 +8,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, expect
 
-from chapisho.models import Domain, Image, Membership, Page, Post, Site, User
+from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
 from tests.test_media import showing
@@ -139,14 +139,21 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/tags/"))
-        page.get_by_label("Rename Sea").click()
+        page.get_by_role("button", name="Rename Sea").click()
         name = page.get_by_role("textbox", name="Name")
+        expect(name).to_be_focused()
         name.fill("Sun")
         page.get_by_role("button", name="Save the name").click()
         expect(page.get_by_text("Another tag has this name.")).to_be_visible()
+        # It opens at the button again, and nothing else is open.
+        expect(name).to_have_value("Sun")
+        right = page.get_by_role("button", name="Delete Sea").bounding_box()
+        form = page.locator(":popover-open").bounding_box()
+        assert right and form
+        self.assertLess(abs(form["x"] + form["width"] - right["x"]), 60)
         name.fill("Ocean")
         page.get_by_role("button", name="Save the name").click()
-        expect(page.get_by_role("status")).to_have_text("Saved.")
+        expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
 
         # The reader follows the tag from the post, and the archive leads back.
         page.goto(f"{self.blog}/{post.address}/")
@@ -157,6 +164,34 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("link", name="Archive").click()
         page.get_by_role("link", name="Beach").click()
         page.wait_for_url(f"{self.blog}/{post.address}/")
+
+    def test_an_editor_deletes_the_tags_without_posts(self):
+        post = Post.objects.create(site=self.site, title="Beach")
+        post.set_tags(["Sea", "Sun", "Tea"])
+        post.set_tags(["Sun"])
+        editor = baker.make(User)
+        baker.make(Membership, user=editor, site=self.site, role="editor")
+        self.sign_in(editor)
+
+        page = self.page
+        page.goto(self.url("/sites/ada/tags/"))
+        page.get_by_role("combobox", name="Use").select_option("Without posts")
+        expect(page.get_by_role("status")).to_have_text("2 entries")
+        page.get_by_role("checkbox", name="Select Sea").check()
+        page.get_by_role("button", name="Select all").click()
+        bar = page.get_by_role("form", name="Selection")
+        bar.get_by_role("button", name="Delete", exact=True).click()
+        bar.get_by_role("button", name="Delete for good (2)").click()
+        expect(page.get_by_text("2 tags are deleted.")).to_be_visible()
+        expect(page).to_have_url(self.url("/sites/ada/tags/?use=unused"))
+        self.assertEqual([tag.name for tag in Tag.objects.all()], ["Sun"])
+
+        # One tag goes through the button in its row.
+        page.get_by_role("link", name="Reset the filters").click()
+        page.get_by_role("button", name="Delete Sun").click()
+        page.get_by_role("button", name="Delete for good", exact=True).click()
+        expect(page.get_by_text("1 tag is deleted.")).to_be_visible()
+        self.assertFalse(Tag.objects.exists())
 
     def test_highlighted_text_is_readable_in_both_schemes(self):
         # Bits of Lexical's text format: bold, code and highlight.

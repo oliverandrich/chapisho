@@ -4,7 +4,6 @@
     {{ block.super }}
     {# Outside of the list, which the answer to the form replaces. #}
     {% include "studio/_image_dialog.html" %}
-    <script type="module" src="{% static 'js/selection.js' %}"></script>
 {% endblock page %}
 
 {% block count %}
@@ -14,7 +13,7 @@
 {% block no_match %}{% if not is_searched %}{% translate "This folder is empty. Select images on this page and move them here." %}{% else %}{{ block.super }}{% endif %}{% endblock %}
 
 {% block list %}
-    {% include "studio/_selection.html" with action=delete_url actions="studio/_image_actions.html" %}
+    {% include "studio/_selection.html" with actions="studio/_image_actions.html" %}
     {# The link of each image takes them along, and saving leads back to them. #}
     {% querystring as filters %}
     <ul class="mt-6 grid {% if has_small_tiles %}grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-6{% else %}grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-4{% endif %}">
