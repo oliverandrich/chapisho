@@ -8,8 +8,7 @@
 {% block list %}
     {% translate "The posts stay and lose these tags." as effect %}
     {% include "studio/_selection.html" with actions="studio/_delete_selected.html" %}
-    <p class="mt-4 text-sm text-muted">{% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}</p>
-    <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {% for tag, form in rows %}
             <li class="relative flex items-center gap-3 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
                 {# The button of the name covers the row, so the controls lie above it. #}
@@ -42,4 +41,4 @@
     </ul>
 {% endblock list %}
 
-{% block empty %}{% translate "Nothing here yet." %} {% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}{% endblock %}
+{% block empty %}{% translate "Nothing here yet." %} {% translate "A new tag comes into being in the details of a post." %}{% endblock %}

@@ -120,7 +120,7 @@ class WebmentionTest(BrowserTestCase):
 
         page.goto(self.url("/sites/ada/mentions/"))
         page.get_by_role("link", name="Checked", exact=True).click()
-        page.get_by_role("button", name="More actions").click()
+        page.get_by_role("button", name="Delete", exact=True).click()
         page.get_by_role("button", name="Delete for good").click()
         expect(page.get_by_text("Deleted.")).to_be_visible()
         self.assertFalse(Mention.objects.exists())
@@ -180,11 +180,12 @@ class WebmentionTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/mentions/"))
-        page.get_by_role("button", name="More actions").first.click()
+        page.get_by_role("button", name="Block the site").first.click()
         expect(
             page.get_by_text("This deletes 2 webmentions from eve.example").first
         ).to_be_visible()
-        page.get_by_role("button", name="Block the site").click()
+        # Only one popover is open, and the buttons of the rows stand outside of it.
+        page.locator(":popover-open").get_by_role("button", name="Block the site").click()
         expect(page.get_by_text("Blocked eve.example.")).to_be_visible()
         self.assertFalse(Mention.objects.exists())
 

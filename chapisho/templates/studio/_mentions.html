@@ -59,16 +59,21 @@
                             {% lucide "eye-off" size=18 aria_hidden="true" %}
                         </button>
                     {% endif %}
-                    <button type="button" popovertarget="more-{{ mention.pk }}" title="{% translate 'More actions' %}" aria-label="{% translate 'More actions' %}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
-                        {% lucide "ellipsis" size=18 aria_hidden="true" %}
-                    </button>
-                    <div id="more-{{ mention.pk }}" popover class="popup-panel text-sm">
-                        <p>{% translate "This removes everything stored about it. The other site may send it again; to keep it away, hide it." %}</p>
-                        <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
-                        {% if block_host %}
-                            <p class="mt-4 border-t border-zinc-200 pt-4 wrap-anywhere dark:border-zinc-700">{% blocktranslate count number=block_count with host=block_host %}This deletes {{ number }} webmention from {{ host }} and refuses new ones.{% plural %}This deletes {{ number }} webmentions from {{ host }} and refuses new ones.{% endblocktranslate %}</p>
+                    {% if block_host %}
+                        <button type="button" popovertarget="block-{{ mention.pk }}" title="{% translate 'Block the site. The blog then refuses its webmentions.' %}" aria-label="{% translate 'Block the site' %}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
+                            {% lucide "ban" size=18 aria_hidden="true" %}
+                        </button>
+                        <div id="block-{{ mention.pk }}" popover class="popup-panel text-sm">
+                            <p class="wrap-anywhere">{% blocktranslate count number=block_count with host=block_host %}This deletes {{ number }} webmention from {{ host }} and refuses new ones.{% plural %}This deletes {{ number }} webmentions from {{ host }} and refuses new ones.{% endblocktranslate %}</p>
                             <button name="action" value="block" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Block the site" %}</button>
-                        {% endif %}
+                        </div>
+                    {% endif %}
+                    <button type="button" popovertarget="delete-{{ mention.pk }}" title="{% translate 'Delete. The other site may send it again; to keep it away, hide it.' %}" aria-label="{% translate 'Delete' %}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
+                        {% lucide "trash-2" size=18 aria_hidden="true" %}
+                    </button>
+                    <div id="delete-{{ mention.pk }}" popover class="popup-panel text-sm">
+                        <p>{% translate "Nobody can undo this." %}</p>
+                        <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
                     </div>
                 </form>
             </div>
