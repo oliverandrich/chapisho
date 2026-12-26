@@ -165,6 +165,27 @@ class PhotoTest(LookCase):
         response = self.client.post(self.url, {"photo": SimpleUploadedFile("a.gif", damaged)})
         self.assertContains(response, "This is no image")
 
+    def test_the_example_shows_where_a_photo_would_be(self):
+        self.client.force_login(self.admin)
+
+        def example(**fields) -> bytes:
+            values = {"card_style": "lines", "card_palette": "pink"} | fields
+            return self.post("preview_card", **values).content
+
+        for posts in ("none", "one of an author without a photo"):
+            with self.subTest(posts=posts):
+                self.assertNotEqual(example(card_photo="on"), example())
+            self.post_of_author()
+        outlined = example(card_photo="on")
+
+        self.show_photos()
+        # The blog itself leaves the corner empty.
+        self.assertEqual(self.card().photo, "")
+        self.client.force_login(self.author)
+        self.upload()
+        self.client.force_login(self.admin)
+        self.assertNotEqual(example(card_photo="on"), outlined)
+
     def test_the_settings_offer_the_choice(self):
         self.client.force_login(self.admin)
         self.assertFalse(self.site.card_photo)

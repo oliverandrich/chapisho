@@ -39,6 +39,8 @@ FOLDER = "cards"
 
 FONT = theme.THEMES / theme.DEFAULT / "assets/mulish"
 BLACK, WHITE = (24, 24, 27), (255, 255, 255)
+# No stored photo has this name.
+SILHOUETTE = "silhouette"
 
 Color = tuple[int, int, int]
 
@@ -58,7 +60,7 @@ class Card:
     # What stands behind the words in the style "background": the name of a stored file,
     # or the file itself for a preview.
     background: str | bytes = ""
-    # The name of the stored photo of the author, for the corner.
+    # The name of the stored photo of the author, for the corner, or SILHOUETTE.
     photo: str = ""
     # What the image shows, for people who cannot see it. It changes no pixel.
     alt: str = ""
@@ -292,7 +294,18 @@ def paste_photo(canvas: Canvas, name: str, middle: tuple[float, float], width: i
     circle = Pillow.new("L", size, 0)
     ImageDraw.Draw(circle).ellipse((0, 0, size[0] - 1, size[1] - 1), fill=255)
     corner = (round((middle[0] - width / 2) * SCALE), round((middle[1] - width / 2) * SCALE))
-    canvas.image.paste(cropped(name, size), corner, circle)
+    photo = silhouette(size[0]) if name == SILHOUETTE else cropped(name, size)
+    canvas.image.paste(photo, corner, circle)
+
+
+def silhouette(side: int) -> Pillow.Image:
+    """The outline of a person, which stands for a photo that nobody uploaded."""
+
+    image = Pillow.new("RGB", (side, side), (212, 212, 216))
+    draw, unit = ImageDraw.Draw(image), side / 80
+    for box in ((26, 17, 54, 45), (13, 51, 67, 105)):
+        draw.ellipse([unit * each for each in box], fill=(113, 113, 122))
+    return image
 
 
 # --- Patterns ---------------------------------------------------------------------------------

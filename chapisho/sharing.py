@@ -55,13 +55,21 @@ def tag_card(site: Site, tag: Tag) -> Card:
 
 
 def example_card(site: Site) -> Card:
-    """The card of the newest post with a title, for the settings."""
+    """The card of the newest post with a title, for the settings.
+
+    It shows where a photo would be, also if the author has none.
+    """
 
     posts = Post.objects.filter(site=site).public().listed().exclude(public_title="")
     if post := posts.order_by("-published_at", "-pk").first():
         title = post.share_title or post.public_title
-        return titled_card(site, title, post.code, post.author)
-    return titled_card(site, _("The first walk of the year"), "example")
+        card = titled_card(site, title, post.code, post.author)
+    else:
+        card = titled_card(site, _("The first walk of the year"), "example")
+
+    if site.card_photo and not card.photo:
+        return replace(card, photo=cards.SILHOUETTE)
+    return card
 
 
 def entry_card(site: Site, entry: Entry) -> Card:
