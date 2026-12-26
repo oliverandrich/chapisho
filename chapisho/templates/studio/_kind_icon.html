@@ -1,0 +1,1 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if not is_posts %}{% lucide "file" size=size aria_hidden="true" %}{% elif entry.kind == kinds.NOTE %}{% lucide "sticky-note" size=size aria_hidden="true" %}{% elif entry.kind == kinds.PHOTO %}{% lucide "image" size=size aria_hidden="true" %}{% else %}{% lucide "file-text" size=size aria_hidden="true" %}{% endif %}

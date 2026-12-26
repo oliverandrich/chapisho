@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Posts go into the trash and come back, in Chromium."""
+"""The rows of the list of posts: their image, the trash and the way back."""
 
 from urllib.parse import urlsplit
 
@@ -9,7 +9,9 @@ from playwright.sync_api import Locator, expect
 
 from chapisho.models import Domain, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
+from tests.test_media import single
 from tests.test_writing import written
+from tests.utils import image_file, stored_image
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
@@ -18,15 +20,15 @@ class TrashTest(BrowserTestCase):
         super().setUp()
         self.site = Site.objects.create(name="Ada", slug="ada")
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
-        editor = baker.make(User)
-        baker.make(Membership, user=editor, site=self.site, role="editor")
+        self.editor = baker.make(User)
+        baker.make(Membership, user=self.editor, site=self.site, role="editor")
         for title in ("Sea", "Sun", "Tea"):
             post = Post(site=self.site, title=title, revision=1, content=written("Text"))
             post.publish()
             post.take_address("")
         port = urlsplit(self.live_server_url).port
         self.address = f"http://ada.localhost:{port}/{post.address}/"
-        self.sign_in(editor)
+        self.sign_in(self.editor)
         self.page.goto(self.url("/sites/ada/posts/"))
         self.bar = self.page.get_by_role("form", name="Selection")
 
@@ -78,3 +80,21 @@ class TrashTest(BrowserTestCase):
         # The link of the title lies above this text.
         self.page.get_by_text("Published on").first.click(force=True)
         expect(self.page.get_by_role("button", name="Details")).to_be_visible()
+
+    def test_an_image_or_a_placeholder_stands_before_the_title(self):
+        image = stored_image(self.site, self.editor, image_file())
+        Post.objects.filter(title="Sea").update(content=single(image))
+        for width in (1280, 360):
+            with self.subTest(width):
+                self.page.set_viewport_size({"width": width, "height": 800})
+                self.page.reload()
+                rows = self.page.get_by_role("listitem")
+                for title, part in (("Sea", "picture img"), ("Sun", "[data-placeholder]")):
+                    row = rows.filter(has=self.page.get_by_role("link", name=title)).filter(
+                        has=self.page.get_by_role("checkbox", name=f"Select {title}")
+                    )
+                    picture = row.locator(part).bounding_box()
+                    name = row.get_by_text(title, exact=True).bounding_box()
+                    assert picture and name
+                    self.assertLessEqual(picture["x"] + picture["width"], name["x"])
+                    self.assertEqual(picture["height"], 48)
