@@ -51,10 +51,10 @@ class EntryTest(StudioCase):
 
 
 class OverviewTest(StudioCase):
-    def test_it_shows_the_site_and_the_role(self):
+    def test_it_shows_the_site(self):
         response = self.client.get("/sites/bob/")
         self.assertContains(response, "<h1", count=1)
-        self.assertContains(response, "Author")
+        self.assertContains(response, "Bob</h1>")
 
     def test_the_switcher_lists_the_sites_of_the_account_only(self):
         response = self.client.get("/sites/ada/")

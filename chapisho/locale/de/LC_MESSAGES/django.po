@@ -106,10 +106,6 @@ msgstr "Gib einen Domainnamen ein, keine IP-Adresse."
 msgid "Overview"
 msgstr "Übersicht"
 
-#: chapisho/studio.py
-msgid "Superadmin"
-msgstr "Superadmin"
-
 #: chapisho/templates/studio/_account_menu.html
 msgid "Technical admin"
 msgstr "Technische Verwaltung"
@@ -130,21 +126,34 @@ msgstr "Du hast noch keine Site"
 msgid "Ask the administrator of a site to invite you."
 msgstr "Bitte den Admin einer Site um eine Einladung."
 
+#: chapisho/overview.py
+msgid "Go on writing"
+msgstr "Weiterschreiben"
+
+#: chapisho/overview.py
+msgid "Waiting for you"
+msgstr "Wartet auf dich"
+
+#: chapisho/overview.py
+msgid "Appearing next"
+msgstr "Erscheint als Nächstes"
+
+#: chapisho/overview.py
+msgid "Published last"
+msgstr "Zuletzt erschienen"
+
+#: chapisho/templates/studio/overview.html
+msgctxt "posts"
+msgid "Show all"
+msgstr "Alle zeigen"
+
+#: chapisho/templates/studio/overview.html
+msgid "Nothing to do right now."
+msgstr "Gerade ist nichts zu tun."
+
 #: chapisho/templates/studio/overview.html
 msgid "Open the blog"
 msgstr "Blog öffnen"
-
-#: chapisho/templates/studio/overview.html
-msgid "Domain"
-msgstr "Domain"
-
-#: chapisho/templates/studio/overview.html
-msgid "Your role"
-msgstr "Deine Rolle"
-
-#: chapisho/templates/studio/overview.html
-msgid "People"
-msgstr "Personen"
 
 #: chapisho/templates/studio/_account_menu.html chapisho/templates/studio/no_site.html
 msgid "Sign out"

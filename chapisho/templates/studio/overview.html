@@ -5,28 +5,28 @@
 {% block page %}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ site.name }}</h1>
-        {% if address %}
-            <a href="{{ address }}" hx-boost="false" class="inline-flex items-center gap-2 rounded-lg border border-zinc-300 px-3 py-2 text-sm font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-800">
-                {% translate "Open the blog" %}
-                {% lucide "external-link" size=16 aria_hidden="true" %}
-            </a>
-        {% endif %}
+        <div class="flex flex-wrap items-center gap-2">
+            {% if address %}
+                <a href="{{ address }}" hx-boost="false" class="button-plain inline-flex items-center gap-2">
+                    {% translate "Open the blog" %}
+                    {% lucide "external-link" size=16 aria_hidden="true" %}
+                </a>
+            {% endif %}
+            {% include "studio/_new_entry.html" %}
+        </div>
     </div>
-    {% if waiting_mentions %}
-        <p class="mt-6"><a href="{% url 'mentions' site.slug %}" class="button-link">{% blocktranslate count number=waiting_mentions %}{{ number }} webmention waits for approval{% plural %}{{ number }} webmentions wait for approval{% endblocktranslate %}</a></p>
-    {% endif %}
-    <dl class="mt-8 grid gap-4 sm:grid-cols-3">
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "Domain" %}</dt>
-            <dd class="mt-1 truncate font-semibold">{{ domain.host|default:"–" }}</dd>
-        </div>
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "Your role" %}</dt>
-            <dd class="mt-1 font-semibold">{{ role }}</dd>
-        </div>
-        <div class="rounded-xl border border-zinc-200 p-5 dark:border-zinc-800">
-            <dt class="text-sm text-zinc-500 dark:text-zinc-400">{% translate "People" %}</dt>
-            <dd class="mt-1 font-semibold">{{ team_size }}</dd>
-        </div>
-    </dl>
+    {% for section in sections %}
+        <section class="mt-10">
+            <div class="flex items-baseline justify-between gap-4">
+                <h2 class="text-lg font-semibold">{{ section.title }}</h2>
+                {% if section.has_more %}<a href="{% url 'posts' site.slug %}{% if section.status %}?status={{ section.status }}{% endif %}" class="button-link">{% translate "Show all" context "posts" %}</a>{% endif %}
+            </div>
+            {% if section.waiting_mentions %}
+                <p class="mt-2"><a href="{% url 'mentions' site.slug %}" class="button-link">{% blocktranslate count number=section.waiting_mentions %}{{ number }} webmention waits for approval{% plural %}{{ number }} webmentions wait for approval{% endblocktranslate %}</a></p>
+            {% endif %}
+            {% if section.rows %}{% include "studio/_entries.html" with rows=section.rows %}{% endif %}
+        </section>
+    {% empty %}
+        <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% if has_posts %}{% translate "Nothing to do right now." %}{% else %}{% translate "Nothing here yet. Write the first post." %}{% endif %}</p>
+    {% endfor %}
 {% endblock page %}

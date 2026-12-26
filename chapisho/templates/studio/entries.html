@@ -5,30 +5,7 @@
 {% block page %}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% if is_posts %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}</h1>
-        {# The editor's modules run once per page load, so no link to it is boosted. #}
-        <form method="post" action="{{ new_url }}" hx-boost="false">
-            {% csrf_token %}
-            {% if is_posts %}
-                <div class="flex gap-px">
-                    <button class="button-main rounded-r-none">{% translate "New post" %}</button>
-                    <button type="button" popovertarget="kinds" aria-label="{% translate 'More kinds of posts' %}" class="button-main rounded-l-none px-2.5">
-                        {% lucide "chevron-down" size=18 aria_hidden="true" %}
-                    </button>
-                </div>
-                <div id="kinds" popover class="popup menu-below w-56 rounded-xl p-1.5 text-sm text-inherit">
-                    <button name="kind" value="{{ kinds.NOTE }}" class="menu-item">
-                        {% lucide "sticky-note" size=18 aria_hidden="true" %}
-                        {% translate "New note" %}
-                    </button>
-                    <button name="kind" value="{{ kinds.PHOTO }}" class="menu-item">
-                        {% lucide "image" size=18 aria_hidden="true" %}
-                        {% translate "New photo post" %}
-                    </button>
-                </div>
-            {% else %}
-                <button class="button-main">{% translate "New page" %}</button>
-            {% endif %}
-        </form>
+        {% include "studio/_new_entry.html" %}
     </div>
 
     {# Without JavaScript, Enter sends the form. #}
@@ -61,41 +38,7 @@
         </div>
     {% endif %}
     {% if rows %}
-        <ul class="mt-2 sm:grid sm:grid-cols-[1fr_auto_auto] divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-            {% for entry, url, thumbnail in rows %}
-                <li class="relative grid grid-cols-[1fr_auto] items-center gap-x-4 gap-y-2 px-4 py-3 sm:col-span-3 sm:grid-cols-subgrid has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
-                    <div class="min-w-0">
-                        <p class="font-medium wrap-anywhere">
-                            {% if url %}
-                                <a href="{{ url }}" hx-boost="false" class="flex gap-3 after:absolute after:inset-0">{% include "studio/_label.html" %}</a>
-                            {% else %}
-                                <span class="flex gap-3">{% include "studio/_label.html" %}</span>
-                            {% endif %}
-                        </p>
-                        <p class="{% if is_posts %}pl-8 {% endif %}mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
-                            {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
-                            <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
-                            {% if entry.is_scheduled %}
-                                <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Appears on {{ date }}{% endblocktranslate %}</span>
-                            {% elif entry.is_public %}
-                                <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Published on {{ date }}{% endblocktranslate %}</span>
-                            {% endif %}
-                        </p>
-                    </div>
-                    {% if thumbnail %}
-                        {# The title beside it names the entry, so the image needs no text. #}
-                        <picture class="self-start sm:self-center">
-                            {% if thumbnail.srcset %}<source type="image/avif" srcset="{{ thumbnail.srcset }}" sizes="96px">{% endif %}
-                            <img src="{{ thumbnail.src }}" alt="" width="{{ thumbnail.width }}" height="{{ thumbnail.height }}" loading="lazy" decoding="async" class="h-12 w-16 rounded-md bg-zinc-100 object-cover dark:bg-zinc-800">
-                        </picture>
-                    {% endif %}
-                    <p class="{% if is_posts %}max-sm:pl-8 {% endif %}col-span-2 flex flex-wrap gap-1.5 sm:col-span-1 sm:col-start-3 sm:flex-col-reverse sm:items-end">
-                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Changed" %}</span>{% endif %}
-                        {% include "studio/_state.html" %}
-                    </p>
-                </li>
-            {% endfor %}
-        </ul>
+        {% include "studio/_entries.html" %}
     {% elif is_filtered %}
         <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
     {% else %}

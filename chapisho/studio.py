@@ -34,7 +34,7 @@ from chapisho.forms import (
     PictureForm,
     SiteForm,
 )
-from chapisho.models import Domain, Link, Membership, Mention, Site, User
+from chapisho.models import Domain, Link, Site, User
 from chapisho.rights import Access, Right, site_view
 
 LAST_SITE_KEY = "studio.last_site"
@@ -109,21 +109,6 @@ def new_site(request: HttpRequest) -> HttpResponse:
 
     context = {"site_form": site_form, "domain_form": domain_form}
     return render(request, "studio/new_site.html", context)
-
-
-@site_view()
-def overview(request: HttpRequest, access: Access) -> HttpResponse:
-    # The primary domain comes first.
-    domain = Domain.objects.filter(site=access.site).first()
-    waiting = Mention.objects.filter(site=access.site, status=Mention.Status.WAITING)
-    context = {
-        "domain": domain,
-        "address": blog_address(domain) if domain else "",
-        "role": Membership.Role(access.role).label if access.role else _("Superadmin"),
-        "team_size": Membership.objects.filter(site=access.site).count(),
-        "waiting_mentions": waiting.count() if access.may(Right.EDIT_OTHERS) else 0,
-    }
-    return site_page(request, access, "studio/overview.html", context)
 
 
 def settings_page(request: HttpRequest, access: Access, **refused: BaseForm) -> HttpResponse:

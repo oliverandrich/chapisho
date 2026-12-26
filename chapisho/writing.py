@@ -7,11 +7,12 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 import json
 import re
 from base64 import b64encode
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import wraps
 from http import HTTPStatus
+from typing import Any
 from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
@@ -187,6 +188,37 @@ def list_url(site: Site, model: type[Entry]) -> str:
     return reverse(f"{model._meta.model_name}s", args=[site.slug])
 
 
+def list_context(access: Access, model: type[Entry]) -> dict[str, Any]:
+    """What `_entries.html` and `_new_entry.html` need besides the rows."""
+
+    return {
+        "is_posts": model is Post,
+        "kinds": Post.Kind,
+        "new_url": reverse(f"new_{model._meta.model_name}", args=[access.site.slug]),
+        "shows_authors": access.may(Right.EDIT_OTHERS),
+    }
+
+
+def entry_rows(
+    request: HttpRequest, access: Access, shown: Iterable[Entry]
+) -> list[tuple[Entry, str, content.Picture | None]]:
+    """What a list shows: each entry with the address of its editor and its image.
+
+    An entry the account may not edit has no address.
+    """
+
+    shown = list(shown)
+    thumbnails = sharing.thumbnails(access.site, shown)
+    return [
+        (
+            entry,
+            with_filters(request, entry_url("edit", entry)) if access.may_edit(entry) else "",
+            thumbnails.get(entry.pk),
+        )
+        for entry in shown
+    ]
+
+
 def read_period(value: str, zone: ZoneInfo) -> tuple[datetime, datetime] | None:
     """The start of a year or a month, such as "2026" or "2026-05", and that of the next one."""
 
@@ -268,10 +300,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     )
     shown = entries(access, model).select_related("author", "site").in_bulk(page.object_list)
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
-    thumbnails = sharing.thumbnails(access.site, page)
-    context = {
-        "is_posts": model is Post,
-        "kinds": Post.Kind,
+    context = list_context(access, model) | {
         "query": query,
         "status": status,
         "statuses": [("", _("Every status")), *Entry.STAGES],
@@ -282,17 +311,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "calendar": calendar_of(entries(access, model).written(), zone, chosen),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
-        # An entry the account may not edit has no address.
-        "rows": [
-            (
-                entry,
-                with_filters(request, entry_url("edit", entry)) if access.may_edit(entry) else "",
-                thumbnails.get(entry.pk),
-            )
-            for entry in page
-        ],
-        "new_url": reverse(f"new_{model._meta.model_name}", args=[access.site.slug]),
-        "shows_authors": access.may(Right.EDIT_OTHERS),
+        "rows": entry_rows(request, access, page),
     }
     response = site_page(request, access, "studio/entries.html", context)
     if has_empty:

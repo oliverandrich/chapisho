@@ -102,6 +102,17 @@ class SearchTest(BrowserTestCase):
         expect(field).to_have_value("")
         expect(page).to_have_url(start)
 
+    def test_the_overview_leads_to_a_post_and_to_a_new_note(self):
+        page = self.page
+        page.goto(self.url("/sites/ada/"))
+        page.get_by_role("link", name="Green tea").click()
+        expect(page.get_by_label("Title")).to_have_value("Green tea")
+
+        page.goto(self.url("/sites/ada/"))
+        page.get_by_role("button", name="More kinds of posts").click()
+        page.get_by_role("button", name="New note").click()
+        expect(page).to_have_url(re.compile(r"/sites/ada/posts/\d+/$"))
+
     def test_the_editor_leads_back_to_the_filtered_list(self):
         page, start = self.page, self.url("/sites/ada/posts/")
         page.goto(start)
