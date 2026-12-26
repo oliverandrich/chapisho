@@ -43,11 +43,14 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     }
 
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
-    file.addEventListener("change", async () => {
+    file.addEventListener("change", () => {
         const [chosen] = file.files;
         file.value = "";
-        if (!chosen) return;
+        if (chosen) upload(chosen);
+    });
+    section.append(file);
 
+    async function upload(chosen) {
         problem.textContent = "";
         preview = URL.createObjectURL(chosen);
         draw();
@@ -66,8 +69,34 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         // A disabled button loses the focus.
         if (document.activeElement === document.body)
             (add.hidden ? replace : add).focus({ preventScroll: true });
+    }
+
+    // The text takes the files that somebody drops on it. All around it, they become the cover.
+    const page = section.parentElement;
+    const text = page.querySelector("#text");
+    const takes = (event) => {
+        const types = event.dataTransfer?.types ?? [];
+        // An image that somebody drags within a page, such as in a gallery, brings its HTML along.
+        const isFile = types.includes("Files") && !types.includes("text/html");
+        // Lexical may have replaced the paragraph under the file, which is then outside the text.
+        return isFile && !event.composedPath().includes(text);
+    };
+    const mark = (isOver) => section.toggleAttribute("data-over", isOver);
+    page.addEventListener("dragover", (event) => {
+        mark(takes(event));
+        if (takes(event)) event.preventDefault();
     });
-    section.append(file);
+    page.addEventListener("dragleave", () => mark(false));
+    page.addEventListener("drop", (event) => {
+        mark(false);
+        if (!takes(event)) return;
+
+        // The browser would leave the page and open the file.
+        event.preventDefault();
+        const files = [...event.dataTransfer.files];
+        const chosen = files.find(({ type }) => type.startsWith("image/")) ?? files[0];
+        if (chosen && !preview) upload(chosen);
+    });
 
     for (const control of [add, replace]) control.addEventListener("click", () => file.click());
     remove.addEventListener("click", () => {

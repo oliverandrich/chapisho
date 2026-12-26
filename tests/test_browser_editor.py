@@ -91,6 +91,12 @@ class EditorCase(BrowserTestCase):
         expect(self.page.get_by_role("option").first).to_be_visible()
         self.page.keyboard.press("Enter")
 
+    def drop(self, selector: str, *kinds: str) -> None:
+        files = [
+            [kind, base64.b64encode(image_file((600, 400), kind).read()).decode()] for kind in kinds
+        ]
+        self.page.evaluate(DROP, [selector, files])
+
     def paste(self, text: str, html: str = "") -> None:
         if self.browser.browser_type.name == "firefox":
             self.skipTest("Firefox gives a page's own paste event no data.")
@@ -371,12 +377,6 @@ class WritingTest(EditorCase):
 
 
 class BlockTest(EditorCase):
-    def drop(self, selector: str, *kinds: str) -> None:
-        files = [
-            [kind, base64.b64encode(image_file((600, 400), kind).read()).decode()] for kind in kinds
-        ]
-        self.page.evaluate(DROP, [selector, files])
-
     def test_files_dropped_on_a_block_fill_it(self):
         post = self.new_post()
         self.text.click()

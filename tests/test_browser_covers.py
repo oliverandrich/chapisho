@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import tempfile
+from pathlib import Path
 from urllib.parse import urlsplit
 
 from model_bakery import baker
-from playwright.sync_api import FilePayload, Route, expect
+from playwright.sync_api import FilePayload, Locator, Route, expect
 
 from chapisho.models import Domain, Image, Post, Site
 from tests.test_browser_editor import EditorCase
@@ -65,6 +67,85 @@ class CoverTest(EditorCase):
         expect(self.section.get_by_role("alert")).to_contain_text("no image")
         expect(self.section.get_by_role("button", name="Add a cover image")).to_be_visible()
         self.assertEqual(self.cover(post), {})
+
+    def test_a_file_dropped_above_the_text_becomes_the_cover(self):
+        post = self.new_post()
+        numbers = []
+        for selector in ("#cover", "[data-title]", "#cover img"):
+            with self.subTest(selector=selector):
+                self.drop(selector, "JPEG")
+                expect(self.section).to_have_attribute("aria-busy", "false")
+                expect(self.picture).to_be_visible()
+                numbers.append(self.cover(post)["image"])
+                self.assertEqual(numbers[-1], Image.objects.latest("pk").pk)
+        self.assertEqual(len(set(numbers)), 3)
+
+        # The text keeps the files that somebody drops there.
+        self.drop("#text", "JPEG")
+        expect(self.page.locator("[data-block=image]")).to_be_visible()
+        self.assertEqual(self.cover(post)["image"], numbers[-1])
+
+    def test_a_real_drop_reaches_one_place_only(self):
+        if self.browser.browser_type.name != "chromium":
+            self.skipTest("Only the protocol of Chromium drops a file as a person does.")
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        path = Path(folder.name, "a.jpg")
+        path.write_bytes(image_file((600, 400)).read())
+        protocol = self.context.new_cdp_session(self.page)
+
+        def drop(target: Locator) -> None:
+            box = target.bounding_box()
+            assert box
+            place = {"x": box["x"] + 20, "y": box["y"] + 10}
+            data = {"items": [], "files": [str(path)], "dragOperationsMask": 1}
+            for name in ("dragEnter", "dragOver", "drop"):
+                event = {"type": name, "data": data} | place
+                protocol.send("Input.dispatchDragEvent", event)
+
+        # The image takes the place of the empty paragraph before the event reaches the page.
+        post = self.new_post()
+        expect(self.text).to_have_attribute("contenteditable", "true")
+        drop(self.text.locator("p"))
+        expect(self.page.locator("[data-block=image] img")).to_be_visible()
+        self.assertEqual(self.cover(post), {})
+        self.assertEqual(Image.objects.count(), 1)
+
+        drop(self.page.get_by_label("Title"))
+        expect(self.picture).to_be_visible()
+        self.assertEqual(self.cover(post)["image"], Image.objects.latest("pk").pk)
+        self.assertEqual(Image.objects.count(), 2)
+
+    def test_an_image_dragged_out_of_the_text_is_no_cover(self):
+        post = self.new_post()
+        # Chrome gives an image of a page as a file too, next to its HTML. Playwright leaves it out.
+        self.page.evaluate(
+            """() => {
+                const data = new DataTransfer();
+                data.items.add(new File(["x"], "a.jpg", { type: "image/jpeg" }));
+                data.setData("text/html", "<img>");
+                const options = { dataTransfer: data, bubbles: true, cancelable: true };
+                const title = document.querySelector("[data-title]");
+                title.dispatchEvent(new DragEvent("drop", options));
+            }"""
+        )
+        # An upload would end with a message, since the file is no image.
+        self.page.wait_for_timeout(500)
+        expect(self.section.get_by_role("alert")).to_have_count(0)
+        self.assertEqual(self.cover(post), {})
+
+    def test_the_place_for_a_dropped_file_is_marked(self):
+        self.new_post()
+        drag = """(name) => {
+            const data = new DataTransfer();
+            data.items.add(new File(["x"], "a.jpg", { type: "image/jpeg" }));
+            const options = { dataTransfer: data, bubbles: true, cancelable: true };
+            document.querySelector("[data-title]").dispatchEvent(new DragEvent(name, options));
+        }"""
+        for name, expected in (("dragover", "dashed"), ("dragleave", "none")):
+            with self.subTest(name):
+                self.page.evaluate(drag, name)
+                expect(self.section).to_have_css("outline-style", expected)
 
     def test_publishing_waits_for_the_upload(self):
         self.new_post()
