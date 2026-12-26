@@ -56,7 +56,7 @@
   @apply cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400;
 }
 
-/* The state of an entry. */
+/* The state of an entry or of a webmention. */
 @utility badge {
   @apply inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap;
 
@@ -65,11 +65,13 @@
     content: "";
   }
 
-  &[data-stage="draft"] {
+  &[data-stage="draft"],
+  &[data-stage="hidden"] {
     @apply bg-zinc-200 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-200;
   }
 
-  &[data-stage="review"] {
+  &[data-stage="review"],
+  &[data-stage="waiting"] {
     @apply bg-amber-100 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300;
   }
 
@@ -81,7 +83,8 @@
     @apply bg-pink-100 text-pink-800 dark:bg-pink-400/15 dark:text-pink-300;
   }
 
-  &[data-stage="published"] {
+  &[data-stage="published"],
+  &[data-stage="shown"] {
     @apply bg-green-100 text-green-800 dark:bg-green-400/15 dark:text-green-300;
   }
 }
@@ -93,6 +96,11 @@
 
 @utility popup-active {
   @apply bg-zinc-100 dark:bg-zinc-700;
+}
+
+/* A link in the sidebar. */
+@utility nav-link {
+  @apply rounded-lg text-sm text-zinc-600 hover:bg-zinc-200/60 aria-[current=page]:bg-zinc-200 aria-[current=page]:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:aria-[current=page]:bg-zinc-800 dark:aria-[current=page]:text-white;
 }
 
 /* An entry of a menu, a link or a button. */

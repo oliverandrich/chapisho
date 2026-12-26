@@ -113,6 +113,9 @@ urlpatterns = [
     path("sites/<slug:site>/media/<int:pk>/delete/", media.delete_image, name="delete_image"),
     path("sites/<slug:site>/mentions/", moderation.mentions, name="mentions"),
     path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
+    path(
+        "sites/<slug:site>/mentions/checked/", moderation.decided_mentions, name="decided_mentions"
+    ),
     path("sites/<slug:site>/tags/", tags.tags, name="tags"),
     path("sites/<slug:site>/tags/<int:pk>/rename/", tags.rename_tag, name="rename_tag"),
     path("sites/<slug:site>/tags/<int:pk>/delete/", tags.delete_tag, name="delete_tag"),

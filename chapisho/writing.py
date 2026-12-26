@@ -13,7 +13,6 @@ from datetime import date, datetime
 from functools import wraps
 from http import HTTPStatus
 from typing import Any
-from urllib.parse import urlencode
 from zoneinfo import ZoneInfo
 
 from django.core import signing
@@ -42,6 +41,7 @@ from lucide.templatetags.lucide import lucide
 from chapisho import cards, content, diagrams, highlighting, images, sharing
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
+from chapisho.lists import chosen, filtered, search_words, with_filters
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
@@ -178,12 +178,6 @@ def entry_url(name: str, entry: Entry) -> str:
     return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
 
 
-def with_filters(request: HttpRequest, url: str) -> str:
-    """`url` with the filters of the list, so that the editor can lead back to them."""
-
-    return f"{url}?{request.GET.urlencode()}" if request.GET else url
-
-
 def list_url(site: Site, model: type[Entry]) -> str:
     return reverse(f"{model._meta.model_name}s", args=[site.slug])
 
@@ -263,28 +257,16 @@ def calendar_of(
 
 
 @entry_view
+@filtered
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
-    # The form sends its empty fields too. The links of the page shall not repeat them.
-    has_empty = "" in request.GET.values()
-    if has_empty:
-        given = [(name, value) for name, value in request.GET.items() if value]
-        request.GET = QueryDict(urlencode(given))
-
     found = entries(access, model).written()
-    # PostgreSQL stores no NUL and refuses a query with one.
-    query = request.GET.get("q", "").replace("\0", "").strip()
+    query = search_words(request)
     found = found.containing(query)
-    status = request.GET.get("status", "")
-    if status in dict(Entry.STAGES):
+    if status := chosen(request, "status", dict(Entry.STAGES)):
         found = found.at_stage(status)
-    else:
-        status = ""
-
-    kind = request.GET.get("kind", "") if model is Post else ""
-    if kind in Post.Kind:
+    kind = chosen(request, "kind", Post.Kind.values) if model is Post else ""
+    if kind:
         found = found.filter(kind=kind)
-    else:
-        kind = ""
 
     zone = ZoneInfo(access.site.time_zone)
     period = request.GET.get("period", "")
@@ -292,7 +274,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         found = found.dated().filter(date__gte=span[0], date__lt=span[1])
     else:
         period = ""
-    chosen = span[0] if span else None
+    start = span[0] if span else None
 
     # Counting the entries apart from loading them would search all texts twice.
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
@@ -300,25 +282,20 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     )
     shown = entries(access, model).select_related("author", "site").in_bulk(page.object_list)
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
+    selects = [("status", _("Status"), status, [("", _("Every status")), *Entry.STAGES])]
+    if model is Post:
+        selects.append(("kind", _("Kind"), kind, [("", _("Every kind")), *Post.Kind.choices]))
     context = list_context(access, model) | {
         "query": query,
-        "status": status,
-        "statuses": [("", _("Every status")), *Entry.STAGES],
-        "kind": kind,
-        "all_kinds": [("", _("Every kind")), *Post.Kind.choices],
+        "selects": selects,
         "period": period,
-        "chosen": chosen,
-        "calendar": calendar_of(entries(access, model).written(), zone, chosen),
+        "chosen": start,
+        "calendar": calendar_of(entries(access, model).written(), zone, start),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
         "rows": entry_rows(request, access, page),
     }
-    response = site_page(request, access, "studio/entries.html", context)
-    if has_empty:
-        # htmx shows this address instead of the one with the empty fields.
-        response["HX-Replace-Url"] = with_filters(request, request.path)
-
-    return response
+    return site_page(request, access, "studio/entries.html", context)
 
 
 @entry_view

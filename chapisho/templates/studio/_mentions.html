@@ -1,0 +1,64 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if is_waiting %}
+    <p class="mt-2 text-sm text-muted">{% translate "Once you approve a mention, later ones from the same site appear at once." %}</p>
+{% endif %}
+<ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    {% for mention, entry_url, change_url in rows %}
+        <li class="flex gap-3 px-4 py-3">
+            <span class="mt-0.5 flex-none text-muted">
+                {% if mention.kind == "reply" %}
+                    {% lucide "reply" size=20 aria_hidden="true" %}
+                {% elif mention.kind == "like" %}
+                    {% lucide "heart" size=20 aria_hidden="true" %}
+                {% elif mention.kind == "repost" %}
+                    {% lucide "repeat-2" size=20 aria_hidden="true" %}
+                {% else %}
+                    {% lucide "link" size=20 aria_hidden="true" %}
+                {% endif %}
+            </span>
+            <div class="min-w-0 flex-1">
+                <div class="flex items-start justify-between gap-4">
+                    <p id="mention-{{ mention.pk }}" class="flex min-w-0 flex-wrap items-baseline gap-x-2">
+                        <span class="sr-only">{{ mention.get_kind_display }}:</span>
+                        {% if mention.author_name %}<span class="font-medium wrap-anywhere">{{ mention.author_name }}</span>{% endif %}
+                        <a href="{{ mention.url|default:mention.source }}" class="button-link wrap-anywhere" target="_blank" rel="nofollow ugc noopener noreferrer">{{ mention.host }}</a>
+                    </p>
+                    {% if not hides_status %}<span class="badge" data-stage="{{ mention.status }}">{{ mention.get_status_display }}</span>{% endif %}
+                </div>
+                {% if mention.title %}<p class="mt-1 font-medium wrap-anywhere">{{ mention.title }}</p>{% endif %}
+                {% if mention.text|length > 160 %}
+                    <details class="group mt-1">
+                        <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
+                            <span class="line-clamp-2 wrap-anywhere group-open:line-clamp-none">{{ mention.text }}</span>
+                            <span class="button-link group-open:hidden">{% translate "Show more" %}</span>
+                        </summary>
+                    </details>
+                {% elif mention.text %}
+                    <p class="mt-1 wrap-anywhere">{{ mention.text }}</p>
+                {% endif %}
+                <p class="mt-1 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                    <span><a href="{{ entry_url }}" hx-boost="false" class="wrap-anywhere hover:underline">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</a></span>
+                    <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
+                </p>
+                {# The page stays where it is, unlike after other boosted forms. #}
+                <form method="post" action="{{ change_url }}" hx-swap="innerHTML show:none" class="mt-3 flex flex-wrap gap-2 text-sm">
+                    {% csrf_token %}
+                    <input type="hidden" name="back" value="{{ back }}">
+                    {# A hidden one without an address is empty, since its page no longer links here. #}
+                    {% if mention.url and mention.status != "shown" %}
+                        <button name="action" value="show" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-3 py-1.5">{% if mention.status == "waiting" %}{% translate "Approve" %}{% else %}{% translate "Show again" %}{% endif %}</button>
+                    {% endif %}
+                    {% if mention.status != "hidden" %}
+                        <button name="action" value="hide" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-3 py-1.5">{% translate "Hide" %}</button>
+                    {% endif %}
+                    <button type="button" popovertarget="more-{{ mention.pk }}" aria-label="{% translate 'More actions' %}" aria-describedby="mention-{{ mention.pk }}" class="button-plain px-2 py-1.5">
+                        {% lucide "ellipsis" size=18 aria_hidden="true" %}
+                    </button>
+                    <div id="more-{{ mention.pk }}" popover class="popup menu-below w-72 rounded-xl p-4 text-sm text-inherit">
+                        <p>{% translate "This removes everything stored about it. The other site may send it again; to keep it away, hide it." %}</p>
+                        <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-plain mt-3 text-red-600 dark:text-red-400">{% translate "Delete for good" %}</button>
+                    </div>
+                </form>
+            </div>
+        </li>
+    {% endfor %}
+</ul>

@@ -406,6 +406,16 @@ class Tag(models.Model):
 SEARCH_WORDS = 10
 
 
+def containing_words(found: models.QuerySet, query: str, fields: Iterable[str]) -> models.QuerySet:
+    """Those with every word of the query, each in any of the fields."""
+
+    for word in unicodedata.normalize("NFC", query).split()[:SEARCH_WORDS]:
+        found = found.filter(
+            reduce(or_, (models.Q((f"{field}__icontains", word)) for field in fields))
+        )
+    return found
+
+
 class EntryQuerySet(models.QuerySet):
     def public(self):
         """What readers see now. A published entry with a later date is scheduled."""
@@ -427,14 +437,10 @@ class EntryQuerySet(models.QuerySet):
     def containing(self, query: str):
         """The entries with every word of the query, in any of their texts."""
 
-        found, fields = self, ["search_text"]
+        fields = ["search_text"]
         if self.model is Post:
             fields += ["reference", "reference_title"]
-
-        for word in unicodedata.normalize("NFC", query).split()[:SEARCH_WORDS]:
-            conditions = (models.Q((f"{field}__icontains", word)) for field in fields)
-            found = found.filter(reduce(or_, conditions))
-        return found
+        return containing_words(self, query, fields)
 
     def dated(self):
         """With the `date` that people look for: the publication, or else the last change."""
@@ -870,6 +876,27 @@ class PageAddress(models.Model):
         return self.slug
 
 
+class MentionQuerySet(models.QuerySet):
+    def containing(self, query: str):
+        return containing_words(self, query, ["author_name", "host", "title", "text"])
+
+    def checked(self):
+        """Those that a check has passed. The studio shows no others."""
+
+        return self.exclude(status=Mention.Status.NEW)
+
+    def waiting(self):
+        return self.filter(status=Mention.Status.WAITING)
+
+    def with_entries(self):
+        """Loads what names an entry and leads to it. A title may come from the content."""
+
+        unused = ("search_text", "public_content")
+        return self.select_related("post__site", "page__site").defer(
+            *(f"{entry}__{name}" for entry in ("post", "page") for name in unused)
+        )
+
+
 class Mention(models.Model):
     """A page of another site that links to a post or page. mentions.py receives and checks them.
 
@@ -917,6 +944,8 @@ class Mention(models.Model):
     title = models.CharField(_("title"), max_length=200, blank=True)
     text = models.CharField(_("text"), max_length=500, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
+
+    objects = MentionQuerySet.as_manager()
 
     class Meta:
         ordering = ["-received_at", "-pk"]

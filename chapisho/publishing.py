@@ -14,6 +14,7 @@ from django.utils.translation import gettext as _
 
 from chapisho import content
 from chapisho.forms import DetailsForm, details_version
+from chapisho.lists import with_filters
 from chapisho.models import Entry, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
@@ -24,7 +25,6 @@ from chapisho.writing import (
     entries,
     entry_view,
     list_url,
-    with_filters,
 )
 
 Status = Entry.Status

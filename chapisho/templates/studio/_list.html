@@ -1,0 +1,22 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{{ title }}</h1>
+
+    {% if rows or is_filtered %}
+        {% include "studio/_filters.html" %}
+    {% endif %}
+    <div id="found">
+        {% include "studio/_count.html" %}
+        {% if rows %}
+            {% block list %}{% endblock %}
+        {% elif is_filtered %}
+            <p class="mt-8 text-zinc-600 dark:text-zinc-400">{% translate "No entry matches these filters." %}</p>
+        {% else %}
+            <p class="mt-8 max-w-xl text-zinc-600 dark:text-zinc-400">{% block empty %}{% endblock %}</p>
+        {% endif %}
+        {% include "studio/_pages.html" %}
+    </div>
+{% endblock page %}

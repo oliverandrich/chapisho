@@ -47,10 +47,18 @@
                 <ul class="flex flex-col gap-0.5">
                     {% for item in frame.navigation %}
                         <li>
-                            <a href="{{ item.url }}" class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-zinc-600 hover:bg-zinc-200/60 aria-[current=page]:bg-zinc-200 aria-[current=page]:text-zinc-950 dark:text-zinc-400 dark:hover:bg-zinc-800 dark:aria-[current=page]:bg-zinc-800 dark:aria-[current=page]:text-white" {% if item.url == request.path %}aria-current="page"{% endif %}>
-                                {% lucide item.icon size=20 class="shrink-0 in-aria-[current=page]:text-accent" aria_hidden="true" %}
+                            <a href="{{ item.url }}" class="nav-link flex items-center gap-3 px-3 py-2 font-medium" {% if item.children %}data-open{% elif item.url == request.path %}aria-current="page"{% endif %}>
+                                {% lucide item.icon size=20 class="shrink-0 in-data-open:text-accent in-aria-[current=page]:text-accent" aria_hidden="true" %}
                                 {{ item.label }}
+                                {% if item.waiting %}<span class="ml-auto rounded-full bg-amber-100 px-2 text-xs/5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{{ item.waiting }}<span class="sr-only"> {% translate "waiting" %}</span></span>{% endif %}
                             </a>
+                            {% if item.children %}
+                                <ul class="mt-0.5 flex flex-col gap-0.5">
+                                    {% for label, url in item.children %}
+                                        <li><a href="{{ url }}" class="nav-link block py-1.5 pr-3 pl-11 aria-[current=page]:font-medium" {% if url == request.path %}aria-current="page"{% endif %}>{{ label }}</a></li>
+                                    {% endfor %}
+                                </ul>
+                            {% endif %}
                         </li>
                     {% endfor %}
                 </ul>

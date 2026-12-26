@@ -8,7 +8,7 @@ from django import template
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
-from chapisho.models import Site, User
+from chapisho.models import Mention, Site, User
 from chapisho.rights import Access, Right, find_access
 from chapisho.studio import last_site
 
@@ -20,10 +20,13 @@ class NavigationItem:
     label: str
     icon: str
     url: str
+    waiting: int = 0
+    # The pages below it, while one of them is open.
+    children: tuple[tuple[str, str], ...] = ()
 
 
-def navigation(access: Access) -> list[NavigationItem]:
-    """The pages of a site that the account may open."""
+def navigation(access: Access, path: str) -> list[NavigationItem]:
+    """The pages of a site that the account may open. `path` is the open one."""
 
     pages = [
         (None, _("Overview"), "house", "site"),
@@ -35,11 +38,26 @@ def navigation(access: Access) -> list[NavigationItem]:
         (Right.MANAGE_TEAM, _("Team"), "users", "team"),
         (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
     ]
-    return [
-        NavigationItem(label, icon, reverse(name, args=[access.site.slug]))
-        for right, label, icon, name in pages
-        if right is None or access.may(right)
-    ]
+    items = []
+    for right, label, icon, name in pages:
+        if right is None or access.may(right):
+            extra = mention_pages(access.site, path) if name == "mentions" else {}
+            url = reverse(name, args=[access.site.slug])
+            items.append(NavigationItem(label, icon, url, **extra))
+    return items
+
+
+def mention_pages(site: Site, path: str) -> dict:
+    children = tuple(
+        (label, reverse(name, args=[site.slug]))
+        for label, name in (
+            (_("To check"), "mentions"),
+            (_("Checked"), "decided_mentions"),
+        )
+    )
+    is_open = path in dict(children).values()
+    waiting = Mention.objects.filter(site=site).waiting().count()
+    return {"waiting": waiting, "children": children if is_open else ()}
 
 
 @register.simple_tag(takes_context=True)
@@ -58,5 +76,5 @@ def studio_frame(context) -> dict:
     return {
         "site": access.site if access else None,
         "sites": Site.objects.all().visible_to(user),
-        "navigation": navigation(access) if access else [],
+        "navigation": navigation(access, request.path) if access else [],
     }

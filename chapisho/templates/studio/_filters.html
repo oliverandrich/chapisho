@@ -1,0 +1,15 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Without JavaScript, Enter sends the form. #}
+<form action="{{ request.path }}" hx-get="{{ request.path }}" hx-trigger="input delay:250ms, submit" hx-target="#found" hx-select="#found" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace" class="form-field mt-6 flex flex-wrap gap-2 text-sm">
+    <div class="relative min-w-0 flex-1 basis-60">
+        {% lucide "search" size=16 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria_hidden="true" %}
+        <input type="search" name="q" value="{{ query }}" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pl-9">
+    </div>
+    {% for name, label, chosen_value, options in selects %}
+        <div class="min-w-0 flex-auto sm:flex-none">
+            <select name="{{ name }}" aria-label="{{ label }}">
+                {% for value, text in options %}<option value="{{ value }}"{% if value == chosen_value %} selected{% endif %}>{{ text }}</option>{% endfor %}
+            </select>
+        </div>
+    {% endfor %}
+    {% if calendar %}{% include "studio/_calendar.html" %}{% endif %}
+</form>

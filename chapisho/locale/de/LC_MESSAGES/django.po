@@ -831,10 +831,6 @@ msgstr "Ein Schlagwort kann bis zu %(limit)d Zeichen haben."
 msgid "Status"
 msgstr "Status"
 
-#: chapisho/templates/studio/entries.html
-msgid "Nothing here right now."
-msgstr "Hier ist gerade nichts."
-
 #: chapisho/writing.py
 msgid "Details"
 msgstr "Details"
@@ -1322,6 +1318,18 @@ msgstr "Andere Websites melden deinem Blog, wenn sie auf einen Beitrag oder eine
 msgid "about “%(entry)s”"
 msgstr "zu „%(entry)s“"
 
+#: chapisho/templates/studio/_mentions.html
+msgid "Once you approve a mention, later ones from the same site appear at once."
+msgstr "Gibst du eine Erwähnung frei, erscheinen weitere von dieser Website sofort."
+
+#: chapisho/templates/studio/_mentions.html
+msgid "Show more"
+msgstr "Mehr anzeigen"
+
+#: chapisho/templates/studio/_mentions.html
+msgid "More actions"
+msgstr "Weitere Aktionen"
+
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 msgid "Approve"
 msgstr "Freigeben"
@@ -1717,3 +1725,31 @@ msgstr "Link zur Seite"
 #: chapisho/writing.py
 msgid "Turn into a link card"
 msgstr "Als Link-Karte"
+
+#: chapisho/moderation.py
+msgid "Webmentions to check"
+msgstr "Webmentions zu prüfen"
+
+#: chapisho/moderation.py
+msgid "Checked webmentions"
+msgstr "Geprüfte Webmentions"
+
+#: chapisho/templatetags/studio.py
+msgid "To check"
+msgstr "Zu prüfen"
+
+#: chapisho/templatetags/studio.py
+msgid "Checked"
+msgstr "Geprüft"
+
+#: chapisho/templates/studio/base.html
+msgid "waiting"
+msgstr "warten"
+
+#: chapisho/templates/studio/mentions.html
+msgid "Nothing waits for your approval."
+msgstr "Gerade wartet nichts auf deine Freigabe."
+
+#: chapisho/templates/studio/mentions.html
+msgid "Nothing here yet. You find the webmentions here that you approved or hid, and later ones from approved sites."
+msgstr "Hier ist noch nichts. Hier findest du die Webmentions, die du freigegeben oder ausgeblendet hast, und spätere von freigegebenen Websites."

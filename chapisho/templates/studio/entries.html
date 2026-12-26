@@ -8,35 +8,11 @@
         {% include "studio/_new_entry.html" %}
     </div>
 
-    {# Without JavaScript, Enter sends the form. #}
-    <form action="{{ request.path }}" hx-get="{{ request.path }}" hx-trigger="input delay:250ms, submit" hx-target="#found" hx-select="#found" hx-swap="outerMorph" hx-replace-url="true" hx-sync="this:replace" class="form-field mt-6 flex flex-wrap gap-2 text-sm">
-        <div class="relative min-w-0 flex-1 basis-60">
-            {% lucide "search" size=16 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria_hidden="true" %}
-            <input type="search" name="q" value="{{ query }}" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pl-9">
-        </div>
-        <div class="min-w-0 flex-auto sm:flex-none">
-            <select name="status" aria-label="{% translate 'Status' %}">
-                {% for value, label in statuses %}<option value="{{ value }}"{% if value == status %} selected{% endif %}>{{ label }}</option>{% endfor %}
-            </select>
-        </div>
-        {% if is_posts %}
-            <div class="min-w-0 flex-auto sm:flex-none">
-                <select name="kind" aria-label="{% translate 'Kind' %}">
-                    {% for value, label in all_kinds %}<option value="{{ value }}"{% if value == kind %} selected{% endif %}>{{ label }}</option>{% endfor %}
-                </select>
-            </div>
-        {% endif %}
-        {% if calendar %}{% include "studio/_calendar.html" %}{% endif %}
-    </form>
+    {% include "studio/_filters.html" %}
 
     <div id="found">
 
-    {% if rows or is_filtered %}
-        <div class="mt-4 flex gap-4 text-sm text-muted">
-            <p role="status">{% blocktranslate count number=page.paginator.count %}{{ number }} entry{% plural %}{{ number }} entries{% endblocktranslate %}</p>
-            {% if is_filtered %}<a href="{{ request.path }}" class="button-link">{% translate "Reset the filters" %}</a>{% endif %}
-        </div>
-    {% endif %}
+    {% include "studio/_count.html" %}
     {% if rows %}
         {% include "studio/_entries.html" %}
     {% elif is_filtered %}

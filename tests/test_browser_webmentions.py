@@ -74,6 +74,16 @@ class WebmentionTest(BrowserTestCase):
         expect(reactions.get_by_text("Liked by Bob")).to_be_visible()
         expect(reactions.get_by_role("article")).to_contain_text("I was there too.")
 
+    def sign_in_editor(self) -> None:
+        editor = baker.make(User)
+        baker.make(Membership, user=editor, site=self.ada, role="editor")
+        self.sign_in(editor)
+
+    def waiting(self, host: str) -> None:
+        source = f"https://{host}/"
+        fields = {"source": source, "url": source, "host": host}
+        Mention.objects.create(site=self.ada, post=self.post, status="waiting", **fields)
+
     def test_from_a_link_to_the_post_it_names(self):
         first = self.link("What I read")
         self.announce()
@@ -83,14 +93,13 @@ class WebmentionTest(BrowserTestCase):
         expect(page.get_by_role("heading", name="Beach")).to_be_visible()
         expect(page.get_by_text("What I read")).to_have_count(0)
 
-        editor = baker.make(User)
-        baker.make(Membership, user=editor, site=self.ada, role="editor")
-        self.sign_in(editor)
-        page.goto(self.url("/sites/ada/"))
-        page.get_by_role("link", name="1 webmention waits for approval").click()
+        self.sign_in_editor()
+        page.goto(self.url("/sites/ada/mentions/"))
         expect(page.get_by_text("What I read")).to_be_visible()
         page.get_by_role("button", name="Approve").click()
-        expect(page.get_by_role("status")).to_contain_text("Readers see it now.")
+        expect(page.get_by_text("Readers see it now.")).to_be_visible()
+        expect(page).to_have_url(self.url("/sites/ada/mentions/"))
+        expect(page.get_by_text("Nothing waits for your approval.")).to_be_visible()
 
         # The second one needs no approval.
         self.link("One more link")
@@ -109,9 +118,26 @@ class WebmentionTest(BrowserTestCase):
         expect(reactions).not_to_contain_text("What I read")
 
         page.goto(self.url("/sites/ada/mentions/"))
-        page.get_by_text("Delete", exact=True).click()
+        page.get_by_role("link", name="Checked", exact=True).click()
+        page.get_by_role("button", name="More actions").click()
         page.get_by_role("button", name="Delete for good").click()
-        expect(page.get_by_role("status")).to_have_text("Deleted.")
+        expect(page.get_by_text("Deleted.")).to_be_visible()
         self.assertFalse(Mention.objects.exists())
         page.goto(self.address)
         expect(page.get_by_role("region", name="Reactions")).to_have_count(0)
+
+    def test_a_decision_does_not_scroll(self):
+        for number in range(12):
+            self.waiting(f"eve{number}.example")
+        self.sign_in_editor()
+
+        page = self.page
+        page.goto(self.url("/sites/ada/mentions/"))
+        button = page.get_by_role("button", name="Hide").nth(8)
+        button.scroll_into_view_if_needed()
+        before = page.evaluate("scrollY")
+        self.assertGreater(before, 200)
+        button.click()
+        expect(page.get_by_role("button", name="Hide")).to_have_count(11)
+        # The message above the list may move the page by its own height.
+        self.assertAlmostEqual(page.evaluate("scrollY"), before, delta=100)
