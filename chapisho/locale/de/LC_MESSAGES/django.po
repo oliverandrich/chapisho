@@ -710,8 +710,8 @@ msgid "Untitled"
 msgstr "Ohne Titel"
 
 #: chapisho/templates/studio/entries.html
-msgid "Unpublished changes"
-msgstr "Unveröffentlichte Änderungen"
+msgid "Changed"
+msgstr "Geändert"
 
 #: chapisho/templates/studio/entries.html
 msgid "Nothing here yet. Write the first post."

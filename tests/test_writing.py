@@ -260,11 +260,22 @@ class ListTest(WritingCase):
                 badge = f'<span class="badge" data-stage="{stage}">{label}</span>'
                 response = self.client.get(reverse("posts", args=["ada"]))
                 self.assertContains(response, badge, html=True)
-                self.assertNotContains(response, "Unpublished changes")
+                self.assertNotContains(response, "Changed")
                 self.assertContains(self.client.get(self.url("edit", post)), badge, html=True)
 
-        Post.objects.update(title="Changed", published_at=now)
-        self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Unpublished changes")
+        Post.objects.update(title="Other", published_at=now)
+        badge = '<span class="badge" data-stage="changed">Changed</span>'
+        self.assertContains(self.client.get(reverse("posts", args=["ada"])), badge, html=True)
+
+    def test_the_kind_of_a_post(self):
+        self.sign_in(Role.EDITOR)
+        for kind in Post.Kind:
+            self.entry(kind=kind, title=f"My {kind}")
+        response = self.client.get(reverse("posts", args=["ada"]))
+        for kind in Post.Kind:
+            with self.subTest(kind):
+                # The icon alone would tell nothing to people who cannot see it.
+                self.assertContains(response, f'<span class="sr-only">{kind.label}:</span>')
 
     def test_the_filter_for_each_state(self):
         self.sign_in(Role.EDITOR)

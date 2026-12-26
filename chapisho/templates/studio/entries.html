@@ -31,19 +31,20 @@
                     <div class="min-w-0">
                         <p class="font-medium wrap-anywhere">
                             {% if url %}
-                                <a href="{{ url }}" hx-boost="false" class="after:absolute after:inset-0">{{ entry.label }}</a>
+                                <a href="{{ url }}" hx-boost="false" class="flex gap-3 after:absolute after:inset-0">{% include "studio/_label.html" %}</a>
                             {% else %}
-                                {{ entry.label }}
+                                <span class="flex gap-3">{% include "studio/_label.html" %}</span>
                             {% endif %}
                         </p>
-                        <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
-                            {% if is_posts and entry.kind != kinds.ARTICLE %}<span>{{ entry.get_kind_display }}</span>{% endif %}
+                        <p class="{% if is_posts %}pl-8 {% endif %}mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
                             {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
                             <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
-                            {% if entry.has_changes %}<span class="text-accent">{% translate "Unpublished changes" %}</span>{% endif %}
                         </p>
                     </div>
-                    {% include "studio/_state.html" %}
+                    <p class="flex flex-none gap-1.5 max-sm:flex-col-reverse max-sm:items-end">
+                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Changed" %}</span>{% endif %}
+                        {% include "studio/_state.html" %}
+                    </p>
                 </li>
             {% endfor %}
         </ul>
