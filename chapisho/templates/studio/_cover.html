@@ -1,0 +1,19 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="cover" aria-label="{% translate 'Cover image' %}" class="group mx-auto mb-4 w-[min(100%-48px,720px)]">
+    <button type="button" data-add class="-ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-inherit"{% if entry.cover %} hidden{% endif %}>
+        {% heroicon_mini "plus" size=18 aria_hidden="true" %}
+        {% translate "Add a cover image" %}
+    </button>
+    <figure{% if not entry.cover %} hidden{% endif %}>
+        <div class="relative">
+            <img alt=""{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
+            {# Without a picture, the buttons need no place on it. #}
+            <div class="top-2 right-2 flex gap-1 [img:not([hidden])+&]:absolute [img:not([hidden])+&]:opacity-0 [img:not([hidden])+&]:transition-opacity group-focus-within:opacity-100! group-hover:opacity-100! pointer-coarse:opacity-100!">
+                <button type="button" data-replace class="cursor-pointer rounded-md bg-zinc-900/85 px-2.5 py-1.5 text-sm text-white">{% translate "Replace" %}</button>
+                <button type="button" data-remove class="cursor-pointer rounded-md bg-zinc-900/85 px-2.5 py-1.5 text-sm text-white">{% translate "Remove" %}</button>
+            </div>
+        </div>
+        <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-base outline-none placeholder:text-faint">
+        <input type="text" data-alt value="{{ entry.cover.alt|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Describe the image for people who cannot see it' %}" placeholder="{% translate 'Describe the image for people who cannot see it' %}" class="block w-full pt-0.5 text-[0.8125rem] text-muted outline-none placeholder:text-faint">
+    </figure>
+    <p data-problem role="alert" class="error-message mt-2 empty:hidden"></p>
+</section>

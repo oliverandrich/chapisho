@@ -2,6 +2,7 @@
 // Starts the editor on its page.
 import { hasUploads } from "./blocks.mjs";
 import { mountCard } from "./card.mjs";
+import { mountCover } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
@@ -35,9 +36,13 @@ showAddress();
 
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
-let card;
-/** Whether an image for the text or for shared links is still on its way. */
-const isBusy = () => hasUploads() || Boolean(card?.isUploading());
+let card, cover;
+/** Whether an image for the text, above it or for shared links is still on its way. */
+const isBusy = () =>
+    hasUploads() || Boolean(cover?.isUploading()) || Boolean(card?.isUploading());
+const uploadEnded = () => {
+    if (problem.textContent === UPLOADING && !isBusy()) problem.textContent = "";
+};
 
 // Lexical reports the first state as a change, before anything can save it.
 let saving;
@@ -46,6 +51,14 @@ const editor = mountEditor(document.querySelector("#text"), {
     kind: data.kind,
     onChange: () => saving?.changed(),
 });
+
+// Only articles and pages of a site that uses covers have a place for one.
+if (data.cover)
+    cover = mountCover(document.querySelector("#cover"), {
+        cover: data.cover,
+        changed: () => saving.changed(),
+        uploadEnded,
+    });
 
 saving = startSaving({
     isBusy,
@@ -56,8 +69,14 @@ saving = startSaving({
     missing: (numbers) => {
         forget(numbers);
         editor.redrawImages();
+        cover?.draw();
     },
-    read: () => ({ title: title.value, excerpt: excerpt.value, content: editor.state() }),
+    read: () => ({
+        title: title.value,
+        excerpt: excerpt.value,
+        cover: cover?.value() ?? null,
+        content: editor.state(),
+    }),
     show: (text) => {
         document.querySelector("#save-state").textContent = text;
     },
@@ -144,9 +163,7 @@ card = mountCard(document.querySelector("#card"), {
     description: form.elements.share_description,
     state: () => editor.state(),
     save: () => saving.flush(),
-    uploadEnded: () => {
-        if (problem.textContent === UPLOADING && !isBusy()) problem.textContent = "";
-    },
+    uploadEnded,
 });
 details.addEventListener("toggle", (event) => {
     if (event.newState === "open") card.show();

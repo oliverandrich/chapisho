@@ -7,6 +7,7 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 import json
 from base64 import b64encode
 from collections.abc import Callable
+from dataclasses import dataclass
 from functools import wraps
 from http import HTTPStatus
 
@@ -205,7 +206,7 @@ def editor_page(
 ) -> HttpResponse:
     """The editor. `form` holds details that were refused."""
 
-    shown = images.pictures(access.site, entry.content)
+    shown = images.pictures(access.site, content.with_cover(entry.content, entry.cover))
     form = form or details_form(access, entry)
     # A refused form may hold a new one.
     if (number := str(form["card_image"].value() or "")).isdecimal():
@@ -218,6 +219,7 @@ def editor_page(
         "revision": entry.revision,
         "excerpt": entry.excerpt,
         "hasExcerpt": entry.has_excerpt,
+        "cover": entry.cover if entry.may_have_cover else None,
         "slug": entry.free_slug(),
         "shown": sign_images(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
@@ -246,6 +248,8 @@ def editor_page(
         "back_url": reverse(f"{entry._meta.model_name}s", args=[access.site.slug]),
         "change_url": entry_url("change", entry),
         "form": form,
+        "cover_picture": shown.get(entry.cover.get("image", 0)),
+        "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
         "details_version": details_version(entry),
@@ -258,7 +262,7 @@ def editor_page(
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
     """The images that may stand for the entry: those of the account and those it shows anyway."""
 
-    shown = content.image_ids(entry.content) | {entry.card_image_id}
+    shown = entry.image_ids | {entry.card_image_id}
     own = Q(pk__in=access.images().values("pk"))
     return Image.objects.filter(own | Q(site=access.site, pk__in=shown - {None}))
 
@@ -322,9 +326,7 @@ def entry_key(entry: Entry) -> str:
 def sign_images(entry: Entry) -> str:
     """The images the page showed. An author may cut one that an editor chose, and put it back."""
 
-    return signing.dumps(
-        sorted(content.image_ids(entry.content)), salt=f"images-{entry_key(entry)}"
-    )
+    return signing.dumps(sorted(entry.image_ids), salt=f"images-{entry_key(entry)}")
 
 
 def signed_images(entry: Entry, signature: object) -> set[int]:
@@ -334,10 +336,9 @@ def signed_images(entry: Entry, signature: object) -> set[int]:
         return set()
 
 
-def shows_foreign_images(access: Access, entry: Entry, state: dict, shown: set[int]) -> bool:
-    """Whether `state` adds an image the account may not use. Its address would become visible."""
+def shows_foreign_images(access: Access, added: set[int]) -> bool:
+    """Whether the account may not use one of the images. Its address would become visible."""
 
-    added = content.image_ids(state) - content.image_ids(entry.content) - shown
     foreign = Image.objects.filter(site=access.site, pk__in=added)
     return foreign.exclude(pk__in=access.images().values("pk")).exists()
 
@@ -346,13 +347,24 @@ def refused(message: str, status: HTTPStatus) -> JsonResponse:
     return JsonResponse({"message": message}, status=status)
 
 
-def read_state(body: bytes) -> tuple[str, str | None, dict, int, object]:
-    """Title, excerpt, content, revision and the signed images of a request.
+@dataclass
+class State:
+    """What the editor sends.
 
-    The excerpt is None if an editor from before a deploy sends none.
-
-    Raises ValueError for anything else.
+    `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
+    `shown` are the signed images of its page.
     """
+
+    title: str
+    excerpt: str | None
+    cover: dict | None
+    content: dict
+    revision: int
+    shown: object
+
+
+def read_state(body: bytes) -> State:
+    """Raises ValueError for anything but a state of the editor."""
 
     state = json.loads(body)
     if not isinstance(state, dict):
@@ -374,10 +386,14 @@ def read_state(body: bytes) -> tuple[str, str | None, dict, int, object]:
         if len(excerpt) > Entry.EXCERPT_LENGTH or content.UNSTORABLE.search(excerpt):
             raise ValueError("The excerpt cannot be stored.")
 
+    cover = state.get("cover")
+    if cover is not None:
+        cover = content.read_cover(cover)
+
     # Refuses everything that no page could show later.
     if len(content.render(state.get("content"), {})) > content.MAX_HTML:
         raise content.TooLongError("The content is too long.")
-    return title, excerpt, state["content"], revision, state.get("shown")
+    return State(title, excerpt, cover, state["content"], revision, state.get("shown"))
 
 
 @entry_view
@@ -388,7 +404,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
     entry = editable(access, entries(access, model).select_for_update(), pk)
     try:
-        title, excerpt, state, revision, shown = read_state(request.body)
+        state = read_state(request.body)
     except content.TooLongError:
         message = _("This text is too long. Please split it.")
         return refused(message, HTTPStatus.BAD_REQUEST)
@@ -397,27 +413,31 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("This text could not be saved. Please copy it and reload the page.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
-    if excerpt is None or not entry.has_excerpt:
-        excerpt = entry.excerpt
-    if revision != entry.revision:
+    if state.excerpt is None or not entry.has_excerpt:
+        state.excerpt = entry.excerpt
+    if state.cover is None or not entry.may_have_cover:
+        state.cover = entry.cover
+    sent = (state.title, state.excerpt, state.cover, state.content)
+    if state.revision != entry.revision:
         # The same state again: the answer to the first request got lost.
-        if (title, excerpt, state) == (entry.title, entry.excerpt, entry.content):
+        if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
             return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
-    if shows_foreign_images(access, entry, state, signed_images(entry, shown)):
+    known = entry.image_ids
+    entry.title, entry.excerpt, entry.cover, entry.content = sent
+    added = entry.image_ids - known
+    if shows_foreign_images(access, added - signed_images(entry, state.shown)):
         message = _("An image in this text belongs to somebody else. Please upload your own.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
     # media.delete_image() waits for this lock, and then finds the image in use.
-    added = content.image_ids(state) - content.image_ids(entry.content)
     found = Image.objects.filter(site=access.site, pk__in=added).select_for_update(no_key=True)
     missing = added - {image.pk for image in found}
 
-    entry.title, entry.excerpt, entry.content = title, excerpt, state
     entry.revision += 1
-    entry.save(update_fields=["title", "excerpt", "content", "revision", "updated_at"])
+    entry.save(update_fields=["title", "excerpt", "cover", "content", "revision", "updated_at"])
     # The address follows the title, and only the server knows how.
     answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:

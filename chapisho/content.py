@@ -391,6 +391,34 @@ def gallery_items(node: dict) -> list[dict]:
     return items
 
 
+COVER_TEXT_LENGTH = 1000
+
+
+def read_cover(value: Any) -> dict[str, Any]:
+    """The cover image of a post or page, or an empty dict. Raises ContentError for anything else.
+
+    It has the keys of an image in the text, apart from the size.
+    """
+
+    if not isinstance(value, dict):
+        raise ContentError("The cover is no object.")
+
+    texts = {name: read(value, name, str, "") for name in ("alt", "caption")}
+    if any(len(text) > COVER_TEXT_LENGTH for text in texts.values()):
+        raise ContentError("A text of the cover is too long.")
+    number = image_id(value)
+    return {"image": number, **texts} if number else {}
+
+
+def with_cover(content: Any, cover: dict) -> dict:
+    """The content with the cover as its first image."""
+
+    if not cover:
+        return content
+    image = {**cover, "type": "image", "size": "wide"}
+    return {"root": {"type": "root", "children": [image, *root_nodes(content)]}}
+
+
 def render(content: Any, pictures: Mapping[int, Picture], *, on_page: bool = False) -> SafeString:
     """The HTML of an editor state. Raises ContentError for anything else.
 

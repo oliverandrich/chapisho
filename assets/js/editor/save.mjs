@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Saves the working copy while somebody writes.
+import { coverOf } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 
@@ -42,7 +43,12 @@ export async function formProblem() {
 export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     let revision = data.revision;
     // The fields may hold more by now: people type before the scripts arrive.
-    let saved = JSON.stringify({ ...read(), title: data.title, excerpt: data.excerpt });
+    let saved = JSON.stringify({
+        ...read(),
+        title: data.title,
+        excerpt: data.excerpt,
+        cover: data.cover && coverOf(data.cover),
+    });
     let unanswered = null;
     let timer = null;
     let running = false;
@@ -162,6 +168,9 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     function leave() {
         isLeaving = true;
     }
+
+    // The part of the page that the server drew may have changed before this script arrived.
+    if (isDirty()) plan(PAUSE);
 
     return { changed: () => plan(PAUSE), flush, leave };
 }

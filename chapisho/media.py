@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Func, JSONField
+from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -42,12 +42,14 @@ def uses(site: Site, numbers: Collection[int]) -> dict[int, list[Entry]]:
             # Nodes that show no image may hold anything under this key.
             candidates.update(pk for value, pk in rows if type(value) is int and value in found)
 
-        candidates.update(entries.filter(card_image__in=found).values_list("pk", flat=True))
+        outside = Q(card_image__in=found) | Q(cover__image__in=found)
+        outside |= Q(public_cover__image__in=found)
+        candidates.update(entries.filter(outside).values_list("pk", flat=True))
 
         for entry in entries.select_related("site").in_bulk(candidates).values():
             # A draft has no public content.
-            public = content.image_ids(entry.public_content or {})
-            shown = content.image_ids(entry.content) | public | {entry.card_image_id}
+            readers = content.with_cover(entry.public_content or {}, entry.public_cover)
+            shown = entry.image_ids | content.image_ids(readers) | {entry.card_image_id}
             for number in shown & found.keys():
                 found[number].append(entry)
     return found

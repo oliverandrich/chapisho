@@ -10,6 +10,15 @@
         {% include "studio/_field.html" with field=site_form.tagline %}
         {% include "studio/_field.html" with field=site_form.language %}
         {% include "studio/_field.html" with field=site_form.time_zone %}
+        {% with field=site_form.shows_covers %}
+            <label class="flex cursor-pointer gap-3 text-sm">
+                <input type="checkbox" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+                <span>
+                    <span class="block font-medium">{{ field.label }}</span>
+                    <span class="block text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</span>
+                </span>
+            </label>
+        {% endwith %}
         <div><button class="button-main">{% translate "Save changes" %}</button></div>
     </form>
 

@@ -1577,3 +1577,27 @@ msgstr "Beschreibung beim Teilen"
 #: chapisho/writing.py
 msgid "Title card"
 msgstr "Titelkarte"
+
+#: chapisho/models.py
+msgid "Cover images for articles and pages"
+msgstr "Titelbilder für Artikel und Seiten"
+
+#: chapisho/models.py
+msgid "The editor then has a place for one above the title."
+msgstr "Der Editor hat dann über dem Titel einen Platz dafür."
+
+#: chapisho/models.py
+msgid "cover image"
+msgstr "Titelbild"
+
+#: chapisho/templates/studio/_cover.html
+msgid "Cover image"
+msgstr "Titelbild"
+
+#: chapisho/templates/studio/_cover.html
+msgid "Add a cover image"
+msgstr "Titelbild hinzufügen"
+
+#: chapisho/templates/studio/_cover.html
+msgid "Replace"
+msgstr "Ersetzen"

@@ -24,7 +24,7 @@ from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
 
-from chapisho.content import excerpt, is_empty
+from chapisho.content import excerpt, image_ids, is_empty, with_cover
 from chapisho.hosts import HostField, normalize_host
 
 
@@ -258,6 +258,12 @@ class Site(models.Model):
         related_name="+",
         verbose_name=_("background"),
     )
+    # Turning it off hides them and keeps those of the entries.
+    shows_covers = models.BooleanField(
+        _("Cover images for articles and pages"),
+        default=False,
+        help_text=_("The editor then has a place for one above the title."),
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.
@@ -414,9 +420,8 @@ class EntryQuerySet(models.QuerySet):
 class Entry(models.Model):
     """What posts and pages share.
 
-    `title` and `content` are the working copy, which the editor saves on its own.
-    Readers get `public_title`, `public_content` and `public_excerpt`, which only publishing
-    changes.
+    `title`, `content`, `excerpt` and `cover` are the working copy, which the editor saves on its
+    own. Readers get the fields with the same names behind `public_`, which only publishing changes.
     """
 
     TITLE_LENGTH = 250
@@ -442,6 +447,8 @@ class Entry(models.Model):
     content = models.JSONField(_("content"), default=dict, blank=True)
     # Empty stands for the beginning of the text.
     excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
+    # The image above the text, as content.read_cover() returns it, or an empty object.
+    cover = models.JSONField(_("cover image"), default=dict, blank=True)
     # Stands for the entry on other sites. Without one, sharing.py chooses.
     card_image = models.ForeignKey(
         "Image",
@@ -471,6 +478,7 @@ class Entry(models.Model):
     public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
     public_content = models.JSONField(null=True, editable=False)
     public_excerpt = models.CharField(max_length=EXCERPT_LENGTH, blank=True, editable=False)
+    public_cover = models.JSONField(default=dict, editable=False)
     # The last change that readers saw. updated_at would tell them about work on a draft.
     public_updated_at = models.DateTimeField(null=True, editable=False)
 
@@ -509,6 +517,18 @@ class Entry(models.Model):
         return True
 
     @property
+    def may_have_cover(self) -> bool:
+        """Whether the entry has a place for a cover image. Notes and photos have none."""
+
+        return self.site.shows_covers and self.has_excerpt
+
+    @property
+    def image_ids(self) -> set[int]:
+        """The numbers of the images in the working copy, including a cover out of use."""
+
+        return image_ids(with_cover(self.content, self.cover))
+
+    @property
     def is_scheduled(self) -> bool:
         return (
             self.status == self.Status.PUBLISHED
@@ -533,8 +553,8 @@ class Entry(models.Model):
         """Whether the working copy of a published entry differs from what readers see."""
 
         return self.status == self.Status.PUBLISHED and (
-            (self.title, self.content, self.excerpt)
-            != (self.public_title, self.public_content, self.public_excerpt)
+            (self.title, self.content, self.excerpt, self.cover)
+            != (self.public_title, self.public_content, self.public_excerpt, self.public_cover)
         )
 
     def move_to(self, date: datetime | None) -> None:
@@ -555,7 +575,7 @@ class Entry(models.Model):
 
         self.status = self.Status.PUBLISHED
         self.public_title, self.public_content = self.title, self.content
-        self.public_excerpt = self.excerpt
+        self.public_excerpt, self.public_cover = self.excerpt, self.cover
         self.save()
 
     @property

@@ -26,7 +26,7 @@ from chapisho.models import Domain, Entry, Image, Link, Membership, Page, Post, 
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "tagline", "language", "time_zone")
+        fields = ("name", "tagline", "language", "time_zone", "shows_covers")
 
 
 class AIBotsForm(forms.ModelForm):
