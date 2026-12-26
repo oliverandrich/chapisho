@@ -58,7 +58,7 @@ export function registerLanguages(editor, shell) {
             "aria-expanded": "false",
         },
     );
-    opener.append(icon("chevron", "size-3.5 shrink-0"));
+    opener.append(icon("chevron-down", "size-3.5 shrink-0"));
     const search = el("input", {
         type: "text",
         className:

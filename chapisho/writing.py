@@ -31,6 +31,8 @@ from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
+from lucide.templatetags.lucide import lucide
+
 from chapisho import cards, content, diagrams, highlighting, images, sharing
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
@@ -117,6 +119,28 @@ EDITOR_TEXTS = [
     gettext_noop("Wide"),
     gettext_noop("You are signed out. Sign in again in another tab, then go on here."),
     gettext_noop("You may no longer change this text."),
+]
+
+# Every icon of assets/js/editor, by its name in Lucide.
+EDITOR_ICONS = [
+    "arrow-down",
+    "arrow-up",
+    "check",
+    "chevron-down",
+    "code",
+    "image",
+    "images",
+    "link",
+    "list",
+    "list-ordered",
+    "minus",
+    "panel-right",
+    "plus",
+    "square-play",
+    "text-quote",
+    "trash-2",
+    "workflow",
+    "x",
 ]
 
 
@@ -248,6 +272,7 @@ def editor_page(
             "diagrams": reverse("draw_diagram", args=[access.site.slug]),
         },
         "texts": {text: _(text) for text in EDITOR_TEXTS},
+        "icons": {name: lucide(name) for name in EDITOR_ICONS},
     }
     may_publish = access.may_publish(entry)
     public_url = blog_url(access.site, entry_path(entry))

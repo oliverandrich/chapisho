@@ -120,9 +120,9 @@ export function blockButtons(editor, getKey, moved) {
     };
 
     return [
-        button(gettext("Move up"), icon("up"), move(false), { className: "tool-button" }),
-        button(gettext("Move down"), icon("down"), move(true), { className: "tool-button" }),
-        button(gettext("Delete"), icon("trash"), remove, { className: "tool-button" }),
+        button(gettext("Move up"), icon("arrow-up"), move(false), { className: "tool-button" }),
+        button(gettext("Move down"), icon("arrow-down"), move(true), { className: "tool-button" }),
+        button(gettext("Delete"), icon("trash-2"), remove, { className: "tool-button" }),
     ];
 }
 
@@ -244,7 +244,7 @@ function chooser(dom, editor, key, multiple, label, done) {
             className: `block-frame flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg text-base text-muted hover:text-inherit ${SOFT}`,
             onclick: () => input.click(),
         },
-        icon(multiple ? "gallery" : "image", "size-8"),
+        icon(multiple ? "images" : "image", "size-8"),
         el("span", {}, label),
     );
 
@@ -469,7 +469,7 @@ export class GalleryNode extends Block {
                         : [button(gettext("Move right"), "→", () => reorder(index, index + 1), TILE_BUTTON)]),
                     button(
                         gettext("Remove image"),
-                        icon("close"),
+                        icon("x"),
                         () =>
                             change(editor, key, (node) => {
                                 node.__images = node.__images.filter((_, other) => other !== index);
@@ -637,7 +637,7 @@ export class EmbedNode extends Block {
             {
                 className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
             },
-            icon("embed", "size-8 flex-none text-accent"),
+            icon("square-play", "size-8 flex-none text-accent"),
             el("div", {}, name, address, state, problem, load, remove),
         );
         card.dataset.card = "";

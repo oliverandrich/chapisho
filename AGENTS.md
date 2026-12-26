@@ -106,6 +106,7 @@ A page has its slug alone. `PageAddress` holds each one it was published under, 
 `<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support.
 `AIBotMiddleware` in `<package>/bots.py` follows `Site.ai_bots`. Its bot list comes from django-bots, so update that package regularly.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
+`EDITOR_ICONS` names the Lucide icons that these scripts show. A test compares both lists with them.
 Links to the editor carry `hx-boost="false"`, because its modules run once per page load.
 `<package>/images.py` admits, stores and shows uploaded images.
 An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.

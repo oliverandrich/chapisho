@@ -201,28 +201,28 @@ export function mountEditor(root, { state, kind, onChange }) {
         {
             label: gettext("Gallery"),
             words: ["gallery"],
-            icon: "gallery",
+            icon: "images",
             run: (at) => $place(at, $gallery()),
             after: inBlock("[data-zone]"),
         },
         {
             label: gettext("Video"),
             words: ["video", "youtube", "vimeo", "embed"],
-            icon: "embed",
+            icon: "square-play",
             run: (at) => $place(at, $embed()),
             after: inBlock("input"),
         },
         {
             label: gettext("Link card"),
             words: ["bookmark", "link", "card"],
-            icon: "bookmark",
+            icon: "panel-right",
             run: (at) => $place(at, $bookmark()),
             after: inBlock("input"),
         },
         {
             label: gettext("Quote"),
             words: ["quote"],
-            icon: "quote",
+            icon: "text-quote",
             hint: ">",
             run: (at) => $become(at, $createQuoteNode()),
         },
@@ -236,7 +236,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         {
             label: gettext("Numbered list"),
             words: ["numbered"],
-            icon: "numbers",
+            icon: "list-ordered",
             hint: "1.",
             run: () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND),
         },
@@ -250,7 +250,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         {
             label: gettext("Diagram"),
             words: ["diagram", "mermaid", "chart"],
-            icon: "diagram",
+            icon: "workflow",
             hint: "```mermaid",
             run: (at) => $place(at, $diagram()),
             after: inBlock("textarea"),
@@ -258,7 +258,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         {
             label: gettext("Divider"),
             words: ["divider", "line", "hr"],
-            icon: "rule",
+            icon: "minus",
             hint: "---",
             run: (at) => {
                 const rule = $createHorizontalRuleNode();

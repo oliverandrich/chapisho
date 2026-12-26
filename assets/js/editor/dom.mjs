@@ -24,44 +24,13 @@ export function el(tag, props = {}, ...children) {
     return node;
 }
 
-const PATHS = {
-    image: "M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15 9h.01",
-    gallery: "M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",
-    embed: "M4 5h16v14H4zM10 9l5 3-5 3z",
-    bookmark: "M3 6h18v12H3zM14 6v12M6 10h5M6 14h3",
-    rule: "M4 12h16",
-    quote: "M5 6v12M9 8h10M9 12h10M9 16h6",
-    diagram: "M9 4h6v5H9zM3 15h6v5H3zM15 15h6v5h-6zM12 9v3M6 15v-3h12v3",
-    code: "M9 7l-5 5 5 5M15 7l5 5-5 5",
-    list: "M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01",
-    numbers: "M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14h2.5L4 18h2.5",
-    link: "M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1",
-    plus: "M12 5v14M5 12h14",
-    up: "M12 19V5M6 11l6-6 6 6",
-    down: "M12 5v14M6 13l6 6 6-6",
-    trash: "M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13",
-    chevron: "M7 10l5 5 5-5",
-    check: "M5 12l5 5 9-10",
-    close: "M6 6l12 12M18 6L6 18",
-};
-
-/** An icon in the color of the text. `classes` sets its size. */
+/** An icon of Lucide in the color of the text. Python lists them all, see EDITOR_ICONS in writing.py.
+ * `classes` sets its size. */
 export function icon(name, classes = "size-5") {
-    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
-    const attributes = {
-        class: classes,
-        viewBox: "0 0 24 24",
-        fill: "none",
-        stroke: "currentColor",
-        "stroke-width": 1.7,
-        "stroke-linecap": "round",
-        "stroke-linejoin": "round",
-        "aria-hidden": "true",
-    };
-    for (const [key, value] of Object.entries(attributes)) svg.setAttribute(key, value);
-    path.setAttribute("d", PATHS[name]);
-    svg.append(path);
+    const page = new DOMParser().parseFromString(data.icons[name], "text/html");
+    const svg = document.importNode(page.body.firstElementChild, true);
+    svg.setAttribute("class", classes);
+    svg.setAttribute("aria-hidden", "true");
     return svg;
 }
 

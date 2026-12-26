@@ -432,3 +432,11 @@ class EditorTextsTest(SimpleTestCase):
             used.update(re.findall(r'gettext\(\s*"([^"]+)"', source.read_text()))
         self.assertGreater(len(used), 30)
         self.assertEqual(used, set(writing.EDITOR_TEXTS))
+
+    def test_the_page_brings_every_icon_of_the_editor(self):
+        used = set()
+        for source in Path(settings.BASE_DIR, "assets/js/editor").glob("*.mjs"):
+            # A call may choose between two names.
+            for call in re.findall(r"""\bicon(?:\(|: )([^,)]*)""", source.read_text()):
+                used |= set(re.findall(r'"([a-z0-9-]+)"', call))
+        self.assertEqual(used, set(writing.EDITOR_ICONS))

@@ -140,7 +140,7 @@ export function mountTags(field, names) {
                         "flex min-h-7 max-w-full items-center rounded bg-zinc-100 pl-2 text-sm wrap-anywhere dark:bg-zinc-800",
                 },
                 name,
-                button(label, icon("close", "size-3.5 stroke-2"), () => remove(name), {
+                button(label, icon("x", "size-3.5"), () => remove(name), {
                     className: "p-1.5 text-zinc-600 hover:text-inherit dark:text-zinc-400",
                 }),
             );

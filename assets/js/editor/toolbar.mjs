@@ -80,11 +80,11 @@ export function registerToolbar(editor, shell, { $toCard }) {
             block("h3", () => $createHeadingNode("h3")),
             BUTTON,
         ),
-        quote: button(gettext("Quote"), icon("quote"), block("quote", $createQuoteNode), BUTTON),
+        quote: button(gettext("Quote"), icon("text-quote"), block("quote", $createQuoteNode), BUTTON),
         link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
         card: button(
             gettext("Turn into a link card"),
-            icon("bookmark"),
+            icon("panel-right"),
             () =>
                 editor.update(() => {
                     const state = current();
@@ -115,7 +115,7 @@ export function registerToolbar(editor, shell, { $toCard }) {
         { className: "flex gap-0.5 pointer-coarse:flex-1", hidden: true },
         address,
         button(gettext("Apply link"), icon("check"), () => applyLink(address.value.trim()), BUTTON),
-        button(gettext("Remove link"), icon("trash"), () => applyLink(""), BUTTON),
+        button(gettext("Remove link"), icon("trash-2"), () => applyLink(""), BUTTON),
     );
     const bar = el(
         "div",
