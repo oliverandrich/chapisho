@@ -4,7 +4,7 @@
         <span class="sr-only">{% translate "Period" %}:</span>
         <span data-chosen>{% if not chosen %}{% translate "Any time" %}{% elif "-" in period %}{{ chosen|date:"F Y" }}{% else %}{{ period }}{% endif %}</span>
     </button>
-    <div id="period" popover class="menu-below w-64 rounded-xl border border-zinc-200 bg-white p-2 text-inherit shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+    <div id="period" popover class="popup menu-below w-64 rounded-xl p-2 text-inherit">
         {% for year in calendar %}
             <div data-year role="group" aria-label="{{ year.number }}" {% if not year.is_open %}hidden{% endif %}>
                 <div class="flex items-center justify-between">

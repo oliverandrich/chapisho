@@ -267,7 +267,7 @@ htmx 4 swaps 4xx and 5xx responses, and requests time out after 60 seconds.
 Tailwind CSS comes from django-tailwind-cli, which needs no Node.js.
 Its source is `<package>/styles/app.css`, which defines the accent colour once for light and dark.
 Templates use `accent`, `accent-strong` and `on-accent`, never a palette colour, for buttons and links.
-Error messages use the class `error-message`. `studio/_state.html` shows the state of an entry. Menus and toolbars above a page use `popup`.
+Error messages use the class `error-message`. `studio/_state.html` shows the state of an entry. Menus and toolbars above a page use `popup`, and the entries of a menu `menu-item`.
 Tailwind also reads `assets/js/editor`, so its scripts give their elements classes as templates do.
 The elements that Lexical creates get theirs from `theme` in `editor.mjs`.
 `assets/css/editor.css` holds only what classes express badly, such as the columns of the text and its caret.

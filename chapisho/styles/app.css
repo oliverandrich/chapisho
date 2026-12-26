@@ -95,6 +95,11 @@
   @apply bg-zinc-100 dark:bg-zinc-700;
 }
 
+/* An entry of a menu, a link or a button. */
+@utility menu-item {
+  @apply flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left hover:popup-active;
+}
+
 /* A popover below the button that opens it. Browsers without anchor positioning center it. */
 @utility menu-below {
   @supports (position-area: bottom) {
@@ -106,7 +111,7 @@
 
 /* A month of the calendar, and the other choices in it. */
 @utility calendar-button {
-  @apply cursor-pointer rounded-md py-1.5 text-center hover:bg-zinc-100 disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:hover:bg-zinc-800 dark:disabled:text-zinc-700 dark:disabled:hover:bg-transparent;
+  @apply cursor-pointer rounded-md py-1.5 text-center hover:popup-active disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:disabled:text-zinc-600;
 }
 
 /* The frame around a selected block of the editor. It is always there and transparent, since
