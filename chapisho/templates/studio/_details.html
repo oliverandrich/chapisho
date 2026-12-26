@@ -38,7 +38,7 @@
                 {{ form.card_is_drawn }}
                 <div data-choices class="mt-3 flex flex-wrap gap-2"></div>
                 <p data-problem role="alert" class="error-message mt-2 empty:hidden">{{ form.card_image.errors.0 }}</p>
-                <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{% translate "Automatic takes the first image of the text, or else the title card." %}</p>
+                <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{% translate "Automatic takes the first image, or else the title card." %}</p>
                 <details class="mt-4" {% if form.share_title.value or form.share_description.value or form.share_title.errors or form.share_description.errors %}open{% endif %}>
                     <summary class="cursor-pointer text-sm font-medium">{% translate "Change the texts" %}</summary>
                     <div class="mt-4 flex flex-col gap-5">

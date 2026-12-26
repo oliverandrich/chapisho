@@ -272,13 +272,15 @@ def tag_data(tag: Tag) -> dict[str, str]:
 
 
 def entry_data(
-    entry: Entry, title: str, state: Any, excerpt: str, pictures: dict[int, content.Picture]
+    entry: Entry, pictures: dict[int, content.Picture], *, is_public: bool = True
 ) -> dict[str, Any]:
-    """What a theme gets about a post or page.
+    """What a theme gets about a post or page: the version of its readers or the working copy."""
 
-    `title`, `state` and `excerpt` are one of its two versions.
-    """
-
+    if is_public:
+        title, state, excerpt = entry.public_title, entry.public_content, entry.public_excerpt
+        cover = entry.public_cover
+    else:
+        title, state, excerpt, cover = entry.title, entry.content, entry.excerpt, entry.cover
     html = content.render(state, pictures, on_page=True)
     text = content.plain_text(html)
     return {
@@ -291,6 +293,7 @@ def entry_data(
         "images": [
             asdict(picture) | {"alt": alt} for picture, alt in content.shown_images(state, pictures)
         ],
+        "cover": cover_data(entry, cover, pictures),
         "content": Markup(html),
         # The first words of the text would stand there twice.
         "lead": excerpt,
@@ -308,6 +311,17 @@ def entry_data(
     }
 
 
+def cover_data(
+    entry: Entry, cover: dict, pictures: dict[int, content.Picture]
+) -> dict[str, Any] | None:
+    """The image above the text, if the site uses covers."""
+
+    picture = pictures.get(cover.get("image", 0))
+    if picture is None or not entry.may_have_cover:
+        return None
+    return asdict(picture) | {"alt": cover.get("alt", ""), "caption": cover.get("caption", "")}
+
+
 def reference_data(entry: Entry) -> dict[str, str] | None:
     """The page that a post answers, likes or shares. Its title comes from there."""
 
@@ -321,11 +335,13 @@ def reference_data(entry: Entry) -> dict[str, str] | None:
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
-    pictures = images.pictures(request.current_site, *(entry.public_content for entry in entries))
-    return [
-        entry_data(entry, entry.public_title, entry.public_content, entry.public_excerpt, pictures)
-        for entry in entries
-    ]
+    for entry in entries:
+        # Otherwise each cover would load the site again.
+        entry.site = request.current_site
+
+    contents = (entry.public_shown_content for entry in entries)
+    pictures = images.pictures(request.current_site, *contents)
+    return [entry_data(entry, pictures) for entry in entries]
 
 
 def mention_data(entry: Entry) -> dict[str, list[dict[str, Any]]]:

@@ -68,7 +68,12 @@ def reference_line(post: Post, language: str) -> str:
 
 
 def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
-    found = images.pictures(request.current_site, *(post.public_content for post in posts))
+    for post in posts:
+        # Otherwise each cover would load the site again.
+        post.site = request.current_site
+
+    contents = [post.public_shown_content for post in posts]
+    found = images.pictures(request.current_site, *contents)
     # Few feed readers choose between the sizes of an image.
     pictures = {
         pk: replace(picture, src=request.build_absolute_uri(picture.src), srcset="")
@@ -76,9 +81,9 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
     }
 
     feed = []
-    for post in posts:
+    for post, shown in zip(posts, contents, strict=True):
         url = request.build_absolute_uri(entry_path(post))
-        html = content.render(post.public_content, pictures)
+        html = content.render(shown, pictures)
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
         html = LOCAL_URL.sub(lambda match, starts=starts: match[1] + starts[match[2]], html)
         name = post.public_title or content.excerpt_of(content.plain_text(html), 80)

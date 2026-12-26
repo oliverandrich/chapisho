@@ -64,13 +64,13 @@ def example_card(site: Site) -> Card:
 def entry_card(site: Site, entry: Entry) -> Card:
     """What somebody chose, the first image that readers see, or else a card with the title."""
 
-    return card_for(site, entry, entry.public_title, entry.public_content)
+    return card_for(site, entry, entry.public_title, entry.public_shown_content)
 
 
 def draft_card(site: Site, entry: Entry) -> Card:
     """The same for the working copy."""
 
-    return card_for(site, entry, entry.title, entry.content)
+    return card_for(site, entry, entry.title, entry.shown_content)
 
 
 def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:

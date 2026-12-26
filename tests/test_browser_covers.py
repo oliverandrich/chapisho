@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from urllib.parse import urlsplit
+
 from model_bakery import baker
 from playwright.sync_api import FilePayload, Route, expect
 
-from chapisho.models import Image, Post, Site
+from chapisho.models import Domain, Image, Post, Site
 from tests.test_browser_editor import EditorCase
 from tests.utils import image_file
 
@@ -103,3 +105,27 @@ class CoverTest(EditorCase):
         self.section.get_by_role("button", name="Remove").click()
         expect(self.section.get_by_role("alert")).to_have_count(0)
         self.assertEqual(self.cover(post), {})
+
+    def test_readers_see_the_published_cover(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        post = self.new_post()
+        self.page.get_by_label("Title").fill("Morning")
+        self.choose("Add a cover image", (1600, 900))
+        self.section.get_by_label("Caption").fill("At six")
+        self.cover(post)
+
+        # The panel offers the cover as the image for other sites.
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = self.page.get_by_role("complementary", name="Details")
+        expect(panel.get_by_role("button", name="Image 1")).to_be_visible()
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
+
+        post.refresh_from_db()
+        port = urlsplit(self.live_server_url).port
+        self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
+        figure = self.page.get_by_role("article").get_by_role("figure")
+        expect(figure).to_contain_text("At six")
+        # It is wider than the text.
+        width = "(image) => image.decode().then(() => image.clientWidth)"
+        self.assertEqual(figure.locator("img").evaluate(width), 1020)

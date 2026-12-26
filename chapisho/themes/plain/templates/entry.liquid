@@ -2,6 +2,15 @@
 <article class="h-entry">
     {% if entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
     {% if entry.lead != blank %}<p class="lead p-summary">{{ entry.lead }}</p>{% endif %}
+    {% if entry.cover %}
+        <figure class="cover">
+            <picture>
+                {% if entry.cover.srcset != blank %}<source type="image/avif" srcset="{{ entry.cover.srcset }}" sizes="(min-width: 656px) 608px, 100vw">{% endif %}
+                <img class="u-featured" src="{{ entry.cover.src }}" width="{{ entry.cover.width }}" height="{{ entry.cover.height }}" alt="{{ entry.cover.alt }}">
+            </picture>
+            {% if entry.cover.caption != blank %}<figcaption>{{ entry.cover.caption }}</figcaption>{% endif %}
+        </figure>
+    {% endif %}
     {% render 'reference', page: entry.reference %}
     <div class="e-content">{{ entry.content }}</div>
     {% if entry.kind != 'page' %}

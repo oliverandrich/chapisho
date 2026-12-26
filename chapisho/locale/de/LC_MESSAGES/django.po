@@ -1543,8 +1543,8 @@ msgid "What other sites show with a link"
 msgstr "Was andere Seiten zu einem Link zeigen"
 
 #: chapisho/templates/studio/_details.html
-msgid "Automatic takes the first image of the text, or else the title card."
-msgstr "„Automatisch“ nimmt das erste Bild im Text, sonst die Titelkarte."
+msgid "Automatic takes the first image, or else the title card."
+msgstr "„Automatisch“ nimmt das erste Bild, sonst die Titelkarte."
 
 #: chapisho/templates/studio/_details.html
 msgid "When shared"

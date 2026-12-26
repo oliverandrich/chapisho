@@ -57,6 +57,8 @@ Its form names the revision of the text and the version of the details, so an ou
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
 Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
 `site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
+`Site.shows_covers` turns cover images on. `Entry.shown_content` puts the cover before the text.
+Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
 The settings of a site hold its tagline, its picture and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.

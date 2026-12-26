@@ -83,8 +83,8 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
         if value
     ]
 
-    pictures = images.pictures(site, entry.public_content)
-    text = markdown(entry.public_content, pictures, url)
+    shown = entry.public_shown_content
+    text = markdown(shown, images.pictures(site, shown), url)
     parts = ["\n".join(["---", *lines, "---"]), heading(escape(entry.public_title), 1), text]
     response = text_response(site, parts, "text/markdown")
     # Search engines list the page itself.

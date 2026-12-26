@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from typing import Any
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho import media
-from chapisho.models import Image, Membership, Page, Site, User
+from chapisho import media, sharing
+from chapisho.models import Image, Membership, Page, Post, Site, User
+from tests.test_blog import DAY, BlogCase
+from tests.test_media import showing
 from tests.test_publishing import PublishingCase
 from tests.test_writing import written
 
@@ -163,3 +167,105 @@ class UseTest(CoverCase):
             self.entry(Page, content=written("a"), public_cover=self.cover(image)),
         ]
         self.assertCountEqual(media.uses(self.site, {image.pk})[image.pk], uses)
+
+
+class ReaderTest(BlogCase):
+    def setUp(self):
+        Site.objects.filter(pk=self.site.pk).update(shows_covers=True)
+        self.site.refresh_from_db()
+
+    def image(self, name: str = "cover", **fields: Any) -> Image:
+        values: dict[str, Any] = {"width": 1600, "height": 900} | fields
+        return Image.objects.create(site=self.site, file=f"images/{name}.jpg", **values)
+
+    def article(self, model: type[Post | Page] = Post, **fields: Any) -> Post | Page:
+        cover = {"image": self.image().pk, "alt": "Fog & sea", "caption": "At six"}
+        return self.published(model, **{"cover": cover} | fields)
+
+    def test_the_themes_show_the_cover_above_the_text(self):
+        for theme in ("default", "plain"):
+            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+            for model in (Post, Page):
+                with self.subTest(theme=theme, model=model):
+                    entry = self.article(model, excerpt="The lead", text="First words")
+                    html = self.get(f"/{entry.address}/").content.decode()
+                    parts = ["The lead</p>", "images/cover.jpg", "At six", "First words</p>"]
+                    places = [html.index(part, html.index("<article")) for part in parts]
+                    self.assertEqual(places, sorted(places))
+                    self.assertIn('alt="Fog &amp; sea"', html)
+                    # It is what a reader sees first, so the browser must not wait with it.
+                    picture = html[html.index("<img", html.index("The lead</p>")) :]
+                    self.assertNotIn("lazy", picture[: picture.index(">")])
+                    entry.delete()
+                    Image.objects.all().delete()
+
+    def test_lists_show_no_cover(self):
+        self.article()
+        self.assertNotContains(self.get(), "images/cover.jpg")
+
+    def test_nobody_sees_the_cover_of_a_site_that_turned_them_off(self):
+        Site.objects.filter(pk=self.site.pk).update(shows_covers=False, ai_bots="support")
+        post = self.article()
+        for path in (f"/{post.address}/", "/feed.xml", f"/{post.address}.md"):
+            with self.subTest(path=path):
+                response = self.get(path)
+                self.assertEqual(response.status_code, 200)
+                self.assertNotContains(response, "images/cover.jpg")
+        post = Post.objects.get(pk=post.pk)
+        self.assertEqual(sharing.entry_card(post.site, post).image, "")
+
+    def test_readers_see_the_published_cover(self):
+        post = self.article()
+        Post.objects.filter(pk=post.pk).update(cover={"image": self.image("newer").pk})
+        response = self.get(f"/{post.address}/")
+        self.assertContains(response, "images/cover.jpg")
+        self.assertNotContains(response, "newer")
+
+    def test_a_deleted_image_leaves_no_gap(self):
+        post = self.article()
+        Image.objects.all().delete()
+        self.assertNotContains(self.get(f"/{post.address}/"), "At six")
+
+    def test_feeds_and_markdown_begin_with_the_cover(self):
+        Site.objects.filter(pk=self.site.pk).update(ai_bots="support")
+        post = self.article(text="First words")
+        for path in ("/feed.xml", f"/{post.address}.md"):
+            with self.subTest(path=path):
+                text = self.get(path).content.decode()
+                url = "http://ada.example/media/images/cover.jpg"
+                self.assertLess(text.index(url), text.rindex("First words"))
+
+    def test_more_covers_need_no_more_queries(self):
+        counts: dict[str, list[int]] = {"/": [], "/feed.xml": []}
+        for _number in range(2):
+            self.article()
+            for path, found in counts.items():
+                with CaptureQueriesContext(connection) as queries:
+                    self.get(path)
+                found.append(len(queries))
+
+        for path, (one, two) in counts.items():
+            with self.subTest(path=path):
+                self.assertEqual(one, two)
+
+    def test_the_cover_stands_for_the_post_on_other_sites(self):
+        inside, chosen = self.image("inside"), self.image("chosen")
+        content = showing({"type": "image", "image": inside.pk})
+        post = Post(site=self.site, title="Hello", slug="hello", content=content)
+        post.cover = {"image": self.image().pk, "alt": "Fog", "caption": ""}
+        post.publish(DAY)
+
+        def shown() -> tuple[str, str]:
+            card = sharing.entry_card(self.site, post)
+            return card.image, card.alt
+
+        self.assertEqual(shown(), ("images/cover.jpg", "Fog"))
+        post.card_image = chosen
+        self.assertEqual(shown()[0], "images/chosen.jpg")
+        post.card_image, post.card_is_drawn = None, True
+        self.assertEqual(shown()[0], "")
+
+        # One that is too small leaves its place to the next image.
+        post.card_is_drawn = False
+        post.public_cover = {"image": self.image("small", width=90, height=90).pk}
+        self.assertEqual(shown()[0], "images/inside.jpg")

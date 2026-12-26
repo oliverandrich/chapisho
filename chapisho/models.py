@@ -523,6 +523,21 @@ class Entry(models.Model):
         return self.site.shows_covers and self.has_excerpt
 
     @property
+    def shown_content(self) -> dict:
+        """The working copy with its cover as the first image, if the site uses covers."""
+
+        # Most entries have none, and then nothing needs the site.
+        cover = self.cover if self.cover and self.may_have_cover else {}
+        return with_cover(self.content, cover)
+
+    @property
+    def public_shown_content(self) -> dict:
+        """The same for what readers see."""
+
+        cover = self.public_cover if self.public_cover and self.may_have_cover else {}
+        return with_cover(self.public_content, cover)
+
+    @property
     def image_ids(self) -> set[int]:
         """The numbers of the images in the working copy, including a cover out of use."""
 

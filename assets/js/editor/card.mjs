@@ -4,9 +4,9 @@ import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
 
-/** The numbers of the images in a text, also of those in galleries and behind videos. */
+/** The numbers of the images in a cover and a text, also of those in galleries and behind videos. */
 function* numbersIn(node) {
-    if (node === null || typeof node !== "object") return;
+    if (!node || typeof node !== "object") return;
 
     if (Number.isInteger(node.image) && node.image > 0) yield node.image;
     for (const child of Object.values(node)) yield* numbersIn(child);
@@ -29,7 +29,7 @@ const CHOICE =
  * `field` holds the number of the chosen image, and `drawn` is "on" for the title card.
  * Both are empty for the automatic choice.
  * `title` and `description` are the fields for the texts, which are optional.
- * `state` returns the text, and `save` stores it, since the server draws what is stored.
+ * `state` returns the cover and the text, and `save` stores it, since the server draws what is stored.
  * `uploadEnded` runs after every upload, also after one that failed.
  */
 export function mountCard(section, { field, drawn, title, description, state, save, uploadEnded }) {

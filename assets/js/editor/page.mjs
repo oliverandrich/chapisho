@@ -161,7 +161,7 @@ card = mountCard(document.querySelector("#card"), {
     drawn: form.elements.card_is_drawn,
     title: form.elements.share_title,
     description: form.elements.share_description,
-    state: () => editor.state(),
+    state: () => [cover?.value(), editor.state()],
     save: () => saving.flush(),
     uploadEnded,
 });
