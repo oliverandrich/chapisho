@@ -925,6 +925,10 @@ msgid "Appears on %(date)s"
 msgstr "Erscheint am %(date)s"
 
 #: chapisho/templates/studio/entries.html
+msgid "More kinds of posts"
+msgstr "Weitere Arten von Beiträgen"
+
+#: chapisho/templates/studio/entries.html
 msgid "New note"
 msgstr "Neue Notiz"
 

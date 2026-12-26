@@ -886,8 +886,31 @@ class SavingTest(EditorCase):
 class KindTest(EditorCase):
     def start(self, button: str) -> None:
         self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.get_by_role("button", name="More kinds of posts").click()
         self.page.get_by_role("button", name=button, exact=True).click()
         expect(self.text).to_have_attribute("contenteditable", "true")
+
+    def test_the_menu_of_kinds_opens_below_its_button(self):
+        self.page.set_viewport_size({"width": 360, "height": 640})
+        self.page.goto(self.url("/sites/ada/posts/"))
+        opener = self.page.get_by_role("button", name="More kinds of posts")
+        note = self.page.get_by_role("button", name="New note")
+        expect(note).to_be_hidden()
+
+        # Safari gives a clicked button no focus, so the keyboard opens the menu here.
+        opener.focus()
+        self.page.keyboard.press("Enter")
+        expect(note).to_be_visible()
+        button, menu = opener.bounding_box(), self.page.locator("#kinds").bounding_box()
+        assert button and menu
+        self.assertGreaterEqual(menu["y"], button["y"] + button["height"])
+        self.assertLess(menu["y"], button["y"] + button["height"] + 20)
+        self.assertGreaterEqual(menu["x"], 0)
+        self.assertLessEqual(menu["x"] + menu["width"], 360)
+
+        self.page.keyboard.press("Escape")
+        expect(note).to_be_hidden()
+        expect(opener).to_be_focused()
 
     def test_a_note_starts_with_its_text(self):
         self.start("New note")

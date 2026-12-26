@@ -95,6 +95,15 @@
   @apply bg-zinc-100 dark:bg-zinc-700;
 }
 
+/* A popover below the button that opens it. Browsers without anchor positioning center it. */
+@utility menu-below {
+  @supports (position-area: bottom) {
+    position-area: bottom span-left;
+    position-try-fallbacks: flip-inline;
+    margin: 0.375rem 0;
+  }
+}
+
 /* The frame around a selected block of the editor. It is always there and transparent, since
    Safari draws one that appears later only in part. */
 @utility block-frame {

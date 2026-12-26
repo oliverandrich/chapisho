@@ -49,6 +49,7 @@ class WebmentionTest(BrowserTestCase):
         with override_settings(DEBUG=True):
             for kind, text in (("Reply", "I was there too."), ("Like", "")):
                 page.goto(self.url("/sites/bob/posts/"))
+                page.get_by_role("button", name="More kinds of posts").click()
                 page.get_by_role("button", name="New note").click()
                 if text:
                     page.get_by_role("textbox", name="Content").click()

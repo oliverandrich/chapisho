@@ -8,13 +8,26 @@
         {# The editor's modules run once per page load, so no link to it is boosted. #}
         <form method="post" action="{{ new_url }}" hx-boost="false">
             {% csrf_token %}
-            <div class="flex flex-wrap gap-2">
-                {% if is_posts %}
-                    <button name="kind" value="{{ kinds.NOTE }}" class="button-plain">{% translate "New note" %}</button>
-                    <button name="kind" value="{{ kinds.PHOTO }}" class="button-plain">{% translate "New photo post" %}</button>
-                {% endif %}
-                <button class="button-main">{% if is_posts %}{% translate "New post" %}{% else %}{% translate "New page" %}{% endif %}</button>
-            </div>
+            {% if is_posts %}
+                <div class="flex gap-px">
+                    <button class="button-main rounded-r-none">{% translate "New post" %}</button>
+                    <button type="button" popovertarget="kinds" aria-label="{% translate 'More kinds of posts' %}" class="button-main rounded-l-none px-2.5">
+                        {% lucide "chevron-down" size=18 aria_hidden="true" %}
+                    </button>
+                </div>
+                <div id="kinds" popover class="menu-below w-56 rounded-xl border border-zinc-200 bg-white p-1.5 text-sm text-inherit shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+                    <button name="kind" value="{{ kinds.NOTE }}" class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                        {% lucide "sticky-note" size=18 aria_hidden="true" %}
+                        {% translate "New note" %}
+                    </button>
+                    <button name="kind" value="{{ kinds.PHOTO }}" class="flex w-full cursor-pointer items-center gap-3 rounded-lg px-3 py-2 text-left hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                        {% lucide "image" size=18 aria_hidden="true" %}
+                        {% translate "New photo post" %}
+                    </button>
+                </div>
+            {% else %}
+                <button class="button-main">{% translate "New page" %}</button>
+            {% endif %}
         </form>
     </div>
 
