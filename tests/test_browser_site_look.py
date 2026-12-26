@@ -139,7 +139,8 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/tags/"))
-        page.get_by_role("button", name="Rename Sea").click()
+        # The whole row renames, like the row of a post opens it.
+        page.get_by_text("1 post", exact=True).first.click(force=True)
         name = page.get_by_role("textbox", name="Name")
         expect(name).to_be_focused()
         name.fill("Sun")
@@ -147,10 +148,10 @@ class SiteLookTest(BrowserTestCase):
         expect(page.get_by_text("Another tag has this name.")).to_be_visible()
         # It opens at the button again, and nothing else is open.
         expect(name).to_have_value("Sun")
-        right = page.get_by_role("button", name="Delete Sea").bounding_box()
+        button = page.get_by_role("button", name="Rename Sea").bounding_box()
         form = page.locator(":popover-open").bounding_box()
-        assert right and form
-        self.assertLess(abs(form["x"] + form["width"] - right["x"]), 60)
+        assert button and form
+        self.assertLess(abs(form["x"] - button["x"]), 2)
         name.fill("Ocean")
         page.get_by_role("button", name="Save the name").click()
         expect(page.get_by_text("Saved.", exact=True)).to_be_visible()

@@ -145,6 +145,13 @@
   @apply popup menu-below w-72 rounded-xl p-4 text-inherit;
 }
 
+/* For a popover whose button stands on the left. */
+@utility opens-right {
+  @supports (position-area: bottom) {
+    position-area: bottom span-right;
+  }
+}
+
 /* A choice in a row, such as a folder. */
 @utility chip {
   @apply inline-flex items-center gap-1.5 rounded-full border border-zinc-300 px-3 py-1.5 hover:bg-zinc-100 aria-[current=true]:border-accent aria-[current=true]:text-accent dark:border-zinc-700 dark:hover:bg-zinc-800 dark:aria-[current=true]:border-accent;

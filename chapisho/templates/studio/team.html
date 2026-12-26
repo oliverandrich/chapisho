@@ -16,19 +16,20 @@
     {% endif %}
 
     <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for member in members %}
-        <li class="flex min-h-13 items-center gap-4 px-4 py-2">
+        <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 has-[button]:hover:bg-zinc-50 dark:has-[button]:hover:bg-zinc-900">
             <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-                <span class="font-medium wrap-anywhere">{{ member.user }}</span>
+                {% if member.user == user %}
+                    <span class="font-medium wrap-anywhere">{{ member.user }}</span>
+                {% else %}
+                    {# It covers the row, so the other button lies above it. #}
+                    <button type="button" popovertarget="role-{{ member.pk }}" aria-label="{% blocktranslate with name=member.user %}Change the role of {{ name }}{% endblocktranslate %}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ member.user }}</button>
+                {% endif %}
                 <span class="text-sm text-zinc-600 dark:text-zinc-400">{{ member.get_role_display }}{% if member.user == user %} · {% translate "You" %}{% endif %}</span>
             </p>
             {% if member.user != user %}
-                {% blocktranslate asvar change with name=member.user %}Change the role of {{ name }}{% endblocktranslate %}
                 {% blocktranslate asvar remove with host=member.user %}Remove {{ host }}{% endblocktranslate %}
-                <div class="-mr-2 flex flex-none">
-                    <button type="button" popovertarget="role-{{ member.pk }}" title="{{ change }}" aria-label="{{ change }}" class="row-button">{% lucide "pencil" size=18 aria_hidden="true" %}</button>
-                    <button type="button" popovertarget="remove-{{ member.pk }}" title="{{ remove }}" aria-label="{{ remove }}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
-                </div>
-                <div id="role-{{ member.pk }}" popover class="popup-panel text-sm">
+                <button type="button" popovertarget="remove-{{ member.pk }}" title="{{ remove }}" aria-label="{{ remove }}" data-removes class="row-button relative z-1 -mr-2 flex-none">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                <div id="role-{{ member.pk }}" popover class="popup-panel opens-right text-sm">
                     <form method="post" action="{% url 'change_role' site.slug member.pk %}" class="form-field flex flex-col gap-3">
                         {% csrf_token %}
                         <label for="role-of-{{ member.pk }}" class="font-medium wrap-anywhere">{% blocktranslate with name=member.user %}Role of {{ name }}{% endblocktranslate %}</label>

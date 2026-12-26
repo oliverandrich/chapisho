@@ -11,23 +11,19 @@
     <p class="mt-2 text-sm text-muted">{% translate "A new tag comes into being in the details of a post. Its address stays when you rename it." %}</p>
     <ul class="mt-2 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
         {% for tag, form in rows %}
-            <li class="flex items-center gap-3 px-4 py-2">
-                <div class="-mx-3 flex-none">{% include "studio/_select.html" with value=tag.pk name=tag.name only %}</div>
+            <li class="relative flex items-center gap-3 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                {# The button of the name covers the row, so the controls lie above it. #}
+                <div class="relative z-1 -mx-3 flex-none">{% include "studio/_select.html" with value=tag.pk name=tag.name only %}</div>
                 <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
-                    <span class="font-medium wrap-anywhere">{{ tag.name }}</span>
+                    {% blocktranslate asvar rename with name=tag.name %}Rename {{ name }}{% endblocktranslate %}
+                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} aria-label="{{ rename }}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ tag.name }}</button>
                     <span class="text-sm text-zinc-600 dark:text-zinc-400">{% blocktranslate count number=tag.post_count %}{{ number }} post{% plural %}{{ number }} posts{% endblocktranslate %}</span>
                 </p>
-                <div class="-mr-2 flex flex-none">
-                    {% blocktranslate asvar rename with name=tag.name %}Rename {{ name }}{% endblocktranslate %}
-                    {% blocktranslate asvar delete with name=tag.name %}Delete {{ name }}{% endblocktranslate %}
-                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} title="{{ rename }}" aria-label="{{ rename }}" class="row-button">
-                        {% lucide "pencil" size=18 aria_hidden="true" %}
-                    </button>
-                    <button type="button" popovertarget="delete-{{ tag.pk }}" title="{{ delete }}" aria-label="{{ delete }}" data-removes class="row-button">
-                        {% lucide "trash-2" size=18 aria_hidden="true" %}
-                    </button>
-                </div>
-                <div id="rename-{{ tag.pk }}" popover class="popup-panel">
+                {% blocktranslate asvar delete with name=tag.name %}Delete {{ name }}{% endblocktranslate %}
+                <button type="button" popovertarget="delete-{{ tag.pk }}" title="{{ delete }}" aria-label="{{ delete }}" data-removes class="row-button relative z-1 -mr-2 flex-none">
+                    {% lucide "trash-2" size=18 aria_hidden="true" %}
+                </button>
+                <div id="rename-{{ tag.pk }}" popover class="popup-panel opens-right">
                     <form method="post" action="{% url 'rename_tag' site.slug tag.pk %}{% querystring %}" class="flex flex-col gap-3 text-sm" novalidate>
                         {% csrf_token %}
                         {% include "studio/_field.html" with field=form.name %}
