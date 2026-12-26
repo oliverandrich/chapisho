@@ -6,11 +6,10 @@ from urllib.parse import urlsplit
 from model_bakery import baker
 from playwright.sync_api import Route, expect
 
-from chapisho import images
 from chapisho.models import Domain, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_media import showing
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
@@ -64,7 +63,7 @@ class VideoTest(BrowserTestCase):
         self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
 
     def test_the_preview_image_comes_from_the_blog(self):
-        image = images.store(self.site, baker.make(User), image_file((640, 480)))
+        image = stored_image(self.site, baker.make(User), image_file((640, 480)))
         for size, least in (("regular", 700), ("wide", 1000), ("full", 1270)):
             with self.subTest(size):
                 post = Post(site=self.site, title="Video")

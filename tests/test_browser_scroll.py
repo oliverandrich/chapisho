@@ -9,10 +9,9 @@ from django.urls import reverse
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho import images
 from chapisho.models import Link, Membership, Site, Tag, User
 from tests.browser import BrowserTestCase
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 ROWS = 12
 
@@ -83,8 +82,8 @@ class ScrollTest(BrowserTestCase):
         self.assert_stays(self.button("Save the name"), self.page.get_by_text("Sea", exact=True))
 
     def test_the_media(self):
-        for _number in range(ROWS):
-            images.store(self.site, self.admin, image_file())
+        for number in range(ROWS):
+            stored_image(self.site, self.admin, image_file((40 + number, 30)))
         self.open("media")
 
         rows = self.page.get_by_role("main").get_by_role("listitem")

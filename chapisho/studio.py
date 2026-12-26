@@ -206,9 +206,7 @@ def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
     form = PictureForm(request.POST, request.FILES)
     if form.is_valid():
         try:
-            picture = images.store(
-                access.site, cast(User, request.user), form.cleaned_data["picture"]
-            )
+            picture = images.store(access, form.cleaned_data["picture"])
         except ValidationError as error:
             form.add_error("picture", error)
         else:
@@ -238,9 +236,7 @@ def card_settings(request: HttpRequest, access: Access) -> HttpResponse:
     others = []
     if cleaned := form.cleaned_data["background"]:
         name = cast(UploadedFile, request.FILES["background"]).name or ""
-        form.instance.card_background = images.store_clean(
-            access.site, cast(User, request.user), cleaned, name
-        )
+        form.instance.card_background = images.store_clean(access, cleaned, name)
         others.append("card_background")
     return saved(request, access, "card_settings", form, *others)
 

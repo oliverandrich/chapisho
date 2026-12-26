@@ -6,7 +6,6 @@ Readers get the image from the blog, so the other site learns nothing about them
 
 import time
 from http import HTTPStatus
-from typing import cast
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -18,7 +17,6 @@ from django.views.decorators.http import require_POST
 from chapisho import images, outbound
 from chapisho.mentions import PAGE_TYPES
 from chapisho.microformats import Preview, preview_of
-from chapisho.models import User
 from chapisho.outbound import FAILURES
 from chapisho.rights import Access, Right, site_view
 
@@ -73,7 +71,7 @@ def load_bookmark(request: HttpRequest, access: Access) -> JsonResponse:
     # A file name has no slash, and store() keeps the end of a long one.
     upload = SimpleUploadedFile(f"{preview.title.replace('/', ' ')[:90] or 'page'}.jpg", data)
     try:
-        image = images.store(access.site, cast(User, request.user), upload)
+        image = images.store(access, upload)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except ValidationError:

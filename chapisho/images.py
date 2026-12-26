@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Uploaded images: what is admitted, how it is stored and what a page gets to show it."""
 
+import hashlib
 import io
 import struct
 import threading
@@ -9,11 +10,12 @@ from dataclasses import dataclass
 from typing import Any, cast
 
 from django.core.exceptions import ValidationError
-from django.core.files.base import ContentFile
+from django.core.files.base import ContentFile, File
 from django.core.files.uploadedfile import UploadedFile
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from PIL import Image as Pillow
@@ -22,7 +24,7 @@ from pictures.utils import reconstruct
 
 from chapisho import content
 from chapisho.image_texts import read_texts
-from chapisho.models import Image, ImageFile, Site, User
+from chapisho.models import Image, ImageFile, Site
 from chapisho.rights import Access, Right, site_view
 
 MAX_BYTES = 25 * 1024 * 1024
@@ -233,26 +235,74 @@ def _is_usable(profile: bytes | None, mode: str) -> bool:
     return True
 
 
-def store(site: Site, user: User, upload: UploadedFile) -> Image:
-    """Save an uploaded image. A task adds its variants after the transaction."""
+def fingerprint(file: File) -> str:
+    """The same for every copy of a stored image. Its metadata is gone, so it changes nothing."""
 
-    return store_clean(site, user, clean_upload(upload), upload.name or "")
+    file.seek(0)
+    return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def store_clean(site: Site, user: User, cleaned: CleanImage, name: str) -> Image:
-    # macOS writes an umlaut as two characters, and a search types one.
-    name = unicodedata.normalize("NFC", name)[-100:]
+def store(access: Access, upload: UploadedFile) -> Image:
+    """Save an uploaded image, or return the one that is already there."""
+
+    return store_clean(access, clean_upload(upload), upload.name or "")
+
+
+def store_clean(access: Access, cleaned: CleanImage, name: str) -> Image:
+    """The stored image. A task adds the variants of a new one after the transaction."""
+
     image = Image(
-        site=site, uploaded_by=user, name=name, is_animated=cleaned.is_animated, **cleaned.texts
+        site=access.site,
+        uploaded_by_id=access.user_id,
+        # macOS writes an umlaut as two characters, and a search types one.
+        name=unicodedata.normalize("NFC", name)[-100:],
+        is_animated=cleaned.is_animated,
+        fingerprint=fingerprint(cleaned.file),
+        **cleaned.texts,
     )
     try:
         with transaction.atomic():
+            if known := _known(access, image.fingerprint):
+                return _filled(known, cleaned.texts)
             image.file.save(str(cleaned.file.name), cleaned.file)
     except BaseException:
         # Without its row, nothing would ever delete the file.
         if image.file.name:
             image.file.storage.delete(image.file.name)
         raise
+    return image
+
+
+def _known(access: Access, key: str) -> Image | None:
+    """The oldest image with this fingerprint, until the transaction ends the only one."""
+
+    # Two uploads of the same image at once would not see each other.
+    with connection.cursor() as cursor:
+        lock = "SELECT pg_advisory_xact_lock(hashtextextended(%s, %s))"
+        cursor.execute(lock, [key, access.site.pk])
+    # Somebody else may have uploaded it too. That must not tell anything about a draft.
+    found = access.images().filter(fingerprint=key).order_by("pk")
+    # Nobody deletes or describes it meanwhile.
+    for image in found.select_for_update(of=("self",), no_key=True):
+        if image.file.storage.exists(str(image.file.name)):
+            return image
+    return None
+
+
+def _filled(image: Image, texts: dict[str, str]) -> Image:
+    """The image with those texts that it lacks."""
+
+    # The link belongs to the credit, so it never joins another one.
+    missing = {
+        name: text
+        for name, text in texts.items()
+        if not getattr(image, "credit" if name == "credit_url" else name)
+    }
+    if missing:
+        for name, text in missing.items():
+            setattr(image, name, text)
+        image.texts_changed_at = timezone.now()
+        image.save(update_fields=[*missing, "texts_changed_at"])
     return image
 
 
@@ -327,7 +377,7 @@ def upload_image(request: HttpRequest, access: Access) -> JsonResponse:
     try:
         if upload is None:
             raise ValidationError(_("The request holds no file."))
-        image = store(access.site, cast(User, request.user), upload)
+        image = store(access, upload)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except ValidationError as error:

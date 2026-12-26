@@ -13,9 +13,9 @@ from django_tasks_db import DatabaseBackend
 from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 
-from chapisho import cards
+from chapisho import cards, images
 from chapisho.mentions import check_mention
-from chapisho.models import HourlyCount, Mention, Page, Post
+from chapisho.models import HourlyCount, Image, Mention, Page, Post
 
 logger = structlog.get_logger(__name__)
 
@@ -115,3 +115,16 @@ def prune_cards() -> None:
     """Delete images for shared links after a month. A request for one draws it again."""
 
     cards.delete_older(limit=timezone.now() - timedelta(days=30))
+
+
+@task
+def fingerprint_images() -> None:
+    """Give older images the fingerprint that new ones get at once, a part of them each time."""
+
+    for image in Image.objects.filter(fingerprint="").order_by("pk")[:500]:
+        try:
+            with image.file.open() as file:
+                found = images.fingerprint(file)
+        except FileNotFoundError:
+            found = "-"
+        Image.objects.filter(pk=image.pk).update(fingerprint=found)

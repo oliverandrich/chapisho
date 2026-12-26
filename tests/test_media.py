@@ -11,10 +11,10 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
-from chapisho import content, images, media
+from chapisho import content, media
 from chapisho.models import Entry, EntryQuerySet, Image, Membership, Page, Post, Site, User
 from tests.test_writing import Role, WritingCase, written
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 
 def showing(*blocks: dict[str, Any]) -> dict:
@@ -59,7 +59,7 @@ class MediaTest(WritingCase):
         user = self.sign_in(Role.EDITOR)
         file = image_file()
         file.name = "Bu\u0308hne.jpg"
-        images.store(self.site, user, file)
+        stored_image(self.site, user, file)
         self.assertEqual(self.names(q="b\u00fchne"), {"B\u00fchne.jpg"})
 
     def test_the_filter_knows_every_use(self):

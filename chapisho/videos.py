@@ -10,7 +10,7 @@ import re
 import time
 from contextlib import suppress
 from http import HTTPStatus
-from typing import Any, cast
+from typing import Any
 from urllib.parse import urlencode
 
 from django.core.exceptions import ValidationError
@@ -21,7 +21,6 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from chapisho import content, images, outbound
-from chapisho.models import User
 from chapisho.outbound import FAILURES
 from chapisho.rights import Access, Right, site_view
 
@@ -115,7 +114,7 @@ def load_video(request: HttpRequest, access: Access) -> JsonResponse:
         title, data = fetch(request.POST.get("url", ""))
         # A file name has no slash, and store() keeps the end of a long one.
         upload = SimpleUploadedFile(f"{title.replace('/', ' ')[:90] or 'video'}.jpg", data)
-        image = images.store(access.site, cast(User, request.user), upload)
+        image = images.store(access, upload)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except (*FAILURES, ValidationError):

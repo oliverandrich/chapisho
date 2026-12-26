@@ -7,10 +7,9 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from chapisho import images
 from chapisho.models import Domain, Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
@@ -31,7 +30,7 @@ class ContributorToReaderTest(BrowserTestCase):
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
 
     def test_the_texts_of_an_image_reach_its_readers(self):
-        images.store(self.site, self.editor, image_file((900, 600)))
+        stored_image(self.site, self.editor, image_file((900, 600)))
         self.context.clear_cookies()
         self.sign_in(self.editor)
         page = self.page

@@ -18,7 +18,7 @@ from PIL import ImageCms, ImageSequence
 from chapisho import images
 from chapisho.models import Image, ImageFile, Membership, Site, User
 
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 Role = Membership.Role
 
@@ -208,7 +208,7 @@ class StoredImageTest(TestCase):
 
     def store(self, upload, *, process: bool = True) -> Image:
         with self.captureOnCommitCallbacks(execute=process):
-            image = images.store(self.site, self.user, upload)
+            image = stored_image(self.site, self.user, upload)
         image.refresh_from_db()
         return image
 
@@ -266,7 +266,7 @@ class StoredImageTest(TestCase):
                 self.assertFalse(Path(image.file.path).with_suffix("").exists())
 
     def test_the_address_tells_nothing_and_cannot_be_guessed(self):
-        first, second = self.store(image_file()), self.store(image_file())
+        first, second = self.store(image_file()), self.store(image_file(red=90))
         self.assertRegex(first.file.url, r"^/media/images/[\w-]{22}\.jpg$")
         self.assertNotEqual(first.file.url, second.file.url)
 

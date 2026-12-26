@@ -6,10 +6,9 @@ from urllib.parse import urlsplit
 from model_bakery import baker
 from playwright.sync_api import FilePayload, Locator, Route, expect
 
-from chapisho import images
 from chapisho.models import Domain, Image, Post, Site
 from tests.test_browser_editor import EditorCase
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 
 class CoverTest(EditorCase):
@@ -144,6 +143,7 @@ class CoverTest(EditorCase):
         self.assertEqual(self.cover(post), {})
         self.assertEqual(Image.objects.count(), 1)
 
+        path.write_bytes(image_file((600, 400), red=90).read())
         drop(self.page.get_by_label("Title"))
         expect(self.picture).to_be_visible()
         self.assertEqual(self.cover(post)["image"], Image.objects.latest("pk").pk)
@@ -195,7 +195,7 @@ class CoverTest(EditorCase):
         expect(self.page.locator("#save-problem")).to_be_empty()
 
     def test_a_new_cover_does_not_take_the_old_description(self):
-        old = images.store(self.site, self.user, image_file((900, 600)))
+        old = stored_image(self.site, self.user, image_file((900, 600)))
         Image.objects.filter(pk=old.pk).update(alt="Fog")
         cover = {"image": old.pk, "caption": ""}
         post = Post.objects.create(site=self.site, author=self.user, cover=cover)

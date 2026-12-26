@@ -15,7 +15,7 @@ from tests.browser import BrowserTestCase
 from tests.test_content import document
 from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
 from tests.test_media import showing, single
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 DROP = """([selector, files]) => {
     const data = new DataTransfer();
@@ -48,6 +48,7 @@ class EditorCase(BrowserTestCase):
         baker.make(Membership, user=self.user, site=self.site, role="author")
         self.sign_in(self.user)
         self.text = self.page.locator("#text")
+        self.photos = 0
 
         # No test asks a real provider.
         video = mock.patch.object(videos, "fetch", side_effect=self.video)
@@ -79,9 +80,15 @@ class EditorCase(BrowserTestCase):
         post.refresh_from_db()
         return content.render(post.content, images.pictures(self.site, post.content))
 
-    def upload(self, *names: str) -> None:
+    def photo(self, kind: str = "JPEG") -> bytes:
+        """Another image each time, as a site stores the same one only once."""
+
+        self.photos += 1
+        return image_file((600, 400), kind, red=self.photos * 20).read()
+
+    def upload(self, *names: str, photo: bytes = b"") -> None:
         files: list[FilePayload] = [
-            {"name": name, "mimeType": "image/jpeg", "buffer": image_file((600, 400)).read()}
+            {"name": name, "mimeType": "image/jpeg", "buffer": photo or self.photo()}
             for name in names
         ]
         with self.page.expect_file_chooser() as chooser:
@@ -101,9 +108,7 @@ class EditorCase(BrowserTestCase):
         self.page.keyboard.press("Enter")
 
     def drop(self, selector: str, *kinds: str) -> None:
-        files = [
-            [kind, base64.b64encode(image_file((600, 400), kind).read()).decode()] for kind in kinds
-        ]
+        files = [[kind, base64.b64encode(self.photo(kind)).decode()] for kind in kinds]
         self.page.evaluate(DROP, [selector, files])
 
     def paste(self, text: str, html: str = "") -> None:
@@ -522,7 +527,7 @@ class BlockTest(EditorCase):
         self.assertEqual(Image.objects.filter(alt="").count(), 2)
 
     def test_the_details_of_an_image_are_edited_beside_the_text(self):
-        image = images.store(self.site, self.user, image_file((600, 400)))
+        image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
         gallery = {"type": "gallery", "images": [{"image": image.pk}]}
         post.content = showing({"type": "image", "image": image.pk, "caption": "Here"}, gallery)
@@ -582,8 +587,25 @@ class BlockTest(EditorCase):
         self.page.keyboard.press("Escape")
         self.assertIn(">Agency &amp; Co</a>", self.saved(post))
 
+    def test_the_same_photo_is_uploaded_once(self):
+        photo = image_file((600, 400)).read()
+        image = stored_image(self.site, self.user, image_file((600, 400)))
+        Image.objects.filter(pk=image.pk).update(alt="Fog at sea")
+        post = self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        self.upload("a.jpg", "b.jpg", photo=photo)
+
+        # The page knows its description at once.
+        expect(self.finished_tiles).to_have_count(2)
+        expect(self.text.locator("img[alt='Fog at sea']")).to_have_count(2)
+        self.saved(post)
+        gallery = post.content["root"]["children"][0]
+        self.assertEqual(gallery["images"], [{"image": image.pk}] * 2)
+        self.assertEqual(Image.objects.count(), 1)
+
     def test_the_details_of_an_image_deleted_meanwhile(self):
-        image = images.store(self.site, self.user, image_file((600, 400)))
+        image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
         post.content = showing({"type": "image", "image": image.pk})
         post.save()
@@ -608,7 +630,7 @@ class BlockTest(EditorCase):
 
     def test_an_image_copied_from_another_post(self):
         source = image_file((600, 400))
-        image = images.store(self.site, self.user, source)
+        image = stored_image(self.site, self.user, source)
         self.new_post()
         self.text.click()
         block = {"type": "image", "version": 1, "image": image.pk, "caption": ""}
@@ -736,7 +758,7 @@ class BlockTest(EditorCase):
                 post = self.new_post()
                 post.content = document({"type": "horizontalrule", "version": 1})
                 if kind == "image":
-                    post.content = single(images.store(self.site, self.user, image_file((600, 90))))
+                    post.content = single(stored_image(self.site, self.user, image_file((600, 90))))
                 post.save()
                 self.open(post)
                 self.click_below()
@@ -1123,7 +1145,7 @@ class BlockPositionTest(EditorCase):
     def test_a_click_on_an_image_moves_nothing(self):
         post = self.new_post()
         first, second = (
-            images.store(self.site, self.user, image_file((900, 600))) for _number in range(2)
+            stored_image(self.site, self.user, image_file((900, 600), red=red)) for red in (0, 90)
         )
         post.content = showing(
             {"type": "image", "image": first.pk}, {"type": "image", "image": second.pk}
@@ -1149,7 +1171,7 @@ class BlockPositionTest(EditorCase):
 
     def test_the_caret_before_an_image_shows_where_text_goes(self):
         post = self.new_post()
-        image = images.store(self.site, self.user, image_file((900, 600)))
+        image = stored_image(self.site, self.user, image_file((900, 600)))
         post.content = showing({"type": "image", "image": image.pk})
         post.save()
         self.open(post)
@@ -1171,7 +1193,7 @@ class BlockPositionTest(EditorCase):
 
     def test_forced_colors_frame_only_the_selected_image(self):
         post = self.new_post()
-        image = images.store(self.site, self.user, image_file((900, 600)))
+        image = stored_image(self.site, self.user, image_file((900, 600)))
         post.content = showing({"type": "image", "image": image.pk})
         post.save()
         self.page.emulate_media(forced_colors="active")

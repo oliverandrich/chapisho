@@ -1198,11 +1198,14 @@ class Image(models.Model):
     # Tells feed readers that a post changed, although nobody edited it.
     texts_changed_at = models.DateTimeField(null=True, editable=False)
     is_animated = models.BooleanField(default=False, editable=False)
+    # Of the stored file, to find the same image again. "-" stands for a lost file.
+    fingerprint = models.CharField(max_length=64, blank=True, editable=False)
     has_variants = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["site", "fingerprint"], name="image_by_fingerprint")]
         verbose_name = _("image")
         verbose_name_plural = _("images")
 

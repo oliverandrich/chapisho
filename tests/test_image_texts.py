@@ -19,7 +19,7 @@ from chapisho import images
 from chapisho.models import Image, Site, User
 from tests.test_blog import BlogCase
 from tests.test_media import showing
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 XMP = """<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/">
@@ -223,7 +223,7 @@ class ReadTest(SimpleTestCase):
 class PageTest(BlogCase):
     def test_an_upload_stores_the_texts(self):
         upload = image_file(xmp=packet(ALT + CREDIT + STATEMENT))
-        image = images.store(self.site, baker.make(User), upload)
+        image = stored_image(self.site, baker.make(User), upload)
         image.refresh_from_db()
         self.assertEqual((image.alt, image.credit), ("Coast at six", "Agency & Co"))
         self.assertEqual(image.credit_url, "https://a.example/r")

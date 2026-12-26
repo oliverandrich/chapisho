@@ -116,6 +116,8 @@ Links to the editor carry `hx-boost="false"`, because its modules run once per p
 `<package>/images.py` admits, stores and shows uploaded images.
 An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled to 2560 pixels.
 `<package>/image_texts.py` reads the description and the credit from it before, and no broken metadata refuses an image.
+`images.store()` returns the image that is already there if the cleaned file is the same. It compares only what the account may use.
+`Image.fingerprint` finds it, and the task `fingerprint_images` fills in older ones.
 django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
 Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
 `<package>/media.py` lists the images and deletes unused ones.

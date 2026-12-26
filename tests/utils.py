@@ -7,7 +7,11 @@ from unittest import mock
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from environs import Env
-from PIL import Image
+from PIL import Image as Pillow
+
+from chapisho import images
+from chapisho.models import Image, Site, User
+from chapisho.rights import Access, Role
 
 # manage.py sets it. settings.SETTINGS_MODULE is None under the test runner's override_settings.
 SETTINGS_MODULE = os.environ["DJANGO_SETTINGS_MODULE"]
@@ -76,12 +80,17 @@ def image_file(
     *,
     frames: int = 1,
     mode: str = "RGB",
+    red: int = 0,
     **options,
 ) -> SimpleUploadedFile:
-    """An uploaded image. `options` go to Pillow, such as `exif`."""
+    """An uploaded image. `options` go to Pillow, such as `exif`.
+
+    Two of them are the same image to a site. Another `red` makes another one.
+    """
 
     pictures = [
-        Image.new("RGB", size, (index * 40, 90, 160)).convert(mode) for index in range(frames)
+        Pillow.new("RGB", size, (red + index * 40, 90, 160)).convert(mode)
+        for index in range(frames)
     ]
     if frames > 1:
         options = {"duration": 200, "save_all": True, "append_images": pictures[1:]} | options
@@ -89,3 +98,9 @@ def image_file(
     buffer = io.BytesIO()
     pictures[0].save(buffer, kind, **options)
     return SimpleUploadedFile(f"photo.{kind.lower()}", buffer.getvalue())
+
+
+def stored_image(site: Site, user: User, upload: SimpleUploadedFile) -> Image:
+    """The image that an upload of an editor stores."""
+
+    return images.store(Access(site, user.pk, Role.EDITOR), upload)

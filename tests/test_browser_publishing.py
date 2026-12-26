@@ -6,11 +6,10 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Dialog, FilePayload, Locator, Route, expect
 
-from chapisho import images
 from chapisho.models import Domain, Page, Post
 from tests.test_browser_editor import EditorCase
 from tests.test_media import single
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 
 class PublishingTest(EditorCase):
@@ -543,7 +542,7 @@ class PublishingTest(EditorCase):
 
     def test_a_chosen_image_stays_visible_without_the_text(self):
         post = self.new_post()
-        image = images.store(self.site, self.user, image_file((900, 600)))
+        image = stored_image(self.site, self.user, image_file((900, 600)))
         post.content = single(image)
         post.save()
         # The panel may open before the scripts of the page are there.
@@ -571,7 +570,7 @@ class PublishingTest(EditorCase):
         # Automatic draws the same without an image.
         expect(card).to_have_count(0)
 
-        post.content = single(images.store(self.site, self.user, image_file((900, 600))))
+        post.content = single(stored_image(self.site, self.user, image_file((900, 600))))
         post.save()
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
         self.page.get_by_role("button", name="Details").click()
