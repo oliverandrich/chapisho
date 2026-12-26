@@ -168,6 +168,6 @@ class PhotoTest(LookCase):
     def test_the_settings_offer_the_choice(self):
         self.client.force_login(self.admin)
         self.assertFalse(self.site.card_photo)
-        self.post("change_cards", card_style="lines", card_palette="pink", card_photo="on")
+        self.post("card_settings", card_style="lines", card_palette="pink", card_photo="on")
         self.site.refresh_from_db()
         self.assertTrue(self.site.card_photo)

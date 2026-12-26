@@ -32,11 +32,11 @@ class CoverCase(PublishingCase):
 class SettingTest(CoverCase):
     def test_the_settings_turn_covers_on_and_off(self):
         self.sign_in(Role.ADMIN)
-        url = reverse("site_settings", args=["ada"])
-        fields = {"name": "Ada", "language": "en", "time_zone": "UTC"}
+        url = reverse("change_covers", args=["ada"])
         for value, expected in (("on", True), ("", False)):
             with self.subTest(expected=expected):
-                self.client.post(url, fields | {"shows_covers": value})
+                response = self.client.post(url, {"shows_covers": value})
+                self.assertRedirects(response, "/sites/ada/settings/look/")
                 self.site.refresh_from_db()
                 self.assertEqual(self.site.shows_covers, expected)
 

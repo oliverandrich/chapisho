@@ -35,8 +35,8 @@ class AIBotsTest(BrowserTestCase):
             address = f"http://{name}.localhost:{port}/{post.address}/"
 
             with self.subTest(choice):
-                self.page.goto(self.url(f"/sites/{name}/settings/"))
-                section = self.page.get_by_role("region", name="AI bots")
+                self.page.goto(self.url(f"/sites/{name}/settings/ai-bots/"))
+                section = self.page.get_by_role("main")
                 expect(section.get_by_role("radio", name="Ignore")).to_be_checked()
                 section.get_by_role("radio", name=choice).check()
                 section.get_by_role("button", name="Save the choice").click()
@@ -64,8 +64,8 @@ class AIBotsTest(BrowserTestCase):
         def status(name: str) -> int:
             return self.context.request.get(blog, headers={"User-Agent": name}).status
 
-        self.page.goto(self.url("/sites/ada/settings/"))
-        section = self.page.get_by_role("region", name="AI bots")
+        self.page.goto(self.url("/sites/ada/settings/ai-bots/"))
+        section = self.page.get_by_role("main")
         exception = section.get_by_role("checkbox", name="Let AI assistants read a page")
         # It belongs to one choice alone.
         expect(exception).to_be_hidden()
@@ -76,8 +76,7 @@ class AIBotsTest(BrowserTestCase):
         self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (403, 403))
 
         exception.check()
-        # The page also posts for the example of the preview images.
-        with self.page.expect_response(f"**{reverse('change_ai_bots', args=['ada'])}"):
+        with self.page.expect_response(f"**{reverse('ai_settings', args=['ada'])}"):
             section.get_by_role("button", name="Save the choice").click()
         self.page.reload()
         expect(exception).to_be_checked()

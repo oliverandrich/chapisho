@@ -1,0 +1,41 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Preview images" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Preview images" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Other sites show an image with a link to your blog. It is the first image of the post, or else this one with its title. Every post has a pattern of its own." %}</p>
+    <form id="cards" method="post" action="{% url 'card_settings' site.slug %}" enctype="multipart/form-data" class="group mt-8 flex max-w-xl flex-col gap-5" novalidate>
+        {% csrf_token %}
+        <div hx-post="{% url 'preview_card' site.slug %}" hx-trigger="load, change from:#cards" hx-encoding="multipart/form-data" hx-sync="this:replace" aria-live="polite" class="flex aspect-1200/630 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900"></div>
+        <fieldset>
+            <legend class="text-sm font-medium">{{ form.card_style.label }}</legend>
+            <div class="mt-1.5 flex flex-wrap gap-2">{% for radio in form.card_style %}
+                <label class="cursor-pointer rounded-lg border border-zinc-300 px-3 py-1.5 text-sm font-medium has-checked:border-accent has-checked:text-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent dark:border-zinc-700">
+                    <input type="radio" name="card_style" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} class="sr-only">{{ radio.choice_label }}
+                </label>
+            {% endfor %}</div>
+        </fieldset>
+        <fieldset class="group-has-[[value=background]:checked]:hidden">
+            <legend class="text-sm font-medium">{{ form.card_palette.label }}</legend>
+            <div class="mt-1.5 flex flex-wrap gap-3">{% for radio in form.card_palette %}
+                <input type="radio" name="card_palette" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} aria-label="{{ radio.choice_label }}" title="{{ radio.choice_label }}" class="size-8 cursor-pointer appearance-none rounded-full ring-current ring-offset-2 ring-offset-white checked:ring-2 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent dark:ring-offset-zinc-950 {% if radio.data.value == 'pink' %}bg-pink-600{% elif radio.data.value == 'red' %}bg-red-600{% elif radio.data.value == 'orange' %}bg-orange-600{% elif radio.data.value == 'green' %}bg-emerald-600{% elif radio.data.value == 'teal' %}bg-teal-500{% elif radio.data.value == 'blue' %}bg-blue-600{% elif radio.data.value == 'violet' %}bg-violet-600{% else %}bg-zinc-500{% endif %}">
+            {% endfor %}</div>
+        </fieldset>
+        <div class="hidden group-has-[[value=background]:checked]:block">
+            {% include "studio/_field.html" with field=form.background %}
+        </div>
+        <label class="flex cursor-pointer gap-3 text-sm">
+            <input type="checkbox" name="card_label"{% if form.card_label.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+            {{ form.card_label.label }}
+        </label>
+        <label class="flex cursor-pointer gap-3 text-sm">
+            <input type="checkbox" name="card_photo"{% if form.card_photo.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+            <span>
+                <span class="block">{{ form.card_photo.label }}</span>
+                <span class="block text-zinc-600 dark:text-zinc-400">{{ form.card_photo.help_text }}</span>
+            </span>
+        </label>
+        <div><button class="button-main">{% translate "Save the preview images" %}</button></div>
+    </form>
+{% endblock page %}

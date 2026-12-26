@@ -43,18 +43,19 @@ class RightsTest(SiteCase):
         return found
 
     def test_site_admins_open_the_settings(self):
-        self.assertEqual(
-            self.statuses("get", "/sites/bob/settings/"),
-            {"admin": 200, "editor": 403, "author": 403, "contributor": 403, "superadmin": 200},
-        )
+        expected = {"admin": 200, "editor": 403, "author": 403, "contributor": 403}
+        for page in ("", "look/", "preview-images/", "menus/", "ai-bots/", "domains/"):
+            with self.subTest(page=page):
+                found = self.statuses("get", f"/sites/bob/settings/{page}")
+                self.assertEqual(found, expected | {"superadmin": 200})
 
     def test_only_superadmins_create_and_delete_sites_and_change_domains(self):
         for method, url in (
             ("get", "/new-site/"),
             ("get", "/sites/bob/delete/"),
-            ("post", "/sites/bob/domains/"),
-            ("post", f"/sites/bob/domains/{self.primary.pk}/primary/"),
-            ("post", f"/sites/bob/domains/{self.other.pk}/delete/"),
+            ("post", "/sites/bob/settings/domains/add/"),
+            ("post", f"/sites/bob/settings/domains/{self.primary.pk}/primary/"),
+            ("post", f"/sites/bob/settings/domains/{self.other.pk}/delete/"),
         ):
             with self.subTest(url=url):
                 found = self.statuses(method, url)
@@ -63,9 +64,12 @@ class RightsTest(SiteCase):
 
     def test_the_pages_offer_only_what_the_account_may_do(self):
         self.client.force_login(self.members["admin"])
-        page = self.client.get("/sites/bob/settings/")
+        page = self.client.get("/sites/bob/settings/domains/")
         self.assertContains(page, "www.bob.example")
-        for path in ("/new-site/", "/sites/bob/delete/", "/sites/bob/domains/"):
+        self.assertNotContains(page, "/settings/domains/add/")
+        self.assertNotContains(page, f"/settings/domains/{self.other.pk}/")
+        page = self.client.get("/sites/bob/settings/")
+        for path in ("/new-site/", "/sites/bob/delete/"):
             self.assertNotContains(page, path)
 
         self.client.force_login(self.members["editor"])
@@ -133,6 +137,15 @@ class SettingsTest(SiteCase):
             ("Robert", "fr", "Europe/Paris", "bob"),
         )
 
+    def test_the_submenu_opens_on_every_page_of_the_settings(self):
+        link = 'href="/sites/bob/settings/menus/"'
+        self.assertNotContains(self.client.get("/sites/bob/posts/"), link)
+        for page in ("", "look/", "preview-images/", "menus/", "ai-bots/", "domains/"):
+            with self.subTest(page=page):
+                response = self.client.get(f"/sites/bob/settings/{page}")
+                self.assertContains(response, link)
+                self.assertContains(response, 'aria-current="page"', count=1)
+
     def test_a_refused_name_stays_in_the_form_only(self):
         response = self.client.post("/sites/bob/settings/", {"name": "", "language": "fr"})
         self.assertContains(response, "This field is required")
@@ -145,62 +158,65 @@ class DomainsTest(SiteCase):
         return list((site or self.site).domains.values_list("host", "is_primary"))
 
     def test_a_further_domain_redirects(self):
-        self.client.post("/sites/bob/domains/", {"host": "blog.bob.example"})
+        self.client.post("/sites/bob/settings/domains/add/", {"host": "blog.bob.example"})
         self.assertIn(("blog.bob.example", False), self.hosts())
 
     def test_the_first_domain_becomes_the_primary_one(self):
         self.foreign.domains.all().delete()
-        self.client.post("/sites/cleo/domains/", {"host": "new.example"})
+        self.client.post("/sites/cleo/settings/domains/add/", {"host": "new.example"})
         self.assertEqual(self.hosts(self.foreign), [("new.example", True)])
 
     def test_a_refused_domain_says_why(self):
-        response = self.client.post("/sites/bob/domains/", {"host": "cleo.example"})
+        response = self.client.post("/sites/bob/settings/domains/add/", {"host": "cleo.example"})
         self.assertContains(response, "already belongs")
-        self.assertContains(response, 'value="Bob"')
+        self.assertContains(response, 'value="cleo.example"')
+        # The navigation stays on the page whose form was refused.
+        self.assertContains(response, 'aria-current="page"', count=1)
 
     def test_a_reload_after_a_refused_domain_shows_the_settings(self):
-        response = self.client.post("/sites/bob/domains/", {"host": "cleo.example"})
-        self.assertEqual(response["HX-Push-Url"], "/sites/bob/settings/")
-        self.assertRedirects(self.client.get("/sites/bob/domains/"), "/sites/bob/settings/")
+        response = self.client.post("/sites/bob/settings/domains/add/", {"host": "cleo.example"})
+        url = "/sites/bob/settings/domains/"
+        self.assertEqual(response["HX-Push-Url"], url)
+        self.assertRedirects(self.client.get(f"{url}add/"), url)
 
     def test_a_site_without_a_primary_domain_gets_one(self):
         # Django's admin adds domains that are not primary.
-        self.client.post("/sites/cleo/domains/", {"host": "new.example"})
+        self.client.post("/sites/cleo/settings/domains/add/", {"host": "new.example"})
         self.assertEqual(self.hosts(self.foreign), [("new.example", True), ("cleo.example", False)])
 
     def test_simultaneous_changes_wait_for_each_other(self):
-        for path in ("", f"{self.other.pk}/primary/", f"{self.primary.pk}/delete/"):
+        for path in ("add/", f"{self.other.pk}/primary/", f"{self.primary.pk}/delete/"):
             with self.subTest(path=path), CaptureQueriesContext(connection) as queries:
-                self.client.post(f"/sites/bob/domains/{path}", {"host": "new.example"})
+                self.client.post(f"/sites/bob/settings/domains/{path}", {"host": "new.example"})
             self.assertIn("FOR UPDATE", " ".join(query["sql"] for query in queries))
 
     def test_a_domain_taken_at_the_same_moment_is_refused(self):
         with mock.patch.object(Domain, "save", side_effect=IntegrityError):
-            response = self.client.post("/sites/bob/domains/", {"host": "new.example"})
+            response = self.client.post("/sites/bob/settings/domains/add/", {"host": "new.example"})
         self.assertContains(response, "already belongs")
 
     def test_another_domain_becomes_the_primary_one(self):
-        self.client.post(f"/sites/bob/domains/{self.other.pk}/primary/")
+        self.client.post(f"/sites/bob/settings/domains/{self.other.pk}/primary/")
         self.assertEqual(self.hosts(), [("www.bob.example", True), ("bob.example", False)])
 
     def test_the_primary_domain_goes_last(self):
         # Without it, the site would answer on every remaining domain.
-        self.client.post(f"/sites/bob/domains/{self.primary.pk}/delete/")
+        self.client.post(f"/sites/bob/settings/domains/{self.primary.pk}/delete/")
         self.assertEqual(len(self.hosts()), 2)
-        self.client.post(f"/sites/bob/domains/{self.other.pk}/delete/")
-        self.client.post(f"/sites/bob/domains/{self.primary.pk}/delete/")
+        self.client.post(f"/sites/bob/settings/domains/{self.other.pk}/delete/")
+        self.client.post(f"/sites/bob/settings/domains/{self.primary.pk}/delete/")
         self.assertEqual(self.hosts(), [])
 
     def test_the_domain_of_another_site_is_out_of_reach(self):
         for action in ("primary", "delete"):
-            url = f"/sites/bob/domains/{self.foreign_domain.pk}/{action}/"
+            url = f"/sites/bob/settings/domains/{self.foreign_domain.pk}/{action}/"
             self.assertEqual(self.client.post(url).status_code, 404)
         self.assertEqual(self.hosts(self.foreign), [("cleo.example", False)])
 
     def test_changes_need_a_post(self):
         for path in (f"{self.other.pk}/primary/", f"{self.other.pk}/delete/"):
             with self.subTest(path=path):
-                response = self.client.get(f"/sites/bob/domains/{path}")
+                response = self.client.get(f"/sites/bob/settings/domains/{path}")
                 self.assertEqual(response.status_code, 405)
 
 

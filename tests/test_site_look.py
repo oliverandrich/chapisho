@@ -22,6 +22,9 @@ from model_bakery import baker
 from PIL import Image as Pillow
 
 SETTINGS = "/sites/ada/settings/"
+LOOK = f"{SETTINGS}look/"
+CARDS = f"{SETTINGS}preview-images/"
+MENUS = f"{SETTINGS}menus/"
 
 
 class LookCase(BlogCase):
@@ -51,7 +54,7 @@ class LinksTest(LookCase):
         about = self.published(Page, revision=1, title="About me", slug="about")
         imprint = self.published(Page, revision=1, title="Imprint", slug="imprint")
         self.published()
-        self.assertRedirects(self.add(page=about.pk), SETTINGS)
+        self.assertRedirects(self.add(page=about.pk), MENUS)
         self.add(title="Code", url="https://code.example/?a=1&b=2")
         self.add("footer", page=imprint.pk, title="Legal")
 
@@ -81,7 +84,7 @@ class LinksTest(LookCase):
         page = Page.objects.create(site=self.site, title="Secret plan", revision=1)
         self.add(page=page.pk)
         self.assertNotContains(self.get(), "Secret plan")
-        self.assertContains(self.client.get(SETTINGS), "Not published")
+        self.assertContains(self.client.get(MENUS), "Not published")
 
         page.slug = "plan"
         page.publish()
@@ -124,7 +127,7 @@ class LinksTest(LookCase):
             with self.subTest(fields=fields):
                 response = self.add(**fields)
                 self.assertContains(response, message)
-                self.assertEqual(response["HX-Push-Url"], SETTINGS)
+                self.assertEqual(response["HX-Push-Url"], MENUS)
                 self.assertNotContains(response, "Foreign")
         self.assertFalse(Link.objects.exists())
 
@@ -140,7 +143,7 @@ class LinksTest(LookCase):
             (c, "up", "CAB"),
             (b, "down", "CAB"),
         ):
-            self.assertRedirects(self.post("move_link", link.pk, direction=direction), SETTINGS)
+            self.assertRedirects(self.post("move_link", link.pk, direction=direction), MENUS)
             self.assertEqual("".join(self.titles()), order)
 
         self.post("delete_link", a.pk)
@@ -153,7 +156,7 @@ class LinksTest(LookCase):
         for name in ("move_link", "delete_link"):
             self.assertEqual(self.post(name, link.pk, direction="up").status_code, 404)
         self.assertTrue(Link.objects.filter(pk=link.pk).exists())
-        self.assertEqual(self.client.post("/sites/ada/links/other/").status_code, 404)
+        self.assertEqual(self.client.post(f"{MENUS}other/").status_code, 404)
 
 
 class PictureTest(LookCase):
@@ -164,11 +167,11 @@ class PictureTest(LookCase):
         self.assertNotContains(self.get(), "intro")
         data = {"name": "Ada", "tagline": "Coffee & cats", "language": "en", "time_zone": "UTC"}
         self.client.post(SETTINGS, data)
-        self.assertRedirects(self.upload(), SETTINGS)
+        self.assertRedirects(self.upload(), LOOK)
         picture = Image.objects.get()
         self.assertContains(self.get(), "Coffee &amp; cats")
         self.assertContains(self.get(), f'src="{picture.file.url}"')
-        self.assertContains(self.client.get(SETTINGS), picture.file.url)
+        self.assertContains(self.client.get(LOOK), picture.file.url)
 
         for day in range(11):
             self.published(title=f"P{day}")
@@ -185,7 +188,7 @@ class PictureTest(LookCase):
         self.post("delete_image", image.pk)
         self.assertTrue(Image.objects.exists())
 
-        self.assertRedirects(self.post("remove_picture"), SETTINGS)
+        self.assertRedirects(self.post("remove_picture"), LOOK)
         self.assertNotContains(self.get(), image.file.url)
         self.post("delete_image", image.pk)
         self.assertFalse(Image.objects.exists())
@@ -248,7 +251,7 @@ class ReadingTimeTest(LookCase):
 
 
 class CardSettingsTest(LookCase):
-    def save(self, name: str = "change_cards", **fields):
+    def save(self, name: str = "card_settings", **fields):
         values = {"card_style": "lines", "card_palette": "pink", "card_label": "on"} | fields
         return self.post(name, **values)
 
@@ -263,7 +266,7 @@ class CardSettingsTest(LookCase):
     def test_the_choices_reach_the_blog(self):
         self.published(title="Fog").set_tags(["Sea"])
         fields = {"card_style": "shapes", "card_palette": "teal"}
-        self.assertRedirects(self.save(card_label="", **fields), SETTINGS)
+        self.assertRedirects(self.save(card_label="", **fields), CARDS)
         self.site.refresh_from_db()
 
         for card in (
@@ -308,7 +311,7 @@ class CardSettingsTest(LookCase):
         self.assertEqual(self.site.card_background, image)
         self.assertEqual(sharing.site_card(self.site).background, image.file.name)
         # The next save needs no file.
-        self.assertRedirects(self.save(**fields), SETTINGS)
+        self.assertRedirects(self.save(**fields), CARDS)
         self.assertIsNotNone(self.example(**fields))
 
         url = reverse("delete_image", args=["ada", image.pk])
@@ -325,7 +328,7 @@ class CardSettingsTest(LookCase):
             (broken, "This is no image that a blog can show."),
         ):
             with self.subTest(message=message):
-                for name in ("change_cards", "preview_card"):
+                for name in ("card_settings", "preview_card"):
                     file.seek(0)
                     response = self.save(name, card_style="background", background=file)
                     self.assertContains(response, message)
@@ -335,7 +338,7 @@ class CardSettingsTest(LookCase):
     def test_a_file_counts_only_for_an_own_background(self):
         # The page hides the field and its errors with every other style.
         broken = SimpleUploadedFile("a.jpg", b"nothing")
-        self.assertRedirects(self.save(background=broken, card_palette="blue"), SETTINGS)
+        self.assertRedirects(self.save(background=broken, card_palette="blue"), CARDS)
         self.save(background=image_file((1300, 700)))
         self.assertFalse(Image.objects.exists())
 
@@ -347,5 +350,5 @@ class CardSettingsTest(LookCase):
 
     def test_only_admins_choose(self):
         Membership.objects.filter(user=self.admin).update(role="editor")
-        for name in ("change_cards", "preview_card"):
+        for name in ("card_settings", "preview_card"):
             self.assertEqual(self.save(name).status_code, 403)

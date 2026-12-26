@@ -17,16 +17,16 @@ class ChoiceTest(BlogCase):
         self.client.force_login(self.admin)
 
     def choose(self, choice: str):
-        return self.client.post(reverse("change_ai_bots", args=["ada"]), {"ai_bots": choice})
+        return self.client.post(reverse("ai_settings", args=["ada"]), {"ai_bots": choice})
 
     def test_a_new_site_ignores_them(self):
         self.assertEqual(self.site.ai_bots, "ignore")
-        response = self.client.get(reverse("site_settings", args=["ada"]))
+        response = self.client.get(reverse("ai_settings", args=["ada"]))
         self.assertContains(response, 'value="ignore"')
         self.assertContains(response, 'name="ai_bots" value="ignore" checked')
 
     def test_the_choices_speak_german(self):
-        url = reverse("site_settings", args=["ada"])
+        url = reverse("ai_settings", args=["ada"])
         response = self.client.get(url, headers={"accept-language": "de"})
         for text in ("Ignorieren", "Blockieren", "Unterstützen"):
             self.assertContains(response, f">{text}</span>")
@@ -34,7 +34,7 @@ class ChoiceTest(BlogCase):
     def test_an_admin_chooses_for_one_site(self):
         for choice in ("block", "support", "ignore"):
             with self.subTest(choice):
-                self.assertRedirects(self.choose(choice), "/sites/ada/settings/")
+                self.assertRedirects(self.choose(choice), "/sites/ada/settings/ai-bots/")
                 self.site.refresh_from_db()
                 self.assertEqual(self.site.ai_bots, choice)
         self.choose("block")
@@ -43,7 +43,7 @@ class ChoiceTest(BlogCase):
 
     def test_an_admin_admits_assistants(self):
         self.assertFalse(self.site.ai_assistants)
-        url = reverse("change_ai_bots", args=["ada"])
+        url = reverse("ai_settings", args=["ada"])
         # A browser sends nothing for an empty checkbox.
         for data, admitted in (({"ai_assistants": "on"}, True), ({}, False)):
             with self.subTest(admitted=admitted):

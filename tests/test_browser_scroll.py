@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A form that leads back to its page leaves it where it is, in Chromium."""
+"""How a page of the studio takes in the answer to a form, in Chromium."""
 
 from tempfile import TemporaryDirectory
 
+from django.conf import settings
 from django.test import override_settings
 from django.urls import reverse
 from model_bakery import baker
@@ -90,24 +91,79 @@ class ScrollTest(BrowserTestCase):
         rows = self.page.get_by_role("main").get_by_role("listitem")
         self.assert_stays(self.button("Delete for good"), rows, ROWS - 1)
 
-    def test_the_settings(self):
+    def test_the_menus(self):
+        for number in range(ROWS):
+            fields = {"title": f"Link {number}", "url": "https://sea.example/"}
+            Link.objects.create(site=self.site, place="menu", position=number, **fields)
+        self.open("menu_settings")
+
+        self.assert_stays(self.button("Move Link 11 up"), self.button("Move Link 11 down"))
+
+        # The error stands at its field, far below the top.
+        footer = self.page.get_by_role("region", name="Footer")
+        footer.get_by_text("New link").click()
+        error = footer.get_by_text("Choose a page or enter an address.")
+        self.assert_stays(footer.get_by_role("button", name="Add the link"), error)
+        expect(error).to_be_in_viewport()
+
+    def test_a_message_far_below_the_top(self):
+        self.open("card_settings")
+        saved = self.page.get_by_text("Saved.")
+        self.assert_stays(self.button("Save the preview images"), saved)
+        expect(saved).to_be_in_viewport()
+
+    def test_the_other_forms_of_a_page_keep_their_input(self):
         for number in range(3):
             fields = {"title": f"Link {number}", "url": "https://sea.example/"}
             Link.objects.create(site=self.site, place="menu", position=number, **fields)
-        self.open("site_settings")
+        self.open("menu_settings")
+        page = self.page
+        menu, footer = (page.get_by_role("region", name=name) for name in ("Menu", "Footer"))
+        for place in (menu, footer):
+            place.get_by_text("New link").click()
+            place.get_by_label("Address").fill("half.exam")
 
-        saved = self.page.get_by_text("Saved.")
-        steps = self.page.evaluate("history.length")
-        self.assert_stays(self.button("Move Link 2 up"), self.button("Move Link 2 down"))
-        self.assertEqual(self.page.evaluate("history.length"), steps)
-        self.assert_stays(self.button("Save the choice"), saved)
-        expect(saved).to_be_in_viewport()
+        steps = page.evaluate("history.length")
+        self.button("Move Link 2 up").click()
+        expect(menu.get_by_role("listitem").nth(1)).to_contain_text("Link 2")
+        self.button("Remove Link 0").click()
+        expect(menu.get_by_role("listitem")).to_have_count(2)
+        expect(menu.get_by_label("Address")).to_have_value("half.exam")
 
-        # The error stands at its field, far below the top.
-        self.assert_stays(
-            self.button("Add the domain"), self.page.get_by_text("This field is required.")
-        )
-        expect(self.page.get_by_text("This field is required.")).to_be_in_viewport()
+        menu.get_by_label("Text").fill("Half")
+        menu.get_by_role("button", name="Add the link").click()
+        expect(menu.get_by_role("listitem")).to_have_count(3)
+        expect(footer.get_by_label("Address")).to_have_value("half.exam")
+        # The way back leads to the page before, not through each change.
+        self.assertEqual(page.evaluate("history.length"), steps)
+
+        self.open("look_settings")
+        page.get_by_role("checkbox").check()
+        self.button("Use Plain").click()
+        expect(self.button("Use Plain")).to_have_count(0)
+        expect(page.get_by_role("checkbox")).to_be_checked()
+        self.button("Save the choice").click()
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        self.site.refresh_from_db()
+        self.assertTrue(self.site.shows_covers)
+        self.assertEqual(self.site.theme, "plain")
+
+    def test_a_section_missing_in_the_answer_loads_the_page_anew(self):
+        fields = {"site": self.site, "place": "menu", "url": "https://sea.example/"}
+        links = [Link.objects.create(title=f"Link {n}", position=n, **fields) for n in range(2)]
+        self.open("menu_settings")
+        rows = self.page.get_by_role("region", name="Menu").get_by_role("listitem")
+
+        # Another tab has removed the link meanwhile, so the answer is an error page.
+        links[0].delete()
+        self.button("Remove Link 0").click()
+        expect(rows).to_have_count(1)
+        expect(rows).to_contain_text("Link 1")
+
+        self.page.context.clear_cookies(name=settings.SESSION_COOKIE_NAME)
+        self.button("Remove Link 1").click()
+        self.page.wait_for_url("**/?next=" + reverse("menu_settings", args=["ada"]))
+        self.assertTrue(Link.objects.filter(title="Link 1").exists())
 
     def test_another_page_starts_at_the_top(self):
         page = self.page

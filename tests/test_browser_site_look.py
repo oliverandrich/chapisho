@@ -44,6 +44,7 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
 
+        page.get_by_role("link", name="Look").click()
         photo: FilePayload = {
             "name": "me.jpg",
             "mimeType": "image/jpeg",
@@ -53,6 +54,7 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("button", name="Use this picture").click()
         expect(page.get_by_role("button", name="Remove the picture")).to_be_visible()
 
+        page.get_by_role("link", name="Menus").click()
         menu = page.get_by_role("region", name="Menu")
         menu.get_by_text("New link").click()
         menu.get_by_label("Page").select_option("About me")
@@ -93,7 +95,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/settings/"))
+        page.goto(self.url("/sites/ada/settings/look/"))
         themes = page.get_by_role("region", name="Theme")
         with page.expect_popup() as popup:
             themes.get_by_role("link", name="Preview of Plain").click()
@@ -105,7 +107,7 @@ class SiteLookTest(BrowserTestCase):
         page.goto(f"{self.blog}/")
         expect(page.locator("body")).to_have_css("font-family", "Mulish, system-ui, sans-serif")
 
-        page.goto(self.url("/sites/ada/settings/"))
+        page.goto(self.url("/sites/ada/settings/look/"))
         themes.get_by_role("button", name="Use Plain").click()
         expect(themes.get_by_role("listitem").filter(has_text="Plain")).to_contain_text("In use")
 
@@ -257,8 +259,8 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/settings/"))
-        section = page.get_by_role("region", name="Preview images")
+        page.goto(self.url("/sites/ada/settings/preview-images/"))
+        section = page.get_by_role("main")
         example = section.get_by_role("img", name="Example of a preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
         lines = example.get_attribute("src") or ""

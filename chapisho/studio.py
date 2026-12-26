@@ -14,7 +14,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.db.models import QuerySet
-from django.forms import BaseForm
+from django.forms import ModelForm
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -28,6 +28,7 @@ from chapisho import cards, images, sharing, theme
 from chapisho.forms import (
     AIBotsForm,
     CardForm,
+    CoversForm,
     DeleteSiteForm,
     DomainForm,
     LinkForm,
@@ -111,69 +112,68 @@ def new_site(request: HttpRequest) -> HttpResponse:
     return render(request, "studio/new_site.html", context)
 
 
-def settings_page(request: HttpRequest, access: Access, **refused: BaseForm) -> HttpResponse:
-    """The settings, with the `refused` form of a request instead of an empty one."""
+def settings_page(request: HttpRequest, access: Access, name: str, context: dict) -> HttpResponse:
+    """The page `name` of the settings, also as the answer to one of its forms."""
 
-    site = access.site
-    links = Link.objects.filter(site=site).select_related("page")
-    places = [
-        {
-            "name": place.value,
-            "title": place.label,
-            "links": [link for link in links if link.place == place],
-            "form": refused.get(place.value) or LinkForm(site=site, place=place.value),
-        }
-        for place in Link.Place
-    ]
-    context = {
-        "site_form": refused.get("site") or SiteForm(instance=site),
-        "ai_bots_form": refused.get("ai_bots") or AIBotsForm(instance=site),
-        "card_form": refused.get("cards") or CardForm(instance=site),
-        "picture_form": refused.get("picture") or PictureForm(),
-        "picture": images.picture(site.picture) if site.picture else None,
-        "themes": [theme.describe(name) for name in theme.names()],
-        "places": places,
-        "domain_form": refused.get("domain") or DomainForm(),
-        "domains": Domain.objects.filter(site=access.site),
-        "may_change_domains": access.may(Right.CHANGE_DOMAINS),
-        "may_delete": access.may(Right.DELETE_SITE),
-    }
-    response = site_page(request, access, "studio/settings.html", context)
-    # The forms post to addresses of their own, which a reload could not open.
-    response["HX-Push-Url"] = settings_url(site)
+    url = reverse(name, args=[access.site.slug])
+    response = site_page(request, access, f"studio/{name}.html", {"open_page": url} | context)
+    # Some forms post to addresses of their own, which a reload could not open.
+    response["HX-Push-Url"] = url
     return response
 
 
-def settings_url(site: Site) -> str:
-    return reverse("site_settings", args=[site.slug])
+def saved(
+    request: HttpRequest, access: Access, name: str, form: ModelForm, *others: str
+) -> HttpResponse:
+    """Saves the fields of a valid form, with the `others`, and leads back to the page `name`."""
+
+    # Only these, since another request may have changed the picture meanwhile.
+    fields = {field.name for field in Site._meta.fields}.intersection(form.fields)
+    form.instance.save(update_fields=[*fields, *others])
+    messages.success(request, _("Saved."))
+    return redirect(name, site=access.site.slug)
+
+
+def change_site(
+    request: HttpRequest, access: Access, name: str, form_class: type[ModelForm], **context
+) -> HttpResponse:
+    """A page of the settings that is one form about the site."""
+
+    # A copy, since validation writes refused values into the instance the page shows.
+    form = form_class(request.POST or None, instance=copy(access.site))
+    if form.is_valid():
+        return saved(request, access, name, form)
+    return settings_page(request, access, name, {"form": form} | context)
 
 
 @site_view(Right.CHANGE_SITE)
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
-    if request.method != "POST":
-        return settings_page(request, access)
-
-    # A copy, since validation writes refused values into the instance the page shows.
-    form = SiteForm(request.POST, instance=copy(access.site))
-    if not form.is_valid():
-        return settings_page(request, access, site=form)
-
-    # Only these, since another request may have changed the picture meanwhile.
-    form.instance.save(update_fields=form.Meta.fields)
-    messages.success(request, _("Saved."))
-    return redirect(settings_url(access.site))
+    may_delete = access.may(Right.DELETE_SITE)
+    return change_site(request, access, "site_settings", SiteForm, may_delete=may_delete)
 
 
 @site_view(Right.CHANGE_SITE)
-@require_POST
-def change_ai_bots(request: HttpRequest, access: Access) -> HttpResponse:
-    form = AIBotsForm(request.POST, instance=copy(access.site))
-    if not form.is_valid():
-        return settings_page(request, access, ai_bots=form)
+def ai_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_site(request, access, "ai_settings", AIBotsForm)
 
-    form.instance.save(update_fields=form.Meta.fields)
-    messages.success(request, _("Saved."))
-    return redirect(settings_url(access.site))
+
+def look_page(
+    request: HttpRequest, access: Access, picture_form: PictureForm | None = None
+) -> HttpResponse:
+    site = access.site
+    context = {
+        "covers_form": CoversForm(instance=site),
+        "picture_form": picture_form or PictureForm(),
+        "picture": images.picture(site.picture) if site.picture else None,
+        "themes": [theme.describe(name) for name in theme.names()],
+        "has_domain": Domain.objects.filter(site=site).exists(),
+    }
+    return settings_page(request, access, "look_settings", context)
+
+
+@site_view(Right.CHANGE_SITE)
+def look_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return look_page(request, access)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -184,7 +184,16 @@ def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpRespons
 
     # The same theme again gives it another chance after a failure.
     Site.objects.filter(pk=access.site.pk).update(theme=name, theme_error="")
-    return redirect(settings_url(access.site))
+    return redirect("look_settings", site=access.site.slug)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_covers(request: HttpRequest, access: Access) -> HttpResponse:
+    form = CoversForm(request.POST, instance=copy(access.site))
+    if form.is_valid():
+        return saved(request, access, "look_settings", form)
+    return look_page(request, access)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -202,36 +211,36 @@ def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
             form.add_error("picture", error)
         else:
             Site.objects.filter(pk=access.site.pk).update(picture=picture)
-            return redirect(settings_url(access.site))
+            return redirect("look_settings", site=access.site.slug)
 
-    return settings_page(request, access, picture=form)
+    return look_page(request, access, form)
 
 
 @site_view(Right.CHANGE_SITE)
 @require_POST
 def remove_picture(request: HttpRequest, access: Access) -> HttpResponse:
     Site.objects.filter(pk=access.site.pk).update(picture=None)
-    return redirect(settings_url(access.site))
+    return redirect("look_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_SITE)
-@require_POST
-def change_cards(request: HttpRequest, access: Access) -> HttpResponse:
+def card_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    if request.method != "POST":
+        context = {"form": CardForm(instance=access.site)}
+        return settings_page(request, access, "card_settings", context)
+
     form = CardForm(request.POST, request.FILES, instance=copy(access.site))
     if not form.is_valid():
-        return settings_page(request, access, cards=form)
+        return settings_page(request, access, "card_settings", {"form": form})
 
-    fields = list(form.Meta.fields)
+    others = []
     if cleaned := form.cleaned_data["background"]:
         name = cast(UploadedFile, request.FILES["background"]).name or ""
         form.instance.card_background = images.store_clean(
             access.site, cast(User, request.user), cleaned, name
         )
-        fields.append("card_background")
-
-    form.instance.save(update_fields=fields)
-    messages.success(request, _("Saved."))
-    return redirect(settings_url(access.site))
+        others.append("card_background")
+    return saved(request, access, "card_settings", form, *others)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -252,22 +261,43 @@ def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
     return render(request, "studio/_card_preview.html", {"form": form, "data": data})
 
 
+def menu_page(request: HttpRequest, access: Access, **refused: LinkForm) -> HttpResponse:
+    """The menus, with the `refused` form of a request instead of an empty one."""
+
+    links = Link.objects.filter(site=access.site).select_related("page")
+    places = [
+        {
+            "name": place.value,
+            "title": place.label,
+            "links": [link for link in links if link.place == place],
+            "form": refused.get(place.value) or LinkForm(site=access.site, place=place.value),
+        }
+        for place in Link.Place
+    ]
+    return settings_page(request, access, "menu_settings", {"places": places})
+
+
+@site_view(Right.CHANGE_SITE)
+def menu_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return menu_page(request, access)
+
+
 @site_view(Right.CHANGE_SITE)
 @transaction.atomic
 def add_link(request: HttpRequest, access: Access, place: str) -> HttpResponse:
     if place not in Link.Place:
         raise Http404
     if request.method != "POST":
-        return redirect(settings_url(access.site))
+        return redirect("menu_settings", site=access.site.slug)
 
     form = LinkForm(request.POST, site=access.site, place=place)
     if not form.is_valid():
-        return settings_page(request, access, **{place: form})
+        return menu_page(request, access, **{place: form})
 
     links = list(locked_links(access.site, place))
     # Numbers all of them, since deleted links left gaps.
     save_order([*links, form.save()])
-    return redirect(settings_url(access.site))
+    return redirect("menu_settings", site=access.site.slug)
 
 
 def locked_links(site: Site, place: str) -> QuerySet[Link]:
@@ -298,14 +328,14 @@ def move_link(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
             max(place - 1, 0) if request.POST.get("direction") == "up" else place + 1, link
         )
         save_order(links)
-    return redirect(settings_url(access.site))
+    return redirect("menu_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_SITE)
 @require_POST
 def delete_link(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     get_object_or_404(Link, site=access.site, pk=pk).delete()
-    return redirect(settings_url(access.site))
+    return redirect("menu_settings", site=access.site.slug)
 
 
 def locked_domains(site: Site) -> QuerySet[Domain]:
@@ -315,11 +345,27 @@ def locked_domains(site: Site) -> QuerySet[Domain]:
     return Domain.objects.filter(site=site)
 
 
+def domain_page(
+    request: HttpRequest, access: Access, form: DomainForm | None = None
+) -> HttpResponse:
+    context = {
+        "form": form or DomainForm(),
+        "domains": Domain.objects.filter(site=access.site),
+        "may_change_domains": access.may(Right.CHANGE_DOMAINS),
+    }
+    return settings_page(request, access, "domain_settings", context)
+
+
+@site_view(Right.CHANGE_SITE)
+def domain_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return domain_page(request, access)
+
+
 @site_view(Right.CHANGE_DOMAINS)
 def add_domain(request: HttpRequest, access: Access) -> HttpResponse:
     if request.method != "POST":
         # A reload after a refused domain.
-        return redirect(settings_url(access.site))
+        return redirect("domain_settings", site=access.site.slug)
 
     form = DomainForm(request.POST)
     if form.is_valid():
@@ -333,9 +379,9 @@ def add_domain(request: HttpRequest, access: Access) -> HttpResponse:
             # Another site took the domain after the validation.
             form.add_error("host", _("This domain already belongs to a site."))
         else:
-            return redirect(settings_url(access.site))
+            return redirect("domain_settings", site=access.site.slug)
 
-    return settings_page(request, access, domain=form)
+    return domain_page(request, access, form)
 
 
 @site_view(Right.CHANGE_DOMAINS)
@@ -350,7 +396,7 @@ def make_primary(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     domain.is_primary = True
     domain.save()
 
-    return redirect(settings_url(access.site))
+    return redirect("domain_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_DOMAINS)
@@ -364,7 +410,7 @@ def delete_domain(request: HttpRequest, access: Access, pk: int) -> HttpResponse
     else:
         domain.delete()
 
-    return redirect(settings_url(access.site))
+    return redirect("domain_settings", site=access.site.slug)
 
 
 @site_view(Right.DELETE_SITE)

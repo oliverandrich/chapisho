@@ -14,7 +14,7 @@ from chapisho import theme
 from chapisho.models import Membership, Page, User
 from tests.test_blog import BlogCase
 
-SETTINGS = "/sites/ada/settings/"
+SETTINGS = "/sites/ada/settings/look/"
 
 
 class SiteThemeCase(BlogCase):

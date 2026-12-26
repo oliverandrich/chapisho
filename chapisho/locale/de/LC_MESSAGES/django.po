@@ -200,49 +200,49 @@ msgstr "Site anlegen"
 msgid "Create the first site. People then join it by invitation."
 msgstr "Lege die erste Site an. Weitere Personen kommen danach per Einladung dazu."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/site_settings.html
 msgid "Save changes"
 msgstr "Änderungen speichern"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 msgid "Domains"
 msgstr "Domains"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 msgid "The primary domain serves the blog. The others redirect to it."
 msgstr "Unter der primären Domain erscheint das Blog. Die anderen leiten dorthin weiter."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 msgid "Primary"
 msgstr "Primär"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 msgid "Make primary"
 msgstr "Zur primären machen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 #, python-format
 msgid "Make %(host)s the primary domain"
 msgstr "%(host)s zur primären Domain machen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html chapisho/templates/studio/domain_settings.html
 msgid "Remove"
 msgstr "Entfernen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 #, python-format
 msgid "Remove %(host)s"
 msgstr "%(host)s entfernen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/domain_settings.html
 msgid "Add the domain"
 msgstr "Domain hinzufügen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/site_settings.html
 msgid "Delete the site"
 msgstr "Site löschen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/site_settings.html
 msgid "This removes the site with everything in it, for good."
 msgstr "Das entfernt die Site mit allen Inhalten endgültig."
 
@@ -1063,15 +1063,15 @@ msgstr "Wähle eine Seite oder gib eine Adresse ein."
 msgid "This is the picture of the site, so it stays."
 msgstr "Dies ist das Bild der Site, deshalb bleibt es."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Picture of the site"
 msgstr "Bild der Site"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Remove the picture"
 msgstr "Bild entfernen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Use this picture"
 msgstr "Dieses Bild verwenden"
 
@@ -1177,38 +1177,38 @@ msgstr "Vorschau der Startseite. Ihre Links führen zum Blog, wie er jetzt ist."
 msgid "This theme does not work. The page shows the default theme instead."
 msgstr "Dieses Theme funktioniert nicht. Die Seite zeigt stattdessen das Standard-Theme."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Theme"
 msgstr "Theme"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "It gives the blog its looks. Your texts and pictures stay as they are."
 msgstr "Es bestimmt, wie der Blog aussieht. Texte und Bilder bleiben, wie sie sind."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "The chosen theme failed, so readers see the default theme on the pages concerned."
 msgstr "Das gewählte Theme ist fehlgeschlagen. Auf den betroffenen Seiten sehen Leser das Standard-Theme."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 #, python-format
 msgid "Preview of %(title)s"
 msgstr "Vorschau von %(title)s"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 #, python-format
 msgid "Try %(title)s again"
 msgstr "%(title)s erneut versuchen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 #, python-format
 msgid "Use %(title)s"
 msgstr "%(title)s verwenden"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Try again"
 msgstr "Erneut versuchen"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Use"
 msgstr "Verwenden"
 
@@ -1236,7 +1236,7 @@ msgstr "Bots, die KI-Modelle trainieren, KI-Suchmaschinen füttern oder Seiten f
 msgid "AI bots get your texts as Markdown, which they read more easily."
 msgstr "KI-Bots bekommen deine Texte als Markdown, das sie leichter lesen können."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/look_settings.html chapisho/templates/studio/ai_settings.html
 msgid "Save the choice"
 msgstr "Auswahl speichern"
 
@@ -1537,15 +1537,15 @@ msgstr "Der erste Spaziergang des Jahres"
 msgid "The preview images of the site show it, so it stays."
 msgstr "Die Vorschaubilder der Site zeigen es, deshalb bleibt es."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/card_settings.html
 msgid "Preview images"
 msgstr "Vorschaubilder"
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/card_settings.html
 msgid "Other sites show an image with a link to your blog. It is the first image of the post, or else this one with its title. Every post has a pattern of its own."
 msgstr "Andere Seiten zeigen zu einem Link auf dein Blog ein Bild. Das ist das erste Bild des Beitrags oder sonst dieses hier mit seinem Titel. Jeder Beitrag hat sein eigenes Muster."
 
-#: chapisho/templates/studio/settings.html
+#: chapisho/templates/studio/card_settings.html
 msgid "Save the preview images"
 msgstr "Vorschaubilder speichern"
 
@@ -1803,3 +1803,19 @@ msgstr "Hier ist noch nichts. Hier findest du die Webmentions, die du freigegebe
 #: chapisho/templates/studio/blocked_hosts.html
 msgid "No site is blocked. You can block one in the menu of its webmentions."
 msgstr "Keine Website ist blockiert. Blockieren kannst du eine im Menü ihrer Webmentions."
+
+#: chapisho/templatetags/studio.py chapisho/templates/studio/site_settings.html
+msgid "General"
+msgstr "Allgemein"
+
+#: chapisho/templatetags/studio.py chapisho/templates/studio/look_settings.html
+msgid "Look"
+msgstr "Aussehen"
+
+#: chapisho/templatetags/studio.py chapisho/templates/studio/menu_settings.html
+msgid "Menus"
+msgstr "Menüs"
+
+#: chapisho/templates/studio/look_settings.html
+msgid "Cover images"
+msgstr "Titelbilder"

@@ -194,6 +194,7 @@ class SiteLifeTest(BrowserTestCase):
         page.wait_for_url(self.url("/sites/adas-notes/"))
 
         page.get_by_role("link", name="Settings").click()
+        page.get_by_role("link", name="Domains").click()
         page.get_by_label("Domain", exact=True).fill("Bücher.localhost")
         page.get_by_role("button", name="Add the domain").click()
         page.get_by_role("button", name="Make xn--bcher-kva.localhost the primary").click()
@@ -202,6 +203,7 @@ class SiteLifeTest(BrowserTestCase):
         button = page.get_by_role("button", name="Make ada.localhost the primary")
         expect(button).to_be_visible()
 
+        page.get_by_role("link", name="General").click()
         page.get_by_label("Name", exact=True).fill("Ada")
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")

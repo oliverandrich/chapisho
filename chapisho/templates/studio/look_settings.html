@@ -1,0 +1,74 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Look" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Look" %}</h1>
+    {# Each section swaps only itself, so the others keep what nobody saved yet. #}
+    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages">
+        <section id="theme" hx-target:inherited="#theme" hx-select:inherited="#theme" class="mt-8 max-w-xl" aria-labelledby="theme-heading">
+            <h2 id="theme-heading" class="text-lg font-semibold">{% translate "Theme" %}</h2>
+            <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "It gives the blog its looks. Your texts and pictures stay as they are." %}</p>
+            {% if site.theme_error %}
+                <div class="mt-4 rounded-xl border border-red-300 px-4 py-3 text-sm dark:border-red-900" role="alert">
+                    <p class="font-medium">{% translate "The chosen theme failed, so readers see the default theme on the pages concerned." %}</p>
+                    <p class="mt-1 text-zinc-600 wrap-anywhere dark:text-zinc-400">{{ site.theme_error }}</p>
+                </div>
+            {% endif %}
+            <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for theme in themes %}
+                <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                    <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
+                        <p class="font-medium">{{ theme.title }}</p>
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>
+                    </div>
+                    {% if theme.name == site.theme %}
+                        <span class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-800">{% translate "In use" %}</span>
+                    {% elif has_domain %}
+                        <a href="{% url 'preview_theme' site.slug theme.name %}" target="_blank" class="button-link" aria-label="{% blocktranslate with title=theme.title %}Preview of {{ title }}{% endblocktranslate %}">{% translate "Preview" %}</a>
+                    {% endif %}
+                    {% if theme.name != site.theme or site.theme_error %}
+                        <form method="post" action="{% url 'choose_theme' site.slug theme.name %}">
+                            {% csrf_token %}
+                            <button class="button-link" aria-label="{% if theme.name == site.theme %}{% blocktranslate with title=theme.title %}Try {{ title }} again{% endblocktranslate %}{% else %}{% blocktranslate with title=theme.title %}Use {{ title }}{% endblocktranslate %}{% endif %}">{% if theme.name == site.theme %}{% translate "Try again" %}{% else %}{% translate "Use" %}{% endif %}</button>
+                        </form>
+                    {% endif %}
+                </li>
+            {% endfor %}</ul>
+        </section>
+
+        <section id="picture" hx-target:inherited="#picture" hx-select:inherited="#picture" class="mt-12 max-w-xl" aria-labelledby="picture-heading">
+            <h2 id="picture-heading" class="text-lg font-semibold">{% translate "Picture of the site" %}</h2>
+            {% if picture %}
+                <div class="mt-4 flex items-center gap-4">
+                    <img src="{{ picture.src }}" alt="" width="72" height="72" class="size-18 rounded-full object-cover">
+                    <form method="post" action="{% url 'remove_picture' site.slug %}">
+                        {% csrf_token %}
+                        <button class="button-danger">{% translate "Remove the picture" %}</button>
+                    </form>
+                </div>
+            {% endif %}
+            <form method="post" action="{% url 'change_picture' site.slug %}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3" novalidate>
+                {% csrf_token %}
+                {% include "studio/_field.html" with field=picture_form.picture %}
+                <div><button class="button-plain">{% translate "Use this picture" %}</button></div>
+            </form>
+        </section>
+
+        <section id="covers" hx-target:inherited="#covers" hx-select:inherited="#covers" class="mt-12 max-w-xl" aria-labelledby="covers-heading">
+            <h2 id="covers-heading" class="text-lg font-semibold">{% translate "Cover images" %}</h2>
+            <form method="post" action="{% url 'change_covers' site.slug %}" class="mt-4 flex flex-col gap-4">
+                {% csrf_token %}
+                {% with field=covers_form.shows_covers %}
+                    <label class="flex cursor-pointer gap-3 text-sm">
+                        <input type="checkbox" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+                        <span>
+                            <span class="block font-medium">{{ field.label }}</span>
+                            <span class="block text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</span>
+                        </span>
+                    </label>
+                {% endwith %}
+                <div><button class="button-plain">{% translate "Save the choice" %}</button></div>
+            </form>
+        </section>
+    </div>
+{% endblock page %}

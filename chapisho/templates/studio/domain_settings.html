@@ -1,0 +1,35 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Domains" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Domains" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "The primary domain serves the blog. The others redirect to it." %}</p>
+    <ul class="mt-8 max-w-xl divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for domain in domains %}
+        <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+            <span class="min-w-0 basis-full font-medium wrap-anywhere sm:flex-1 sm:basis-0">{{ domain.host }}</span>
+            {% if domain.is_primary %}<span class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-800">{% translate "Primary" %}</span>{% endif %}
+            {% if may_change_domains %}
+                {% if not domain.is_primary %}
+                    <form method="post" action="{% url 'make_primary' site.slug domain.pk %}">
+                        {% csrf_token %}
+                        <button class="button-link" aria-label="{% blocktranslate with host=domain.host %}Make {{ host }} the primary domain{% endblocktranslate %}">{% translate "Make primary" %}</button>
+                    </form>
+                {% endif %}
+                {% if not domain.is_primary or domains|length == 1 %}
+                    <form method="post" action="{% url 'delete_domain' site.slug domain.pk %}">
+                        {% csrf_token %}
+                        <button class="button-danger" aria-label="{% blocktranslate with host=domain.host %}Remove {{ host }}{% endblocktranslate %}">{% translate "Remove" %}</button>
+                    </form>
+                {% endif %}
+            {% endif %}
+        </li>
+    {% endfor %}</ul>
+    {% if may_change_domains %}
+        <form method="post" action="{% url 'add_domain' site.slug %}" class="mt-5 flex max-w-xl flex-col gap-3" novalidate>
+            {% csrf_token %}
+            {% include "studio/_field.html" with field=form.host %}
+            <div><button class="button-plain">{% translate "Add the domain" %}</button></div>
+        </form>
+    {% endif %}
+{% endblock page %}

@@ -38,27 +38,37 @@ def navigation(access: Access, path: str) -> list[NavigationItem]:
         (Right.MANAGE_TEAM, _("Team"), "users", "team"),
         (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
     ]
-    items = []
-    for right, label, icon, name in pages:
-        if right is None or access.may(right):
-            extra = mention_pages(access.site, path) if name == "mentions" else {}
-            url = reverse(name, args=[access.site.slug])
-            items.append(NavigationItem(label, icon, url, **extra))
-    return items
-
-
-def mention_pages(site: Site, path: str) -> dict:
-    children = tuple(
-        (label, reverse(name, args=[site.slug]))
-        for label, name in (
+    below = {
+        "mentions": [
             (_("To check"), "mentions"),
             (_("Checked"), "decided_mentions"),
             (_("Blocked sites"), "blocked_hosts"),
-        )
-    )
-    is_open = path in dict(children).values()
-    waiting = Mention.objects.filter(site=site).waiting().count()
-    return {"waiting": waiting, "children": children if is_open else ()}
+        ],
+        "site_settings": [
+            (_("General"), "site_settings"),
+            (_("Look"), "look_settings"),
+            (_("Preview images"), "card_settings"),
+            (_("Menus"), "menu_settings"),
+            (_("AI bots"), "ai_settings"),
+            (_("Domains"), "domain_settings"),
+        ],
+    }
+
+    def address(name: str) -> str:
+        return reverse(name, args=[access.site.slug])
+
+    items = []
+    for right, label, icon, name in pages:
+        if right is None or access.may(right):
+            children = tuple((title, address(child)) for title, child in below.get(name, ()))
+            is_open = path in dict(children).values()
+            waiting = 0
+            if name == "mentions":
+                waiting = Mention.objects.filter(site=access.site).waiting().count()
+            items.append(
+                NavigationItem(label, icon, address(name), waiting, children if is_open else ())
+            )
+    return items
 
 
 @register.simple_tag(takes_context=True)
@@ -74,8 +84,11 @@ def studio_frame(context) -> dict:
     if access is None and (site := last_site(request)):
         access = find_access(user, site.slug)
 
+    # A refused form answers from an address of its own, which the navigation does not know.
+    path = context.get("open_page", request.path)
     return {
+        "path": path,
         "site": access.site if access else None,
         "sites": Site.objects.all().visible_to(user),
-        "navigation": navigation(access, request.path) if access else [],
+        "navigation": navigation(access, path) if access else [],
     }
