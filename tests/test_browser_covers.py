@@ -33,9 +33,9 @@ class CoverTest(EditorCase):
         self.saved(post)
         return post.cover
 
-    def test_a_cover_is_added_described_replaced_and_removed(self):
+    def test_a_cover_is_added_described_and_removed(self):
         post = self.new_post()
-        self.choose("Add a cover image")
+        self.choose("Upload")
         expect(self.picture).to_have_js_property("naturalWidth", 1200)
         self.section.get_by_label("Caption").fill("At six")
         self.section.get_by_label("Describe the image").fill("Fog")
@@ -48,24 +48,50 @@ class CoverTest(EditorCase):
         expect(self.section.get_by_label("Caption")).to_have_value("At six")
         self.assertEqual(self.cover(post)["image"], first.pk)
 
-        self.choose("Replace", (900, 900))
-        expect(self.picture).to_have_attribute("height", "900")
-        cover = self.cover(post)
-        self.assertNotEqual(cover["image"], first.pk)
-        self.assertEqual(cover["alt"], "Fog")
-
-        self.section.get_by_role("button", name="Remove").click()
+        # Its bar appears with a click, as the one of a block in the text does.
+        remove = self.section.get_by_role("button", name="Remove image")
+        expect(remove).to_be_hidden()
+        self.picture.click()
+        remove.click()
         expect(self.picture).to_be_hidden()
         self.assertEqual(self.cover(post), {})
-        expect(self.section.get_by_role("button", name="Add a cover image")).to_be_focused()
+        expect(self.section.get_by_role("button", name="Upload")).to_be_focused()
+
+    def test_a_selected_cover_looks_like_a_selected_block(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        self.upload("a.jpg")
+        self.choose("Upload")
+        self.cover(post)
+
+        block = self.page.locator("[data-block=image]")
+        looks = []
+        for image in (block.locator("img"), self.picture):
+            image.click()
+            frames = self.page.locator(".block-frame").evaluate_all(
+                """(nodes) => nodes
+                    .map((node) => [node, getComputedStyle(node).outlineColor])
+                    .filter(([node]) => node.checkVisibility())
+                    .filter(([, color]) => color !== "rgba(0, 0, 0, 0)")
+                    .map(([, color]) => color)"""
+            )
+            self.assertEqual(len(frames), 1)
+            bar = self.page.get_by_role("toolbar")
+            expect(bar).to_have_count(1)
+            box, header = bar.bounding_box(), self.page.get_by_role("banner").bounding_box()
+            assert box and header
+            self.assertGreaterEqual(box["y"], header["y"] + header["height"])
+            looks.append(frames)
+        self.assertEqual(*looks)
 
     def test_a_refused_file_is_explained(self):
         post = self.new_post()
         with self.page.expect_file_chooser() as chooser:
-            self.section.get_by_role("button", name="Add a cover image").click()
+            self.section.get_by_role("button", name="Upload").click()
         chooser.value.set_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"x"})
         expect(self.section.get_by_role("alert")).to_contain_text("no image")
-        expect(self.section.get_by_role("button", name="Add a cover image")).to_be_visible()
+        expect(self.section.get_by_role("button", name="Upload")).to_be_visible()
         self.assertEqual(self.cover(post), {})
 
     def test_a_file_dropped_above_the_text_becomes_the_cover(self):
@@ -151,7 +177,7 @@ class CoverTest(EditorCase):
         self.new_post()
         held: list[Route] = []
         self.page.route("**/images/", held.append)
-        self.choose("Add a cover image")
+        self.choose("Upload")
         expect(self.section).to_have_attribute("aria-busy", "true")
 
         self.page.get_by_role("button", name="Details").click()
@@ -183,7 +209,7 @@ class CoverTest(EditorCase):
         )
         self.open(post)
         expect(self.section.get_by_role("alert")).to_contain_text("no longer exists")
-        self.section.get_by_role("button", name="Remove").click()
+        self.section.get_by_role("button", name="Remove image").click()
         expect(self.section.get_by_role("alert")).to_have_count(0)
         self.assertEqual(self.cover(post), {})
 
@@ -191,7 +217,7 @@ class CoverTest(EditorCase):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         post = self.new_post()
         self.page.get_by_label("Title").fill("Morning")
-        self.choose("Add a cover image", (1600, 900))
+        self.choose("Upload", (1600, 900))
         self.section.get_by_label("Caption").fill("At six")
         self.cover(post)
 

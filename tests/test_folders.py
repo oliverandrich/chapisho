@@ -203,3 +203,17 @@ class FolderTest(WritingCase):
         self.image(folder=self.trips)
         Site.objects.get(pk=self.site.pk).delete()
         self.assertFalse(Folder.objects.exists())
+
+    def test_the_editor_offers_the_images_of_the_account(self):
+        user = self.sign_in(Role.CONTRIBUTOR)
+        self.image("sea", uploaded_by=user, folder=self.trips)
+        self.image("tea", uploaded_by=user)
+        self.image("theirs")
+
+        def names(**query) -> set[str]:
+            response = self.client.get(reverse("choose_images", args=["ada"]), query)
+            return {str(row["image"]) for row in response.context["rows"]}
+
+        self.assertEqual(names(), {"sea", "tea"})
+        self.assertEqual(names(q="sea"), {"sea"})
+        self.assertEqual(names(folder=self.trips.pk), {"sea"})

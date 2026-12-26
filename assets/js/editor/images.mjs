@@ -10,6 +10,9 @@ const pending = new Map();
 
 export const imageData = (number) => known.get(number);
 
+/** Note the address and the size of an image. */
+export const learn = (number, details) => known.set(number, details);
+
 /** Note images that the server no longer has. */
 export function forget(numbers) {
     for (const number of numbers) known.set(number, { missing: true });

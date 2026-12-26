@@ -84,7 +84,7 @@ class EditorCase(BrowserTestCase):
             for name in names
         ]
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator("[data-zone]").click()
+            self.page.locator("[data-upload]").click()
         chooser.value.set_files(files)
 
     def insert(self, name: str) -> None:
@@ -408,14 +408,14 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("image")
         # The block holds one image, so it takes the first one.
-        self.drop("[data-block=image] [data-zone]", "PNG", "JPEG")
+        self.drop("[data-block=image] [data-upload]", "PNG", "JPEG")
         expect(self.page.locator("[data-block=image] > img")).to_have_js_property(
             "naturalWidth", 600
         )
 
         self.page.locator("#text > p").last.click()
         self.insert("gallery")
-        self.drop("[data-block=gallery] [data-zone]", "PNG")
+        self.drop("[data-block=gallery] [data-upload]", "PNG")
         expect(self.page.locator("[data-tile] input")).to_have_count(1)
         self.drop("[data-tile] img", "PNG", "JPEG")
         expect(self.page.locator("[data-tile] input")).to_have_count(3)
@@ -430,7 +430,7 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("gallery")
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator("[data-zone]").click()
+            self.page.locator("[data-upload]").click()
         good: FilePayload = {
             "name": "a.jpg",
             "mimeType": "image/jpeg",
@@ -517,7 +517,7 @@ class BlockTest(EditorCase):
         self.text.click()
         self.insert("image")
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator("[data-zone]").click()
+            self.page.locator("[data-upload]").click()
         chooser.value.set_files({"name": "a.jpg", "mimeType": "image/jpeg", "buffer": b"no image"})
         expect(self.page.locator("[data-block]").get_by_role("alert")).to_contain_text("JPEG")
 
@@ -961,6 +961,55 @@ class KindTest(EditorCase):
         expect(self.page.get_by_text("In use:")).to_have_count(2)
         expect(self.page.get_by_role("img", name="a.jpg")).to_be_visible()
 
+    def test_a_block_is_selected_only_while_somebody_is_in_the_text(self):
+        self.new_post()
+        self.text.click()
+        self.insert("divider")
+        self.text.locator("hr").click()
+        expect(self.text.locator("hr")).to_have_css("outline-style", "solid")
+        self.page.get_by_label("Title").click()
+        expect(self.text.locator("hr")).to_have_css("outline-style", "none")
+
+    def test_an_image_leaves_its_block(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("image")
+        block = self.page.locator("[data-block=image]")
+        remove = block.get_by_role("button", name="Remove image")
+        expect(remove).to_be_hidden()
+
+        self.upload("a.jpg")
+        expect(block).to_have_attribute("aria-busy", "false")
+        block.get_by_role("button", name="Wide").click()
+        block.get_by_label("Caption").fill("At six")
+        block.get_by_label("Describe the image").fill("Fog")
+        block.locator("img").click()
+        # On a phone, the bar has two rows, so that no button is cut off.
+        self.page.set_viewport_size({"width": 390, "height": 800})
+        bar = self.page.get_by_role("toolbar", name="Block").bounding_box()
+        assert bar
+        self.assertGreaterEqual(bar["x"], 0)
+        self.assertLessEqual(bar["x"] + bar["width"], 390)
+        fits = "(node) => node.scrollHeight <= node.clientHeight"
+        for button in block.get_by_role("toolbar").get_by_role("button").all():
+            self.assertTrue(button.evaluate(fits))
+        remove.click()
+
+        expect(block.locator("img")).to_be_hidden()
+        upload = block.get_by_role("button", name="Upload")
+        expect(upload).to_be_focused()
+        self.saved(post)
+        node = post.content["root"]["children"][0]
+        self.assertEqual((node["image"], node["alt"], node["caption"]), (0, "", ""))
+        self.assertEqual(node["size"], "wide")
+
+        # One step back brings everything back.
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(block.locator("img")).to_be_visible()
+        expect(block.get_by_label("Caption")).to_have_value("At six")
+        expect(block.get_by_label("Describe the image")).to_have_value("Fog")
+        self.assertIn("At six", self.saved(post))
+
     def test_undo_of_a_deleted_image_says_that_it_is_gone(self):
         post = self.new_post()
         self.text.click()
@@ -968,7 +1017,9 @@ class KindTest(EditorCase):
         self.upload("a.jpg")
         expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         self.assertIn("<img", self.saved(post))
-        self.page.get_by_role("toolbar", name="Block").get_by_role("button", name="Delete").click()
+        self.page.get_by_role("toolbar", name="Block").get_by_role(
+            "button", name="Delete block"
+        ).click()
         self.assertNotIn("<img", self.saved(post))
 
         Image.objects.all().delete()
@@ -1250,7 +1301,7 @@ class CodeLanguageTest(EditorCase):
 
     def test_the_bar_above_the_code_stays_away_from_writing(self):
         self.new_code()
-        delete = self.bar("Delete")
+        delete = self.bar("Delete block")
         expect(delete).to_be_visible()
         self.page.keyboard.type("2")
         expect(delete).to_be_hidden()
@@ -1286,7 +1337,7 @@ class CodeLanguageTest(EditorCase):
         self.bar("Move down").click()
         self.assertEqual(self.saved(post), "<p>Above</p><pre><code>xy</code></pre>")
 
-        self.bar("Delete").click()
+        self.bar("Delete block").click()
         self.page.keyboard.type("Below")
         self.assertEqual(self.saved(post), "<p>Above</p><p>Below</p>")
 

@@ -9,6 +9,7 @@ from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse
+from django.shortcuts import render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
@@ -169,6 +170,22 @@ def delete_images(request: HttpRequest, access: Access) -> HttpResponse:
         )
         messages.error(request, text % {"number": number})
     return back_to_media(request, access)
+
+
+@site_view(Right.WRITE)
+def choose_images(request: HttpRequest, access: Access) -> HttpResponse:
+    """The images that picker.mjs offers in the editor."""
+
+    query = search_words(request)
+    found = containing_words(access.images(), query, ["name"])
+    found, context = by_folder(request, access.site, found)
+    page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
+    context |= {
+        "page": page,
+        "rows": [{"image": image, "picture": images.picture(image)} for image in page],
+        "is_searched": bool(query),
+    }
+    return render(request, "studio/_picker_images.html", context)
 
 
 @site_view(Right.WRITE)

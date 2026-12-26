@@ -11,7 +11,7 @@ import {
     createState,
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
-import { BAR, blockButtons } from "./blocks.mjs";
+import { blockButtons } from "./blocks.mjs";
 import { button, el, gettext } from "./dom.mjs";
 
 // The code block is a node of Lexical, which has no field for a size.
@@ -50,7 +50,7 @@ export function registerCodeBar(editor, shell) {
     const bar = el(
         "div",
         {
-            className: `${BAR} flex -translate-y-[calc(100%+12px)]`,
+            className: "block-bar flex -translate-y-[calc(100%+12px)]",
             role: "toolbar",
             "aria-label": gettext("Block"),
             hidden: true,

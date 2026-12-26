@@ -45,7 +45,7 @@ class ContributorToReaderTest(BrowserTestCase):
         self.page.keyboard.press("Enter")
 
         with self.page.expect_file_chooser() as chooser:
-            self.page.locator("[data-zone]").click()
+            self.page.locator("[data-upload]").click()
         photo = image_file((600, 400)).read()
         chooser.value.set_files({"name": "sea.jpg", "mimeType": "image/jpeg", "buffer": photo})
         self.page.get_by_label("Describe the image").fill("The sea at noon")

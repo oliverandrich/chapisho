@@ -3,6 +3,7 @@
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
+import { pickImages } from "./picker.mjs";
 
 /** The numbers of the images in a cover and a text, also of those in galleries and behind videos.
  * The image of a bookmark stands for the other page. */
@@ -42,7 +43,8 @@ export function mountCard(section, { field, drawn, title, description, state, sa
         [title, section.querySelector("[data-link-title]")],
         [description, section.querySelector("[data-link-description]")],
     ];
-    const uploaded = new Set();
+    // Uploaded here or taken from the media.
+    const added = new Set();
     let latest = 0;
     let isUploading = false;
     let pause;
@@ -111,7 +113,7 @@ export function mountCard(section, { field, drawn, title, description, state, sa
         const chosen = field.value ? [Number(field.value)] : [];
         const isUsable = (number) => imageData(number)?.src && isLarge(imageData(number));
         const inText = [...numbersIn(state())].filter(isUsable);
-        const usable = [...new Set([...chosen, ...uploaded, ...inText])].filter(isUsable);
+        const usable = [...new Set([...chosen, ...added, ...inText])].filter(isUsable);
         // Without an image in the text, the automatic choice is the title card.
         const card = gettext("Title card");
         const cards = inText.length || drawn.value ? [choice(card, card, "", true)] : [];
@@ -133,10 +135,19 @@ export function mountCard(section, { field, drawn, title, description, state, sa
             button(gettext("Upload an image"), icon("plus"), () => file.click(), {
                 className: CHOICE,
             }),
+            button(gettext("From the media"), icon("images"), () => pickImages(pick, { refusal }), {
+                className: CHOICE,
+            }),
         );
         // The pressed button was replaced.
         choices.children[focused]?.focus();
     }
+
+    const refusal = (size) => (isLarge(size) ? "" : gettext("This image is too small."));
+    const pick = ([number]) => {
+        added.add(number);
+        choose(number);
+    };
 
     const file = el("input", { type: "file", accept: "image/*", hidden: true });
     file.addEventListener("change", async () => {
@@ -149,12 +160,9 @@ export function mountCard(section, { field, drawn, title, description, state, sa
         section.setAttribute("aria-busy", "true");
         try {
             const number = await sendImage(chosen);
-            if (isLarge(imageData(number))) {
-                uploaded.add(number);
-                choose(number);
-            } else {
-                problem.textContent = gettext("This image is too small.");
-            }
+            const reason = refusal(imageData(number));
+            if (reason) problem.textContent = reason;
+            else pick([number]);
         } catch (error) {
             problem.textContent = error.message;
         } finally {

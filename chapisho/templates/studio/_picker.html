@@ -1,0 +1,16 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# picker.mjs opens it and loads _picker_images.html into it. The height is fixed, so nothing moves while somebody searches. #}
+<dialog id="picker" aria-labelledby="picker-heading" class="m-auto h-dvh max-h-none w-full max-w-none flex-col overflow-hidden bg-white text-sm text-zinc-900 backdrop:bg-zinc-950/50 open:flex sm:h-[min(100dvh-3rem,46rem)] sm:w-[min(100%-3rem,60rem)] sm:rounded-2xl dark:bg-zinc-900 dark:text-zinc-100">
+    <header class="flex items-center gap-3 px-4 pt-4 sm:px-6">
+        <h2 id="picker-heading" class="text-lg font-semibold">{% translate "Media" %}</h2>
+        <button type="button" data-close aria-label="{% translate 'Close' %}" class="tool-button -mr-2 ml-auto cursor-pointer">{% lucide "x" size=20 aria_hidden="true" %}</button>
+    </header>
+    <div class="form-field relative mx-4 mt-3 sm:mx-6">
+        {% lucide "search" size=16 class="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-faint" aria_hidden="true" %}
+        <input type="search" autocomplete="off" aria-label="{% translate 'Search' %}" placeholder="{% translate 'Search' %} …" class="pl-9">
+    </div>
+    <div data-images class="min-h-0 flex-1 overflow-y-auto overscroll-contain mt-3 px-4 pt-1 pb-6 aria-busy:opacity-60 sm:px-6"></div>
+    <p data-problem role="alert" class="error-message mx-4 mb-4 empty:hidden sm:mx-6"></p>
+    <footer data-several class="flex justify-end border-t border-zinc-200 px-4 py-3 sm:px-6 dark:border-zinc-700" hidden>
+        <button type="button" data-insert class="button-main disabled:cursor-default disabled:opacity-50"></button>
+    </footer>
+</dialog>

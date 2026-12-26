@@ -37,6 +37,7 @@ import {
     OUTDENT_CONTENT_COMMAND,
     PASTE_COMMAND,
     registerMarkdownShortcuts,
+    SKIP_DOM_SELECTION_TAG,
     RichTextExtension,
     TRANSFORMERS,
 } from "../../vendor/lexical/lexical.mjs";
@@ -196,14 +197,14 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["image", "photo"],
             icon: "image",
             run: (at) => $place(at, $image()),
-            after: inBlock("[data-zone]"),
+            after: inBlock("[data-upload]"),
         },
         {
             label: gettext("Gallery"),
             words: ["gallery"],
             icon: "images",
             run: (at) => $place(at, $gallery()),
-            after: inBlock("[data-zone]"),
+            after: inBlock("[data-upload]"),
         },
         {
             label: gettext("Video"),
@@ -315,6 +316,18 @@ export function mountEditor(root, { state, kind, onChange }) {
                         ?.classList.toggle("selected", chosen.has(node.getKey()));
         });
         if (dirtyElements.size || dirtyLeaves.size) onChange();
+    });
+    // Lexical keeps a selected block, whose bar would stay while somebody writes the title.
+    // The dialogs are outside of the page's main part, so a block stays selected for them.
+    root.closest("[data-editor]").addEventListener("focusin", ({ target }) => {
+        if (shell.contains(target)) return;
+
+        editor.update(
+            () => {
+                if ($isNodeSelection($getSelection())) $setSelection(null);
+            },
+            { tag: SKIP_DOM_SELECTION_TAG },
+        );
     });
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });

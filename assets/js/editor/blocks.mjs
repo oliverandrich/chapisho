@@ -20,6 +20,7 @@ import {
 import { data } from "./data.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { drawDiagram, imageData, loadBookmark, loadVideo, lookUp, sendImage } from "./images.mjs";
+import { pickImages } from "./picker.mjs";
 import { pageUrl } from "./toolbar.mjs";
 
 const SOFT = "bg-zinc-100 dark:bg-zinc-800";
@@ -64,13 +65,13 @@ class Block extends DecoratorNode {
     }
 }
 
-function change(editor, key, callback, ...tags) {
+function change(editor, key, callback, { tags = [], onUpdate } = {}) {
     editor.update(
         () => {
             const node = $getNodeByKey(key);
             if (node) callback(node.getWritable());
         },
-        { tag: [SKIP_DOM_SELECTION_TAG, ...tags] },
+        { tag: [SKIP_DOM_SELECTION_TAG, ...tags], onUpdate },
     );
 }
 
@@ -97,10 +98,6 @@ export function redrawBlocks(editor) {
     });
 }
 
-/** How every bar above a block looks. */
-export const BAR =
-    "popup absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1";
-
 /** The buttons that move and delete a block. moved() gives the options for the update of a move. */
 export function blockButtons(editor, getKey, moved) {
     const move = (forward) => (event) =>
@@ -122,7 +119,7 @@ export function blockButtons(editor, getKey, moved) {
     return [
         button(gettext("Move up"), icon("arrow-up"), move(false), { className: "tool-button" }),
         button(gettext("Move down"), icon("arrow-down"), move(true), { className: "tool-button" }),
-        button(gettext("Delete"), icon("trash-2"), remove, { className: "tool-button" }),
+        button(gettext("Delete block"), icon("trash-2"), remove, { className: "tool-button" }),
     ];
 }
 
@@ -141,7 +138,7 @@ function bar(editor, key, ...own) {
         {
             onmousedown,
             className:
-                `${BAR} bottom-full left-1/2 mb-3 hidden group-focus-within/block:flex ` +
+                "block-bar bottom-full left-1/2 mb-3 hidden flex-wrap justify-center whitespace-nowrap group-focus-within/block:flex " +
                 "group-[.selected]/block:flex",
             role: "toolbar",
             "aria-label": gettext("Block"),
@@ -215,9 +212,17 @@ export async function uploadInto(editor, key, files, done) {
         results.find((result) => result.status === "rejected")?.reason.message ?? state.error;
     if (!state.previews.length && !state.error) uploads.delete(key);
 
-    if (stored.length) change(editor, key, (node) => done(node, stored), HISTORY_MERGE_TAG);
+    if (stored.length) change(editor, key, (node) => done(node, stored), { tags: [HISTORY_MERGE_TAG] });
     refresh(editor, key);
     previews.forEach((url) => URL.revokeObjectURL(url));
+}
+
+/** Put images of the media page into a block. */
+function pickInto(editor, key, numbers, done) {
+    const state = uploads.get(key);
+    if (state?.previews.length) state.error = "";
+    else uploads.delete(key);
+    change(editor, key, (node) => done(node, numbers));
 }
 
 /** The details of an image, or nothing yet while the block waits for them. */
@@ -230,25 +235,31 @@ function details(editor, key, number) {
     return image;
 }
 
-function chooser(dom, editor, key, multiple, label, done) {
+function chooser(dom, editor, key, multiple, hint, done) {
     const input = el("input", { type: "file", accept: "image/*", multiple, hidden: true });
     input.addEventListener("change", () => {
         uploadInto(editor, key, input.files, done);
         input.value = "";
     });
     const error = el("span", { className: ERROR, role: "alert" });
+    const way = "button-plain bg-white px-3 text-sm dark:bg-zinc-900";
+    const upload = button(gettext("Upload"), gettext("Upload"), () => input.click(), {
+        className: way,
+    });
+    upload.dataset.upload = "";
+    const pick = () =>
+        pickImages((numbers) => pickInto(editor, key, numbers, done), { isSeveral: multiple });
+    const library = (className) =>
+        button(gettext("From the media"), gettext("From the media"), pick, { className });
     const zone = el(
-        "button",
+        "div",
         {
-            type: "button",
-            className: `block-frame flex min-h-44 w-full cursor-pointer flex-col items-center justify-center gap-2.5 rounded-lg text-base text-muted hover:text-inherit ${SOFT}`,
-            onclick: () => input.click(),
+            className: `block-frame flex min-h-44 flex-col items-center justify-center gap-3 rounded-lg p-4 ${SOFT}`,
         },
-        icon(multiple ? "images" : "image", "size-8"),
-        el("span", {}, label),
+        icon(multiple ? "images" : "image", "size-8 text-muted"),
+        el("div", { className: "grid grid-cols-2 gap-2" }, upload, library(way)),
+        el("span", { className: "text-sm text-muted" }, hint),
     );
-
-    zone.dataset.zone = "";
 
     // A gallery takes more files at any time, an image only while it is empty.
     const takes = (event) =>
@@ -265,7 +276,7 @@ function chooser(dom, editor, key, multiple, label, done) {
         const files = [...event.dataTransfer.files].filter(({ type }) => type.startsWith("image/"));
         uploadInto(editor, key, multiple ? files : files.slice(0, 1), done);
     });
-    return { input, zone, error };
+    return { input, zone, error, library };
 }
 
 const SIZES = ["regular", "wide", "full"];
@@ -322,7 +333,7 @@ export class ImageNode extends Block {
             editor,
             key,
             false,
-            gettext("Choose an image or drop it here"),
+            gettext("or drop an image here"),
             setPicture,
         );
         const image = el("img", {
@@ -348,7 +359,33 @@ export class ImageNode extends Block {
                 node.__caption = value;
             },
         );
-        dom.append(bar(editor, key, ...sizes), input, zone, error, image, caption, alt);
+        const remove = button(
+            gettext("Remove image"),
+            gettext("Remove image"),
+            () => {
+                uploads.delete(key);
+                change(
+                    editor,
+                    key,
+                    (node) => {
+                        node.__image = 0;
+                        node.__alt = node.__caption = "";
+                    },
+                    {
+                        tags: [HISTORY_PUSH_TAG],
+                        onUpdate: () =>
+                            zone.querySelector("[data-upload]").focus({ preventScroll: true }),
+                    },
+                );
+            },
+            { className: "tool-button" },
+        );
+        const own = el(
+            "div",
+            { className: "border-zinc-200 px-0.5 sm:border-x dark:border-zinc-700" },
+            remove,
+        );
+        dom.append(bar(editor, key, ...sizes, own), input, zone, error, image, caption, alt);
 
         return (node) => {
             const pending = uploads.get(key);
@@ -357,7 +394,8 @@ export class ImageNode extends Block {
             markSize(node.__size);
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
-            image.hidden = caption.hidden = alt.hidden = !src;
+            image.hidden = caption.hidden = alt.hidden = own.hidden = !src;
+            remove.disabled = Boolean(pending?.previews.length);
             if (src && image.getAttribute("src") !== src) image.src = src;
             // The browser reserves the space before the image arrives.
             if (stored?.width && !pending)
@@ -390,12 +428,12 @@ export class GalleryNode extends Block {
     }
 
     build(dom, editor, key) {
-        const { input, zone, error } = chooser(
+        const { input, zone, error, library } = chooser(
             dom,
             editor,
             key,
             true,
-            gettext("Choose images or drop them here"),
+            gettext("or drop images here"),
             addPictures,
         );
         const rows = el("div", { className: "block-frame flex flex-wrap gap-2 rounded-md" });
@@ -411,8 +449,16 @@ export class GalleryNode extends Block {
         const add = button(gettext("Add images"), icon("plus"), () => input.click(), {
             className: "tool-button",
         });
+        const more = library("tool-button");
         dom.dataset.size = "wide";
-        dom.append(bar(editor, key, add), input, zone, error, rows, caption);
+        dom.append(
+            bar(editor, key, add, more),
+            input,
+            zone,
+            error,
+            rows,
+            caption,
+        );
 
         let dragged = null;
         const reorder = (from, to) =>
@@ -527,6 +573,8 @@ export class GalleryNode extends Block {
             });
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = images.length > 0;
+            // The empty gallery offers the same below its icon.
+            more.hidden = !zone.hidden;
             rows.hidden = caption.hidden = !images.length;
             error.textContent = pending?.error ?? "";
             show(caption, node.__caption);
@@ -567,7 +615,7 @@ async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TA
             (node) => {
                 if (node.__url === url) store(node, answer);
             },
-            tag,
+            { tags: [tag] },
         );
     } catch (error) {
         if (isCurrent()) uploads.set(key, { previews: [], error: error.message });

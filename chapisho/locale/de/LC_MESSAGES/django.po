@@ -494,9 +494,14 @@ msgstr "Nach oben"
 msgid "Move down"
 msgstr "Nach unten"
 
-#: chapisho/writing.py
+#: chapisho/templates/studio/_details.html chapisho/templates/studio/_image_actions.html
+#: chapisho/templates/studio/tags.html
 msgid "Delete"
 msgstr "Löschen"
+
+#: chapisho/writing.py
+msgid "Delete block"
+msgstr "Block löschen"
 
 #: chapisho/writing.py
 msgid "The upload failed. Please try again."
@@ -515,8 +520,8 @@ msgid "Full width"
 msgstr "Volle Breite"
 
 #: chapisho/writing.py
-msgid "Choose an image or drop it here"
-msgstr "Bild auswählen oder hier ablegen"
+msgid "or drop an image here"
+msgstr "oder ein Bild hier ablegen"
 
 #: chapisho/writing.py
 msgid "Describe the image for people who cannot see it"
@@ -527,8 +532,12 @@ msgid "Caption (optional)"
 msgstr "Bildunterschrift (optional)"
 
 #: chapisho/writing.py
-msgid "Choose images or drop them here"
-msgstr "Bilder auswählen oder hier ablegen"
+msgid "or drop images here"
+msgstr "oder Bilder hier ablegen"
+
+#: chapisho/templates/studio/_cover.html chapisho/writing.py
+msgid "Upload"
+msgstr "Hochladen"
 
 #: chapisho/writing.py
 msgid "Add images"
@@ -542,7 +551,7 @@ msgstr "Nach links"
 msgid "Move right"
 msgstr "Nach rechts"
 
-#: chapisho/writing.py
+#: chapisho/templates/studio/_cover.html chapisho/writing.py
 msgid "Remove image"
 msgstr "Bild entfernen"
 
@@ -847,7 +856,7 @@ msgstr "Aktualisieren"
 msgid "Publish"
 msgstr "Veröffentlichen"
 
-#: chapisho/templates/studio/_details.html
+#: chapisho/templates/studio/_details.html chapisho/templates/studio/_picker.html
 msgid "Close"
 msgstr "Schließen"
 
@@ -899,7 +908,7 @@ msgstr "Dieser Text ist zu lang. Bitte teile ihn auf."
 msgid "Preview. Everyone with this link can read the text for a week."
 msgstr "Vorschau. Wer diesen Link hat, kann den Text eine Woche lang lesen."
 
-#: chapisho/templates/studio/media.html
+#: chapisho/templates/studio/_picker.html chapisho/templates/studio/media.html
 msgid "Media"
 msgstr "Medien"
 
@@ -968,7 +977,7 @@ msgstr "Ganzes Jahr %(value)s"
 msgid "Page %(number)s of %(count)s"
 msgstr "Seite %(number)s von %(count)s"
 
-#: chapisho/templates/studio/entries.html
+#: chapisho/templates/studio/_picker.html chapisho/templates/studio/entries.html
 msgid "Search"
 msgstr "Suchen"
 
@@ -1666,14 +1675,6 @@ msgstr "Titelbild"
 msgid "Cover image"
 msgstr "Titelbild"
 
-#: chapisho/templates/studio/_cover.html
-msgid "Add a cover image"
-msgstr "Titelbild hinzufügen"
-
-#: chapisho/templates/studio/_cover.html
-msgid "Replace"
-msgstr "Ersetzen"
-
 #: chapisho/bookmarks.py
 msgid "The page could not be loaded. You can write the title yourself."
 msgstr "Die Seite konnte nicht geladen werden. Du kannst den Titel selbst eintragen."
@@ -1987,3 +1988,19 @@ msgstr "Große Kacheln"
 #: chapisho/templates/studio/_media_bar.html
 msgid "Small tiles"
 msgstr "Kleine Kacheln"
+
+#: chapisho/writing.py chapisho/templates/studio/_cover.html
+msgid "From the media"
+msgstr "Aus den Medien"
+
+#: chapisho/writing.py
+msgid "Insert"
+msgstr "Einfügen"
+
+#: chapisho/templates/studio/_picker_images.html
+msgid "Images"
+msgstr "Bilder"
+
+#: chapisho/templates/studio/_picker_images.html
+msgid "This folder is empty."
+msgstr "Dieser Ordner ist leer."

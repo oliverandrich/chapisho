@@ -1,15 +1,20 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="cover" aria-label="{% translate 'Cover image' %}" class="group mx-auto mb-4 w-[min(100%-48px,720px)] rounded-md outline-offset-6 data-over:outline-2 data-over:outline-dashed data-over:outline-accent">
-    <button type="button" data-add class="-ml-2 inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1.5 text-sm text-muted hover:text-inherit"{% if entry.cover %} hidden{% endif %}>
-        {% lucide "plus" size=18 aria_hidden="true" %}
-        {% translate "Add a cover image" %}
-    </button>
-    <figure{% if not entry.cover %} hidden{% endif %}>
-        <div class="relative">
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="cover" aria-label="{% translate 'Cover image' %}" class="group mx-auto mb-4 has-[figure:not([hidden])]:mt-6 pointer-coarse:has-[figure:not([hidden])]:mt-8 w-[min(100%-48px,720px)] rounded-md outline-offset-6 data-over:outline-2 data-over:outline-dashed data-over:outline-accent">
+    <div class="flex flex-wrap items-center gap-x-1 text-sm text-muted"{% if entry.cover %} hidden{% endif %}>
+        <span class="mr-2 inline-flex items-center gap-1.5">
+            {% lucide "image" size=18 aria_hidden="true" %}
+            {% translate "Cover image" %}
+        </span>
+        <button type="button" data-add class="cursor-pointer px-1.5 py-1.5 text-zinc-700 underline-offset-3 hover:underline dark:text-zinc-300">{% translate "Upload" %}</button>
+        <span aria-hidden="true">·</span>
+        <button type="button" data-library class="cursor-pointer px-1.5 py-1.5 text-zinc-700 underline-offset-3 hover:underline dark:text-zinc-300">{% translate "From the media" %}</button>
+    </div>
+    <figure class="group/cover"{% if not entry.cover %} hidden{% endif %}>
+        {# A click selects the image, as it does with a block in the text. #}
+        <div data-picture tabindex="0" role="group" aria-label="{% translate 'Cover image' %}" class="block-frame relative rounded-md focus:outline-accent">
             <img alt="" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
-            {# Without a picture, the buttons need no place on it. #}
-            <div class="top-2 right-2 flex gap-1 [img:not([hidden])+&]:absolute [img:not([hidden])+&]:opacity-0 [img:not([hidden])+&]:transition-opacity group-focus-within:opacity-100! group-hover:opacity-100! pointer-coarse:opacity-100!">
-                <button type="button" data-replace class="cursor-pointer rounded-md bg-zinc-900/85 px-2.5 py-1.5 text-sm text-white">{% translate "Replace" %}</button>
-                <button type="button" data-remove class="cursor-pointer rounded-md bg-zinc-900/85 px-2.5 py-1.5 text-sm text-white">{% translate "Remove" %}</button>
+            {# Without a picture, there is nothing to click on, so the bar is always there. #}
+            <div role="toolbar" aria-label="{% translate 'Cover image' %}" class="block-bar bottom-full left-1/2 mb-3 hidden group-focus-within/cover:block [img[hidden]+&]:static [img[hidden]+&]:mb-0 [img[hidden]+&]:block [img[hidden]+&]:translate-x-0">
+                <button type="button" data-remove class="tool-button">{% translate "Remove image" %}</button>
             </div>
         </div>
         <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">

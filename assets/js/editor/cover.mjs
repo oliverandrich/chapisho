@@ -2,6 +2,7 @@
 // The cover image above the title. The template draws it, so the page does not move while it loads.
 import { el, gettext } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
+import { pickImages } from "./picker.mjs";
 
 /** A cover as the page sends it. An empty object stands for none. */
 export const coverOf = ({ image = 0, alt = "", caption = "" }) =>
@@ -14,7 +15,7 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     const alt = section.querySelector("[data-alt]");
     const caption = section.querySelector("[data-caption]");
     const problem = section.querySelector("[data-problem]");
-    const [add, replace, remove] = ["add", "replace", "remove"].map((name) =>
+    const [add, library, picture, remove] = ["add", "library", "picture", "remove"].map((name) =>
         section.querySelector(`[data-${name}]`),
     );
     let number = cover.image ?? 0;
@@ -26,10 +27,10 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         const src = preview || (stored?.src ?? "");
         const isMissing = number > 0 && !src;
         section.setAttribute("aria-busy", Boolean(preview));
-        for (const control of [add, replace, remove]) control.disabled = Boolean(preview);
+        remove.disabled = Boolean(preview);
 
-        add.hidden = number > 0 || Boolean(preview);
-        figure.hidden = !add.hidden;
+        figure.hidden = !number && !preview;
+        add.parentElement.hidden = !figure.hidden;
         image.hidden = !src;
         if (src && image.getAttribute("src") !== src) {
             image.src = src;
@@ -66,9 +67,9 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         if (failure) problem.textContent = failure;
         else changed();
         uploadEnded();
-        // A disabled button loses the focus.
+        // A hidden button loses the focus.
         if (document.activeElement === document.body)
-            (add.hidden ? replace : add).focus({ preventScroll: true });
+            (figure.hidden ? add : picture).focus({ preventScroll: true });
     }
 
     // The text takes the files that somebody drops on it. All around it, they become the cover.
@@ -98,7 +99,15 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         if (chosen && !preview) upload(chosen);
     });
 
-    for (const control of [add, replace]) control.addEventListener("click", () => file.click());
+    add.addEventListener("click", () => file.click());
+    const pick = ([picked]) => {
+        number = picked;
+        problem.textContent = "";
+        draw();
+        picture.focus({ preventScroll: true });
+        changed();
+    };
+    library.addEventListener("click", () => pickImages(pick));
     remove.addEventListener("click", () => {
         number = 0;
         alt.value = caption.value = problem.textContent = "";

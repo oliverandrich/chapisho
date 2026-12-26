@@ -172,6 +172,11 @@
   @apply cursor-pointer rounded-md py-1.5 text-center hover:popup-active disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:disabled:text-zinc-600;
 }
 
+/* The bar above a selected block or the cover. Its place and display come from the element. */
+@utility block-bar {
+  @apply popup absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1;
+}
+
 /* The frame around a selected block of the editor. It is always there and transparent, since
    Safari draws one that appears later only in part. */
 @utility block-frame {

@@ -51,11 +51,11 @@ class SettingTest(CoverCase):
         for entry, expected in entries:
             with self.subTest(entry=entry):
                 response = self.client.get(self.url("edit", entry))
-                self.assertEqual("Add a cover image" in response.content.decode(), expected)
+                self.assertEqual('id="cover"' in response.content.decode(), expected)
 
         Site.objects.filter(pk=self.site.pk).update(shows_covers=False)
         response = self.client.get(self.url("edit", entries[0][0]))
-        self.assertNotContains(response, "Add a cover image")
+        self.assertNotContains(response, 'id="cover"')
 
 
 class SaveCoverTest(CoverCase):

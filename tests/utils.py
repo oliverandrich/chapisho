@@ -49,6 +49,7 @@ OPEN_TO_CONTRIBUTORS = {
     "draw_diagram",
     "image",
     "media",
+    "choose_images",
     "delete_images",
     "move_images",
     "media_tiles",

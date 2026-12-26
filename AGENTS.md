@@ -258,6 +258,7 @@ Messages float above the page, so they need no scrolling.
 `assets/js/select.js` loads the page anew if an answer lacks the part that `hx-select` names.
 A list whose rows can be selected includes `_select.html` in each row, `_selection.html` once and `assets/js/selection.js`. `lists.selected()` reads the keys.
 The folders of the media page are in `folders.py`. A folder changes no address of an image.
+`assets/js/editor/picker.mjs` opens the dialog with the images of the media page. `media.choose_images()` renders its content.
 `assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
 The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
 Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.

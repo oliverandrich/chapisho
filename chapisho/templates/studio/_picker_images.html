@@ -1,0 +1,23 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<p role="status" class="sr-only">{% include "studio/_number.html" %}</p>
+{% if rows or folders or is_searched %}<div class="flex flex-wrap gap-2">{% include "studio/_folders.html" %}</div>{% endif %}
+{% if rows %}
+    <div role="group" aria-label="{% translate 'Images' %}" class="mt-4 grid grid-cols-3 gap-x-3 gap-y-4 sm:grid-cols-5">
+        {% for row in rows %}
+            <button type="button" data-image="{{ row.image.pk }}" data-src="{{ row.picture.src }}" data-width="{{ row.picture.width }}" data-height="{{ row.picture.height }}" aria-label="{{ row.image }}" title="{{ row.image }}" class="group relative min-w-0 cursor-pointer rounded-lg text-left outline-offset-2 focus-visible:outline-2 focus-visible:outline-accent disabled:cursor-default disabled:opacity-35">
+                <picture>
+                    {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 640px) 180px, 33vw">{% endif %}
+                    <img src="{{ row.picture.src }}" alt="" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" draggable="false" class="aspect-square w-full rounded-lg bg-zinc-100 object-contain group-aria-pressed:ring-2 group-aria-pressed:ring-accent dark:bg-zinc-800">
+                </picture>
+                <span data-place class="absolute top-2 left-2 grid size-6 place-items-center rounded-full bg-accent text-xs font-semibold text-white empty:hidden dark:text-zinc-950"></span>
+                <span class="mt-1.5 block truncate text-xs">{{ row.image }}</span>
+            </button>
+        {% endfor %}
+    </div>
+{% elif is_searched %}
+    <p class="mt-8 text-muted">{% translate "No entry matches these filters." %}</p>
+{% elif folder_key %}
+    <p class="mt-8 text-muted">{% translate "This folder is empty." %}</p>
+{% else %}
+    <p class="mt-4 text-muted">{% translate "Nothing here yet. Images appear here once somebody adds them to a post." %}</p>
+{% endif %}
+{% include "studio/_pages.html" %}
