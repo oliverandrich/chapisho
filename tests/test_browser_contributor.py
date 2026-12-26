@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A contributor writes a post with an image and submits it, and an editor publishes it."""
 
+from urllib.parse import urlsplit
+
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import expect
 
+from chapisho import images
 from chapisho.models import Domain, Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.utils import image_file
@@ -26,6 +29,55 @@ class ContributorToReaderTest(BrowserTestCase):
         self.sign_in(user)
         self.page.goto(self.url("/sites/ada/"))
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+
+    def test_the_texts_of_an_image_reach_its_readers(self):
+        images.store(self.site, self.editor, image_file((900, 600)))
+        self.context.clear_cookies()
+        self.sign_in(self.editor)
+        page = self.page
+        page.goto(self.url("/sites/ada/media/"))
+
+        # Somebody describes and credits the image among the media.
+        def credit(name: str) -> None:
+            page.locator("#found li a").first.click()
+            dialog = page.get_by_role("dialog", name="Image")
+            dialog.get_by_label("Description").fill("The sea at noon")
+            dialog.get_by_label("Credit", exact=True).fill(name)
+            dialog.get_by_label("Link of the credit").fill("https://unsplash.example/@jane")
+            dialog.get_by_role("button", name="Save changes").click()
+            expect(dialog).to_be_hidden()
+
+        credit("Jane Do")
+
+        # The caption belongs to the post.
+        page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+        page.get_by_role("button", name="New post").click()
+        text = page.locator("#text")
+        expect(text).to_have_attribute("contenteditable", "true")
+        page.get_by_label("Title").fill("Our holiday")
+        page.keyboard.press("Enter")
+        page.keyboard.type("/image")
+        expect(page.get_by_role("option").first).to_be_visible()
+        page.keyboard.press("Enter")
+        text.get_by_role("button", name="From the media").click()
+        page.locator("#picker [data-image]").click()
+        expect(text.get_by_label("Describe the image")).to_have_value("The sea at noon")
+        expect(text.get_by_label("Caption")).to_have_value("")
+        text.get_by_label("Caption").fill("At six")
+        self.banner_button("Publish").click()
+        panel = page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(page.locator("p[role=status]")).to_have_text("Published.")
+
+        # A correction needs no new publication.
+        page.goto(self.url("/sites/ada/media/"))
+        credit("Jane Doe")
+        port = urlsplit(self.live_server_url).port
+        page.goto(f"http://ada.localhost:{port}/{Post.objects.get().address}/")
+        expect(page.get_by_role("img", name="The sea at noon")).to_be_visible()
+        expect(page.get_by_role("figure")).to_contain_text("At six · Jane Doe")
+        link = page.get_by_role("link", name="Jane Doe")
+        expect(link).to_have_attribute("href", "https://unsplash.example/@jane")
 
     def test_the_images_of_others_keep_their_description(self):
         image = baker.make(

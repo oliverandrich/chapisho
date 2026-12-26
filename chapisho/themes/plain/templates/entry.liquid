@@ -8,7 +8,7 @@
                 {% if entry.cover.srcset != blank %}<source type="image/avif" srcset="{{ entry.cover.srcset }}" sizes="(min-width: 656px) 608px, 100vw">{% endif %}
                 <img class="u-featured" src="{{ entry.cover.src }}" width="{{ entry.cover.width }}" height="{{ entry.cover.height }}" alt="{{ entry.cover.alt }}">
             </picture>
-            {% if entry.cover.caption != blank %}<figcaption>{{ entry.cover.caption }}</figcaption>{% endif %}
+            {% render 'caption', image: entry.cover %}
         </figure>
     {% endif %}
     {% render 'reference', page: entry.reference %}

@@ -52,6 +52,14 @@ MENTIONS_LENGTH = 200
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
 
 
+def picture_data(picture: content.Picture) -> dict[str, Any]:
+    """What a theme gets of an image. The date is for the feeds."""
+
+    data = asdict(picture)
+    del data["texts_changed_at"]
+    return data
+
+
 def site_data(site: Site) -> dict[str, Any]:
     """What a theme gets about the site: its name, its picture and its links."""
 
@@ -73,7 +81,7 @@ def site_data(site: Site) -> dict[str, Any]:
         "name": site.name,
         "tagline": site.tagline,
         "language": site.language,
-        "picture": asdict(images.picture(site.picture)) if site.picture else None,
+        "picture": picture_data(images.picture(site.picture)) if site.picture else None,
         "feed_url": feed_url("atom"),
         **links,
     }
@@ -295,7 +303,7 @@ def entry_data(
         "reference": reference_data(entry),
         "date": entry.published_at or timezone.now(),
         "updated": entry.public_updated_at or entry.published_at,
-        "images": [asdict(picture) for picture in content.shown_images(state, pictures)],
+        "images": [picture_data(picture) for picture in content.shown_images(state, pictures)],
         "cover": cover_data(entry, cover, pictures),
         "content": Markup(html),
         # The first words of the text would stand there twice.
@@ -322,7 +330,7 @@ def cover_data(
     picture = pictures.get(cover.get("image", 0))
     if picture is None or not entry.may_have_cover:
         return None
-    return asdict(picture) | {"caption": cover.get("caption", "")}
+    return picture_data(picture) | {"caption": cover.get("caption", "")}
 
 
 def reference_data(entry: Entry) -> dict[str, str] | None:

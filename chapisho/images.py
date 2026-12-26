@@ -14,6 +14,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.db import IntegrityError, transaction
 from django.http import Http404, HttpRequest, JsonResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from PIL import Image as Pillow
@@ -269,7 +270,16 @@ def picture(image: Image) -> content.Picture:
             cast(ImageFile, image.file).get_picture_files_list(), key=lambda variant: variant.width
         )
         srcset = ", ".join(f"{variant.url} {variant.width}w" for variant in variants)
-    return content.Picture(image.file.url, image.width, image.height, srcset, image.alt)
+    return content.Picture(
+        src=image.file.url,
+        width=image.width,
+        height=image.height,
+        srcset=srcset,
+        alt=image.alt,
+        credit=image.credit,
+        credit_url=image.credit_url,
+        texts_changed_at=image.texts_changed_at,
+    )
 
 
 def pictures(site: Site, *contents: Any) -> dict[int, content.Picture]:
@@ -295,7 +305,7 @@ def describe(access: Access, descriptions: dict[int, str]) -> None:
     """Change what images show. Those that the account may not edit keep their description."""
 
     for number, text in descriptions.items():
-        access.images().filter(pk=number).update(alt=text)
+        access.images().filter(pk=number).update(alt=text, texts_changed_at=timezone.now())
 
 
 @site_view(Right.WRITE)

@@ -430,6 +430,9 @@ class ImageForm(forms.ModelForm):
         cleaned = super().clean() or self.cleaned_data
         if cleaned.get("credit_url") and cleaned.get("credit") == "":
             self.add_error("credit", _("The link needs a text."))
+        # Nobody but the studio sees the name.
+        if set(self.changed_data) - {"name"}:
+            self.instance.texts_changed_at = timezone.now()
         return cleaned
 
 

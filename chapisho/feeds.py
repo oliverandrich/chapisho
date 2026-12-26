@@ -91,6 +91,9 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
             html = reference_line(post, request.current_site.language) + html
         # A public post has a date.
         published = cast(datetime, post.published_at)
+        # Feed readers load a known post again only if it changed.
+        texts = [picture.texts_changed_at for picture in content.shown_images(shown, found)]
+        updated = max(filter(None, [published, post.public_updated_at, *texts]))
         feed.append(
             Item(
                 id=post_id(post),
@@ -100,7 +103,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
                 summary=clean(post.public_excerpt),
                 html=clean(html),
                 published=published,
-                updated=post.public_updated_at or published,
+                updated=updated,
                 tags=[clean(tag.name) for tag in post.tags.all()],
             )
         )

@@ -10,6 +10,7 @@ import re
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
+from datetime import datetime
 from itertools import groupby
 from typing import Any
 from urllib.parse import urlsplit
@@ -88,6 +89,10 @@ class Picture:
     height: int
     srcset: str = ""
     alt: str = ""
+    credit: str = ""
+    credit_url: str = ""
+    # When the description or the credit changed last.
+    texts_changed_at: datetime | None = None
 
 
 def read[T](node: dict, name: str, kind: type[T], default: T) -> T:
@@ -371,21 +376,37 @@ class Renderer:
             image,
         )
 
+    def caption(self, node: dict, items: list[dict]) -> str:
+        """The caption of a node, and the credits of the images it shows."""
+
+        names = [
+            format_html('<a href="{}">{}</a>', url, name) if url else name
+            for name, url in credits_of(items, self.pictures)
+        ]
+        caption = read(node, "caption", str, "")
+        if not names:
+            return caption
+
+        shown = format_html_join(" · ", "{}", ((name,) for name in names))
+        credit = format_html('<small class="credit">{}</small>', shown)
+        return format_html("{} · {}", caption, credit) if caption else credit
+
     def figure(self, classes: str, content: SafeString, caption: str) -> SafeString:
         if caption:
             content = format_html("{}<figcaption>{}</figcaption>", content, caption)
         return format_html('<figure class="{}">{}</figure>', classes, content)
 
     def image(self, node: dict, depth: int) -> SafeString:
-        size, caption = read_size(node), read(node, "caption", str, "")
+        size, caption = read_size(node), self.caption(node, [node])
         picture = self.picture(node, SIZES[size])
         if picture is None:
             return mark_safe("")
         return self.figure(sized("image", size), picture, caption)
 
     def gallery(self, node: dict, depth: int) -> SafeString:
-        caption = read(node, "caption", str, "")
-        pictures = [self.picture(item, SIZES["regular"]) for item in gallery_items(node)]
+        items = gallery_items(node)
+        caption = self.caption(node, items)
+        pictures = [self.picture(item, SIZES["regular"]) for item in items]
         found = [picture for picture in pictures if picture is not None]
         if not found:
             return mark_safe("")
@@ -527,6 +548,15 @@ def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
         elif kind == "gallery":
             for item in gallery_items(node):
                 yield image_id(item), ""
+
+
+def credits_of(items: list[dict], pictures: Mapping[int, Picture]) -> list[tuple[str, str]]:
+    """The credits of the images in a node with their links, each one once."""
+
+    found = (pictures.get(image_id(item)) for item in items)
+    return list(
+        dict.fromkeys((each.credit, each.credit_url) for each in found if each and each.credit)
+    )
 
 
 def shown_images(content: Any, pictures: Mapping[int, Picture]) -> Iterator[Picture]:

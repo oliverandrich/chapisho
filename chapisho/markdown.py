@@ -20,6 +20,7 @@ from chapisho.content import (
     VIDEOS,
     ContentError,
     Picture,
+    credits_of,
     children,
     code_text,
     gallery_items,
@@ -362,12 +363,17 @@ class MarkdownRenderer:
         return f"{block}\n\n{caption}" if block and caption else block
 
     def images(self, node: dict) -> str:
-        """An image or a gallery with its caption."""
+        """An image or a gallery with its caption and the credits."""
 
         items = gallery_items(node) if node["type"] == "gallery" else [node]
         images = "\n".join(image for item in items if (image := self.image(item)))
-        caption = lines_of(escape(read(node, "caption", str, "")))
-        return f"{images}\n\n{caption}" if images and caption else images
+        names = [
+            f"[{escape(name)}]({self.address(url)})" if url else escape(name)
+            for name, url in credits_of(items, self.pictures)
+        ]
+        caption = escape(read(node, "caption", str, ""))
+        below = lines_of(" · ".join(part for part in [caption, *names] if part))
+        return f"{images}\n\n{below}" if images and below else images
 
 
 def markdown(content: Any, pictures: Mapping[int, Picture], base: str) -> str:

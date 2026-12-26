@@ -1192,6 +1192,8 @@ class Image(models.Model):
     # Whom readers see as the source, wherever the image is.
     credit = models.CharField(_("credit"), max_length=200, blank=True)
     credit_url = models.URLField(_("link of the credit"), max_length=1000, blank=True)
+    # Tells feed readers that a post changed, although nobody edited it.
+    texts_changed_at = models.DateTimeField(null=True, editable=False)
     is_animated = models.BooleanField(default=False, editable=False)
     has_variants = models.BooleanField(default=False, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
