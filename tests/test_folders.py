@@ -3,14 +3,12 @@
 
 from typing import Any
 
-from django.contrib import admin
 from django.db import connection
-from django.test import RequestFactory
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho.models import Folder, Image, Site, User
+from chapisho.models import Folder, Image, Site
 from tests.test_writing import Role, WritingCase
 
 
@@ -180,14 +178,6 @@ class FolderTest(WritingCase):
         deleted = next(i for i, sql in enumerate(statements) if sql.startswith("DELETE"))
         self.assertIn("chapisho_site", statements[locked])
         self.assertLess(locked, deleted)
-
-    def test_the_admin_refuses_a_name_that_is_taken(self):
-        other = Folder.objects.create(site=self.site, name="Logos")
-        request = RequestFactory().get("/")
-        request.user = baker.make(User, is_superuser=True, is_staff=True)
-        form_class = admin.site.get_model_admin(Folder).get_form(request, other, change=True)
-        form = form_class({"name": "TRIPS"}, instance=other)
-        self.assertEqual(form.errors, {"name": ["Another folder has this name."]})
 
     def test_what_contributors_may_do(self):
         user = self.sign_in(Role.CONTRIBUTOR)

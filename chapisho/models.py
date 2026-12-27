@@ -451,7 +451,12 @@ class Tag(models.Model):
         verbose_name = _("tag")
         verbose_name_plural = _("tags")
         constraints = [
-            models.UniqueConstraint("site", Lower("name"), name="one_tag_per_name"),
+            models.UniqueConstraint(
+                "site",
+                Lower("name"),
+                name="one_tag_per_name",
+                violation_error_message=_("Another tag has this name."),
+            ),
             models.UniqueConstraint(fields=["site", "slug"], name="one_tag_per_address"),
         ]
 
@@ -1290,7 +1295,12 @@ class Folder(models.Model):
         verbose_name = _("folder")
         verbose_name_plural = _("folders")
         constraints = [
-            models.UniqueConstraint("site", Lower("name"), name="one_folder_per_name"),
+            models.UniqueConstraint(
+                "site",
+                Lower("name"),
+                name="one_folder_per_name",
+                violation_error_message=_("Another folder has this name."),
+            ),
         ]
 
     def __str__(self) -> str:

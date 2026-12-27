@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+from typing import override
+
 from django.contrib import admin
 from django.contrib.auth.admin import UserAdmin
-from chapisho.forms import FolderForm
 from chapisho.models import Domain, Folder, Image, Membership, Page, Post, Site, Tag, User
 
 
@@ -37,14 +38,28 @@ class MembershipAdmin(admin.ModelAdmin):
     list_filter = ("site", "role")
 
 
+class FixedSiteAdmin(admin.ModelAdmin):
+    """For what keeps its site, since its posts or images belong to that site too."""
+
+    @override
+    def get_form(self, request, obj=None, change=False, **kwargs):
+        form = super().get_form(request, obj, change, **kwargs)
+
+        # Without the permission to change, Django leaves every field out of the form.
+        if obj and "site" in form.base_fields:
+            # Not a read-only field: Django skips the constraints that name one.
+            # A taken name would then answer with a 500.
+            field = form.base_fields["site"]
+            field.disabled = True
+            field.widget.can_add_related = False
+
+        return form
+
+
 @admin.register(Tag)
-class TagAdmin(admin.ModelAdmin):
+class TagAdmin(FixedSiteAdmin):
     list_display = ("name", "slug", "site")
     list_filter = ("site",)
-
-    def get_readonly_fields(self, request, obj=None):
-        # The posts of a tag belong to its site.
-        return ("site",) if obj else ()
 
 
 # The studio writes the content and publishes it. A change here would skip its checks.
@@ -65,15 +80,9 @@ class EntryAdmin(admin.ModelAdmin):
 
 
 @admin.register(Folder)
-class FolderAdmin(admin.ModelAdmin):
-    # Django does not check the constraint, since the site is read-only.
-    form = FolderForm
+class FolderAdmin(FixedSiteAdmin):
     list_display = ("name", "site")
     list_filter = ("site",)
-
-    def get_readonly_fields(self, request, obj=None):
-        # The images in a folder belong to its site.
-        return ("site",) if obj else ()
 
 
 @admin.register(Image)

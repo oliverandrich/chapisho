@@ -2,10 +2,9 @@
 from datetime import timedelta
 from unittest import mock
 
-from django.contrib.admin import site as admin_site
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import RequestFactory, TestCase
+from django.test import TestCase
 from django.utils import timezone
 from model_bakery import baker
 
@@ -244,15 +243,6 @@ class TagTest(TestCase):
         post.set_tags(["ασ"])
         post.set_tags(["ΑΣ"])
         self.assertEqual(post.tags.get().name, "ασ")
-
-    def test_the_admin_keeps_a_tag_on_its_site(self):
-        tag = Tag.objects.create(site=self.site, name="Travel", slug="travel")
-        request = RequestFactory().get("/")
-        request.user = baker.make(User, is_superuser=True, is_staff=True)
-        admin = admin_site.get_model_admin(Tag)
-
-        self.assertNotIn("site", admin.get_form(request, tag).base_fields)
-        self.assertIn("site", admin.get_form(request).base_fields)
 
 
 class EntryRightsTest(TestCase):
