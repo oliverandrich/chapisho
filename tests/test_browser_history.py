@@ -52,6 +52,25 @@ class HistoryTest(BrowserTestCase):
         page.get_by_role("link", name="Second").click()
         expect(page.get_by_label("Title", exact=True)).to_have_value("Second")
 
+    def test_all_facts_stand_above_the_text(self):
+        page = self.page
+        Post.objects.filter(pk=self.post.pk).update(slug="first")
+        self.post.refresh_from_db()
+        self.post.set_tags(["Sea"])
+        record(self.post, EntryVersion.Reason.WRITING, timezone.now(), self.post.author)
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/"))
+
+        title = page.get_by_role("article").get_by_role("heading", name="Second").bounding_box()
+        assert title
+        for fact in (f"/{self.post.address}/", "Sea"):
+            box = page.get_by_role("article").get_by_text(fact, exact=True).bounding_box()
+            assert box
+            self.assertLess(box["y"], title["y"])
+        back = page.get_by_role("main").get_by_role("link", name="Second").bounding_box()
+        assert back
+        self.assertLess(back["y"], 50)
+
     def test_a_phone_shows_the_timeline_first(self):
         page = self.page
         page.set_viewport_size({"width": 360, "height": 800})

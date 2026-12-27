@@ -128,6 +128,60 @@ class VersionPageTest(HistoryCase):
         self.assertContains(response, f"<dd>/{post.address}/</dd>", html=True)
         self.assertContains(response, "<dd>Title card</dd>", html=True)
 
+    def test_the_address_leads_to_the_blog_while_readers_can_open_it(self):
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        self.act(post, "publish", slug="old")
+        old = Post.objects.get().address
+        self.act(post, "publish", slug="new")
+        # Another address alone makes no new version.
+        (first,) = versions(post)
+        url = self.version_url(post, first)
+        # The blog redirects an old address.
+        link = rf'<a href="https?://ada\.example(:\d+)?/{old}/"[^>]*>/{old}/</a>'
+        self.assertRegex(self.client.get(url).text, link)
+
+        self.act(post, "draft", slug="new")
+        response = self.client.get(url)
+        self.assertNotRegex(response.text, link)
+        self.assertContains(response, f"/{old}/")
+
+    def test_an_address_that_readers_never_knew_is_no_link(self):
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        self.sign_in(Role.EDITOR)
+        page = self.old(model=Page, slug="abuot")
+        self.save(page, title="New")
+        self.act(page, "publish", slug="about")
+
+        published, draft = versions(page)
+        self.assertRegex(self.client.get(self.version_url(page, published)).text, r">/about/</a>")
+        response = self.client.get(self.version_url(page, draft))
+        self.assertContains(response, "/abuot/")
+        self.assertNotContains(response, "/abuot/</a>")
+
+    def test_the_names_say_what_each_person_did(self):
+        author, editor = self.people[Role.CONTRIBUTOR], self.sign_in(Role.EDITOR)
+        post = self.old(author)
+        self.save(post, title="New")
+        self.age(post, timedelta(hours=1))
+        self.save(post, title="Newer")
+        response = self.client.get(self.version_url(post, versions(post)[0]))
+        self.assertContains(response, f"<dt>Last edited by</dt><dd>{editor}</dd>", html=True)
+
+        self.act(post, "publish", slug="hello")
+        url = self.version_url(post, versions(post)[0])
+        response = self.client.get(url)
+        self.assertContains(response, f"<dt>Published by</dt><dd>{editor}</dd>", html=True)
+        self.assertContains(response, f"<dt>Author</dt><dd>{author}</dd>", html=True)
+        # The name stands to the right of the date.
+        self.assertLess(
+            response.text.index("Publication date"), response.text.index("Published by")
+        )
+
+        # Nobody needs to read the same name twice.
+        type(post).objects.filter(pk=post.pk).update(author=editor)
+        self.assertNotContains(self.client.get(url), "<dt>Author</dt>")
+
     def test_a_link_within_the_blog_leads_to_the_blog(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         link = {"type": "link", "url": "/about/", "children": [{"type": "text", "text": "Me"}]}

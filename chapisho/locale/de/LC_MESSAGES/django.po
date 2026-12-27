@@ -2215,3 +2215,11 @@ msgstr[1] "%(number)s Bilder dieser Version gibt es nicht mehr."
 #, python-format
 msgid "%(entry)s (in a version)"
 msgstr "%(entry)s (in einer Version)"
+
+#: chapisho/templates/studio/versions.html
+msgid "Published by"
+msgstr "Veröffentlicht von"
+
+#: chapisho/templates/studio/versions.html
+msgid "Last edited by"
+msgstr "Zuletzt bearbeitet von"

@@ -4,6 +4,9 @@
 
 {% block extra_head %}<link rel="stylesheet" href="{% static 'css/diagrams.css' %}">{% endblock %}
 
+{# No rows to select, so no bar needs room. #}
+{% block room_above %}lg:pt-8{% endblock %}
+
 {% block page %}
     {# The editor is a page of its own, which a boosted link would not load. #}
     <a href="{{ edit_url }}" hx-boost="false" class="inline-flex max-w-full items-center gap-1.5 text-sm text-muted hover:text-inherit{% if is_chosen %} max-lg:hidden{% endif %}">
@@ -18,6 +21,10 @@
     {% endif %}
     <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl{% if is_chosen %} max-lg:hidden{% endif %}">{% translate "Versions" %}</h1>
 
+    {% if days %}
+        <p class="mt-2 text-sm text-muted{% if is_chosen %} max-lg:hidden{% endif %}">{% blocktranslate count days=expiry_days %}Versions from writing are deleted after {{ days }} day. Published ones stay.{% plural %}Versions from writing are deleted after {{ days }} days. Published ones stay.{% endblocktranslate %}</p>
+    {% endif %}
+
     {% if not days %}
         <p class="mt-6 text-muted">{% translate "There are no versions yet. Publishing stores one, and so does writing every few minutes." %}</p>
     {% else %}
@@ -31,7 +38,7 @@
                                 <a href="{{ row.url }}" class="nav-link flex items-center gap-3 px-3 py-2 lg:aria-[current=true]:bg-zinc-200 dark:lg:aria-[current=true]:bg-zinc-800"{% if row.version.pk == version.pk %} aria-current="{% if is_chosen %}page{% else %}true{% endif %}"{% endif %}>
                                     <span class="min-w-0 flex-1">
                                         <time datetime="{{ row.version.revision.date_created|date:'c' }}" class="font-medium">{{ row.version.revision.date_created|time:"TIME_FORMAT" }}</time>
-                                        {% if row.author %}<span class="block truncate text-muted">{{ row.author }}</span>{% endif %}
+                                        {% if row.editor %}<span class="block truncate text-muted">{{ row.editor }}</span>{% endif %}
                                     </span>
                                     {% if row.is_published %}<span class="badge" data-stage="published">{% translate "Published" %}</span>{% endif %}
                                 </a>
@@ -39,30 +46,45 @@
                         {% endfor %}
                     </ol>
                 {% endfor %}
-                <p class="mt-6 px-3 text-sm text-muted">{% blocktranslate count days=expiry_days %}Versions from writing are deleted after {{ days }} day. Published ones stay.{% plural %}Versions from writing are deleted after {{ days }} days. Published ones stay.{% endblocktranslate %}</p>
             </nav>
 
             <article aria-labelledby="version-heading" class="min-w-0{% if not is_chosen %} max-lg:hidden{% endif %}">
-                <header class="flex items-start gap-4 border-b border-zinc-200 pb-4 dark:border-zinc-800">
-                    <div class="min-w-0 flex-1">
-                        <h2 id="version-heading" class="text-lg font-semibold">{{ version.revision.date_created|date:"DATETIME_FORMAT" }}</h2>
-                        <p class="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
+                <header class="rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
+                    <div class="flex items-start gap-4">
+                        <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
+                            <h2 id="version-heading" class="text-lg font-semibold">{{ version.revision.date_created|date:"DATETIME_FORMAT" }}</h2>
                             {% if is_published %}
                                 <span class="badge" data-stage="published">{% translate "Published" %}</span>
                             {% else %}
                                 <span class="badge" data-stage="draft">{% translate "While writing" %}</span>
                             {% endif %}
-                            {{ author }}
-                        </p>
+                        </div>
+                        {% if not is_published %}
+                            <button type="button" popovertarget="delete-version" title="{% translate 'Delete for good' %}" aria-label="{% translate 'Delete this version' %}" data-removes class="row-button -my-1 -mr-2">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                            <form method="post" action="{{ delete_url }}" id="delete-version" popover class="popup-panel text-sm">
+                                {% csrf_token %}
+                                <p>{% translate "Nobody can undo this." %}</p>
+                                <button class="button-delete mt-3">{% translate "Delete for good" %}</button>
+                            </form>
+                        {% endif %}
                     </div>
-                    {% if not is_published %}
-                        <button type="button" popovertarget="delete-version" title="{% translate 'Delete for good' %}" aria-label="{% translate 'Delete this version' %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
-                        <form method="post" action="{{ delete_url }}" id="delete-version" popover class="popup-panel text-sm">
-                            {% csrf_token %}
-                            <p>{% translate "Nobody can undo this." %}</p>
-                            <button class="button-delete mt-3">{% translate "Delete for good" %}</button>
-                        </form>
-                    {% endif %}
+                    <dl class="mt-3 flex flex-wrap gap-x-8 gap-y-3 text-sm empty:hidden [&_dd]:mt-0.5 [&_dd]:max-w-prose [&_dd]:wrap-anywhere [&_dt]:text-xs [&_dt]:text-muted">
+                        {% if not is_published %}<div><dt>{% translate "Status" %}</dt><dd>{{ status }}</dd></div>{% endif %}
+                        {% if address %}<div><dt>{% translate "Address" %}</dt><dd>{% if public_url %}<a href="{{ public_url }}" target="_blank" class="text-accent hover:underline">/{{ address }}/</a>{% else %}/{{ address }}/{% endif %}</dd></div>{% endif %}
+                        {% if held.published_at %}<div><dt>{% translate "Publication date" %}</dt><dd>{{ held.published_at|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
+                        {% if editor %}<div><dt>{% if is_published %}{% translate "Published by" %}{% else %}{% translate "Last edited by" %}{% endif %}</dt><dd>{{ editor }}</dd></div>{% endif %}
+                        {% if author %}<div><dt>{% translate "Author" %}</dt><dd>{{ author }}</dd></div>{% endif %}
+                        {% if tag_names %}
+                            <div>
+                                <dt>{% translate "Tags" %}</dt>
+                                <dd class="flex flex-wrap gap-1.5">{% for name in tag_names %}<span class="rounded-full bg-zinc-200 px-2.5 dark:bg-zinc-800">{{ name }}</span>{% endfor %}</dd>
+                            </div>
+                        {% endif %}
+                        {% if held.reference %}<div><dt>{{ reference_kind }}</dt><dd>{{ held.reference }}</dd></div>{% endif %}
+                        {% if held.share_title %}<div><dt>{% filter capfirst %}{% translate "title when shared" %}{% endfilter %}</dt><dd>{{ held.share_title }}</dd></div>{% endif %}
+                        {% if held.share_description %}<div><dt>{% filter capfirst %}{% translate "description when shared" %}{% endfilter %}</dt><dd>{{ held.share_description }}</dd></div>{% endif %}
+                        {% if held.card_is_drawn %}<div><dt>{% translate "Preview image" %}</dt><dd>{% translate "Title card" %}</dd></div>{% elif card %}<div><dt>{% translate "Preview image" %}</dt><dd><img src="{{ card.src }}" alt="{{ card.alt }}" width="{{ card.width }}" height="{{ card.height }}" class="h-16 w-auto rounded-md"></dd></div>{% endif %}
+                    </dl>
                 </header>
                 {% if lost_images %}
                     <p class="mt-4 rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{% blocktranslate count number=lost_images %}An image of this version no longer exists.{% plural %}{{ number }} images of this version no longer exist.{% endblocktranslate %}</p>
@@ -72,19 +94,6 @@
                     {% if held.excerpt %}<p class="mt-3 text-lg text-muted italic">{{ held.excerpt }}</p>{% endif %}
                     <div hx-boost:inherited="false" class="entry-text mt-6">{{ html }}</div>
                 </div>
-                <dl class="grid max-w-3xl gap-x-6 gap-y-3 border-t border-zinc-200 pt-6 text-sm sm:grid-cols-[10rem_minmax(0,1fr)] dark:border-zinc-800 [&_dd]:wrap-anywhere [&_dt]:text-muted">
-                    <dt>{% translate "Status" %}</dt><dd>{{ status }}</dd>
-                    {% if address %}<dt>{% translate "Address" %}</dt><dd>/{{ address }}/</dd>{% endif %}
-                    {% if held.published_at %}<dt>{% translate "Publication date" %}</dt><dd>{{ held.published_at|date:"DATETIME_FORMAT" }}</dd>{% endif %}
-                    {% if tag_names %}
-                        <dt>{% translate "Tags" %}</dt>
-                        <dd class="flex flex-wrap gap-1.5">{% for name in tag_names %}<span class="rounded-full bg-zinc-200 px-2.5 py-0.5 dark:bg-zinc-800">{{ name }}</span>{% endfor %}</dd>
-                    {% endif %}
-                    {% if held.reference %}<dt>{{ reference_kind }}</dt><dd>{{ held.reference }}</dd>{% endif %}
-                    {% if held.share_title %}<dt>{% filter capfirst %}{% translate "title when shared" %}{% endfilter %}</dt><dd>{{ held.share_title }}</dd>{% endif %}
-                    {% if held.share_description %}<dt>{% filter capfirst %}{% translate "description when shared" %}{% endfilter %}</dt><dd>{{ held.share_description }}</dd>{% endif %}
-                    {% if held.card_is_drawn %}<dt>{% translate "Preview image" %}</dt><dd>{% translate "Title card" %}</dd>{% elif card %}<dt>{% translate "Preview image" %}</dt><dd><img src="{{ card.src }}" alt="{{ card.alt }}" width="{{ card.width }}" height="{{ card.height }}" class="h-24 w-auto rounded-md"></dd>{% endif %}
-                </dl>
             </article>
         </div>
     {% endif %}

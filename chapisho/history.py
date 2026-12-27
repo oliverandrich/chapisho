@@ -23,6 +23,7 @@ from reversion.models import Version
 
 from chapisho import content, images
 from chapisho.models import Entry, EntryVersion, Post
+from chapisho.blog import find_entry
 from chapisho.lists import with_filters
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
@@ -41,7 +42,7 @@ class Row:
     url: str
     is_published: bool
     # Empty for somebody whose name the account may not see.
-    author: str
+    editor: str
 
 
 def version_url(entry: Entry, version: Version, name: str = "version") -> str:
@@ -53,8 +54,11 @@ def is_published(version: Version) -> bool:
     return about(version).reason == EntryVersion.Reason.PUBLISHED
 
 
-def author_name(access: Access, version: Version) -> str:
-    """Who wrote the version. With ACCOUNT_IDENTITY=email the name is an address."""
+def editor_name(access: Access, version: Version) -> str:
+    """Who published the version, or who saved it last.
+
+    With ACCOUNT_IDENTITY=email the name is an address, which only editors may see.
+    """
 
     user = version.revision.user
     may_see = access.may(Right.EDIT_OTHERS) or (user and user.pk == access.user_id)
@@ -77,7 +81,7 @@ def timeline(request: HttpRequest, access: Access, entry: Entry) -> list[tuple[d
 
     def row(version: Version) -> Row:
         url = with_filters(request, version_url(entry, version))
-        return Row(version, url, is_published(version), author_name(access, version))
+        return Row(version, url, is_published(version), editor_name(access, version))
 
     return [(day, [row(version) for version in group]) for day, group in days]
 
@@ -99,13 +103,22 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
     card = held["card_image_id"]
     shown = [state, content.with_cover({}, {"image": card})] if card else [state]
     pictures = images.pictures(entry.site, *shown)
+    address = entry.address_with(held["slug"]) if held["slug"] else ""
     needed = set().union(*(content.image_ids(each) for each in shown))
     return {
         "version": version,
         "held": held,
-        "author": author_name(access, version),
+        "editor": editor_name(access, version),
+        # That of today, since a version does not hold it. Left out if it is the same person.
+        "author": entry.author
+        if access.may(Right.EDIT_OTHERS) and entry.author != version.revision.user
+        else None,
         "status": Entry.Status(held["status"]).label,
-        "address": entry.address_with(held["slug"]) if held["slug"] else "",
+        "address": address,
+        # The blog redirects an older address, unless only a draft had it.
+        "public_url": blog_url(entry.site, f"/{address}/")
+        if address and find_entry(entry.site, address) == entry
+        else "",
         "html": text_html(entry, state, pictures),
         "card": pictures.get(card),
         "tag_names": about(version).tag_names,

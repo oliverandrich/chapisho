@@ -72,7 +72,7 @@
         </aside>
 
         {# Lists fill a Full HD screen. The room at the top is for the bar in _selection.html. #}
-        <main class="mx-auto max-w-studio px-4 py-8 sm:px-8 lg:pt-20 lg:pb-12">
+        <main class="mx-auto max-w-studio px-4 py-8 sm:px-8 {% block room_above %}lg:pt-20{% endblock %} lg:pb-12">
             {% block page %}{% endblock %}
         </main>
 
