@@ -2251,3 +2251,58 @@ msgstr "Zu sehen ist noch der veröffentlichte Text. Beim Verwerfen werden deine
 #: chapisho/writing.py
 msgid "Its preview image is not available, so the present one stays."
 msgstr "Ihr Vorschaubild ist nicht verfügbar, deshalb bleibt das jetzige."
+
+#: chapisho/history.py
+msgid "Changes"
+msgstr "Änderungen"
+
+#: chapisho/history.py
+msgid "Compared with today"
+msgstr "Vergleich mit heute"
+
+#: chapisho/comparison.py
+msgid "chosen automatically"
+msgstr "automatisch gewählt"
+
+#: chapisho/comparison.py
+msgid "an image that no longer exists"
+msgstr "ein Bild, das es nicht mehr gibt"
+
+#: chapisho/templates/studio/versions.html
+msgid "View"
+msgstr "Ansicht"
+
+#: chapisho/templates/studio/_comparison.html
+msgid "This is the first version. There is nothing before it."
+msgstr "Das ist die erste Version. Davor gibt es keine."
+
+#: chapisho/templates/studio/_comparison.html
+msgid "There are no differences."
+msgstr "Es gibt keine Unterschiede."
+
+#: chapisho/templates/studio/_comparison.html
+msgid "Green text is new in this version, and struck text was in the one before."
+msgstr "Grünes ist in dieser Version neu, Durchgestrichenes stand in der vorigen."
+
+#: chapisho/templates/studio/_comparison.html
+msgid "Green text is in the present state only, and struck text in this version only."
+msgstr "Grünes steht nur im aktuellen Stand, Durchgestrichenes nur in dieser Version."
+
+#: chapisho/templates/studio/_comparison.html
+msgid "Only the formatting changed:"
+msgstr "Nur die Formatierung ist anders:"
+
+#: chapisho/templates/studio/_comparison.html
+#, python-format
+msgid "%(number)s unchanged paragraph"
+msgid_plural "%(number)s unchanged paragraphs"
+msgstr[0] "%(number)s unveränderter Absatz"
+msgstr[1] "%(number)s unveränderte Absätze"
+
+#: chapisho/history.py
+msgid "Text"
+msgstr "Text"
+
+#: chapisho/templates/studio/_comparison.html
+msgid "Address of the link:"
+msgstr "Adresse des Links:"

@@ -9,7 +9,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, EntryVersion, Membership, Post, Site, User
-from chapisho.versions import record
+from chapisho.versions import record, versions
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -104,6 +104,46 @@ class HistoryTest(BrowserTestCase):
         back = page.get_by_role("main").get_by_role("link", name="Second").bounding_box()
         assert back
         self.assertLess(back["y"], 50)
+
+    def test_the_changes_of_a_version(self):
+        page = self.page
+        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/"))
+        page.get_by_role("link", name="Changes", exact=True).click()
+        inserted = page.locator("h3 ins")
+        expect(inserted).to_have_text("Second")
+        expect(page.locator("h3 del")).to_have_text("First")
+        style = inserted.evaluate("(mark) => getComputedStyle(mark).textDecorationLine")
+        self.assertEqual(style, "underline")
+
+        # The view stays while somebody goes through the timeline.
+        timeline = page.get_by_role("navigation", name="All versions")
+        timeline.get_by_role("link", name="Published").click()
+        expect(page.get_by_text("This is the first version.")).to_be_visible()
+        page.get_by_role("link", name="Text", exact=True).click()
+        expect(page.get_by_text("First text")).to_be_visible()
+
+    def test_the_views_are_tabs_at_the_edge_of_the_box(self):
+        page = self.page
+        self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
+        version = versions(self.post)[0]
+        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/{version.pk}/"))
+        box, tabs = page.locator("article > header"), page.locator("article > header nav a")
+        expect(tabs).to_have_text(["Text", "Änderungen", "Vergleich mit heute"])
+        places = "(tabs) => tabs.map((tab) => tab.getBoundingClientRect().x)"
+
+        for width in (1280, 360):
+            page.set_viewport_size({"width": width, "height": 800})
+            edge = box.evaluate("(box) => box.getBoundingClientRect().bottom")
+            bottoms = tabs.evaluate_all(
+                "(tabs) => tabs.map((tab) => tab.getBoundingClientRect().bottom)"
+            )
+            self.assertEqual(bottoms, [edge] * 3)
+
+        # Nothing moves when somebody changes the view.
+        before = tabs.evaluate_all(places)
+        tabs.nth(1).click()
+        expect(tabs.nth(1)).to_have_attribute("aria-current", "true")
+        self.assertEqual(tabs.evaluate_all(places), before)
 
     def test_the_box_keeps_its_height_without_the_button(self):
         page, post = self.page, self.post

@@ -60,7 +60,7 @@
             </nav>
 
             <article aria-labelledby="version-heading" class="min-w-0{% if not is_chosen %} max-lg:hidden{% endif %}">
-                <header class="rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
+                <header class="rounded-xl border border-zinc-200 bg-zinc-50 px-4 pt-4 sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
                     {# As high as the button, which the present state lacks. #}
                     <div class="flex items-start gap-4 max-sm:flex-wrap sm:min-h-10 sm:items-center">
                         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
@@ -106,15 +106,24 @@
                         {% if held.share_description %}<div><dt>{% filter capfirst %}{% translate "description when shared" %}{% endfilter %}</dt><dd>{{ held.share_description }}</dd></div>{% endif %}
                         {% if held.card_is_drawn %}<div><dt>{% translate "Preview image" %}</dt><dd>{% translate "Title card" %}</dd></div>{% elif card %}<div><dt>{% translate "Preview image" %}</dt><dd><img src="{{ card.src }}" alt="{{ card.alt }}" width="{{ card.width }}" height="{{ card.height }}" class="h-16 w-auto rounded-md"></dd></div>{% endif %}
                     </dl>
+                    <nav aria-label="{% translate 'View' %}" class="mt-6 -mb-px flex gap-5 text-sm font-medium whitespace-nowrap sm:gap-6">
+                        {% for url, label, is_current in views %}
+                            <a href="{{ url }}" class="border-b-2 border-transparent pb-2.5 text-muted hover:border-zinc-300 hover:text-inherit aria-[current=true]:border-accent aria-[current=true]:text-inherit dark:hover:border-zinc-600"{% if is_current %} aria-current="true"{% endif %}>{{ label }}</a>
+                        {% endfor %}
+                    </nav>
                 </header>
                 {% if lost_images %}
                     <p class="mt-4 rounded-lg bg-amber-100 px-4 py-3 text-sm text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{% blocktranslate count number=lost_images %}An image of this version no longer exists.{% plural %}{{ number }} images of this version no longer exist.{% endblocktranslate %}</p>
                 {% endif %}
-                <div class="max-w-3xl py-6">
-                    {% if held.title %}<h3 class="text-3xl font-bold tracking-tight wrap-anywhere">{{ held.title }}</h3>{% endif %}
-                    {% if held.excerpt %}<p class="mt-3 text-lg text-muted italic">{{ held.excerpt }}</p>{% endif %}
-                    <div hx-boost:inherited="false" class="entry-text mt-6">{{ html }}</div>
-                </div>
+                {% if basis %}
+                    {% include "studio/_comparison.html" %}
+                {% else %}
+                    <div class="max-w-3xl py-6">
+                        {% if held.title %}<h3 class="text-3xl font-bold tracking-tight wrap-anywhere">{{ held.title }}</h3>{% endif %}
+                        {% if held.excerpt %}<p class="mt-3 text-lg text-muted italic">{{ held.excerpt }}</p>{% endif %}
+                        <div hx-boost:inherited="false" class="entry-text mt-6">{{ html }}</div>
+                    </div>
+                {% endif %}
             </article>
         </div>
     {% endif %}

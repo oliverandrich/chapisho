@@ -294,6 +294,26 @@
   }
 }
 
+/* Color alone tells nobody who cannot see it, so words also have a line. */
+@utility comparison {
+  & ins {
+    @apply rounded-sm bg-green-100 text-green-900 underline decoration-green-600 underline-offset-3 dark:bg-green-400/15 dark:text-green-200;
+  }
+  & del {
+    @apply rounded-sm bg-red-100 text-red-900 line-through decoration-red-600 dark:bg-red-400/15 dark:text-red-200;
+  }
+  /* Whole blocks. */
+  & :is(ins, del).entry-text {
+    @apply block rounded-lg border-l-4 px-4 py-3;
+  }
+  & ins.entry-text {
+    @apply border-green-600 no-underline;
+  }
+  & del.entry-text {
+    @apply border-red-600;
+  }
+}
+
 /* The look of a field, also for a button that opens a menu. */
 @utility field-box {
   @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;

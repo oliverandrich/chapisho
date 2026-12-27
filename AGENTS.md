@@ -67,6 +67,9 @@ Never call reversion's `revert()`: it would reset the status, the address and th
 A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there.
 Images of a published version count as used, through `EntryVersion.image_ids`. Those of versions from writing may be deleted.
 `<package>/history.py` shows the versions of an entry. It deletes single ones from writing, but no published one.
+With `?compare=before` or `?compare=present` it shows differences instead, through `<package>/comparison.py`.
+`<package>/diff.py` compares the rendered blocks, so a rewrite of the editor's JSON alone is no difference.
+Words are compared in text blocks only. Images, code and embeds count as added or removed.
 `versions.replace_text()` puts the text of a version into the working copy, as a save with a new `revision`.
 It first records the present text, whatever the interval. Restoring and discarding changes both use it.
 `Entry.restored_from` names the version whose details wait in the form. `publishing.change()` clears it.

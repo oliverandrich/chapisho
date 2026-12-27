@@ -73,8 +73,14 @@ def holds(version: Version, entry: Entry) -> bool:
         return False
 
     held = version.field_dict
+    return all(held[name] == value for name, value in present_state(entry).items())
+
+
+def present_state(entry: Entry) -> dict[str, Any]:
+    """The present state under the names that `field_dict` of a version uses, without the tags."""
+
     fields = [cast(Field, entry._meta.get_field(name)) for name in state_fields(entry)]
-    return all(held[field.attname] == getattr(entry, field.attname) for field in fields)
+    return {field.attname: getattr(entry, field.attname) for field in fields}
 
 
 def state_fields(entry: Entry) -> list[str]:
@@ -172,6 +178,15 @@ def replace_text(
     entry.save(update_fields=[*TEXT, "restored_from", "revision", "edited_by", "updated_at"])
 
 
+def present_tag_names(version: Version) -> list[str]:
+    """The tags of a version: a renamed one with its present name, a deleted one with its last."""
+
+    held = about(version)
+    present = {tag.pk: tag.name for tag in Tag.objects.filter(pk__in=version.field_dict["tags"])}
+    stored = zip(held.tag_ids, held.tag_names, strict=False)
+    return sorted({*present.values(), *(name for pk, name in stored if pk not in present)})
+
+
 def details(version: Version) -> dict[str, Any]:
     """The details of a version, as the fields of DetailsForm take them."""
 
@@ -184,12 +199,8 @@ def details(version: Version) -> dict[str, Any]:
         "share_description": held["share_description"],
     }
     if "tags" in held:
-        # A renamed tag has its present name, and a deleted one that of the version.
-        present = {tag.pk: tag.name for tag in Tag.objects.filter(pk__in=held["tags"])}
-        stored = zip(about(version).tag_ids, about(version).tag_names, strict=False)
-        names = {*present.values(), *(name for pk, name in stored if pk not in present)}
         found |= {
-            "tags": ", ".join(sorted(names)),
+            "tags": ", ".join(present_tag_names(version)),
             "reference": held["reference"],
             "reference_kind": held["reference_kind"],
         }

@@ -1,0 +1,50 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if not comparison %}
+    <p class="mt-6 text-muted">{% translate "This is the first version. There is nothing before it." %}</p>
+{% elif comparison.is_equal %}
+    <p class="mt-6 text-muted">{% translate "There are no differences." %}</p>
+{% else %}
+    <p class="mt-4 text-sm text-muted">
+        {% if basis == "before" %}
+            {% translate "Green text is new in this version, and struck text was in the one before." %}
+        {% else %}
+            {% translate "Green text is in the present state only, and struck text in this version only." %}
+        {% endif %}
+    </p>
+    <div class="comparison max-w-3xl py-6">
+        {% if comparison.details %}
+            <dl class="mb-8 grid gap-x-6 gap-y-3 border-b border-zinc-200 pb-6 text-sm sm:grid-cols-[max-content_minmax(0,1fr)] dark:border-zinc-800 [&_dt]:text-muted [&_img]:inline-block [&_img]:h-16 [&_img]:w-auto [&_img]:rounded-md">
+                {% for label, value in comparison.details %}
+                    <dt>{{ label }}</dt><dd class="max-sm:-mt-2 wrap-anywhere">{{ value }}</dd>
+                {% endfor %}
+            </dl>
+        {% endif %}
+        {% if comparison.title %}<h3 class="text-3xl font-bold tracking-tight wrap-anywhere">{{ comparison.title }}</h3>{% endif %}
+        {% if comparison.excerpt %}<p class="mt-3 text-lg text-muted italic">{{ comparison.excerpt }}</p>{% endif %}
+        <div hx-boost:inherited="false" class="entry-text mt-6">
+            {% for section in comparison.sections %}
+                {% if section.is_folded %}
+                    <details>
+                        <summary class="cursor-pointer rounded-lg bg-zinc-100 px-3 py-2 text-sm text-muted dark:bg-zinc-800">{% blocktranslate count number=section.blocks|length %}{{ number }} unchanged paragraph{% plural %}{{ number }} unchanged paragraphs{% endblocktranslate %}</summary>
+                        <div class="entry-text mt-4">{% for block in section.blocks %}{{ block.html }}{% endfor %}</div>
+                    </details>
+                {% elif section.kind == "added" %}
+                    <ins class="entry-text">{% for block in section.blocks %}{{ block.html }}{% endfor %}</ins>
+                {% elif section.kind == "removed" %}
+                    <del class="entry-text">{% for block in section.blocks %}{{ block.html }}{% endfor %}</del>
+                {% elif section.kind == "restyled" %}
+                    <div class="entry-text">
+                        <p class="text-xs text-muted">{% translate "Only the formatting changed:" %}</p>
+                        {% for block in section.blocks %}{{ block.html }}{% endfor %}
+                    </div>
+                {% else %}
+                    {% for block in section.blocks %}
+                        {{ block.html }}
+                        {% if block.old_links or block.new_links %}
+                            <p class="text-xs text-muted">{% translate "Address of the link:" %}{% for url in block.old_links %} <del>{{ url }}</del>{% endfor %}{% for url in block.new_links %} <ins>{{ url }}</ins>{% endfor %}</p>
+                        {% endif %}
+                    {% endfor %}
+                {% endif %}
+            {% endfor %}
+        </div>
+    </div>
+{% endif %}

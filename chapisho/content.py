@@ -529,6 +529,34 @@ def render(content: Any, pictures: Mapping[int, Picture], *, on_page: bool = Fal
     return renderer.render(root_nodes(content), renderer.blocks, 0)
 
 
+@dataclass
+class RenderedBlock:
+    html: SafeString
+    # Made of lines of text, unlike code.
+    is_text: bool
+    # Equal for blocks that show the same. The HTML of a diagram also depends on those before it.
+    key: str
+    lacks_image: bool
+
+
+def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[RenderedBlock]:
+    """Each block of a page. One whose images are gone may have no HTML."""
+
+    renderer = Renderer(pictures, on_page=True)
+    for node in root_nodes(content):
+        html = renderer.render([node], renderer.blocks, 0)
+        lost = image_ids({"root": {"type": "root", "children": [node]}}) - pictures.keys()
+        if not html and not lost:
+            continue
+
+        kind = node["type"]
+        key = f"{html}{sorted(lost)}"
+        if kind == "diagram":
+            key = repr([node.get(name) or "" for name in ("code", "caption", "alt", "size")])
+        is_text = kind in renderer.text_blocks and kind != "code"
+        yield RenderedBlock(html, is_text, key, bool(lost))
+
+
 def image_ids(content: Any) -> set[int]:
     """The numbers of the images that the content shows."""
 

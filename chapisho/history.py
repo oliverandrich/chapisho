@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The page with the versions of a post or page. versions.py stores them."""
 
-import re
 from dataclasses import dataclass
 from datetime import date
 from itertools import groupby
@@ -15,29 +14,21 @@ from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.html import escape
-from django.utils.safestring import SafeString, mark_safe
+from django.utils.safestring import SafeString
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from reversion.models import Version
 
 from chapisho import content, images
-from chapisho.models import Entry, EntryVersion, Post
 from chapisho.blog import find_entry
-from chapisho.lists import with_filters
+from chapisho.comparison import Comparison, compare, lead_to_blog, state_of_entry, state_of_version
+from chapisho.lists import chosen, with_filters, with_query
+from chapisho.models import Entry, EntryVersion, Post
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
 from chapisho.versions import TEXT, about, holds, replace_text, versions
-from chapisho.writing import (
-    editable,
-    entries,
-    entry_url,
-    entry_view,
-)
-
-# Two slashes begin the address of another host.
-INNER_LINK = re.compile(r'href="/(?!/)')
+from chapisho.writing import editable, entries, entry_url, entry_view
 
 
 @dataclass
@@ -71,7 +62,19 @@ def editor_name(access: Access, version: Version) -> str:
     return str(user) if user and may_see else ""
 
 
-def timeline(request: HttpRequest, access: Access, entry: Entry) -> list[tuple[date, list[Row]]]:
+def with_basis(request: HttpRequest, url: str, basis: str = "") -> str:
+    """`url` with the filters of the list, and with what the page compares a version to."""
+
+    query = request.GET.copy()
+    query.pop("compare", None)
+    if basis:
+        query["compare"] = basis
+    return with_query(url, query.urlencode())
+
+
+def timeline(
+    request: HttpRequest, access: Access, entry: Entry, basis: str
+) -> list[tuple[date, list[Row]]]:
     """The versions by the days on which they were written, the newest one first."""
 
     # The states are long, and only the open version needs its own.
@@ -86,19 +89,17 @@ def timeline(request: HttpRequest, access: Access, entry: Entry) -> list[tuple[d
     )
 
     def row(version: Version) -> Row:
-        url = with_filters(request, version_url(entry, version))
+        url = with_basis(request, version_url(entry, version), basis)
         return Row(version, url, is_published(version), editor_name(access, version))
 
     return [(day, [row(version) for version in group]) for day, group in days]
 
 
-def text_html(entry: Entry, state: dict, pictures: dict[int, content.Picture]) -> SafeString:
-    """The text of a version. Links within the blog lead there and not into the studio."""
-
-    html = content.render(state, pictures, on_page=True)
-    # The renderer escapes quotation marks in the text, so this finds attributes only.
-    blog = blog_url(entry.site, "/")
-    return mark_safe(INNER_LINK.sub(f'href="{escape(blog)}', html)) if blog else html
+def text_html(entry: Entry, version: Version) -> SafeString:
+    held = version.field_dict
+    state = content.with_cover(held["content"], held["cover"])
+    html = content.render(state, images.pictures(entry.site, state), on_page=True)
+    return lead_to_blog(html, blog_url(entry.site, "/"))
 
 
 def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, Any]:
@@ -125,7 +126,6 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         "public_url": blog_url(entry.site, f"/{address}/")
         if address and find_entry(entry.site, address) == entry
         else "",
-        "html": text_html(entry, state, pictures),
         "card": pictures.get(card),
         "tag_names": about(version).tag_names,
         "reference_kind": Post.Reference(held["reference_kind"]).label
@@ -135,6 +135,21 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         "is_published": is_published(version),
         "is_present": holds(version, entry),
     }
+
+
+def comparison(
+    entry: Entry, version: Version, basis: str, days: list[tuple[date, list[Row]]]
+) -> Comparison | None:
+    """What the version changed, or what changed since. The first one has nothing before it."""
+
+    if basis == "present":
+        return compare(entry.site, state_of_version(entry, version), state_of_entry(entry))
+
+    order = [row.version for _day, rows in days for row in rows]
+    older = order[order.index(version) + 1 :]
+    if not older:
+        return None
+    return compare(entry.site, state_of_version(entry, older[0]), state_of_version(entry, version))
 
 
 @entry_view
@@ -149,29 +164,42 @@ def show_versions(
     """The timeline with one version, which is the newest one unless the address names another."""
 
     entry = editable(access, entries(access, model), pk)
-    days = timeline(request, access, entry)
+    basis = chosen(request, "compare", {"before", "present"})
+    days = timeline(request, access, entry, basis)
     if version_pk is None:
-        chosen = days[0][1][0].version if days else None
+        version = days[0][1][0].version if days else None
     else:
-        chosen = get_object_or_404(versions(entry), pk=version_pk)
+        version = get_object_or_404(versions(entry), pk=version_pk)
 
     context = {
         "entry": entry,
         "days": days,
-        "edit_url": with_filters(request, entry_url("edit", entry)),
-        "versions_url": with_filters(request, entry_url("versions", entry)),
+        "edit_url": with_basis(request, entry_url("edit", entry)),
+        "versions_url": with_basis(request, entry_url("versions", entry)),
         "expiry_days": EntryVersion.EXPIRY_DAYS,
         # A phone shows either the timeline or the version.
         "is_chosen": version_pk is not None,
     }
     if may_discard(entry):
-        context["discard_url"] = with_filters(request, entry_url("discard", entry))
-    if chosen:
-        context |= shown_version(access, entry, chosen)
-        context["delete_url"] = with_filters(request, version_url(entry, chosen, "delete_version"))
-        context["restore_url"] = with_filters(
-            request, version_url(entry, chosen, "restore_version")
-        )
+        context["discard_url"] = with_basis(request, entry_url("discard", entry))
+    if version:
+        context |= shown_version(access, entry, version)
+        context["delete_url"] = with_basis(request, version_url(entry, version, "delete_version"))
+        context["restore_url"] = with_basis(request, version_url(entry, version, "restore_version"))
+        address = version_url(entry, version)
+        labels = [
+            ("", _("Text")),
+            ("before", _("Changes")),
+            ("present", _("Compared with today")),
+        ]
+        context["views"] = [
+            (with_basis(request, address, name), label, name == basis) for name, label in labels
+        ]
+        context["basis"] = basis
+        if basis:
+            context["comparison"] = comparison(entry, version, basis, days)
+        else:
+            context["html"] = text_html(entry, version)
     return site_page(request, access, "studio/versions.html", context)
 
 
