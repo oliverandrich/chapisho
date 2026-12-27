@@ -31,7 +31,6 @@ class ProjectConfig(AppConfig):
         log_config.connect()
 
         register(checks.check_secret_key)
-        register(checks.check_account_identity)
         # A deploy check: the test runner sets DEBUG to False and would trip it.
         register(checks.check_site_url, deploy=True)
 

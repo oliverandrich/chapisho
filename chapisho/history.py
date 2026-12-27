@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
+from django.http import HttpRequest, HttpResponse, QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils import timezone
@@ -23,7 +23,7 @@ from reversion.models import Version
 from chapisho import content, images
 from chapisho.blog import find_entry
 from chapisho.comparison import Comparison, compare, lead_to_blog, state_of_entry, state_of_version
-from chapisho.lists import chosen, with_filters, with_query
+from chapisho.lists import chosen
 from chapisho.models import Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
@@ -42,9 +42,12 @@ class Row:
     editor: User | None
 
 
-def version_url(entry: Entry, version: Version, name: str = "version") -> str:
+def version_url(
+    entry: Entry, version: Version, name: str = "version", query: QueryDict | None = None
+) -> str:
     kind = entry._meta.model_name
-    return reverse(f"{name}_{kind}", args=[entry.site.slug, entry.pk, version.pk])
+    args = [entry.site.slug, entry.pk, version.pk]
+    return reverse(f"{name}_{kind}", args=args, query=query)
 
 
 def is_published(version: Version) -> bool:
@@ -62,14 +65,14 @@ def editor_of(access: Access, version: Version) -> User | None:
     return user if may_see else None
 
 
-def with_basis(request: HttpRequest, url: str, basis: str = "") -> str:
-    """`url` with the filters of the list, and with what the page compares a version to."""
+def with_basis(request: HttpRequest, basis: str = "") -> QueryDict:
+    """The filters of the list, and what the page compares a version to."""
 
     query = request.GET.copy()
     query.pop("compare", None)
     if basis:
         query["compare"] = basis
-    return with_query(url, query.urlencode())
+    return query
 
 
 def timeline(
@@ -89,7 +92,7 @@ def timeline(
     )
 
     def row(version: Version) -> Row:
-        url = with_basis(request, version_url(entry, version), basis)
+        url = version_url(entry, version, query=with_basis(request, basis))
         return Row(version, url, is_published(version), editor_of(access, version))
 
     return [(day, [row(version) for version in group]) for day, group in days]
@@ -171,29 +174,30 @@ def show_versions(
     else:
         version = get_object_or_404(versions(entry), pk=version_pk)
 
+    filters = with_basis(request)
     context = {
         "entry": entry,
         "days": days,
-        "edit_url": with_basis(request, entry_url("edit", entry)),
-        "versions_url": with_basis(request, entry_url("versions", entry)),
+        "edit_url": entry_url("edit", entry, query=filters),
+        "versions_url": entry_url("versions", entry, query=filters),
         "expiry_days": EntryVersion.EXPIRY_DAYS,
         # A phone shows either the timeline or the version.
         "is_chosen": version_pk is not None,
     }
     if may_discard(entry):
-        context["discard_url"] = with_basis(request, entry_url("discard", entry))
+        context["discard_url"] = entry_url("discard", entry, query=filters)
     if version:
         context |= shown_version(access, entry, version)
-        context["delete_url"] = with_basis(request, version_url(entry, version, "delete_version"))
-        context["restore_url"] = with_basis(request, version_url(entry, version, "restore_version"))
-        address = version_url(entry, version)
+        context["delete_url"] = version_url(entry, version, "delete_version", query=filters)
+        context["restore_url"] = version_url(entry, version, "restore_version", query=filters)
         labels = [
             ("", _("Text")),
             ("before", _("Changes")),
             ("present", _("Compared with today")),
         ]
         context["views"] = [
-            (with_basis(request, address, name), label, name == basis) for name, label in labels
+            (version_url(entry, version, query=with_basis(request, name)), label, name == basis)
+            for name, label in labels
         ]
         context["basis"] = basis
         if basis:
@@ -217,7 +221,7 @@ def delete_version(
 
     version.revision.delete()
     messages.success(request, _("The version is deleted."))
-    return redirect(with_filters(request, entry_url("versions", entry)))
+    return redirect(entry_url("versions", entry, query=request.GET))
 
 
 def may_discard(entry: Entry) -> bool:
@@ -242,7 +246,7 @@ def restore_version(
     entry = locked(access, model, pk)
     version = get_object_or_404(versions(entry), pk=version_pk)
     replace_text(entry, version.field_dict, access.user_id, version)
-    return redirect(with_filters(request, entry_url("edit", entry)))
+    return redirect(entry_url("edit", entry, query=request.GET))
 
 
 @entry_view
@@ -258,4 +262,4 @@ def discard_changes(
         public = {name: getattr(entry, f"public_{name}") for name in TEXT}
         replace_text(entry, public, access.user_id)
         messages.success(request, _("The unpublished changes are discarded."))
-    return redirect(with_filters(request, entry_url("edit", entry)))
+    return redirect(entry_url("edit", entry, query=request.GET))

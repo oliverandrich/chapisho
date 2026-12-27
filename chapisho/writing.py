@@ -7,7 +7,7 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 import json
 import re
 from base64 import b64encode
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import wraps
@@ -43,7 +43,7 @@ from reversion.models import Version
 from chapisho import cards, content, diagrams, highlighting, images, sharing, versions
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
-from chapisho.lists import chosen, filtered, search_words, with_filters
+from chapisho.lists import chosen, filtered, search_words
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
@@ -183,12 +183,13 @@ def editable(access: Access, found: EntryQuerySet, pk: int) -> Entry:
     return entry
 
 
-def entry_url(name: str, entry: Entry) -> str:
-    return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
+def entry_url(name: str, entry: Entry, query: Mapping[str, Any] | None = None) -> str:
+    args = [entry.site.slug, entry.pk]
+    return reverse(f"{name}_{entry._meta.model_name}", args=args, query=query)
 
 
-def list_url(site: Site, model: type[Entry]) -> str:
-    return reverse(f"{model._meta.model_name}s", args=[site.slug])
+def list_url(site: Site, model: type[Entry], query: Mapping[str, Any] | None = None) -> str:
+    return reverse(f"{model._meta.model_name}s", args=[site.slug], query=query)
 
 
 def list_context(access: Access, model: type[Entry]) -> dict[str, Any]:
@@ -228,7 +229,7 @@ def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> 
     for entry in shown:
         may_edit = access.may_edit(entry)
         is_open = may_edit and entry.trashed_at is None
-        url = with_filters(request, entry_url("edit", entry)) if is_open else ""
+        url = entry_url("edit", entry, query=request.GET) if is_open else ""
         public_url = blog + entry_path(entry).removeprefix("/") if blog and entry.is_public else ""
         thumbnail = thumbnails.get(entry.pk)
         rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit))
@@ -326,8 +327,8 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "page": page,
         "rows": entry_rows(request, access, page),
         "is_trash": is_trash,
-        "selection_url": with_filters(
-            request, reverse(f"change_{model._meta.model_name}s", args=[access.site.slug])
+        "selection_url": reverse(
+            f"change_{model._meta.model_name}s", args=[access.site.slug], query=request.GET
         ),
     }
     return site_page(request, access, "studio/entries.html", context)
@@ -422,14 +423,14 @@ def editor_page(
         "entry": entry,
         "is_post": isinstance(entry, Post),
         "is_note": isinstance(entry, Post) and entry.kind == Post.Kind.NOTE,
-        "back_url": with_filters(request, list_url(access.site, type(entry))),
-        "change_url": with_filters(request, entry_url("change", entry)),
+        "back_url": list_url(access.site, type(entry), query=request.GET),
+        "change_url": entry_url("change", entry, query=request.GET),
         "form": form,
         "cover_picture": shown.get(entry.cover.get("image", 0)),
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
-        "versions_url": with_filters(request, entry_url("versions", entry)),
+        "versions_url": entry_url("versions", entry, query=request.GET),
         "details_version": details_version(entry),
         "restoration_notice": restoration_notice(access, entry),
         "may_publish": may_publish,

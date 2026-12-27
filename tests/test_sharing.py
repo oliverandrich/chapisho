@@ -130,9 +130,8 @@ class CrawlerTest(BlogCase):
                 "http://ada.example/about/",
             },
         )
-        self.assertEqual(
-            found[f"http://ada.example/{post.address}/"], post.public_updated_at.isoformat()
-        )
+        day = timezone.localtime(post.public_updated_at).date()
+        self.assertEqual(found[f"http://ada.example/{post.address}/"], day.isoformat())
 
     def test_robots_find_the_sitemap(self):
         response = self.get("/robots.txt")

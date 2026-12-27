@@ -56,10 +56,14 @@ CSRF_TRUSTED_ORIGINS: list[str] = env.list("CSRF_TRUSTED_ORIGINS", default=[])
 # checks.check_site_url reports settings.E004 for anything but an HTTPS origin outside DEBUG.
 SITE_URL = env.str("SITE_URL", default="http://localhost:8000" if DEBUG else "").rstrip("/")
 
-# What identifies an account: "username", or "email" for an address; settings.E005 checks it.
+# What identifies an account: "username", or "email" for an address.
 # User.USERNAME_FIELD follows it. Choose before the first account; ithibati.E002 stops migrate
 # when accounts lack the field it names.
-ACCOUNT_IDENTITY = env.str("ACCOUNT_IDENTITY", default="username")
+ACCOUNT_IDENTITY = env.str(
+    "ACCOUNT_IDENTITY",
+    default="username",
+    validate=validate.OneOf(["username", "email"]),
+)
 
 # HTTPS behind the TLS proxy
 # https://docs.djangoproject.com/en/6.1/ref/settings/#secure-proxy-ssl-header
@@ -107,6 +111,7 @@ INSTALLED_APPS = [
     "django.contrib.contenttypes",
     "django.contrib.messages",
     "django.contrib.sessions",
+    "django.contrib.sitemaps",
     "django.contrib.staticfiles",
 ]
 
@@ -382,6 +387,11 @@ PG_SSE = {
 # https://django-tailwind-cli.andrich.me/settings/
 TAILWIND_CLI_USE_DAISY_UI = False
 TAILWIND_CLI_SRC_CSS = "chapisho/styles/app.css"
+
+# AI bots that no site refuses. Some build link previews or serve Siri and Spotlight. Ordinary
+# search engines such as Sogou have the word spider in their user agent. People read in the app
+# of Grok.
+BOTS_AI_ALLOW = ["facebookexternalhit", "Applebot", "Spider", "GrokAppAndroid"]
 
 # django-rich output, with a staticfiles storage that needs no collectstatic run
 # https://pypi.org/project/django-rich/

@@ -232,11 +232,6 @@ class SiteQuerySet(models.QuerySet):
             slug = f"{base}-{number}"
         return slug
 
-    def lock(self, pk: int) -> None:
-        """Make other transactions that lock the site wait until this one ends."""
-
-        self.select_for_update().get(pk=pk)
-
 
 class Site(models.Model):
     """A blog with domains, people and content of its own."""
@@ -781,7 +776,7 @@ class Entry(models.Model):
     def restore(self) -> bool:
         """Take the entry out of the trash as it was. Returns whether it needed a new address."""
 
-        Site.objects.all().lock(self.site_id)
+        Site.objects.select_for_update().get(pk=self.site_id)
         old = self.slug
         if old:
             self.slug = number_until_free(old, self.is_taken)
@@ -819,7 +814,7 @@ class Entry(models.Model):
         Posts and pages share the addresses of a site, which no constraint of one table covers.
         """
 
-        Site.objects.all().lock(self.site_id)
+        Site.objects.select_for_update().get(pk=self.site_id)
         slug = slug or self.free_slug()
         if self.is_taken(slug):
             raise ValidationError({"slug": _("Another post or page has this address.")})
@@ -924,7 +919,7 @@ class Post(Entry):
         """Replace the tags. Names the site does not know yet become new tags."""
 
         # Two posts that add the same new tag at once wait for each other here.
-        Site.objects.all().lock(self.site_id)
+        Site.objects.select_for_update().get(pk=self.site_id)
         tags = Tag.objects.filter(site=self.site_id)
 
         chosen = []

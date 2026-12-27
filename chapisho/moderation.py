@@ -12,7 +12,7 @@ from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
+from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
 from django.utils.translation import gettext as _
@@ -20,7 +20,7 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from chapisho.hosts import covering_hosts
-from chapisho.lists import chosen, filtered, search_words, selected, with_filters, with_query
+from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.mentions import is_shared
 from chapisho.models import BlockedHost, Mention, MentionQuerySet, Site, containing_words
 from chapisho.rights import Access, Right, site_view
@@ -44,20 +44,22 @@ class Row(NamedTuple):
     block_count: int
 
 
-def mention_rows(site: Site, mentions: Iterable[Mention], query: str = "") -> list[Row]:
+def mention_rows(
+    site: Site, mentions: Iterable[Mention], query: QueryDict | None = None
+) -> list[Row]:
     """`query` holds the filters of the list, so that a decision leads back to them."""
 
     mentions = list(mentions)
     counts = counts_by_host(site) if mentions else Counter()
     rows = []
     for mention in mentions:
-        change_url = reverse("change_mention", args=[site.slug, mention.pk])
+        change_url = reverse("change_mention", args=[site.slug, mention.pk], query=query)
         host = blockable(mention.host)
         rows.append(
             Row(
                 mention,
                 entry_url("edit", mention.entry),
-                with_query(change_url, query),
+                change_url,
                 host,
                 counts[host],
             )
@@ -141,8 +143,8 @@ def listing(
         "selects": selects,
         "is_filtered": bool(query or any(select[2] for select in selects)),
         "page": page,
-        "rows": mention_rows(access.site, page, request.GET.urlencode()),
-        "selection_url": with_filters(request, reverse("change_mentions", args=[access.site.slug])),
+        "rows": mention_rows(access.site, page, request.GET),
+        "selection_url": reverse("change_mentions", args=[access.site.slug], query=request.GET),
     }
     return site_page(request, access, "studio/mentions.html", context)
 
@@ -222,7 +224,7 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
 def back_to_list(request: HttpRequest, access: Access) -> HttpResponse:
     back = request.POST.get("back")
     name = back if back in BACK else "mentions"
-    return redirect(with_filters(request, reverse(name, args=[access.site.slug])))
+    return redirect(reverse(name, args=[access.site.slug], query=request.GET))
 
 
 @site_view(Right.EDIT_OTHERS)
@@ -232,7 +234,7 @@ def blocked_hosts(request: HttpRequest, access: Access) -> HttpResponse:
     found = containing_words(BlockedHost.objects.filter(site=access.site), query, ["host"])
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     rows = [
-        (block, with_filters(request, reverse("lift_block", args=[access.site.slug, block.pk])))
+        (block, reverse("lift_block", args=[access.site.slug, block.pk], query=request.GET))
         for block in page
     ]
     context = {
@@ -252,4 +254,4 @@ def lift_block(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     found.delete()
     message = _("%(host)s may send webmentions again.")
     messages.success(request, message % {"host": found.host})
-    return redirect(with_filters(request, reverse("blocked_hosts", args=[access.site.slug])))
+    return redirect(reverse("blocked_hosts", args=[access.site.slug], query=request.GET))

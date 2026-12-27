@@ -5,7 +5,6 @@ Without them the app starts and /health answers 200, yet pages or logins fail.
 A missing SECRET_KEY answers every page with 500.
 Django's deploy checks report it only as a warning.
 A SITE_URL without host or HTTPS leaves the studio unreachable or its links on plain HTTP.
-An ACCOUNT_IDENTITY other than username or email would name accounts by username unnoticed.
 """
 
 from urllib.parse import urlsplit
@@ -57,18 +56,5 @@ def check_site_url(app_configs, **kwargs) -> list[checks.CheckMessage]:
             f"SITE_URL must be the public HTTPS origin, not {settings.SITE_URL!r}.",
             hint="Set the SITE_URL environment variable, such as https://shop.example.",
             id="settings.E004",
-        )
-    ]
-
-
-def check_account_identity(app_configs, **kwargs) -> list[checks.CheckMessage]:
-    if settings.ACCOUNT_IDENTITY in ("username", "email"):
-        return []
-
-    return [
-        checks.Error(
-            f"ACCOUNT_IDENTITY must be username or email, not {settings.ACCOUNT_IDENTITY!r}.",
-            hint="Set ACCOUNT_IDENTITY before the first account exists.",
-            id="settings.E005",
         )
     ]

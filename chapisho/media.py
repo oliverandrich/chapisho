@@ -7,7 +7,6 @@ A post or page uses the images it shows now, and those that readers saw in an ea
 from collections import defaultdict
 from collections.abc import Collection
 from typing import Any
-from urllib.parse import urlencode
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -23,7 +22,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from chapisho import content, images, versions
 from chapisho.folders import back_to_media, by_folder
 from chapisho.forms import ImageForm
-from chapisho.lists import chosen, filtered, search_words, selected, with_filters, with_query
+from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.models import Entry, Image, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
@@ -140,7 +139,7 @@ def use_link(entry: Entry, image: Image) -> tuple[str, str]:
 
     # Nobody can open an entry in the trash.
     label = _("%(entry)s (trash)") % {"entry": entry.label}
-    return label, with_query(list_url(entry.site, type(entry)), f"status={TRASH}")
+    return label, list_url(entry.site, type(entry), query={"status": TRASH})
 
 
 @site_view(Right.WRITE)
@@ -167,15 +166,15 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         "rows": rows,
         **folder_context,
         "kept": list(folder.items()),
-        "reset_url": with_query(request.path, urlencode(folder)),
+        "reset_url": reverse("media", args=[site.slug], query=folder),
         "may_edit_others": access.may(Right.EDIT_OTHERS),
         "query": query,
         "selects": [("use", pgettext("filter", "Use"), use, [("", _("All images")), *USES])],
         "is_filtered": bool(query or use),
         "has_small_tiles": request.session.get(SMALL_TILES_KEY, False),
-        "tiles_url": with_filters(request, reverse("media_tiles", args=[site.slug])),
-        "move_url": with_filters(request, reverse("move_images", args=[site.slug])),
-        "selection_url": with_filters(request, reverse("delete_images", args=[site.slug])),
+        "tiles_url": reverse("media_tiles", args=[site.slug], query=request.GET),
+        "move_url": reverse("move_images", args=[site.slug], query=request.GET),
+        "selection_url": reverse("delete_images", args=[site.slug], query=request.GET),
     }
     return site_page(request, access, "studio/media.html", context)
 
@@ -205,8 +204,8 @@ def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
         "is_in_dialog": is_in_dialog,
         "row": shown_image(access, image, uses(access.site, [pk])[pk], shown_by_site(access.site)),
         "may_edit_others": access.may(Right.EDIT_OTHERS),
-        "save_url": with_filters(request, request.path),
-        "back_url": with_filters(request, reverse("media", args=[access.site.slug])),
+        "save_url": request.get_full_path(),
+        "back_url": reverse("media", args=[access.site.slug], query=request.GET),
     }
     response = site_page(request, access, "studio/image.html", context)
     if form.errors and is_in_dialog:

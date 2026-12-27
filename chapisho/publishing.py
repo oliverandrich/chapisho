@@ -16,7 +16,7 @@ from django.views.decorators.http import require_POST
 
 from chapisho import content, versions
 from chapisho.forms import DetailsForm, details_version
-from chapisho.lists import selected, with_filters
+from chapisho.lists import selected
 from chapisho.models import Entry, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
@@ -138,7 +138,7 @@ def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> 
     listed = entries(access, model) if action == "trash" else access.trashed(model)
     found = listed.filter(pk__in=selected(request)).select_for_update(of=("self",))
     chosen = [entry for entry in found if access.may_edit(entry)]
-    back = redirect(with_filters(request, list_url(access.site, model)))
+    back = redirect(list_url(access.site, model, query=request.GET))
     if not chosen:
         return back
 
@@ -172,8 +172,9 @@ def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> 
 def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
     """The buttons of the editor's panel. The editor saves the text before it sends the form."""
 
-    edit_url = reverse(f"edit_{model._meta.model_name}", args=[access.site.slug, pk])
-    edit_url = with_filters(request, edit_url)
+    edit_url = reverse(
+        f"edit_{model._meta.model_name}", args=[access.site.slug, pk], query=request.GET
+    )
     if request.method != "POST":
         # The login returns here with GET, and so does the address bar after a refused form.
         return redirect(edit_url)
@@ -188,7 +189,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
     if action == "trash":
         model.objects.filter(pk=pk).trash()
         messages.success(request, trash_message(1))
-        return redirect(with_filters(request, list_url(access.site, model)))
+        return redirect(list_url(access.site, model, query=request.GET))
 
     shown = (request.POST.get("revision"), request.POST.get("version"))
     if shown != (str(entry.revision), details_version(entry)):

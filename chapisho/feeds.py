@@ -23,7 +23,6 @@ from chapisho.blog import (
     feed_title,
     feed_url,
     list_url,
-    load_authors,
 )
 from chapisho.middleware import SiteRequest
 from chapisho.models import Post, Tag
@@ -79,7 +78,6 @@ def reference_line(post: Post, language: str) -> str:
 
 
 def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
-    load_authors(request.current_site, posts)
     contents = [post.public_shown_content for post in posts]
     found = images.pictures(request.current_site, *contents)
     # Few feed readers choose between the sizes of an image.
@@ -202,7 +200,7 @@ def feed(
         posts = posts.filter(tags=choice)
 
     newest = posts.defer("content").order_by("-published_at", "-pk")
-    newest = newest.select_related("site").prefetch_related("tags")
+    newest = newest.select_related("site", "author").prefetch_related("tags")
     found = items(request, list(newest[:LENGTH]))
     if slug and not found:
         # The name of the tag may belong to a draft alone.

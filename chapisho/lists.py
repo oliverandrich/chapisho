@@ -9,16 +9,6 @@ from urllib.parse import urlencode
 from django.http import HttpRequest, HttpResponse, QueryDict
 
 
-def with_query(url: str, query: str) -> str:
-    return f"{url}?{query}" if query else url
-
-
-def with_filters(request: HttpRequest, url: str) -> str:
-    """`url` with the filters of the list, so that the page there can lead back to them."""
-
-    return with_query(url, request.GET.urlencode())
-
-
 def filtered(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
     """Drops the empty fields of the form with the filters, so that no link repeats them."""
 
@@ -28,10 +18,11 @@ def filtered(view: Callable[..., HttpResponse]) -> Callable[..., HttpResponse]:
             return view(request, *args, **kwargs)
 
         given = [(name, value) for name, value in request.GET.items() if value]
-        request.GET = QueryDict(urlencode(given))
+        query = urlencode(given)
+        request.GET = QueryDict(query)
         response = view(request, *args, **kwargs)
         # htmx shows this address instead of the one with the empty fields.
-        response["HX-Replace-Url"] = with_filters(request, request.path)
+        response["HX-Replace-Url"] = f"{request.path}?{query}" if query else request.path
         return response
 
     return wrapper

@@ -320,7 +320,7 @@ def add_link(request: HttpRequest, access: Access, place: str) -> HttpResponse:
 def locked_links(site: Site, place: str) -> QuerySet[Link]:
     """The links in order, inside a transaction that other changes to them wait for."""
 
-    Site.objects.all().lock(site.pk)
+    Site.objects.select_for_update().get(pk=site.pk)
     return Link.objects.filter(site=site, place=place)
 
 

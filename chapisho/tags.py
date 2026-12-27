@@ -14,7 +14,7 @@ from django.utils.translation import ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from chapisho.forms import TagForm
-from chapisho.lists import chosen, filtered, search_words, selected, with_filters
+from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.models import Site, Tag, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
@@ -24,7 +24,7 @@ USES = [("used", _lazy("With posts")), ("unused", _lazy("Without posts"))]
 
 
 def back_to_tags(request: HttpRequest, access: Access) -> HttpResponse:
-    return redirect(with_filters(request, reverse("tags", args=[access.site.slug])))
+    return redirect(reverse("tags", args=[access.site.slug], query=request.GET))
 
 
 @site_view(Right.EDIT_OTHERS)
@@ -53,7 +53,7 @@ def listing(request: HttpRequest, access: Access, refused: TagForm | None = None
         "is_filtered": bool(query or use),
         "page": page,
         "rows": [(tag, forms.get(tag.pk) or TagForm(instance=tag)) for tag in page],
-        "selection_url": with_filters(request, reverse("delete_tags", args=[access.site.slug])),
+        "selection_url": reverse("delete_tags", args=[access.site.slug], query=request.GET),
     }
     response = site_page(request, access, "studio/tags.html", context)
     if refused:
@@ -72,7 +72,7 @@ def rename_tag(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
         return back_to_tags(request, access)
 
     # Post.set_tags() waits here too, so no post adds the new name meanwhile.
-    Site.objects.all().lock(access.site.pk)
+    Site.objects.select_for_update().get(pk=access.site.pk)
     tag = get_object_or_404(Tag, site=access.site, pk=pk)
     form = TagForm(request.POST, instance=tag)
     if form.is_valid():
@@ -90,7 +90,7 @@ def delete_tags(request: HttpRequest, access: Access) -> HttpResponse:
     """Deletes one tag from its row, or the selected ones."""
 
     # A post that is being saved with one of them finishes first.
-    Site.objects.all().lock(access.site.pk)
+    Site.objects.select_for_update().get(pk=access.site.pk)
     _total, deleted = Tag.objects.filter(site=access.site, pk__in=selected(request)).delete()
 
     # The total also counts the links to posts.

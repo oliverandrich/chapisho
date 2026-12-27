@@ -464,7 +464,7 @@ Accepted invitations stay as the record of who invited whom.
 `collectstatic` rewrites the imports of ithibati's `*.mjs` modules to hashed names.
 `ithibati.apps.AdminConfig` replaces `django.contrib.admin`; its site signs in with a passkey.
 A passkey sign-in counts as the confirmation that the admin and sensitive views ask for.
-`ACCOUNT_IDENTITY` is `username` (default) or `email`; `settings.E005` refuses anything else.
+`ACCOUNT_IDENTITY` is `username` (default) or `email`; settings.py refuses anything else.
 `User.USERNAME_FIELD` follows it. Choose it before the first account exists.
 `username` and `email` are both unique and nullable, so one migration serves either mode.
 `ithibati.E002` stops `migrate` while accounts lack the field `USERNAME_FIELD` names.

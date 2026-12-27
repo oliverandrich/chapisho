@@ -5,13 +5,15 @@ import json
 import logging
 import re
 from collections.abc import Sequence
+from datetime import datetime
 from dataclasses import asdict
 from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from django.contrib.sitemaps import Sitemap
+from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
-from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
@@ -47,8 +49,6 @@ PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 DESCRIPTION_LENGTH = 200
-# More are not allowed in one file.
-SITEMAP_LENGTH = 50_000
 # The newest ones below an entry.
 MENTIONS_LENGTH = 200
 
@@ -397,15 +397,6 @@ def author_of(entry: Entry) -> User | None:
     return entry.author if entry.author and entry.author.name else None
 
 
-def load_authors(site: Site, posts: Sequence[Entry], lookup: str = "author") -> None:
-    """Load the people for all posts at once, or with `author__links` their links too."""
-
-    if site.shows_authors:
-        # A page has an author too, whom the blog does not name.
-        found = [post for post in posts if isinstance(post, Post)]
-        prefetch_related_objects(found, lookup)
-
-
 def author_data(entry: Entry) -> dict[str, Any] | None:
     author = author_of(entry)
     if author is None:
@@ -423,7 +414,6 @@ def author_data(entry: Entry) -> dict[str, Any] | None:
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
-    load_authors(request.current_site, entries, "author__links")
     contents = (entry.public_shown_content for entry in entries)
     pictures = images.pictures(request.current_site, *contents)
     return [entry_data(entry, pictures) for entry in entries]
@@ -490,7 +480,7 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
 
 def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
     posts = Post.objects.filter(site=request.current_site).public().listed()
-    posts = posts.select_related("site").prefetch_related("tags")
+    posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
     found, urls = list_page(posts, PER_PAGE, number, "home")
     archive_url = list_url("archive", 1) if found else None
     return {"posts": public_data(request, found), "archive_url": archive_url, **urls}
@@ -503,7 +493,7 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
 
     found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
     posts = Post.objects.filter(tags=found_tag).public().listed()
-    posts = posts.select_related("site").prefetch_related("tags")
+    posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
     found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
     if not found:
         # Its name may belong to a draft alone.
@@ -608,26 +598,37 @@ def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
     return sharing.card_response(card, key, card_url(card, {"entry": {"url": entry_path(found)}}))
 
 
+class HomeSitemap(Sitemap):
+    def items(self) -> list[str]:
+        return ["/"]
+
+    def location(self, item: str) -> str:
+        return item
+
+
+class EntrySitemap(Sitemap):
+    def __init__(self, entries: EntryQuerySet) -> None:
+        self.entries = entries.public().defer("content", "public_content")
+
+    def items(self) -> EntryQuerySet:
+        return self.entries.order_by("-published_at", "-pk")
+
+    def location(self, item: Entry) -> str:
+        return entry_path(item)
+
+    def lastmod(self, item: Entry) -> datetime | None:
+        return item.public_updated_at or item.published_at
+
+
 @require_safe
 def sitemap(request: SiteRequest) -> HttpResponse:
-    start = Markup("<url><loc>{}</loc></url>").format(request.build_absolute_uri("/"))
-    urls = [start]
-    for model in (Page, Post):
-        entries = model.objects.filter(site=request.current_site).public()
-        if model is Post:
-            entries = entries.listed()
-        entries = entries.defer("content", "public_content").order_by("-published_at")
-        urls += [
-            Markup("<url><loc>{}</loc><lastmod>{}</lastmod></url>").format(
-                request.build_absolute_uri(entry_path(entry)),
-                (entry.public_updated_at or entry.published_at).isoformat(),
-            )
-            for entry in entries[: SITEMAP_LENGTH - len(urls)]
-        ]
-
-    space = "http://www.sitemaps.org/schemas/sitemap/0.9"
-    text = f'<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="{space}">{"".join(urls)}</urlset>'
-    return HttpResponse(text, content_type="application/xml")
+    site = request.current_site
+    sections = {
+        "home": HomeSitemap(),
+        "pages": EntrySitemap(Page.objects.filter(site=site)),
+        "posts": EntrySitemap(Post.objects.filter(site=site).listed()),
+    }
+    return sitemap_view(request, sections)
 
 
 @require_safe
