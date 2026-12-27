@@ -52,6 +52,8 @@ One account can hold a different role on each site.
 - Removing a member keeps the account.
 - Django's groups apply to all sites, so Chapisho does not use them.
 - The studio shows only the sites of the account.
+- An account has a profile: a photo, a name, one sentence and links to other places. All of it is optional.
+- The profile belongs to the account and applies to every site.
 
 ## Content
 

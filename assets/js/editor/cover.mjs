@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The cover image above the title. The template draws it, so the page does not move while it loads.
+import { droppedFile, hasFile } from "../files.mjs";
 import { mountDetails, syncDetails } from "./details.mjs";
 import { el, gettext } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
@@ -81,11 +82,8 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     const page = section.parentElement;
     const text = page.querySelector("#text");
     const takes = (event) => {
-        const types = event.dataTransfer?.types ?? [];
-        // An image that somebody drags within a page, such as in a gallery, brings its HTML along.
-        const isFile = types.includes("Files") && !types.includes("text/html");
         // Lexical may have replaced the paragraph under the file, which is then outside the text.
-        return isFile && !event.composedPath().includes(text);
+        return hasFile(event) && !event.composedPath().includes(text);
     };
     const mark = (isOver) => section.toggleAttribute("data-over", isOver);
     page.addEventListener("dragover", (event) => {
@@ -99,8 +97,7 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
 
         // The browser would leave the page and open the file.
         event.preventDefault();
-        const files = [...event.dataTransfer.files];
-        const chosen = files.find(({ type }) => type.startsWith("image/")) ?? files[0];
+        const chosen = droppedFile(event);
         if (chosen && !preview) upload(chosen);
     });
 

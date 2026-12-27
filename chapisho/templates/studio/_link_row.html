@@ -1,0 +1,21 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A link in a list that somebody orders. #}
+<li class="flex items-center gap-4 px-4 py-2">
+    <div class="min-w-0 flex-1 wrap-anywhere">
+        <p class="flex items-center gap-2 font-medium">{{ link.icon }}{{ link }}</p>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">{% if link.page %}{% translate "Page" %}{% if not link.page.is_public %} · {% translate "Not published, so the blog leaves it out" %}{% endif %}{% else %}{{ link.url }}{% endif %}</p>
+    </div>
+    <div class="-mr-2 flex flex-none">
+        {# The first and the last row keep the room, so that the arrows form columns. #}
+        <form method="post" action="{{ move_url }}">
+            {% csrf_token %}
+            <button name="direction" value="up"{% if forloop.first %} disabled{% endif %} title="{% translate 'Up' %}" aria-label="{% blocktranslate %}Move {{ link }} up{% endblocktranslate %}" class="row-button disabled:invisible">{% lucide "arrow-up" size=18 aria_hidden="true" %}</button>
+        </form>
+        <form method="post" action="{{ move_url }}">
+            {% csrf_token %}
+            <button name="direction" value="down"{% if forloop.last %} disabled{% endif %} title="{% translate 'Down' %}" aria-label="{% blocktranslate %}Move {{ link }} down{% endblocktranslate %}" class="row-button disabled:invisible">{% lucide "arrow-down" size=18 aria_hidden="true" %}</button>
+        </form>
+        {% blocktranslate asvar label with host=link %}Remove {{ host }}{% endblocktranslate %}
+        {% translate "Remove" as title %}
+        {% include "studio/_remove_button.html" with url=delete_url %}
+    </div>
+</li>

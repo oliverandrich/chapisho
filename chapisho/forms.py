@@ -15,7 +15,6 @@ from django.db.models import QuerySet
 from django.utils import timezone
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
@@ -30,6 +29,7 @@ from chapisho.models import (
     Membership,
     Page,
     Post,
+    ProfileLink,
     Site,
     Tag,
     User,
@@ -71,6 +71,20 @@ class AIBotsForm(forms.ModelForm):
         return [(radio, self.EXPLANATIONS[radio.data["value"]]) for radio in self["ai_bots"]]
 
 
+class LineField(forms.CharField):
+    """Text without line breaks, whatever its field in the browser accepts."""
+
+    def to_python(self, value: Any) -> str:
+        return content.one_line(super().to_python(value) or "")
+
+
+class RoundPictureInput(forms.FileInput):
+    """The field in _round_picture.html, whose circle stands for it."""
+
+    def __init__(self):
+        super().__init__(attrs={"accept": "image/*", "class": "peer sr-only"})
+
+
 class PictureForm(forms.Form):
     picture = forms.FileField(
         label=_("Picture"),
@@ -108,9 +122,7 @@ class PhotoForm(forms.Form):
     MIN_SIDE = 200
 
     photo = forms.FileField(
-        label=pgettext_lazy("picture of a person", "Photo"),
-        widget=forms.FileInput(attrs={"accept": "image/*"}),
-        help_text=_("The middle of it is shown in a circle."),
+        widget=RoundPictureInput,
     )
 
     def clean_photo(self) -> ContentFile:
@@ -119,6 +131,26 @@ class PhotoForm(forms.Form):
         cleaned = clean_image(self.cleaned_data["photo"], self.MIN_SIDE, self.MIN_SIDE)
         square = cards.cropped(cleaned.file.read(), (self.SIDE, self.SIDE))
         return ContentFile(cards.jpeg(square))
+
+
+class ProfileForm(forms.ModelForm):
+    name = LineField(
+        label=_("Name"),
+        max_length=User.NAME_LENGTH,
+        required=False,
+        help_text=_("Without one, no blog names you. Your username never appears there."),
+    )
+    bio = LineField(
+        label=_("A sentence about you"),
+        max_length=User.BIO_LENGTH,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 2}),
+        help_text=_("Such as “Hikes and takes photos in Scotland.”"),
+    )
+
+    class Meta:
+        model = User
+        fields = ("name", "bio")
 
 
 class CardForm(forms.ModelForm):
@@ -160,11 +192,7 @@ class PageField(forms.ModelChoiceField):
 
 
 class AddressForm(forms.ModelForm):
-    """A link in the menu `place`."""
-
-    def __init__(self, *args, site: Site, place: str, **kwargs):
-        link = Link(site=site, place=place)
-        super().__init__(*args, instance=link, prefix=place, **kwargs)
+    """A form with the address `url`, which people may type without its technical part."""
 
     def typed_url(self) -> str:
         # Copied text may bring invisible marks along, such as for its direction.
@@ -189,7 +217,15 @@ class AddressForm(forms.ModelForm):
         return url
 
 
-class LinkForm(AddressForm):
+class MenuLinkForm(AddressForm):
+    """A link in the menu `place`."""
+
+    def __init__(self, *args, site: Site, place: str, **kwargs):
+        link = Link(site=site, place=place)
+        super().__init__(*args, instance=link, prefix=place, **kwargs)
+
+
+class LinkForm(MenuLinkForm):
     """A link to a page of the site or to another address, but not to both."""
 
     class Meta:
@@ -218,7 +254,7 @@ class LinkForm(AddressForm):
         return data
 
 
-class SocialLinkForm(AddressForm):
+class ServiceForm(AddressForm):
     """A link that shows the icon of a service. The address alone is enough for most of them."""
 
     service = forms.ChoiceField(
@@ -230,10 +266,6 @@ class SocialLinkForm(AddressForm):
         ],
         help_text=_("The address usually tells it. Choose one if the wrong icon appears."),
     )
-
-    class Meta:
-        model = Link
-        fields = ("url", "service")
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
@@ -250,6 +282,18 @@ class SocialLinkForm(AddressForm):
 
         data["service"] = data["service"] or social.detect(data["url"])
         return data
+
+
+class SocialLinkForm(ServiceForm, MenuLinkForm):
+    class Meta:
+        model = Link
+        fields = ("url", "service")
+
+
+class ProfileLinkForm(ServiceForm):
+    class Meta:
+        model = ProfileLink
+        fields = ("url", "service")
 
 
 class DomainForm(forms.ModelForm):
@@ -401,13 +445,6 @@ class CardImageField(forms.ModelChoiceField):
         if image and (image.width < cards.MIN_WIDTH or image.height < cards.MIN_HEIGHT):
             raise too_small(cards.MIN_WIDTH, cards.MIN_HEIGHT)
         return image
-
-
-class LineField(forms.CharField):
-    """Text without line breaks, whatever its field in the browser accepts."""
-
-    def to_python(self, value: Any) -> str:
-        return content.one_line(super().to_python(value) or "")
 
 
 class ImageForm(forms.ModelForm):

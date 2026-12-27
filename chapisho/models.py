@@ -118,6 +118,12 @@ class User(AbstractUser):
         error_messages={"unique": _("A user with that email address already exists.")},
     )
 
+    NAME_LENGTH = 80
+    BIO_LENGTH = 200
+
+    # What a blog may show. The username is the login, and an address in the other mode.
+    name = models.CharField(_("name"), max_length=NAME_LENGTH, blank=True)
+    bio = models.CharField(_("about the person"), max_length=BIO_LENGTH, blank=True)
     # photo.py crops it to a square.
     photo = models.FileField(_("photo"), upload_to=photo_path, blank=True)
 
@@ -157,6 +163,28 @@ class User(AbstractUser):
         self.username = self.normalize_username(self.username)
         self.email = self.normalize_username(self.email)
         super().save(*args, **kwargs)
+
+
+class ProfileLink(models.Model):
+    """A link to a person elsewhere, such as at Mastodon."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="links")
+    position = models.PositiveIntegerField(default=0)
+    url = models.CharField(_("address"), max_length=500)
+    # The key in social.SERVICES, for the icon.
+    service = models.CharField(_("service"), max_length=20)
+
+    class Meta:
+        ordering = ["position", "pk"]
+        verbose_name = _("link of a person")
+        verbose_name_plural = _("links of people")
+
+    def __str__(self) -> str:
+        return social.title(self.service, self.url)
+
+    @property
+    def icon(self) -> str:
+        return social.icon(self.service)
 
 
 def languages() -> list[tuple[str, Any]]:

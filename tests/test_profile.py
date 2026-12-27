@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The profile of a person, which belongs to the account and not to a site."""
+
+from django.test import TestCase
+from django.urls import reverse
+from model_bakery import baker
+
+from chapisho.models import ProfileLink, User
+
+PROFILE = "/profile/"
+
+
+class ProfileTest(TestCase):
+    def setUp(self):
+        self.user = baker.make(User)
+        self.client.force_login(self.user)
+
+    def add(self, url: str, service: str = ""):
+        return self.client.post(reverse("add_profile_link"), {"url": url, "service": service})
+
+    def links(self) -> list[str]:
+        return [link.url for link in ProfileLink.objects.filter(user=self.user)]
+
+    def test_name_and_sentence(self):
+        about = {"name": "  Ada \n Lovelace ", "bio": "Writes about\nmachines."}
+        self.assertRedirects(self.client.post(PROFILE, about), PROFILE)
+        self.user.refresh_from_db()
+        self.assertEqual(
+            (self.user.name, self.user.bio), ("Ada Lovelace", "Writes about machines.")
+        )
+        self.assertContains(self.client.get(PROFILE), 'value="Ada Lovelace"')
+
+        # Both are voluntary.
+        self.client.post(PROFILE, {"name": "", "bio": ""})
+        self.user.refresh_from_db()
+        self.assertEqual((self.user.name, self.user.bio), ("", ""))
+
+    def test_a_text_that_is_too_long(self):
+        response = self.client.post(PROFILE, {"name": "a" * 81, "bio": "b" * 201})
+        self.assertContains(response, "at most 80 characters")
+        self.assertContains(response, "at most 200 characters")
+        self.user.refresh_from_db()
+        self.assertEqual(self.user.name, "")
+
+    def test_the_address_tells_the_service(self):
+        self.assertRedirects(self.add("@ada@chaos.social"), PROFILE)
+        self.add("github.com/ada")
+        found = [(str(link), link.url) for link in ProfileLink.objects.all()]
+        expected = [
+            ("Mastodon", "https://chaos.social/@ada"),
+            ("GitHub", "https://github.com/ada"),
+        ]
+        self.assertEqual(found, expected)
+        self.assertContains(self.client.get(PROFILE), "Move GitHub up")
+
+    def test_an_unusable_address_says_why(self):
+        for url in ("", "javascript:alert(1)", "ada"):
+            with self.subTest(url=url):
+                self.assertEqual(self.add(url).status_code, 200)
+        self.assertContains(self.add("javascript:alert(1)"), "This is no address of a page.")
+        self.assertEqual(self.links(), [])
+
+    def test_order_and_removal(self):
+        for name in ("a", "b", "c"):
+            self.add(f"https://{name}.example")
+        first, _second, third = ProfileLink.objects.all()
+        self.client.post(reverse("move_profile_link", args=[third.pk]), {"direction": "up"})
+        self.assertEqual(self.links(), [f"https://{name}.example" for name in "acb"])
+        self.client.post(reverse("move_profile_link", args=[first.pk]), {"direction": "down"})
+        self.assertEqual(self.links(), [f"https://{name}.example" for name in "cab"])
+
+        self.client.post(reverse("delete_profile_link", args=[first.pk]))
+        self.assertEqual(self.links(), [f"https://{name}.example" for name in "cb"])
+
+    def test_the_links_of_somebody_else(self):
+        other = ProfileLink.objects.create(
+            user=baker.make(User), url="https://bob.example", service="website"
+        )
+        self.assertNotContains(self.client.get(PROFILE), "bob.example")
+        for name in ("move_profile_link", "delete_profile_link"):
+            with self.subTest(name):
+                response = self.client.post(reverse(name, args=[other.pk]))
+                self.assertEqual(response.status_code, 404)
+        self.assertTrue(ProfileLink.objects.filter(pk=other.pk).exists())
+
+    def test_a_visitor_signs_in_first(self):
+        self.client.logout()
+        self.assertRedirects(
+            self.client.get(PROFILE), f"/login/?next={PROFILE}", fetch_redirect_response=False
+        )
+
+    def test_changes_need_a_post(self):
+        link = ProfileLink.objects.create(user=self.user, url="https://a.example")
+        for url in (
+            reverse("move_profile_link", args=[link.pk]),
+            reverse("delete_profile_link", args=[link.pk]),
+        ):
+            self.assertEqual(self.client.get(url).status_code, 405)
+        # The address bar after a refused form, and the return from a login.
+        for name in ("add_profile_link", "photo"):
+            self.assertRedirects(self.client.get(reverse(name)), PROFILE)

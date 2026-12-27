@@ -1,0 +1,43 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/account.html" %}
+
+{% block title %}{% translate "Your profile" %}{% endblock %}
+
+{% block heading %}{% translate "Your profile" %}{% endblock %}
+
+{% block card %}
+    <p class="text-sm text-muted">{% translate "It belongs to you and not to a site. Every site you write for can show it, the photo also on the preview images of your posts." %}</p>
+
+    {# Each section swaps only itself, so the others keep what nobody saved yet. #}
+    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages">
+        <section id="photo" hx-target:inherited="#photo" hx-select:inherited="#photo" class="mt-4" aria-label="{% translate 'Your photo' %}">
+            {% url 'photo' as change_url %}
+            {% url 'remove_photo' as remove_url %}
+            {% if photo_url %}{% translate "Change the photo" as choose %}{% else %}{% translate "Upload a photo" as choose %}{% endif %}
+            {% translate "Delete" as remove %}
+            {% translate "Delete the photo" as remove_label %}
+            {% include "studio/_round_picture.html" with field=photo_form.photo src=photo_url is_person=True %}
+        </section>
+
+        <form id="about" method="post" action="{% url 'profile' %}" hx-target="#about" hx-select="#about" class="mt-8 flex flex-col gap-4" novalidate>
+            {% csrf_token %}
+            {% for field in about_form %}
+                {% include "studio/_field.html" %}
+            {% endfor %}
+            <div><button class="button-main">{% translate "Save" %}</button></div>
+        </form>
+
+        <section id="links" hx-target:inherited="#links" hx-select:inherited="#links" aria-labelledby="links-heading" class="mt-6">
+            <h2 id="links-heading" class="text-lg font-semibold">{% translate "Your links" %}</h2>
+            <p class="mt-1 text-sm text-muted">{% translate "Where people find you elsewhere. Blogs show them as icons." %}</p>
+            {# The list swaps alone, so a new link that somebody is typing stays. #}
+            <ul id="profile-links" hx-target:inherited="#profile-links" hx-select:inherited="#profile-links" class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for link in links %}
+                {% url 'move_profile_link' link.pk as move_url %}
+                {% url 'delete_profile_link' link.pk as delete_url %}
+                {% include "studio/_link_row.html" %}
+            {% endfor %}</ul>
+            {% url 'add_profile_link' as add_url %}
+            {% include "studio/_new_link.html" with form=link_form %}
+        </section>
+    </div>
+    <script type="module" src="{% static 'js/picture.mjs' %}"></script>
+{% endblock card %}

@@ -2,41 +2,13 @@
 """The photo of a person. It belongs to the account, not to a site."""
 
 from functools import partial
-from typing import cast
 
-from django.contrib import messages
-from django.contrib.auth.decorators import login_required
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db import transaction
-from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
-from django.utils.translation import gettext as _
-from django.views.decorators.http import require_POST
 
 from chapisho import cards
-from chapisho.forms import PhotoForm
 from chapisho.models import User
-
-
-@login_required
-def photo(request: HttpRequest) -> HttpResponse:
-    is_sent = request.method == "POST"
-    form = PhotoForm(request.POST, request.FILES) if is_sent else PhotoForm()
-    if form.is_valid():
-        change_photo(cast(User, request.user), form.cleaned_data["photo"])
-        messages.success(request, _("Saved."))
-        return redirect("photo")
-
-    return render(request, "studio/photo.html", {"form": form})
-
-
-@login_required
-@require_POST
-def remove_photo(request: HttpRequest) -> HttpResponse:
-    change_photo(cast(User, request.user), None)
-    messages.success(request, _("Deleted."))
-    return redirect("photo")
 
 
 @transaction.atomic

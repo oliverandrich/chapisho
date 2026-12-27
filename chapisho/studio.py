@@ -26,7 +26,7 @@ from ithibati.confirmation import confirmation_required
 
 from chapisho import cards, images, sharing, theme
 from chapisho.forms import (
-    AddressForm,
+    MenuLinkForm,
     AIBotsForm,
     CardForm,
     CoversForm,
@@ -37,7 +37,7 @@ from chapisho.forms import (
     SiteForm,
     SocialLinkForm,
 )
-from chapisho.models import Domain, Link, Site, User
+from chapisho.models import Domain, Link, ProfileLink, Site, User
 from chapisho.rights import Access, Right, site_view
 
 LAST_SITE_KEY = "studio.last_site"
@@ -259,11 +259,11 @@ def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
     return render(request, "studio/_card_preview.html", {"form": form, "data": data})
 
 
-def link_form(place: str) -> type[AddressForm]:
+def link_form(place: str) -> type[MenuLinkForm]:
     return SocialLinkForm if place == Link.Place.SOCIAL else LinkForm
 
 
-def menu_page(request: HttpRequest, access: Access, **refused: AddressForm) -> HttpResponse:
+def menu_page(request: HttpRequest, access: Access, **refused: MenuLinkForm) -> HttpResponse:
     """The menus, with the `refused` form of a request instead of an empty one."""
 
     links = Link.objects.filter(site=access.site).select_related("page")
@@ -310,10 +310,22 @@ def locked_links(site: Site, place: str) -> QuerySet[Link]:
     return Link.objects.filter(site=site, place=place)
 
 
-def save_order(links: list[Link]) -> None:
+def save_order[T: (Link, ProfileLink)](links: list[T]) -> None:
     for position, link in enumerate(links):
         link.position = position
-    Link.objects.bulk_update(links, ["position"])
+    type(links[0]).objects.bulk_update(links, ["position"])
+
+
+def save_moved[T: (Link, ProfileLink)](links: list[T], link: T, direction: str | None) -> None:
+    """Move `link` by one place, unless another request deleted it before this one got the lock."""
+
+    if link not in links:
+        return
+
+    place = links.index(link)
+    links.remove(link)
+    links.insert(max(place - 1, 0) if direction == "up" else place + 1, link)
+    save_order(links)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -322,15 +334,7 @@ def save_order(links: list[Link]) -> None:
 def move_link(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     link = get_object_or_404(Link, site=access.site, pk=pk)
     links = list(locked_links(access.site, link.place))
-
-    # Another request may have deleted it before this one got the lock.
-    if link in links:
-        place = links.index(link)
-        links.remove(link)
-        links.insert(
-            max(place - 1, 0) if request.POST.get("direction") == "up" else place + 1, link
-        )
-        save_order(links)
+    save_moved(links, link, request.POST.get("direction"))
     return redirect("menu_settings", site=access.site.slug)
 
 

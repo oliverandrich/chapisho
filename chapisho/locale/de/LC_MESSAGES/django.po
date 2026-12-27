@@ -1566,30 +1566,13 @@ msgstr "Autorenfoto zeigen"
 msgid "People upload it in their account. Without one, the corner stays empty."
 msgstr "Alle laden ihr Foto im eigenen Konto hoch. Ohne Foto bleibt die Ecke leer."
 
-#: chapisho/forms.py
-msgctxt "picture of a person"
-msgid "Photo"
-msgstr "Foto"
-
-#: chapisho/forms.py
-msgid "The middle of it is shown in a circle."
-msgstr "Gezeigt wird die Mitte in einem Kreis."
-
-#: chapisho/templates/studio/photo.html
+#: chapisho/templates/studio/profile.html
 msgid "Your photo"
 msgstr "Dein Foto"
 
-#: chapisho/templates/studio/photo.html
-msgid "A site can show it on the preview images of your posts. You decide whether there is one, for all sites you write for."
-msgstr "Eine Site kann es auf den Vorschaubildern deiner Beiträge zeigen. Du entscheidest für alle Sites, für die du schreibst, ob es eins gibt."
-
-#: chapisho/templates/studio/photo.html
+#: chapisho/templates/studio/profile.html
 msgid "Delete the photo"
 msgstr "Foto löschen"
-
-#: chapisho/templates/studio/photo.html
-msgid "Use this photo"
-msgstr "Dieses Foto verwenden"
 
 #: chapisho/models.py
 msgid "preview image"
@@ -2306,3 +2289,59 @@ msgstr "Text"
 #: chapisho/templates/studio/_comparison.html
 msgid "Address of the link:"
 msgstr "Adresse des Links:"
+
+#: chapisho/models.py
+msgid "about the person"
+msgstr "über die Person"
+
+#: chapisho/models.py
+msgid "link of a person"
+msgstr "Link einer Person"
+
+#: chapisho/models.py
+msgid "links of people"
+msgstr "Links von Personen"
+
+#: chapisho/forms.py
+msgid "Without one, no blog names you. Your username never appears there."
+msgstr "Ohne ihn nennt dich kein Blog. Dein Benutzername erscheint dort nie."
+
+#: chapisho/forms.py
+msgid "A sentence about you"
+msgstr "Ein Satz über dich"
+
+#: chapisho/forms.py
+msgid "Such as “Hikes and takes photos in Scotland.”"
+msgstr "Etwa „Wandert und fotografiert in Schottland.“"
+
+#: chapisho/templates/studio/profile.html
+msgid "Your profile"
+msgstr "Dein Profil"
+
+#: chapisho/templates/studio/profile.html
+msgid "It belongs to you and not to a site. Every site you write for can show it, the photo also on the preview images of your posts."
+msgstr "Es gehört dir und keiner Site. Jede Site, für die du schreibst, kann es zeigen, das Foto auch auf den Vorschaubildern deiner Beiträge."
+
+#: chapisho/templates/studio/profile.html
+msgid "Your links"
+msgstr "Deine Links"
+
+#: chapisho/templates/studio/profile.html
+msgid "Where people find you elsewhere. Blogs show them as icons."
+msgstr "Wo man dich sonst noch findet. Blogs zeigen sie als Icons."
+
+#: chapisho/templates/studio/profile.html
+msgid "Change the photo"
+msgstr "Foto ändern"
+
+#: chapisho/templates/studio/profile.html
+msgid "Upload a photo"
+msgstr "Foto hochladen"
+
+#: chapisho/templates/studio/_round_picture.html
+msgid "Click the circle or drop an image on it."
+msgstr "Klick auf den Kreis oder zieh ein Bild darauf."
+
+#: chapisho/templates/studio/_round_picture.html
+msgid "Tap the circle to choose an image."
+msgstr "Tippe auf den Kreis, um ein Bild auszuwählen."

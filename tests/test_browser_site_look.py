@@ -350,21 +350,20 @@ class SiteLookTest(BrowserTestCase):
 
         page.goto(self.url("/sites/ada/"))
         page.get_by_role("button", name="Account").click()
-        page.get_by_role("link", name="Your photo").click()
+        page.get_by_role("link", name="Your profile").click()
         photo: FilePayload = {
             "name": "me.jpg",
             "mimeType": "image/jpeg",
             "buffer": image_file((600, 400)).read(),
         }
-        page.get_by_label("Photo", exact=True).set_input_files(photo)
-        page.get_by_role("button", name="Use this photo").click()
-        expect(page.get_by_role("img", name="Your photo")).to_have_js_property("naturalWidth", 400)
+        page.locator("input[type=file]").set_input_files(photo)
+        expect(page.locator("#photo img")).to_have_js_property("naturalWidth", 400)
 
         page.goto(f"{self.blog}/{post.address}/")
         expect(link).not_to_have_attribute("content", before)
 
-        page.goto(self.url("/photo/"))
+        page.goto(self.url("/profile/"))
         page.get_by_role("button", name="Delete the photo").click()
-        expect(page.get_by_role("img", name="Your photo")).to_be_hidden()
+        expect(page.locator("#photo img")).to_have_count(0)
         page.goto(f"{self.blog}/{post.address}/")
         expect(link).to_have_attribute("content", before)

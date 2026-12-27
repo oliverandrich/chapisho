@@ -31,12 +31,12 @@ class PhotoTest(LookCase):
         super().setUp()
         self.author = baker.make(User)
         baker.make(Membership, user=self.author, site=self.site, role="author")
-        self.url = reverse("photo")
+        self.url = reverse("profile")
 
     def upload(self, user: User | None = None, **options):
         self.client.force_login(user or self.author)
         photo = image_file((800, 600), **options)
-        return self.client.post(self.url, {"photo": photo})
+        return self.client.post(reverse("photo"), {"photo": photo})
 
     def card(self) -> cards.Card:
         self.site.refresh_from_db()
@@ -86,7 +86,7 @@ class PhotoTest(LookCase):
             ({"photo": image_file((90, 90))}, "The image needs at least 200 x 200 pixels."),
         ):
             with self.subTest(message=message):
-                self.assertContains(self.client.post(self.url, data), message)
+                self.assertContains(self.client.post(reverse("photo"), data), message)
         self.assertEqual(self.files("people"), [])
 
     def test_visitors_have_no_photo(self):
@@ -162,7 +162,9 @@ class PhotoTest(LookCase):
         start = whole.index(b"\x2c", 800) + 10
         damaged = whole[:start] + b"\x0c" + whole[start + 1 :]
         self.client.force_login(self.author)
-        response = self.client.post(self.url, {"photo": SimpleUploadedFile("a.gif", damaged)})
+        response = self.client.post(
+            reverse("photo"), {"photo": SimpleUploadedFile("a.gif", damaged)}
+        )
         self.assertContains(response, "This is no image")
 
     def test_the_example_shows_where_a_photo_would_be(self):
