@@ -40,6 +40,21 @@ class SwitchTest(BrowserTestCase):
         expect(self.switch).not_to_be_checked()
         self.assertFalse(self.is_on())
 
+    def test_a_click_saves_after_another_tab_changed_the_token(self):
+        self.page.goto(self.address)
+
+        # A sign-in in another tab replaces the token in the cookie of both.
+        self.context.clear_cookies(name="csrftoken")
+        other = self.context.new_page()
+        other.goto(self.address)
+        other.close()
+        with self.page.expect_response("**/covers/") as response:
+            self.switch.click()
+
+        self.assertNotEqual(response.value.status, 403)
+        expect(self.page.get_by_role("status")).to_have_text("Saved.")
+        self.assertTrue(self.is_on())
+
     def test_a_second_click_waits_for_the_answer(self):
         held: list[Route] = []
         self.page.goto(self.address)

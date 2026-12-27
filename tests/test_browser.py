@@ -21,6 +21,19 @@ class HomePageTest(BrowserTestCase):
         # 405 comes from the view, so CsrfViewMiddleware let the request through.
         self.assertEqual(response.value.status, 405)
 
+    def test_htmx_requests_follow_a_token_that_another_tab_changed(self):
+        self.page.goto(self.url("/"))
+
+        # A sign-in in another tab replaces the token in the cookie of both.
+        self.context.clear_cookies(name="csrftoken")
+        other = self.context.new_page()
+        other.goto(self.url("/"))
+        other.close()
+        with self.page.expect_response(self.url("/")) as response:
+            self.page.evaluate("htmx.ajax('POST', '/', {swap: 'none'})")
+
+        self.assertEqual(response.value.status, 405)
+
     def test_a_test_may_close_a_page_it_opened(self):
         # tearDown still closes the other pages and runs the checks.
         other = self.new_page()

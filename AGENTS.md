@@ -299,9 +299,11 @@ Messages float above the page, so they need no scrolling.
 A list whose rows can be selected includes `_select.html` in each row and `_selection.html` once. With `selection_url`, `_list.html` loads `assets/js/selection.js`. `lists.selected()` reads the keys. `_delete_selected.html` is its button that deletes.
 The folders of the media page are in `folders.py`. A folder changes no address of an image.
 `assets/js/editor/picker.mjs` opens the dialog with the images of the media page. `media.choose_images()` renders its content.
-`hx-headers:inherited` on `<body>` sends the CSRF token with every htmx request.
-`login()` rotates the token, so signing in must load a whole page, without `hx-boost`.
-Keep `CSRF_COOKIE_HTTPONLY` off, since the editor reads the cookie in `editor/data.mjs`.
+`assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
+Do not replace it by `hx-headers` on `<body>`. `login()` rotates the token, also for pages open in other tabs.
+A token fixed in such a page then gets a 403 response.
+The script also removes the field `csrfmiddlewaretoken`, which Django prefers to the header.
+Keep `CSRF_COOKIE_HTTPONLY` off, so `csrf.js` and `editor/data.mjs` can read the cookie.
 Every page sets that cookie, which makes responses vary on `Cookie`.
 `CONTENT_SECURITY_POLICY` in settings.py sets the Content Security Policy.
 Outside `DEBUG` responses enforce it, unless a view overrides it with `csp_override`.
