@@ -82,6 +82,18 @@ def detect(url: str) -> str:
     return "mastodon" if is_handle and not hosts & OTHERS else "website"
 
 
+def profile_url(typed: str) -> str:
+    """The address of a profile that somebody names by its handle. Other text stays as it is."""
+
+    if handle := re.fullmatch(r"@([\w.-]+)@([\w.-]+)", typed):
+        return f"https://{handle[2]}/@{handle[1]}"
+
+    # A handle at Bluesky is a domain.
+    if handle := re.fullmatch(r"@((?:[\w-]+\.)+[\w-]+)", typed):
+        return f"https://bsky.app/profile/{handle[1]}"
+    return typed
+
+
 def title(name: str, url: str) -> str:
     """What the icon means, in the active language. A website is called by its host."""
 

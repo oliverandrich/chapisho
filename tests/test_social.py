@@ -53,6 +53,10 @@ class SocialMenuTest(LookCase):
         for typed, url, title in (
             ("github.com/ada", "https://github.com/ada", "GitHub"),
             ("@ada@chaos.social", "https://chaos.social/@ada", "Mastodon"),
+            ("@ada.example", "https://bsky.app/profile/ada.example", "Bluesky"),
+            # Copied text may bring invisible marks for its direction along.
+            ("\u202a@ada.example\u202c", "https://bsky.app/profile/ada.example", "Bluesky"),
+            (" @ada.bsky.social ", "https://bsky.app/profile/ada.bsky.social", "Bluesky"),
             ("ada@example.org", "mailto:ada@example.org", "Email"),
             ("https://www.ada.example/me", "https://www.ada.example/me", "ada.example"),
         ):
@@ -79,6 +83,7 @@ class SocialMenuTest(LookCase):
             ("", "This field is required."),
             ("javascript:alert(1)", "This is no address of a page."),
             ("ada", "This is no address of a page."),
+            ("@ada", "This is no address of a page."),
             ("https://[ada", "This is no address of a page."),
             ("[ada.example", "This is no address of a page."),
         ):

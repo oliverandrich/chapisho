@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import unicodedata
 from datetime import datetime
 from typing import Any, cast
 from urllib.parse import urlsplit
@@ -165,8 +166,13 @@ class AddressForm(forms.ModelForm):
         link = Link(site=site, place=place)
         super().__init__(*args, instance=link, prefix=place, **kwargs)
 
+    def typed_url(self) -> str:
+        # Copied text may bring invisible marks along, such as for its direction.
+        typed = self.cleaned_data["url"]
+        return "".join(each for each in typed if unicodedata.category(each) != "Cf").strip()
+
     def clean_url(self) -> str:
-        url = self.cleaned_data["url"].strip()
+        url = self.typed_url()
         # What people type without the technical part.
         if re.fullmatch(r"[^\s@/:]+@[^\s@/:]+\.[^\s@/:]+", url):
             url = f"mailto:{url}"
@@ -234,12 +240,8 @@ class SocialLinkForm(AddressForm):
         self.fields["url"].required = True
         self.fields["url"].help_text = _("Such as your profile at Mastodon or GitHub.")
 
-    def clean_url(self) -> str:
-        # People know their name at Mastodon better than its address.
-        handle = re.fullmatch(r"@([\w.-]+)@([\w.-]+)", self.cleaned_data["url"].strip())
-        if handle:
-            self.cleaned_data["url"] = f"https://{handle[2]}/@{handle[1]}"
-        return super().clean_url()
+    def typed_url(self) -> str:
+        return social.profile_url(super().typed_url())
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or self.cleaned_data
