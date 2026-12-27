@@ -4,6 +4,7 @@
 import { droppedFile, hasFile } from "./files.mjs";
 
 const PLACE = "[data-round-picture]";
+const FIELD = `${PLACE} input[type=file]`;
 const isPresent = () => document.querySelector(PLACE) !== null;
 const placeOf = ({ target }) => target.closest?.(PLACE);
 const mark = (place) => {
@@ -12,12 +13,16 @@ const mark = (place) => {
     }
 };
 
-document.addEventListener("change", (event) => {
-    const { target } = event;
-    if (!target.matches(`${PLACE} input[type=file]`) || !target.files.length) return;
+function send(field) {
+    const place = field.closest(PLACE);
+    if (!field.files.length || place.ariaBusy === "true") return;
 
-    placeOf(event).setAttribute("aria-busy", "true");
-    target.form.requestSubmit();
+    place.setAttribute("aria-busy", "true");
+    field.form.requestSubmit();
+}
+
+document.addEventListener("change", ({ target }) => {
+    if (target.matches(FIELD)) send(target);
 });
 
 // The answer replaces the place, so a second choice or a removal waits for it.
@@ -71,7 +76,13 @@ document.addEventListener("htmx:before:swap", ({ detail }) => {
 document.addEventListener("htmx:after:swap", () => {
     // The button that removes the picture goes with it, and the focus would be lost.
     if (isSent && document.activeElement === document.body) {
-        document.querySelector(`${PLACE} input[type=file]`)?.focus({ preventScroll: true });
+        document.querySelector(FIELD)?.focus({ preventScroll: true });
     }
     isSent = false;
 });
+
+// On a slow connection, somebody may choose a file before this module is there. Until the page is
+// loaded, htmx may not have started, and the browser would replace the whole page.
+const sendChosen = () => document.querySelectorAll(FIELD).forEach(send);
+if (document.readyState === "complete") sendChosen();
+else window.addEventListener("load", sendChosen);

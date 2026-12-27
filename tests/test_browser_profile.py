@@ -144,3 +144,22 @@ class ProfileTest(BrowserTestCase):
         links.get_by_role("button", name="Move b.example up").click()
         expect(links.get_by_role("listitem").first).to_contain_text("b.example")
         expect(links.get_by_label("Address")).to_have_value("github.com/ada")
+
+    def test_a_photo_chosen_before_the_script_is_there(self):
+        page = self.page
+        held: list[Route] = []
+        page.route("**/js/picture.mjs", held.append)
+        page.goto(self.url("/profile/"), wait_until="commit")
+        section = page.get_by_role("region", name="Your photo")
+        page.get_by_label("Name", exact=True).fill("Ada")
+        section.locator("input[type=file]").set_input_files(
+            {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image_file((800, 600)).read()}
+        )
+        sent = []
+        page.on("request", lambda request: sent.append(request.method))
+
+        held[0].continue_()
+        expect(section.locator("img")).to_have_js_property("naturalWidth", 400)
+        # A plain form post would load the page anew, without the name.
+        expect(page.get_by_label("Name", exact=True)).to_have_value("Ada")
+        self.assertEqual(sent.count("POST"), 1)

@@ -82,7 +82,9 @@ class RoundPictureInput(forms.FileInput):
     """The field in _round_picture.html, whose circle stands for it."""
 
     def __init__(self):
-        super().__init__(attrs={"accept": "image/*", "class": "peer sr-only"})
+        # picture.mjs sends a file it finds, so the browser must not restore an earlier choice.
+        attrs = {"accept": "image/*", "autocomplete": "off", "class": "peer sr-only"}
+        super().__init__(attrs=attrs)
 
 
 class PictureForm(forms.Form):
