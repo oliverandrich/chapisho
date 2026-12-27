@@ -2172,3 +2172,7 @@ msgstr "Vorher: %(state)s"
 #: chapisho/templates/studio/_mentions.html
 msgid "Block the site. The blog then refuses its webmentions."
 msgstr "Website blockieren. Der Blog lehnt ihre Webmentions dann ab."
+
+#: chapisho/models.py
+msgid "While writing"
+msgstr "Beim Schreiben"

@@ -538,6 +538,11 @@ class Entry(models.Model):
         verbose_name=_("author"),
     )
 
+    # Who saved the working copy or the details last. A version of that state names them.
+    edited_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
+    )
+
     title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
     content = models.JSONField(_("content"), default=dict, blank=True)
@@ -946,6 +951,30 @@ class PageAddress(models.Model):
 
     def __str__(self) -> str:
         return self.slug
+
+
+class EntryVersion(models.Model):
+    """What django-reversion does not know about a version of a post or page. See versions.py."""
+
+    class Reason(models.TextChoices):
+        # The state before somebody went on writing. A task deletes it after EXPIRY_DAYS.
+        WRITING = "writing", _("While writing")
+        # Kept as long as the entry.
+        PUBLISHED = "published", _("Published")
+
+    EXPIRY_DAYS = 30
+
+    revision = models.OneToOneField(
+        "reversion.Revision", on_delete=models.CASCADE, related_name="entry_version"
+    )
+    reason = models.CharField(max_length=20, choices=Reason.choices)
+    # The version itself holds numbers, which say nothing once a tag is deleted.
+    tag_names = models.JSONField(default=list)
+    # The date of the revision is that of the text, which may be much older.
+    recorded_at = models.DateTimeField(default=timezone.now)
+
+    def __str__(self) -> str:
+        return f"{self.get_reason_display()} {self.recorded_at}"
 
 
 class MentionQuerySet(models.QuerySet):

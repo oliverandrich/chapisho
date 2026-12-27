@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Earlier states of posts and pages, stored by django-reversion.
+
+Only record() stores one. reversion's own revert() has no place here: it would reset the status,
+the address and the counter that keeps an older browser tab from overwriting a newer state.
+"""
+
+from copy import copy
+from datetime import datetime, timedelta
+from typing import Any, cast
+
+import reversion
+from django.db.models import Field, Max, QuerySet
+from django.utils import timezone
+from reversion.models import Revision, Version
+
+from chapisho.models import Entry, EntryVersion, Page, Post, User
+
+Reason = EntryVersion.Reason
+
+# While somebody writes. The editor saves after every pause.
+INTERVAL = timedelta(minutes=10)
+
+# What a person changes, and what a restoration brings back.
+STATE = [
+    *("title", "content", "excerpt", "cover"),
+    *("card_image", "card_is_drawn", "share_title", "share_description"),
+]
+POST_STATE = [*STATE, "reference", "reference_kind"]
+# Shown beside a version, and never brought back.
+CIRCUMSTANCES = ["status", "slug", "published_at"]
+
+
+def register() -> None:
+    """Tell reversion what a version holds. AppConfig.ready() calls it."""
+
+    # Tests start the app a second time, and reversion refuses a model it knows.
+    if reversion.is_registered(Post):
+        return
+
+    # A renamed tag is found by its number, and a deleted one by the name in EntryVersion.
+    reversion.register(Post, fields=[*POST_STATE, "tags", *CIRCUMSTANCES])
+    reversion.register(Page, fields=[*STATE, *CIRCUMSTANCES])
+
+
+def versions(entry: Entry) -> QuerySet[Version]:
+    """The versions of an entry, the newest one first."""
+
+    # The type checker does not know the methods of reversion's manager.
+    found = cast(Any, Version.objects).get_for_object(entry)
+    return found.select_related("revision__entry_version", "revision__user")
+
+
+def about(version: Version) -> EntryVersion:
+    """What Chapisho adds to a version."""
+
+    return cast(Any, version.revision).entry_version
+
+
+def tag_names(entry: Entry) -> list[str]:
+    return sorted(tag.name for tag in entry.tags.all()) if isinstance(entry, Post) else []
+
+
+def holds(version: Version, entry: Entry) -> bool:
+    """Whether the version holds the present state of the entry."""
+
+    if about(version).tag_names != tag_names(entry):
+        return False
+
+    held = version.field_dict
+    fields = [cast(Field, entry._meta.get_field(name)) for name in state_fields(entry)]
+    return all(held[field.attname] == getattr(entry, field.attname) for field in fields)
+
+
+def state_fields(entry: Entry) -> list[str]:
+    return POST_STATE if isinstance(entry, Post) else STATE
+
+
+def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User | None) -> None:
+    """Store this state of the entry, unless the newest version holds it already.
+
+    `date` and `user` say when and by whom it was written. A published version counts published
+    ones only, since those from writing expire.
+    """
+
+    known = versions(entry)
+    if reason == Reason.PUBLISHED:
+        known = known.filter(revision__entry_version__reason=reason)
+    newest = known.first()
+    if newest and holds(newest, entry):
+        # The interval begins anew, or the first words of the next change would become a version.
+        EntryVersion.objects.filter(pk=about(newest).pk).update(recorded_at=timezone.now())
+        return
+
+    with reversion.create_revision(manage_manually=True):
+        reversion.set_user(user)
+        reversion.set_date_created(date)
+        reversion.add_meta(EntryVersion, reason=reason, tag_names=tag_names(entry))
+        reversion.add_to_revision(entry)
+
+
+def record_seen(entry: Entry) -> None:
+    """Store what readers see of a published entry: the public text with the present details."""
+
+    if entry.status != Entry.Status.PUBLISHED:
+        return
+    if not entry.has_changes:
+        record(entry, Reason.PUBLISHED, entry.updated_at, entry.edited_by)
+        return
+
+    seen = copy(entry)
+    seen.title, seen.content = entry.public_title, entry.public_content
+    seen.excerpt, seen.cover = entry.public_excerpt, entry.public_cover
+    # That of a planned entry lies in the future.
+    date = min(entry.public_updated_at or entry.updated_at, entry.updated_at)
+    # Nobody knows who wrote it, since the working copy may have another author by now.
+    record(seen, Reason.PUBLISHED, date, None)
+
+
+def record_before_change(entry: Entry) -> None:
+    """Store the working copy that a change is about to overwrite, at most once per INTERVAL."""
+
+    if entry.revision == 0:
+        return
+    if entry.status == Entry.Status.PUBLISHED and not entry.has_changes:
+        record_seen(entry)
+        return
+
+    last = EntryVersion.objects.filter(revision__version__in=versions(entry))
+    recorded_at = last.aggregate(Max("recorded_at"))["recorded_at__max"]
+    if timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
+        record(entry, Reason.WRITING, entry.updated_at, entry.edited_by)
+
+
+def delete_with_entry(instance: Entry, **_kwargs: Any) -> None:
+    """Receives post_delete, since reversion's versions have no foreign key to the entry."""
+
+    Revision.objects.filter(version__in=versions(instance)).delete()

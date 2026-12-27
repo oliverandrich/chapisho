@@ -12,10 +12,11 @@ from django.utils import timezone
 from django_tasks_db import DatabaseBackend
 from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
+from reversion.models import Revision
 
 from chapisho import cards, images
 from chapisho.mentions import check_mention
-from chapisho.models import Entry, HourlyCount, Image, Mention, Page, Post
+from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post
 
 logger = structlog.get_logger(__name__)
 
@@ -101,6 +102,17 @@ def empty_trash() -> None:
     limit = timezone.now() - timedelta(days=Entry.TRASH_DAYS)
     for model in (Post, Page):
         model.everything.filter(trashed_at__lt=limit).delete()
+
+
+@task
+def prune_versions() -> None:
+    """Delete the versions from writing after EntryVersion.EXPIRY_DAYS. Published ones stay."""
+
+    limit = timezone.now() - timedelta(days=EntryVersion.EXPIRY_DAYS)
+    reason = EntryVersion.Reason.WRITING
+    Revision.objects.filter(
+        entry_version__reason=reason, entry_version__recorded_at__lt=limit
+    ).delete()
 
 
 @task

@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content
+from chapisho import content, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected, with_filters
 from chapisho.models import Entry, Post
@@ -52,6 +52,11 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     Raises ValidationError and changes nothing if a detail or the text does not admit it.
     """
 
+    versions.record_seen(entry)
+    # The text that somebody publishes gets a version below.
+    if action != "publish":
+        versions.record_before_change(entry)
+
     details = form.cleaned_data
     if isinstance(entry, Post):
         if entry.reference != details["reference"]:
@@ -85,10 +90,12 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
 
     # The lists hide entries with revision 0, and a task deletes them.
     entry.revision = max(entry.revision, 1)
+    entry.edited_by_id = access.user_id
 
     match action:
         case "publish":
             entry.publish(date)
+            versions.record_seen(entry)
             if isinstance(entry, Post) and entry.reference and not entry.reference_title:
                 # The task may start before this transaction ends.
                 transaction.on_commit(partial(load_title.enqueue, entry.pk, entry.reference))
@@ -105,6 +112,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
             return _("This is a draft again.")
         case _other:
             entry.save()
+            # Readers see new details at once.
+            versions.record_seen(entry)
             return _("Saved.")
 
 

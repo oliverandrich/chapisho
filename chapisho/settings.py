@@ -120,6 +120,7 @@ INSTALLED_APPS += [
     "django_pg_sse",
     "django_structlog",
     "pictures",
+    "reversion",
 ]
 
 ASGI_APPLICATION = "chapisho.asgi.application"

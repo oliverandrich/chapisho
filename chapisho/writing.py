@@ -38,7 +38,7 @@ from django.views.decorators.http import require_POST
 
 from lucide.templatetags.lucide import lucide
 
-from chapisho import cards, content, diagrams, highlighting, images, sharing
+from chapisho import cards, content, diagrams, highlighting, images, sharing, versions
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import chosen, filtered, search_words, with_filters
@@ -601,6 +601,8 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
+    versions.record_before_change(entry)
+
     known = entry.image_ids
     entry.title, entry.excerpt, entry.cover, entry.content = sent
     added = entry.image_ids - known
@@ -613,7 +615,13 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     missing = added - {image.pk for image in found}
 
     entry.revision += 1
-    entry.save(update_fields=["title", "excerpt", "cover", "content", "revision", "updated_at"])
+    entry.edited_by_id = access.user_id
+    entry.save(
+        update_fields=[
+            *("title", "excerpt", "cover", "content"),
+            *("revision", "edited_by", "updated_at"),
+        ]
+    )
     # The address follows the title, and only the server knows how.
     answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
     if missing:

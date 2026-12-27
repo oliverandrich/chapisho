@@ -22,6 +22,7 @@ class ProjectConfig(AppConfig):
             models,
             photo,
             schedules,
+            versions,
         )
 
         # Here, not in settings: evaluating the settings again would replace the processor list
@@ -50,3 +51,7 @@ class ProjectConfig(AppConfig):
         picture_processed.connect(images.mark_processed, sender=file)
         post_delete.connect(images.delete_files, sender=models.Image)
         post_delete.connect(photo.delete_with_account, sender=models.User)
+
+        versions.register()
+        for model in (models.Post, models.Page):
+            post_delete.connect(versions.delete_with_entry, sender=model)

@@ -59,6 +59,12 @@ Its form names the revision of the text and the version of the details, so an ou
 `Entry.objects` leaves out the trash, and `Entry.everything` includes it. A relation such as `mention.post` includes it too.
 A restored entry is as it was, but a page gets a new address if another one took its own.
 Images of an entry in the trash count as used. After 30 days there, the task `empty_trash` deletes the entry.
+`<package>/versions.py` keeps earlier states of posts and pages through django-reversion.
+Only `record()` there stores one: after a publication, and before a change overwrites a state, at most every ten minutes.
+`EntryVersion` adds the reason, the names of the tags and the time of recording to reversion's `Revision`.
+The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
+Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.
+A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there.
 `<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.

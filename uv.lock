@@ -261,6 +261,7 @@ dependencies = [
     { name = "django-periodic-tasks" },
     { name = "django-pg-sse" },
     { name = "django-pictures" },
+    { name = "django-reversion" },
     { name = "django-static-bundle", extra = ["esbuild"] },
     { name = "django-structlog" },
     { name = "django-tailwind-cli" },
@@ -306,6 +307,7 @@ requires-dist = [
     { name = "django-periodic-tasks", specifier = ">=0.3.0" },
     { name = "django-pg-sse", specifier = ">=0.9.0" },
     { name = "django-pictures", specifier = ">=2.1.1" },
+    { name = "django-reversion", specifier = ">=6.5.2" },
     { name = "django-static-bundle", extras = ["esbuild"], specifier = ">=0.1.0" },
     { name = "django-structlog", specifier = ">=11.0.0" },
     { name = "django-tailwind-cli", specifier = ">=4.10.1" },
@@ -797,6 +799,18 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/83/c8/f34568cba31b9ba6ccae8089f9cbca1d05e94c49bb4ee2cfa81a3893b639/django_pictures-2.1.1.tar.gz", hash = "sha256:8387490103170e0c6126b5bd9a2cea767032f0b0387f267786f407fb3d1b674c", size = 24549, upload-time = "2026-11-28T16:09:27.006Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/24/32/76e9aeef748962df4049cc89d417429734740b2a974a0ead5aa410a95f76/django_pictures-2.1.1-py3-none-any.whl", hash = "sha256:08e61449b9e77180b84db68ad7b826f412ac96d03efb28b97686d41537f30f02", size = 24499, upload-time = "2026-11-28T16:09:25.781Z" },
+]
+
+[[package]]
+name = "django-reversion"
+version = "6.5.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "django" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/bf/a6/b24a987fb1ff3004205dd9adcc90e94370242c3284aaad29f5736bdbf90a/django_reversion-6.5.2.tar.gz", hash = "sha256:100fa722e9bf9cb68865b678f90e5415166c3798d839e10f8fced636bf63c09d", size = 83199, upload-time = "2026-11-12T14:30:31.448Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/01/a4/a121b28a45ba3ff85f1b4d1b7858fa41329e460637fbe942f358ca79e30f/django_reversion-6.5.2-py3-none-any.whl", hash = "sha256:34a18f45f9a735bb9f33bb5494773e69df11ff797e6b13c379dfdf529437cc8e", size = 93063, upload-time = "2026-11-12T14:30:30.339Z" },
 ]
 
 [[package]]

@@ -26,6 +26,8 @@ dependencies = [
   "django-pg-sse>=0.9.0",
   "django-structlog>=11.0.0",
   "django-ithibati>=0.3.0",
+  # The versions of posts and pages, see versions.py.
+  "django-reversion>=6.5.2",
   "idna>=3.10",
   "django-pictures>=2.1.1",
   "pillow>=12",
