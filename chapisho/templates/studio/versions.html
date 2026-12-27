@@ -39,7 +39,7 @@
     {% if not days %}
         <p class="mt-6 text-muted">{% translate "There are no versions yet. Publishing stores one, and so does writing every few minutes." %}</p>
     {% else %}
-        <div class="mt-6 grid items-start gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
+        <div class="mt-6 grid grid-cols-1 items-start gap-8 lg:grid-cols-[18rem_minmax(0,1fr)]">
             <nav aria-label="{% translate 'All versions' %}" class="{% if is_chosen %}max-lg:hidden {% endif %}lg:sticky lg:top-8 lg:max-h-[calc(100dvh-4rem)] lg:overflow-y-auto">
                 {% for day, rows in days %}
                     <h2 class="px-3 text-sm font-semibold not-first:mt-6"><time datetime="{{ day|date:'Y-m-d' }}">{{ day|date:"DATE_FORMAT" }}</time></h2>
@@ -49,7 +49,7 @@
                                 <a href="{{ row.url }}" class="nav-link flex items-center gap-3 px-3 py-2 lg:aria-[current=true]:bg-zinc-200 dark:lg:aria-[current=true]:bg-zinc-800"{% if row.version.pk == version.pk %} aria-current="{% if is_chosen %}page{% else %}true{% endif %}"{% endif %}>
                                     <span class="min-w-0 flex-1">
                                         <time datetime="{{ row.version.revision.date_created|date:'c' }}" class="font-medium">{{ row.version.revision.date_created|time:"TIME_FORMAT" }}</time>
-                                        {% if row.editor %}<span class="block truncate text-muted">{{ row.editor }}</span>{% endif %}
+                                        {% if row.editor %}<span class="block truncate text-muted">{{ row.editor.display_name }}</span>{% endif %}
                                     </span>
                                     {% if row.is_published %}<span class="badge" data-stage="published">{% translate "Published" %}</span>{% endif %}
                                 </a>
@@ -93,8 +93,8 @@
                         {% if not is_published %}<div><dt>{% translate "Status" %}</dt><dd>{{ status }}</dd></div>{% endif %}
                         {% if address %}<div><dt>{% translate "Address" %}</dt><dd>{% if public_url %}<a href="{{ public_url }}" target="_blank" class="text-accent hover:underline">/{{ address }}/</a>{% else %}/{{ address }}/{% endif %}</dd></div>{% endif %}
                         {% if held.published_at %}<div><dt>{% translate "Publication date" %}</dt><dd>{{ held.published_at|date:"DATETIME_FORMAT" }}</dd></div>{% endif %}
-                        {% if editor %}<div><dt>{% if is_published %}{% translate "Published by" %}{% else %}{% translate "Last edited by" %}{% endif %}</dt><dd>{{ editor }}</dd></div>{% endif %}
-                        {% if author %}<div><dt>{% translate "Author" %}</dt><dd>{{ author }}</dd></div>{% endif %}
+                        {% if editor %}<div class="min-w-0 max-w-full"><dt>{% if is_published %}{% translate "Published by" %}{% else %}{% translate "Last edited by" %}{% endif %}</dt><dd>{% include "studio/_person.html" with person=editor only %}</dd></div>{% endif %}
+                        {% if author %}<div class="min-w-0 max-w-full"><dt>{% translate "Author" %}</dt><dd>{% include "studio/_person.html" with person=author only %}</dd></div>{% endif %}
                         {% if tag_names %}
                             <div>
                                 <dt>{% translate "Tags" %}</dt>

@@ -38,6 +38,8 @@ class ProfileTest(BrowserTestCase):
         page.get_by_label("A sentence about you").fill("Writes about machines.")
         page.get_by_role("button", name="Save", exact=True).click()
         expect(page.get_by_text("Saved.")).to_be_visible()
+        account = page.get_by_role("button", name="Account: Ada Lovelace")
+        expect(account).to_contain_text("Ada Lovelace")
 
         links = page.get_by_role("region", name="Your links")
         for address in ("@ada@chaos.example", "github.com/ada"):
@@ -68,6 +70,7 @@ class ProfileTest(BrowserTestCase):
             {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image_file((800, 600)).read()}
         )
         expect(photo).to_have_js_property("naturalWidth", 400)
+        expect(page.locator("#account-button img")).to_have_count(1)
         self.assertEqual(circle.bounding_box(), before)
         # Nobody saved the name yet.
         expect(page.get_by_label("Name", exact=True)).to_have_value("Ada")

@@ -1,12 +1,13 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The page with the versions of a post or page."""
 
+import re
 from datetime import timedelta
 
 from django.urls import reverse
 from reversion.models import Version
 
-from chapisho.models import Domain, Entry, EntryVersion, Image, Page, Post
+from chapisho.models import Domain, Entry, EntryVersion, Image, Page, Post, User
 from chapisho.versions import versions
 from tests.test_media import single
 from tests.test_versions import VersionCase
@@ -159,6 +160,11 @@ class VersionPageTest(HistoryCase):
         self.assertContains(response, "/abuot/")
         self.assertNotContains(response, "/abuot/</a>")
 
+    def assert_person(self, response, label: str, user: User) -> None:
+        # The initial of a person without a photo stands before the name.
+        pattern = rf"<dt>{label}</dt><dd>(?:(?!</dd>).)*>{re.escape(user.display_name)}</span>"
+        self.assertRegex(response.text, re.compile(pattern, re.DOTALL))
+
     def test_the_names_say_what_each_person_did(self):
         author, editor = self.people[Role.CONTRIBUTOR], self.sign_in(Role.EDITOR)
         post = self.old(author)
@@ -166,13 +172,13 @@ class VersionPageTest(HistoryCase):
         self.age(post, timedelta(hours=1))
         self.save(post, title="Newer")
         response = self.client.get(self.version_url(post, versions(post)[0]))
-        self.assertContains(response, f"<dt>Last edited by</dt><dd>{editor}</dd>", html=True)
+        self.assert_person(response, "Last edited by", editor)
 
         self.act(post, "publish", slug="hello")
         url = self.version_url(post, versions(post)[0])
         response = self.client.get(url)
-        self.assertContains(response, f"<dt>Published by</dt><dd>{editor}</dd>", html=True)
-        self.assertContains(response, f"<dt>Author</dt><dd>{author}</dd>", html=True)
+        self.assert_person(response, "Published by", editor)
+        self.assert_person(response, "Author", author)
         # The name stands to the right of the date.
         self.assertLess(
             response.text.index("Publication date"), response.text.index("Published by")

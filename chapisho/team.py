@@ -7,7 +7,8 @@ from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import QuerySet
+from django.db.models import QuerySet, Value
+from django.db.models.functions import Coalesce, Lower, NullIf
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect
 from django.utils.translation import gettext as _
@@ -53,10 +54,11 @@ def team(request: HttpRequest, access: Access) -> HttpResponse:
         form = InvitationForm(site=access.site)
 
     members = Membership.objects.filter(site=access.site).select_related("user")
+    shown_name = Coalesce(NullIf("user__name", Value("")), f"user__{User.USERNAME_FIELD}")
     planned = open_invitations(access.site)
     context = {
         "form": form,
-        "members": members.order_by(f"user__{User.USERNAME_FIELD}"),
+        "members": members.order_by(Lower(shown_name), f"user__{User.USERNAME_FIELD}"),
         "planned": planned.select_related("invitation").order_by("invitation__expires_at"),
         "roles": Membership.Role.choices,
     }
@@ -102,7 +104,7 @@ def remove_member(request: HttpRequest, access: Access, pk: int) -> HttpResponse
     membership.delete()
 
     text = _("%(name)s no longer belongs to the site.")
-    messages.success(request, text % {"name": membership.user})
+    messages.success(request, text % {"name": membership.user.unique_name})
     return redirect("team", site=access.site.slug)
 
 

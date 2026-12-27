@@ -36,7 +36,7 @@
                 {% else %}
                     <p class="mt-2 truncate font-medium" title="{{ row.image }}">{{ row.image }}</p>
                     <p class="text-zinc-600 wrap-anywhere dark:text-zinc-400">
-                        <time datetime="{{ row.image.created_at|date:'c' }}">{{ row.image.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if may_edit_others and row.image.uploaded_by %} · {{ row.image.uploaded_by }}{% endif %}{% if row.image.folder and not folder_key %} · {{ row.image.folder }}{% endif %}
+                        <time datetime="{{ row.image.created_at|date:'c' }}">{{ row.image.created_at|date:"SHORT_DATE_FORMAT" }}</time>{% if may_edit_others and row.image.uploaded_by %} · {{ row.image.uploaded_by.display_name }}{% endif %}{% if row.image.folder and not folder_key %} · {{ row.image.folder }}{% endif %}
                     </p>
                     {% include "studio/_uses.html" %}
                 {% endif %}

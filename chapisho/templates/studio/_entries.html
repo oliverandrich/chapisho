@@ -18,7 +18,7 @@
                         {% endif %}
                     </p>
                     <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
-                        {% if shows_authors and entry.author %}<span>{{ entry.author }}</span>{% endif %}
+                        {% if shows_authors and entry.author %}<span class="inline-flex min-w-0 max-w-full items-center">{% include "studio/_person.html" with person=entry.author only %}</span>{% endif %}
                         {% if entry.trashed_at %}
                             <span>{% blocktranslate with date=entry.trashed_at|date:"SHORT_DATE_FORMAT" %}In the trash since {{ date }}{% endblocktranslate %}</span>
                             <span>{% blocktranslate with date=entry.deleted_on|date:"SHORT_DATE_FORMAT" %}Gone for good on {{ date }}{% endblocktranslate %}</span>

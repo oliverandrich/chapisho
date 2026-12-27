@@ -8,7 +8,7 @@
     <p class="text-sm text-muted">{% translate "It belongs to you and not to a site. Every site you write for can show it, the photo also on the preview images of your posts." %}</p>
 
     {# Each section swaps only itself, so the others keep what nobody saved yet. #}
-    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages">
+    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages,#account-button">
         <section id="photo" hx-target:inherited="#photo" hx-select:inherited="#photo" class="mt-4" aria-label="{% translate 'Your photo' %}">
             {% url 'photo' as change_url %}
             {% url 'remove_photo' as remove_url %}

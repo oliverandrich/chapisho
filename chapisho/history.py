@@ -24,7 +24,7 @@ from chapisho import content, images
 from chapisho.blog import find_entry
 from chapisho.comparison import Comparison, compare, lead_to_blog, state_of_entry, state_of_version
 from chapisho.lists import chosen, with_filters, with_query
-from chapisho.models import Entry, EntryVersion, Post
+from chapisho.models import Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
 from chapisho.versions import TEXT, about, holds, replace_text, versions
@@ -38,8 +38,8 @@ class Row:
     version: Version
     url: str
     is_published: bool
-    # Empty for somebody whose name the account may not see.
-    editor: str
+    # None for somebody whose name the account may not see.
+    editor: User | None
 
 
 def version_url(entry: Entry, version: Version, name: str = "version") -> str:
@@ -51,15 +51,15 @@ def is_published(version: Version) -> bool:
     return about(version).reason == EntryVersion.Reason.PUBLISHED
 
 
-def editor_name(access: Access, version: Version) -> str:
+def editor_of(access: Access, version: Version) -> User | None:
     """Who published the version, or who saved it last.
 
-    With ACCOUNT_IDENTITY=email the name is an address, which only editors may see.
+    With ACCOUNT_IDENTITY=email a person without a name shows an address, for editors only.
     """
 
     user = version.revision.user
     may_see = access.may(Right.EDIT_OTHERS) or (user and user.pk == access.user_id)
-    return str(user) if user and may_see else ""
+    return user if may_see else None
 
 
 def with_basis(request: HttpRequest, url: str, basis: str = "") -> str:
@@ -90,7 +90,7 @@ def timeline(
 
     def row(version: Version) -> Row:
         url = with_basis(request, version_url(entry, version), basis)
-        return Row(version, url, is_published(version), editor_name(access, version))
+        return Row(version, url, is_published(version), editor_of(access, version))
 
     return [(day, [row(version) for version in group]) for day, group in days]
 
@@ -115,7 +115,7 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
     return {
         "version": version,
         "held": held,
-        "editor": editor_name(access, version),
+        "editor": editor_of(access, version),
         # That of today, since a version does not hold it. Left out if it is the same person.
         "author": entry.author
         if access.may(Right.EDIT_OTHERS) and entry.author != version.revision.user

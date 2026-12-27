@@ -175,3 +175,14 @@ class HistoryTest(BrowserTestCase):
 
         page.get_by_role("link", name="All versions").click()
         expect(timeline).to_be_visible()
+
+    def test_a_long_name_on_a_phone(self):
+        User.objects.filter(pk=self.post.author_id).update(name="Ada " * 19)
+        page = self.page
+        page.set_viewport_size({"width": 390, "height": 700})
+        (version, *_older) = versions(self.post)
+        for path in ("", "versions/", f"versions/{version.pk}/"):
+            with self.subTest(path=path):
+                page.goto(self.url(f"/sites/ada/posts/{path and f'{self.post.pk}/'}{path}"))
+                width = page.evaluate("document.documentElement.scrollWidth")
+                self.assertEqual(width, 390)

@@ -142,6 +142,19 @@ class User(AbstractUser):
             ),
         ]
 
+    @property
+    def display_name(self) -> str:
+        """What the studio calls the person. A blog shows `name` alone."""
+
+        return self.name or self.get_username()
+
+    @property
+    def unique_name(self) -> str:
+        """For a place where two people of the same name could be mixed up."""
+
+        username = self.get_username()
+        return f"{self.name} ({username})" if self.name else username
+
     @classmethod
     def normalize_username(cls, username):
         # Identifiers are stored in lower case, so "Ada" and "ada" are one account.

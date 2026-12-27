@@ -1,0 +1,2 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The name stands beside it, so a screen reader skips it. `size` holds the classes. #}
+{% if person.photo %}<img src="{{ person.photo.url }}" alt="" class="{{ size }} flex-none rounded-full object-cover">{% else %}<span class="{{ size }} flex flex-none items-center justify-center rounded-full bg-zinc-200 font-semibold uppercase dark:bg-zinc-700" aria-hidden="true">{{ person.display_name|first }}</span>{% endif %}

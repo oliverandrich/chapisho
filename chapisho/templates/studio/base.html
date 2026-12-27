@@ -64,9 +64,9 @@
                 </ul>
             </nav>
 
-            <button type="button" popovertarget="account" aria-label="{% translate 'Account' %}: {{ user.get_username }}" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
-                <span class="flex size-8 shrink-0 items-center justify-center rounded-full bg-zinc-200 font-semibold uppercase dark:bg-zinc-700" aria-hidden="true">{{ user.get_username|first }}</span>
-                <span class="min-w-0 flex-1 truncate">{{ user.get_username }}</span>
+            <button id="account-button" type="button" popovertarget="account" aria-label="{% translate 'Account' %}: {{ user.display_name }}" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
+                {% include "studio/_avatar.html" with person=user size="size-8" only %}
+                <span class="min-w-0 flex-1 truncate">{{ user.display_name }}</span>
             </button>
             {% include "studio/_account_menu.html" %}
         </aside>
