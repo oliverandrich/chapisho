@@ -2,9 +2,11 @@
 // Sends the picture of _round_picture.html as soon as somebody chooses or drops it.
 // The listeners sit on the document, since htmx swaps the page without loading it again.
 import { droppedFile, hasFile } from "./files.mjs";
+import { sendingOnce, whenLoaded } from "./send_once.mjs";
 
 const PLACE = "[data-round-picture]";
 const FIELD = `${PLACE} input[type=file]`;
+const sendOnce = sendingOnce(PLACE);
 const isPresent = () => document.querySelector(PLACE) !== null;
 const placeOf = ({ target }) => target.closest?.(PLACE);
 const mark = (place) => {
@@ -14,20 +16,11 @@ const mark = (place) => {
 };
 
 function send(field) {
-    const place = field.closest(PLACE);
-    if (!field.files.length || place.ariaBusy === "true") return;
-
-    place.setAttribute("aria-busy", "true");
-    field.form.requestSubmit();
+    if (field.files.length) sendOnce(field.closest(PLACE), field.form);
 }
 
 document.addEventListener("change", ({ target }) => {
     if (target.matches(FIELD)) send(target);
-});
-
-// The answer replaces the place, so a second choice or a removal waits for it.
-document.addEventListener("click", (event) => {
-    if (placeOf(event)?.ariaBusy === "true") event.preventDefault();
 });
 
 document.addEventListener("dragover", (event) => {
@@ -62,10 +55,7 @@ document.addEventListener("drop", (event) => {
 document.addEventListener("htmx:finally:request", ({ detail }) => {
     // After a lost connection the page stays, and the same file must count as a change.
     const place = detail.ctx.sourceElement?.closest?.(PLACE);
-    if (!place) return;
-
-    place.removeAttribute("aria-busy");
-    place.querySelector("input[type=file]").value = "";
+    if (place) place.querySelector("input[type=file]").value = "";
 });
 
 // After the swap, htmx names the new section as the source and not the form.
@@ -81,8 +71,4 @@ document.addEventListener("htmx:after:swap", () => {
     isSent = false;
 });
 
-// On a slow connection, somebody may choose a file before this module is there. Until the page is
-// loaded, htmx may not have started, and the browser would replace the whole page.
-const sendChosen = () => document.querySelectorAll(FIELD).forEach(send);
-if (document.readyState === "complete") sendChosen();
-else window.addEventListener("load", sendChosen);
+whenLoaded(() => document.querySelectorAll(FIELD).forEach(send));

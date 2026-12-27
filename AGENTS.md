@@ -12,6 +12,7 @@ It is itself the one Django app in `INSTALLED_APPS`.
 `profile.py` serves the profile of an account at `/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
 `_round_picture.html` shows its photo and the picture of a site; `assets/js/picture.mjs` sends a new file at once.
 A switch or a choice in the studio saves itself: `assets/js/switches.mjs` sends a form with `data-saves-itself` on every change.
+Both modules send through `assets/js/send_once.mjs`, which holds back a second request until the answer is there.
 A form has a button if somebody types in it or tries something out first, such as the card settings.
 `_add_form.html` is a form for a new row of a list, behind a link with a plus icon. `assets/js/add_form.mjs` opens and closes it.
 The studio shows people by `User.display_name`, with `_person.html` or `_avatar.html`.
