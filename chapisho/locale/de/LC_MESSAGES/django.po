@@ -1539,6 +1539,14 @@ msgid "Save the preview images"
 msgstr "Vorschaubilder speichern"
 
 #: chapisho/templates/studio/_card_preview.html
+msgid "Click here or drop an image."
+msgstr "Klick hier oder zieh ein Bild hierher."
+
+#: chapisho/templates/studio/_card_preview.html
+msgid "Tap here to choose an image."
+msgstr "Tippe hier, um ein Bild auszuwählen."
+
+#: chapisho/templates/studio/_card_preview.html
 msgid "Example of a preview image"
 msgstr "Beispiel für ein Vorschaubild"
 

@@ -7,7 +7,14 @@
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Other sites show an image with a link to your blog. It is the first image of the post, or else this one with its title. Every post has a pattern of its own." %}</p>
     <form id="cards" method="post" action="{% url 'card_settings' site.slug %}" enctype="multipart/form-data" class="group mt-8 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}
-        <div hx-post="{% url 'preview_card' site.slug %}" hx-trigger="load, change from:#cards" hx-encoding="multipart/form-data" hx-sync="this:replace" aria-live="polite" class="flex aspect-1200/630 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900"></div>
+        {# The file input lies over the preview, so the browser takes a click and a dropped file. #}
+        <div data-drop-area class="relative rounded-xl outline-offset-4 data-over:outline-2 data-over:outline-dashed data-over:outline-accent has-focus-visible:outline-2 has-focus-visible:outline-accent">
+            <div class="hidden group-has-[[value=background]:checked]:block">
+                <label for="{{ form.background.id_for_label }}" class="sr-only">{{ form.background.label }}</label>
+                {{ form.background }}
+            </div>
+            <div hx-post="{% url 'preview_card' site.slug %}" hx-trigger="load, change from:#cards" hx-encoding="multipart/form-data" hx-sync="this:replace" aria-live="polite" class="flex aspect-1200/630 items-center justify-center overflow-hidden rounded-xl bg-zinc-100 dark:bg-zinc-900"></div>
+        </div>
         <fieldset>
             <legend class="text-sm font-medium">{{ form.card_style.label }}</legend>
             <div class="mt-1.5 flex flex-wrap gap-2">{% for radio in form.card_style %}
@@ -23,7 +30,8 @@
             {% endfor %}</div>
         </fieldset>
         <div class="hidden group-has-[[value=background]:checked]:block">
-            {% include "studio/_field.html" with field=form.background %}
+            <p id="{{ form.background.id_for_label }}_helptext" class="text-sm text-muted">{{ form.background.help_text }}</p>
+            {% for error in form.background.errors %}<p id="{{ form.background.id_for_label }}_error" class="error-message mt-1.5">{{ error }}</p>{% endfor %}
         </div>
         <label class="flex cursor-pointer gap-3 text-sm">
             <input type="checkbox" name="card_label"{% if form.card_label.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
@@ -38,4 +46,5 @@
         </label>
         <div><button class="button-main">{% translate "Save the preview images" %}</button></div>
     </form>
+    <script type="module" src="{% static 'js/drop_area.mjs' %}"></script>
 {% endblock page %}

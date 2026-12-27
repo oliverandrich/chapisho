@@ -260,7 +260,9 @@ def preview_card(request: HttpRequest, access: Access) -> HttpResponse:
 
     form = CardForm(request.POST, request.FILES, instance=copy(access.site))
     if not form.is_valid():
-        return render(request, "studio/_card_preview.html", {"form": form})
+        lacks_image = form.has_error("background", "required")
+        context = {"form": form, "lacks_image": lacks_image}
+        return render(request, "studio/_card_preview.html", context)
 
     with translation.override(access.site.language):
         card = sharing.example_card(form.instance)

@@ -12,7 +12,7 @@ It is itself the one Django app in `INSTALLED_APPS`.
 `profile.py` serves the profile of an account at `/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
 `_round_picture.html` shows its photo and the picture of a site.
 `DropAreaInput` lies unseen over a picture in an element with `data-drop-area`, so the browser takes a click and a dropped file.
-`assets/js/drop_area.mjs` only marks that area and refuses a file beside it.
+`assets/js/drop_area.mjs` only marks that area and refuses a file beside it. The page for preview images uses both too.
 A form that saves itself has `hx-trigger="change, submit"` and `hx-sync="this:drop"`, which drops a second request until the answer is there.
 `hx-disable` would take the focus from the field.
 A form has a button if somebody types in it or tries something out first, such as the card settings.

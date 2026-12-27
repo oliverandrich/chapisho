@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """From the settings of a site to the blog that its readers see, in Chromium."""
 
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
@@ -318,7 +319,7 @@ class SiteLookTest(BrowserTestCase):
 
         expect(section.get_by_label("Image", exact=True)).to_be_hidden()
         section.get_by_text("Your own image", exact=True).click()
-        expect(section.get_by_text("Choose an image.")).to_be_visible()
+        expect(section.get_by_text("Click here or drop an image.")).to_be_visible()
         background: FilePayload = {
             "name": "sea.jpg",
             "mimeType": "image/jpeg",
@@ -331,6 +332,45 @@ class SiteLookTest(BrowserTestCase):
         expect(page.get_by_role("status")).to_have_text("Saved.")
         self.site.refresh_from_db()
         self.assertEqual((self.site.card_style, self.site.card_palette), ("background", "teal"))
+        self.assertIsNotNone(self.site.card_background)
+
+    def test_the_preview_takes_a_dropped_image(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "sea.jpg"
+        path.write_bytes(image_file((1300, 700)).read())
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+
+        page = self.page
+        address = self.url("/sites/ada/settings/preview-images/")
+        page.goto(address)
+        area = page.locator("[data-drop-area]")
+        example = area.get_by_role("img", name="Example of a preview image")
+        expect(example).to_have_js_property("naturalWidth", 1200)
+        before = area.bounding_box()
+        lines = example.get_attribute("src") or ""
+
+        # A pattern takes no image, and the browser must not open the file.
+        self.drag(area, path, "dragEnter", "dragOver", "drop")
+        page.wait_for_timeout(300)
+        self.assertEqual(page.url, address)
+        expect(example).to_have_attribute("src", lines)
+
+        page.get_by_text("Your own image", exact=True).click()
+        expect(area).to_contain_text("Click here or drop an image.")
+        self.drag(area, path, "dragEnter", "dragOver")
+        expect(area).to_have_css("outline-style", "dashed")
+        self.drag(area, path, "drop")
+        expect(example).to_have_js_property("naturalWidth", 1200)
+        expect(area).to_have_css("outline-style", "none")
+        self.assertEqual(area.bounding_box(), before)
+
+        with page.expect_file_chooser():
+            area.click()
+
+        page.get_by_role("button", name="Save the preview images").click()
+        expect(page.get_by_role("status")).to_have_text("Saved.")
+        self.site.refresh_from_db()
         self.assertIsNotNone(self.site.card_background)
 
     def test_a_photo_from_the_account_reaches_a_shared_link(self):

@@ -1,1 +1,3 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if data %}<img src="data:image/jpeg;base64,{{ data }}" alt="{% translate 'Example of a preview image' %}" width="1200" height="630" class="h-auto w-full">{% else %}<p class="p-6 text-sm text-zinc-600 dark:text-zinc-400">{% for errors in form.errors.values %}{{ errors.0 }} {% endfor %}</p>{% endif %}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if data %}<img src="data:image/jpeg;base64,{{ data }}" alt="{% translate 'Example of a preview image' %}" width="1200" height="630" class="h-auto w-full">{% else %}
+    <p class="p-6 text-sm text-zinc-600 dark:text-zinc-400">{% if lacks_image %}<span class="pointer-coarse:hidden">{% translate "Click here or drop an image." %}</span><span class="hidden pointer-coarse:inline">{% translate "Tap here to choose an image." %}</span>{% else %}{% for errors in form.errors.values %}{{ errors.0 }} {% endfor %}{% endif %}</p>
+{% endif %}

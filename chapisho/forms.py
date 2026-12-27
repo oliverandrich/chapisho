@@ -165,7 +165,7 @@ class CardForm(forms.ModelForm):
     background = forms.FileField(
         label=_("Image"),
         required=False,
-        widget=forms.FileInput(attrs={"accept": "image/*"}),
+        widget=DropAreaInput("rounded-xl"),
         help_text=_("Best with 1200 x 630 pixels or more. It gets darker behind the title."),
     )
 
@@ -188,7 +188,8 @@ class CardForm(forms.ModelForm):
         if data.get("card_style") == Site.CardStyle.BACKGROUND and is_missing:
             # An unusable file has its own message.
             if "background" not in self.errors:
-                self.add_error("background", _("Choose an image."))
+                error = ValidationError(_("Choose an image."), code="required")
+                self.add_error("background", error)
         return data
 
 
