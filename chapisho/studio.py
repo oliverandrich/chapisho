@@ -26,6 +26,7 @@ from ithibati.confirmation import confirmation_required
 
 from chapisho import cards, images, sharing, theme
 from chapisho.forms import (
+    AuthorsForm,
     MenuLinkForm,
     AIBotsForm,
     CardForm,
@@ -165,6 +166,7 @@ def look_page(
     site = access.site
     context = {
         "covers_form": CoversForm(instance=site),
+        "authors_form": AuthorsForm(instance=site),
         "picture_form": picture_form or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
         "themes": [theme.describe(name) for name in theme.names()],
@@ -192,7 +194,17 @@ def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpRespons
 @site_view(Right.CHANGE_SITE)
 @require_POST
 def change_covers(request: HttpRequest, access: Access) -> HttpResponse:
-    form = CoversForm(request.POST, instance=copy(access.site))
+    return change_look(request, access, CoversForm)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_authors(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_look(request, access, AuthorsForm)
+
+
+def change_look(request: HttpRequest, access: Access, form_class: type[ModelForm]) -> HttpResponse:
+    form = form_class(request.POST, instance=copy(access.site))
     if form.is_valid():
         return saved(request, access, "look_settings", form)
     return look_page(request, access)

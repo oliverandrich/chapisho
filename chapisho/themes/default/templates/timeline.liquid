@@ -14,7 +14,7 @@
 {% endif %}{% endif %}
 <div class="timeline h-feed">
 <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
-{% render 'author', site: site %}
+{% render 'author', name: site.name, photo: site.picture.src %}
 {% for post in posts %}
     <article class="{{ post.kind }} h-entry">
         <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
@@ -28,6 +28,7 @@
                 <div class="e-content">{{ post.content }}</div>
             {% endif %}
         </div>
+        {% if post.author %}{% render 'author', name: post.author.name, photo: post.author.photo %}{% endif %}
     </article>
 {% else %}
     <p>{{ 'nothing_yet' | t }}</p>

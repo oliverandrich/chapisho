@@ -11,6 +11,7 @@ from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from django.core.paginator import EmptyPage, Paginator
+from django.db.models import prefetch_related_objects
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.templatetags.static import static
@@ -33,9 +34,11 @@ from chapisho.models import (
     Mention,
     Page,
     Post,
+    ProfileLink,
     SentMention,
     Site,
     Tag,
+    User,
 )
 
 logger = logging.getLogger(__name__)
@@ -53,6 +56,17 @@ MENTIONS_LENGTH = 200
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
 
 
+def icon_link_data(link: Link | ProfileLink) -> dict[str, Any]:
+    """What a theme gets of a link to a profile, of the site or of a person."""
+
+    return {
+        "title": str(link),
+        "url": link.url,
+        "icon": link.icon,
+        "is_profile": social.service(link.service).is_profile,
+    }
+
+
 def picture_data(picture: content.Picture) -> dict[str, Any]:
     """What a theme gets of an image. The date is for the feeds."""
 
@@ -68,10 +82,7 @@ def site_data(site: Site) -> dict[str, Any]:
     found = Link.objects.filter(site=site).select_related("page")
     for link in found.defer("page__content", "page__public_content", "page__search_text"):
         if link.service:
-            is_profile = social.service(link.service).is_profile
-            links[link.place].append(
-                {"title": str(link), "url": link.url, "icon": link.icon, "is_profile": is_profile}
-            )
+            links[link.place].append(icon_link_data(link))
         elif link.page is None:
             links[link.place].append({"title": link.title, "url": link.url})
         elif link.page.is_public:
@@ -333,6 +344,7 @@ def entry_data(
         "title": title,
         "url": entry_path(entry),
         "reference": reference_data(entry),
+        "author": author_data(entry),
         "date": entry.published_at or timezone.now(),
         "updated": entry.public_updated_at or entry.published_at,
         "images": [picture_data(picture) for picture in content.shown_images(state, pictures)],
@@ -377,11 +389,45 @@ def reference_data(entry: Entry) -> dict[str, str] | None:
     }
 
 
+def author_of(entry: Entry) -> User | None:
+    """The person the blog names. The username is the login, so it is no substitute for a name."""
+
+    if not isinstance(entry, Post) or not entry.site.shows_authors:
+        return None
+    return entry.author if entry.author and entry.author.name else None
+
+
+def load_authors(site: Site, posts: Sequence[Entry], lookup: str = "author") -> None:
+    """Load the people for all posts at once, or with `author__links` their links too."""
+
+    if site.shows_authors:
+        # A page has an author too, whom the blog does not name.
+        found = [post for post in posts if isinstance(post, Post)]
+        prefetch_related_objects(found, lookup)
+
+
+def author_data(entry: Entry) -> dict[str, Any] | None:
+    author = author_of(entry)
+    if author is None:
+        return None
+
+    # The view runs in the language that the browser asks for.
+    with translation.override(entry.site.language):
+        links = [icon_link_data(link) for link in author.links.all()]  # ty: ignore[missing-attribute]
+    return {
+        "name": author.name,
+        "bio": author.bio,
+        "photo": author.photo.url if author.photo else "",
+        "links": links,
+    }
+
+
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
     for entry in entries:
         # Otherwise each cover would load the site again.
         entry.site = request.current_site
 
+    load_authors(request.current_site, entries, "author__links")
     contents = (entry.public_shown_content for entry in entries)
     pictures = images.pictures(request.current_site, *contents)
     return [entry_data(entry, pictures) for entry in entries]

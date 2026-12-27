@@ -366,3 +366,36 @@ class SiteLookTest(BrowserTestCase):
         expect(page.locator("#photo img")).to_have_count(0)
         page.goto(f"{self.blog}/{post.address}/")
         expect(link).to_have_attribute("content", before)
+
+    def test_a_profile_reaches_the_blog(self):
+        author = baker.make(User)
+        baker.make(Membership, user=author, site=self.site, role="admin")
+        post = Post(site=self.site, title="Fog", author=author, content=written("Hello"))
+        post.publish()
+        self.sign_in(author)
+
+        page = self.page
+        page.goto(self.url("/profile/"))
+        page.get_by_label("Name", exact=True).fill("Ada Lovelace")
+        page.get_by_role("button", name="Save", exact=True).click()
+        expect(page.get_by_text("Saved.")).to_be_visible()
+        links = page.get_by_role("region", name="Your links")
+        links.get_by_text("New link").click()
+        links.get_by_label("Address").fill("@ada.example")
+        links.get_by_role("button", name="Add the link").click()
+        expect(links.get_by_role("listitem")).to_contain_text("Bluesky")
+
+        box = page.get_by_role("complementary", name="Author")
+        page.goto(f"{self.blog}/{post.address}/")
+        expect(box).to_have_count(0)
+
+        page.goto(self.url("/sites/ada/settings/look/"))
+        section = page.get_by_role("region", name="Authors")
+        section.get_by_role("checkbox").check()
+        expect(page.get_by_text("Saved.")).to_be_visible()
+
+        page.goto(f"{self.blog}/{post.address}/")
+        expect(box).to_contain_text("Ada Lovelace")
+        expect(box.get_by_role("link", name="Bluesky")).to_have_attribute(
+            "href", "https://bsky.app/profile/ada.example"
+        )

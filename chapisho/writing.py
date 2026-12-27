@@ -501,6 +501,8 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
     image = b64encode(sharing.made(card, cards.render)).decode()
 
     entry.share_title = entry.share_description = ""
+    # Otherwise entry_data() would load the site again.
+    entry.site = access.site
     pictures = images.pictures(access.site, entry.shown_content)
     data = entry_data(entry, pictures, is_public=False)
     return JsonResponse(

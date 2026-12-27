@@ -50,6 +50,12 @@ class CoversForm(forms.ModelForm):
         fields = ("shows_covers",)
 
 
+class AuthorsForm(forms.ModelForm):
+    class Meta:
+        model = Site
+        fields = ("shows_authors",)
+
+
 class AIBotsForm(forms.ModelForm):
     EXPLANATIONS = {  # noqa: RUF012
         Site.AIBots.IGNORE: _("AI bots get the same pages as everybody else."),

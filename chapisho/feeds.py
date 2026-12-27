@@ -16,7 +16,15 @@ from django.utils.translation import pgettext
 from django.views.decorators.http import conditional_page, require_safe
 
 from chapisho import content, images
-from chapisho.blog import FeedChoice, entry_path, feed_title, feed_url, list_url
+from chapisho.blog import (
+    FeedChoice,
+    author_of,
+    entry_path,
+    feed_title,
+    feed_url,
+    list_url,
+    load_authors,
+)
 from chapisho.middleware import SiteRequest
 from chapisho.models import Post, Tag
 
@@ -43,6 +51,9 @@ class Item:
     published: datetime
     updated: datetime
     tags: list[str]
+    # Empty if the blog names nobody.
+    author: str
+    avatar: str
 
 
 def post_id(post: Post) -> str:
@@ -72,6 +83,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
         # Otherwise each cover would load the site again.
         post.site = request.current_site
 
+    load_authors(request.current_site, posts)
     contents = [post.public_shown_content for post in posts]
     found = images.pictures(request.current_site, *contents)
     # Few feed readers choose between the sizes of an image.
@@ -91,6 +103,8 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
             html = reference_line(post, request.current_site.language) + html
         # A public post has a date.
         published = cast(datetime, post.published_at)
+        author = author_of(post)
+        has_photo = author is not None and author.photo
         # Feed readers load a known post again only if it changed.
         texts = [picture.texts_changed_at for picture in content.shown_images(shown, found)]
         updated = max(filter(None, [published, post.public_updated_at, *texts]))
@@ -105,6 +119,8 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
                 published=published,
                 updated=updated,
                 tags=[clean(tag.name) for tag in post.tags.all()],
+                author=clean(author.name) if author else "",
+                avatar=request.build_absolute_uri(author.photo.url) if has_photo else "",
             )
         )
     return feed
@@ -133,6 +149,8 @@ def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> H
             pubdate=item.published,
             updateddate=item.updated,
             categories=item.tags,
+            # Without one, the post belongs to the author of the feed.
+            author_name=item.author or None,
             html=item.html,
         )
     return HttpResponse(feed.writeString("utf-8"), content_type=feed.content_type)
@@ -149,6 +167,11 @@ def json_feed(title: str, language: str, home: str, url: str, found: list[Item])
             "date_modified": item.updated.isoformat(),
             "tags": item.tags,
         }
+        if item.author:
+            author = {"name": item.author}
+            if item.avatar:
+                author["avatar"] = item.avatar
+            entry["authors"] = [author]
         # A note goes without a title, and most posts without a summary.
         optional = {"title": item.title, "summary": item.summary}
         entries.append(entry | {name: text for name, text in optional.items() if text})

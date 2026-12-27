@@ -1,0 +1,12 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<aside class="about p-author h-card" aria-label="{{ 'author' | t }}">
+    {% if about.photo != blank %}<img class="u-photo" src="{{ about.photo }}" width="80" height="80" alt="">{% endif %}
+    <div>
+        <p class="name p-name">{{ about.name }}</p>
+        {% if about.bio != blank %}<p class="p-note">{{ about.bio }}</p>{% endif %}
+        {% if about.links.size > 0 %}
+            <p class="links">{% render 'icon_links', links: about.links %}</p>
+        {% endif %}
+    </div>
+    <a class="u-url" href="/" hidden></a>
+</aside>

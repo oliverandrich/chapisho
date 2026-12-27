@@ -2,13 +2,14 @@
 {% if tag %}<h1>{{ tag.name }}</h1>{% endif %}
 <div class="h-feed">
 <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
-{% render 'author', site: site %}
+{% render 'author', name: site.name, photo: site.picture.src %}
 {% for post in posts %}
     <article class="h-entry">
         {% if post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
         {% render 'reference', page: post.reference %}
         {% if post.kind == 'article' and post.title != blank %}<p class="p-summary">{{ post.excerpt }}</p>{% else %}<div class="e-content">{{ post.content }}</div>{% endif %}
         <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
+        {% if post.author %}{% render 'author', name: post.author.name, photo: post.author.photo %}{% endif %}
     </article>
 {% else %}
     <p>{{ 'nothing_yet' | t }}</p>

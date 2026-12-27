@@ -2341,3 +2341,15 @@ msgstr "Klick auf den Kreis oder zieh ein Bild darauf."
 #: chapisho/templates/studio/_round_picture.html
 msgid "Tap the circle to choose an image."
 msgstr "Tippe auf den Kreis, um ein Bild auszuwählen."
+
+#: chapisho/models.py
+msgid "Show the author below each post"
+msgstr "Unter jedem Beitrag zeigen, wer ihn geschrieben hat"
+
+#: chapisho/models.py
+msgid "With the name, photo and links of the profile. A person without a name there is left out."
+msgstr "Mit Name, Foto und Links aus dem Profil. Wer dort keinen Namen eingetragen hat, wird weggelassen."
+
+#: chapisho/templates/studio/look_settings.html
+msgid "Authors"
+msgstr "Autor*innen"

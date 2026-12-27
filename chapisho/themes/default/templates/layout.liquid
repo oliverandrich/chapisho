@@ -25,7 +25,7 @@
             <span>{{ site.name }}</span>
             <nav aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}<a href="{{ site.feed_url }}">Feed</a></nav>
             {% if site.social.size > 0 %}
-                <nav class="social" aria-label="{{ 'social' | t }}">{% for item in site.social %}<a href="{{ item.url }}"{% if item.is_profile %} rel="me"{% endif %} title="{{ item.title }}" aria-label="{{ item.title }}">{{ item.icon }}</a>{% endfor %}</nav>
+                <nav class="social" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
             {% endif %}
         </footer>
     </body>

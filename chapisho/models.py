@@ -320,6 +320,14 @@ class Site(models.Model):
         default=False,
         help_text=_("The editor then has a place for one above the title."),
     )
+    shows_authors = models.BooleanField(
+        _("Show the author below each post"),
+        default=False,
+        help_text=_(
+            "With the name, photo and links of the profile."
+            " A person without a name there is left out."
+        ),
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.

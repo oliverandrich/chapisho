@@ -101,6 +101,17 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 /* The page that a post answers, likes or shares. */
 .reference { color: var(--quiet); font-size: 0.9375rem; overflow-wrap: anywhere; }
 
+/* The person who wrote a post. The photo is as high as the name, one line of text and the icons. */
+.entry > .about { display: flex; align-items: flex-start; gap: 1.25rem; margin-top: 2rem; border-top: 1px solid var(--line); padding-top: 1.5rem; }
+.about img { flex: none; width: 80px; height: 80px; border-radius: 999px; object-fit: cover; }
+.about > div { align-self: center; }
+.about p { margin: 0; }
+.about .name { color: var(--strong); font-weight: 600; line-height: 22px; }
+.about .p-note { margin-top: 4px; color: var(--quiet); font-size: 0.9375rem; line-height: 22px; }
+.about .links { display: flex; flex-wrap: wrap; margin: 2px 0 -10px -10px; }
+.about .links a { padding: 10px; color: var(--quiet); line-height: 0; }
+.about .links a:hover { color: var(--accent); }
+
 /* What other sites say about it. */
 .mentions { width: var(--column); margin: 3rem auto 0; border-top: 1px solid var(--line); padding-top: 2rem; overflow-wrap: anywhere; }
 .mentions h2 { margin: 0 0 1rem; font-size: 1.3rem; font-weight: 700; }

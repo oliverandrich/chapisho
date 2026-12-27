@@ -54,6 +54,8 @@ One account can hold a different role on each site.
 - The studio shows only the sites of the account.
 - An account has a profile: a photo, a name, one sentence and links to other places. All of it is optional.
 - The profile belongs to the account and applies to every site.
+- A site may show the author below each post and in the feeds. This is off at first.
+- The blog never shows a username. It leaves out an author without a name.
 
 ## Content
 

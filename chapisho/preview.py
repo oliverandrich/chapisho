@@ -63,6 +63,8 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     if entry is None or access is None or not access.may_edit(entry):
         raise Http404
 
+    # Otherwise entry_data() would load the site again.
+    entry.site = site
     pictures = images.pictures(site, entry.shown_content)
     data = entry_data(entry, pictures, is_public=False)
     with translation.override(site.language):
