@@ -79,10 +79,6 @@ def reference_line(post: Post, language: str) -> str:
 
 
 def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
-    for post in posts:
-        # Otherwise each cover would load the site again.
-        post.site = request.current_site
-
     load_authors(request.current_site, posts)
     contents = [post.public_shown_content for post in posts]
     found = images.pictures(request.current_site, *contents)
@@ -205,7 +201,8 @@ def feed(
         choice, home = get_object_or_404(Tag, site=site, slug=slug), list_url("tag", 1, slug)
         posts = posts.filter(tags=choice)
 
-    newest = posts.defer("content").order_by("-published_at", "-pk").prefetch_related("tags")
+    newest = posts.defer("content").order_by("-published_at", "-pk")
+    newest = newest.select_related("site").prefetch_related("tags")
     found = items(request, list(newest[:LENGTH]))
     if slug and not found:
         # The name of the tag may belong to a draft alone.

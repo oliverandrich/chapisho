@@ -3,9 +3,10 @@ from django.contrib.auth.models import AnonymousUser
 from django.core.exceptions import PermissionDenied
 from django.http import Http404, HttpResponse
 from django.test import RequestFactory, SimpleTestCase, TestCase
+from django.utils import timezone
 from model_bakery import baker
 
-from chapisho.models import Membership, Site, User
+from chapisho.models import Membership, Page, Post, Site, User
 from chapisho.rights import Access, Right, site_view
 
 Role = Membership.Role
@@ -102,3 +103,52 @@ class SiteViewTest(SiteCase):
     def test_a_superadmins_own_role_takes_no_rights_away(self):
         baker.make(Membership, user=self.superadmin, site=self.first, role=Role.CONTRIBUTOR)
         self.assertEqual(self.call(self.superadmin, "one", Right.DELETE_SITE).status_code, 200)
+
+
+class ShownEntriesTest(SiteCase):
+    """What the studio lists for each role, with and without the trash."""
+
+    @classmethod
+    def setUpTestData(cls):
+        super().setUpTestData()
+        cls.entries = {}
+        for site in (cls.first, cls.second):
+            for author in (cls.member, cls.superadmin):
+                for model in (Post, Page):
+                    for trashed_at in (None, timezone.now()):
+                        entry = baker.make(model, site=site, author=author, trashed_at=trashed_at)
+                        cls.entries[entry] = (site, author, model, trashed_at is not None)
+
+    def expected(self, model, *, is_trashed: bool, own_only: bool) -> set:
+        return {
+            entry
+            for entry, (site, author, kind, trashed) in self.entries.items()
+            if site == self.first and kind is model and trashed == is_trashed
+            if not own_only or author == self.member
+        }
+
+    def access(self, role) -> Access:
+        return Access(site=self.first, user_id=self.member.pk, role=role)
+
+    def test_editors_see_every_entry_of_their_site_alone(self):
+        for role in (Role.EDITOR, Role.ADMIN):
+            access = self.access(role)
+            with self.subTest(role=role):
+                posts, pages = (
+                    self.expected(model, is_trashed=False, own_only=False) for model in (Post, Page)
+                )
+                self.assertEqual(set(access.posts()), posts)
+                self.assertEqual(set(access.pages()), pages)
+                for model in (Post, Page):
+                    trashed = self.expected(model, is_trashed=True, own_only=False)
+                    self.assertEqual(set(access.trashed(model)), trashed)
+
+    def test_authors_see_their_own_posts_and_no_pages(self):
+        for role in (Role.CONTRIBUTOR, Role.AUTHOR):
+            access = self.access(role)
+            with self.subTest(role=role):
+                own = self.expected(Post, is_trashed=False, own_only=True)
+                self.assertEqual(set(access.posts()), own)
+                own = self.expected(Post, is_trashed=True, own_only=True)
+                self.assertEqual(set(access.trashed(Post)), own)
+                self.assertFalse(access.pages().exists() or access.trashed(Page).exists())

@@ -56,15 +56,13 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     except signing.BadSignature as error:
         raise Http404 from error
 
-    entry = MODELS[kind]._default_manager.filter(site=site, pk=pk).first()
+    entry = MODELS[kind]._default_manager.select_related("site").filter(site=site, pk=pk).first()
     creator = User.objects.filter(pk=user_pk, is_active=True).first()
     access = find_access(creator, site.slug) if creator else None
     # The link ends with the rights of its creator, such as after they left the team.
     if entry is None or access is None or not access.may_edit(entry):
         raise Http404
 
-    # Otherwise entry_data() would load the site again.
-    entry.site = site
     pictures = images.pictures(site, entry.shown_content)
     data = entry_data(entry, pictures, is_public=False)
     with translation.override(site.language):

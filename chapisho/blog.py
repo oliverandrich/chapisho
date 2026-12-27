@@ -423,10 +423,6 @@ def author_data(entry: Entry) -> dict[str, Any] | None:
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
-    for entry in entries:
-        # Otherwise each cover would load the site again.
-        entry.site = request.current_site
-
     load_authors(request.current_site, entries, "author__links")
     contents = (entry.public_shown_content for entry in entries)
     pictures = images.pictures(request.current_site, *contents)
@@ -493,9 +489,8 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
 
 
 def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
-    posts = (
-        Post.objects.filter(site=request.current_site).public().listed().prefetch_related("tags")
-    )
+    posts = Post.objects.filter(site=request.current_site).public().listed()
+    posts = posts.select_related("site").prefetch_related("tags")
     found, urls = list_page(posts, PER_PAGE, number, "home")
     archive_url = list_url("archive", 1) if found else None
     return {"posts": public_data(request, found), "archive_url": archive_url, **urls}
@@ -507,7 +502,8 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         return short_redirect(list_url("tag", 1, slug))
 
     found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
-    posts = Post.objects.filter(tags=found_tag).public().listed().prefetch_related("tags")
+    posts = Post.objects.filter(tags=found_tag).public().listed()
+    posts = posts.select_related("site").prefetch_related("tags")
     found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
     if not found:
         # Its name may belong to a draft alone.
@@ -553,14 +549,14 @@ def archive_data(post: Post) -> dict[str, Any]:
 def find_entry(site: Site, address: str) -> Entry | None:
     """The public post or page at `address`, or the one that a former address belongs to."""
 
-    pages = Page.objects.filter(site=site).public().defer("content")
+    pages = Page.objects.filter(site=site).public().defer("content").select_related("site")
     if page := pages.filter(slug=address).first():
         return page
 
     post = None
     if match := POST_ADDRESS.fullmatch(address):
         posts = Post.objects.filter(site=site, code=match[1].lower()).public()
-        post = posts.defer("content").first()
+        post = posts.defer("content").select_related("site").first()
     if post and post.address == address:
         return post
 
