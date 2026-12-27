@@ -26,10 +26,10 @@
         </li>
     {% endfor %}</ul>
     {% if may_change_domains %}
-        <form method="post" action="{% url 'add_domain' site.slug %}" class="mt-5 flex max-w-xl flex-col gap-3" novalidate>
-            {% csrf_token %}
-            {% include "studio/_field.html" with field=form.host %}
-            <div><button class="button-plain">{% translate "Add the domain" %}</button></div>
-        </form>
+        {% url 'add_domain' site.slug as add_url %}
+        {% translate "New domain" as title %}
+        {% translate "Add the domain" as button %}
+        {% include "studio/_add_form.html" with closes=domains %}
+        <script type="module" src="{% static 'js/add_form.mjs' %}"></script>
     {% endif %}
 {% endblock page %}

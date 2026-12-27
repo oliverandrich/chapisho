@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A link with a plus icon, whose place the form takes. See add_form.mjs. Without `closes`, it stays open. #}
+<details data-add-form class="group mt-2 max-w-xl open:mt-4"{% if form.errors or not closes %} open{% endif %}>
+    <summary class="button-link -ml-[3px] inline-flex list-none items-center gap-1 group-open:hidden [&::-webkit-details-marker]:hidden">
+        {% lucide "plus" size=16 aria_hidden="true" %}
+        {{ title }}
+    </summary>
+    <form method="post" action="{{ add_url }}" class="flex flex-col gap-3" novalidate>
+        {% csrf_token %}
+        {% for field in form %}
+            {% include "studio/_field.html" %}
+        {% endfor %}
+        <div class="flex items-center gap-4">
+            <button class="button-plain">{{ button }}</button>
+            {% if closes %}<button type="button" data-cancel class="button-link">{% translate "Cancel" %}</button>{% endif %}
+        </div>
+    </form>
+</details>

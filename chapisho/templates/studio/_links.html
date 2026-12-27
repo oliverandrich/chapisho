@@ -10,5 +10,7 @@
         {% include "studio/_link_row.html" %}
     {% endfor %}</ul>
     {% url 'add_link' site.slug place.name as add_url %}
-    {% include "studio/_new_link.html" with form=place.form %}
+    {% translate "New link" as title %}
+    {% translate "Add the link" as button %}
+    {% include "studio/_add_form.html" with form=place.form closes=True %}
 </section>

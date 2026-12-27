@@ -198,6 +198,7 @@ class SiteLifeTest(BrowserTestCase):
 
         page.get_by_role("link", name="Settings").click()
         page.get_by_role("link", name="Domains").click()
+        page.get_by_text("New domain").click()
         page.get_by_label("Domain", exact=True).fill("Bücher.localhost")
         page.get_by_role("button", name="Add the domain").click()
         page.get_by_role("button", name="Make xn--bcher-kva.localhost the primary").click()

@@ -13,6 +13,7 @@ It is itself the one Django app in `INSTALLED_APPS`.
 `_round_picture.html` shows its photo and the picture of a site; `assets/js/picture.mjs` sends a new file at once.
 A switch or a choice in the studio saves itself: `assets/js/switches.mjs` sends a form with `data-saves-itself` on every change.
 A form has a button if somebody types in it or tries something out first, such as the card settings.
+`_add_form.html` is a form for a new row of a list, behind a link with a plus icon. `assets/js/add_form.mjs` opens and closes it.
 The studio shows people by `User.display_name`, with `_person.html` or `_avatar.html`.
 Never show `username` on a blog: it is the login, and accounts named by address have none.
 An email address belongs to one account at most, whatever its case.
