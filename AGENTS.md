@@ -503,7 +503,7 @@ A test of a stream runs against `manage.py runprodserver` and sets `block_stream
 It needs the gettext tools and names the texts that are the same in both languages.
 
 Tests of the page infrastructure, such as htmx, CSRF, the CSP and the login, use `tests/urls.py`.
-It adds a page at `/` that renders `base.html`, so the project may serve anything at its own `/`.
+It adds a page at `/` that renders `base.html` and one with a form, so the project may serve anything at its own `/`.
 `tests/test_views.py` tests the project's own start page.
 
 ## Production
