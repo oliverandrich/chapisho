@@ -1,0 +1,11 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# One checkbox that saves itself through switches.mjs. The id lets htmx keep the focus. #}
+<form method="post" action="{{ url }}" autocomplete="off" data-saves-itself class="mt-4">
+    {% csrf_token %}
+    <label class="flex cursor-pointer gap-3 text-sm">
+        <input type="checkbox" id="{{ field.id_for_label }}" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
+        <span>
+            <span class="block font-medium">{{ field.label }}</span>
+            <span class="block text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</span>
+        </span>
+    </label>
+</form>

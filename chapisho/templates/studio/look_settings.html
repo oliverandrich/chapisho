@@ -48,20 +48,10 @@
 
         <section id="covers" hx-target:inherited="#covers" hx-select:inherited="#covers" class="mt-12 max-w-xl" aria-labelledby="covers-heading">
             <h2 id="covers-heading" class="text-lg font-semibold">{% translate "Cover images" %}</h2>
-            <form method="post" action="{% url 'change_covers' site.slug %}" class="mt-4 flex flex-col gap-4">
-                {% csrf_token %}
-                {% with field=covers_form.shows_covers %}
-                    <label class="flex cursor-pointer gap-3 text-sm">
-                        <input type="checkbox" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-0.5 size-4 shrink-0 accent-accent">
-                        <span>
-                            <span class="block font-medium">{{ field.label }}</span>
-                            <span class="block text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</span>
-                        </span>
-                    </label>
-                {% endwith %}
-                <div><button class="button-plain">{% translate "Save the choice" %}</button></div>
-            </form>
+            {% url 'change_covers' site.slug as url %}
+            {% include "studio/_switch.html" with field=covers_form.shows_covers %}
         </section>
     </div>
     <script type="module" src="{% static 'js/picture.mjs' %}"></script>
+    <script type="module" src="{% static 'js/switches.mjs' %}"></script>
 {% endblock page %}

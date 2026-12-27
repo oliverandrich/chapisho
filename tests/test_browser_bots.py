@@ -38,9 +38,10 @@ class AIBotsTest(BrowserTestCase):
                 self.page.goto(self.url(f"/sites/{name}/settings/ai-bots/"))
                 section = self.page.get_by_role("main")
                 expect(section.get_by_role("radio", name="Ignore")).to_be_checked()
-                section.get_by_role("radio", name=choice).check()
-                section.get_by_role("button", name="Save the choice").click()
-                expect(self.page.get_by_role("status")).to_have_text("Saved.")
+                # A new site ignores them, so there is nothing to save.
+                if choice != "Ignore":
+                    section.get_by_role("radio", name=choice).check()
+                    expect(self.page.get_by_role("status")).to_have_text("Saved.")
                 expect(section.get_by_role("radio", name=choice)).to_be_checked()
 
                 bot = self.context.request.get(address, headers={"User-Agent": GPTBOT})
@@ -70,14 +71,28 @@ class AIBotsTest(BrowserTestCase):
         # It belongs to one choice alone.
         expect(exception).to_be_hidden()
         section.get_by_role("radio", name="Block").check()
-        expect(exception).not_to_be_checked()
-        section.get_by_role("button", name="Save the choice").click()
         expect(self.page.get_by_role("status")).to_have_text("Saved.")
         self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (403, 403))
 
-        exception.check()
+        expect(exception).not_to_be_checked()
         with self.page.expect_response(f"**{reverse('ai_settings', args=['ada'])}"):
-            section.get_by_role("button", name="Save the choice").click()
+            exception.check()
         self.page.reload()
         expect(exception).to_be_checked()
         self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (200, 403))
+
+    def test_the_arrow_keys_move_through_the_choices(self):
+        admin = baker.make(User)
+        self.sign_in(admin)
+        site = Site.objects.create(name="ada", slug="ada")
+        baker.make(Membership, user=admin, site=site, role="admin")
+        self.page.goto(self.url("/sites/ada/settings/ai-bots/"))
+        self.page.get_by_role("radio", name="Ignore").focus()
+
+        # Each answer replaces the form, and the next key needs the focus again.
+        for choice in ("Block", "Support"):
+            with self.page.expect_response("**/ai-bots/"):
+                self.page.keyboard.press("ArrowDown")
+            expect(self.page.get_by_role("status")).to_have_text("Saved.")
+            expect(self.page.get_by_role("radio", name=choice)).to_be_checked()
+            expect(self.page.get_by_role("radio", name=choice)).to_be_focused()

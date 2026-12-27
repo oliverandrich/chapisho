@@ -4,11 +4,11 @@
 
 {% block page %}
     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "AI bots" %}</h1>
-    <form method="post" action="{% url 'ai_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
+    <form method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" data-saves-itself class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
         {% csrf_token %}
         <div role="radiogroup" aria-label="{% translate 'AI bots' %}" class="group divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for radio, explanation in form.explained %}
             <label class="flex cursor-pointer gap-3 px-4 py-3">
-                <input type="radio" name="ai_bots" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
+                <input type="radio" id="{{ radio.id_for_label }}" name="ai_bots" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
                 <span>
                     <span class="block font-medium">{{ radio.choice_label }}</span>
                     <span class="block text-sm text-zinc-600 dark:text-zinc-400">{{ explanation }}</span>
@@ -16,7 +16,7 @@
             </label>
             {% if radio.data.value == "block" %}{% with field=form.ai_assistants %}
                 <label class="hidden cursor-pointer gap-3 py-3 pr-4 pl-11 group-has-[[value=block]:checked]:flex">
-                    <input type="checkbox" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
+                    <input type="checkbox" id="{{ field.id_for_label }}" name="{{ field.html_name }}"{% if field.value %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
                     <span>
                         <span class="block font-medium">{{ field.label }}</span>
                         <span class="block text-sm text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</span>
@@ -25,6 +25,6 @@
             {% endwith %}{% endif %}
         {% endfor %}</div>
         {% for error in form.ai_bots.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
-        <div><button class="button-main">{% translate "Save the choice" %}</button></div>
     </form>
+    <script type="module" src="{% static 'js/switches.mjs' %}"></script>
 {% endblock page %}
