@@ -10,6 +10,7 @@ from zoneinfo import ZoneInfo
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
+from django.db import transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -27,8 +28,13 @@ from chapisho.blog import find_entry
 from chapisho.lists import with_filters
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
-from chapisho.versions import about, versions
-from chapisho.writing import editable, entries, entry_url, entry_view
+from chapisho.versions import TEXT, about, holds, replace_text, versions
+from chapisho.writing import (
+    editable,
+    entries,
+    entry_url,
+    entry_view,
+)
 
 # Two slashes begin the address of another host.
 INNER_LINK = re.compile(r'href="/(?!/)')
@@ -127,6 +133,7 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         else "",
         "lost_images": len(needed - pictures.keys()),
         "is_published": is_published(version),
+        "is_present": holds(version, entry),
     }
 
 
@@ -157,9 +164,14 @@ def show_versions(
         # A phone shows either the timeline or the version.
         "is_chosen": version_pk is not None,
     }
+    if may_discard(entry):
+        context["discard_url"] = with_filters(request, entry_url("discard", entry))
     if chosen:
         context |= shown_version(access, entry, chosen)
         context["delete_url"] = with_filters(request, version_url(entry, chosen, "delete_version"))
+        context["restore_url"] = with_filters(
+            request, version_url(entry, chosen, "restore_version")
+        )
     return site_page(request, access, "studio/versions.html", context)
 
 
@@ -178,3 +190,44 @@ def delete_version(
     version.revision.delete()
     messages.success(request, _("The version is deleted."))
     return redirect(with_filters(request, entry_url("versions", entry)))
+
+
+def may_discard(entry: Entry) -> bool:
+    """Whether readers see another text than the editor, or the details of a version wait."""
+
+    waits = entry.status == Entry.Status.PUBLISHED and entry.restored_from_id is not None
+    return entry.has_changes or waits
+
+
+def locked(access: Access, model: type[Entry], pk: int) -> Entry:
+    return editable(access, entries(access, model).select_for_update(of=("self",)), pk)
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def restore_version(
+    request: HttpRequest, access: Access, pk: int, model: type[Entry], version_pk: int
+) -> HttpResponse:
+    """Puts the text of a version into the working copy. Readers see it after publishing."""
+
+    entry = locked(access, model, pk)
+    version = get_object_or_404(versions(entry), pk=version_pk)
+    replace_text(entry, version.field_dict, access.user_id, version)
+    return redirect(with_filters(request, entry_url("edit", entry)))
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def discard_changes(
+    request: HttpRequest, access: Access, pk: int, model: type[Entry]
+) -> HttpResponse:
+    """Puts the text that readers see into the working copy."""
+
+    entry = locked(access, model, pk)
+    if may_discard(entry):
+        public = {name: getattr(entry, f"public_{name}") for name in TEXT}
+        replace_text(entry, public, access.user_id)
+        messages.success(request, _("The unpublished changes are discarded."))
+    return redirect(with_filters(request, entry_url("edit", entry)))

@@ -50,6 +50,8 @@ OPEN_TO_CONTRIBUTORS = {
     "versions_post",
     "version_post",
     "delete_version_post",
+    "restore_version_post",
+    "discard_post",
     "card_post",
     "upload_image",
     "load_video",

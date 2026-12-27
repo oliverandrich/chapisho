@@ -38,6 +38,8 @@ from django.views.decorators.http import require_POST
 
 from lucide.templatetags.lucide import lucide
 
+from reversion.models import Version
+
 from chapisho import cards, content, diagrams, highlighting, images, sharing, versions
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, details_version
@@ -429,6 +431,7 @@ def editor_page(
         "public_url": public_url if entry.is_public else "",
         "versions_url": with_filters(request, entry_url("versions", entry)),
         "details_version": details_version(entry),
+        "restoration_notice": restoration_notice(access, entry),
         "may_publish": may_publish,
         "data": data,
     }
@@ -444,12 +447,38 @@ def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
 
 
 def details_form(access: Access, entry: Entry, data: QueryDict | None = None) -> DetailsForm:
+    """The form of the panel. After a restoration it holds the details of the version."""
+
+    held = versions.details(entry.restored_from) if entry.restored_from else {}
+    if held and lacks_card(access, entry, entry.restored_from):
+        del held["card_image"], held["card_is_drawn"]
     return DetailsForm(
         data,
         entry=entry,
         may_publish=access.may_publish(entry),
         usable_images=usable_images(access, entry),
+        held=held,
     )
+
+
+def lacks_card(access: Access, entry: Entry, version: Version) -> bool:
+    """Whether the preview image of a version is deleted or belongs to somebody else."""
+
+    number = version.field_dict["card_image_id"]
+    return bool(number) and not usable_images(access, entry).filter(pk=number).exists()
+
+
+def restoration_notice(access: Access, entry: Entry) -> str:
+    if not entry.restored_from:
+        return ""
+
+    if entry.status == Entry.Status.PUBLISHED:
+        text = _("This is an older version. Readers see its text and details once you update.")
+    else:
+        text = _("This is an older version. Its details count once you save them.")
+    if lacks_card(access, entry, entry.restored_from):
+        text += " " + _("Its preview image is not available, so the present one stays.")
+    return text
 
 
 @entry_view

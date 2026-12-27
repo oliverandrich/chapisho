@@ -2223,3 +2223,31 @@ msgstr "Veröffentlicht von"
 #: chapisho/templates/studio/versions.html
 msgid "Last edited by"
 msgstr "Zuletzt bearbeitet von"
+
+#: chapisho/history.py
+msgid "This is an older version. Readers see its text and details once you update."
+msgstr "Das ist eine ältere Version. Leser sehen ihren Text und ihre Details, sobald du aktualisierst."
+
+#: chapisho/history.py
+msgid "This is an older version. Its details count once you save them."
+msgstr "Das ist eine ältere Version. Ihre Details gelten, sobald du sie speicherst."
+
+#: chapisho/history.py
+msgid "The unpublished changes are discarded."
+msgstr "Die unveröffentlichten Änderungen sind verworfen."
+
+#: chapisho/templates/studio/versions.html
+msgid "Present state"
+msgstr "Aktueller Stand"
+
+#: chapisho/templates/studio/versions.html
+msgid "Discard the changes"
+msgstr "Änderungen verwerfen"
+
+#: chapisho/templates/studio/versions.html
+msgid "Readers still see the published text. Your changes become a version before they are discarded."
+msgstr "Zu sehen ist noch der veröffentlichte Text. Beim Verwerfen werden deine Änderungen vorher als Version gesichert."
+
+#: chapisho/writing.py
+msgid "Its preview image is not available, so the present one stays."
+msgstr "Ihr Vorschaubild ist nicht verfügbar, deshalb bleibt das jetzige."

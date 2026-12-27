@@ -52,6 +52,40 @@ class HistoryTest(BrowserTestCase):
         page.get_by_role("link", name="Second").click()
         expect(page.get_by_label("Title", exact=True)).to_have_value("Second")
 
+    def test_the_way_back_to_a_version(self):
+        page, post = self.page, self.post
+        now = timezone.now()
+        post.slug = "first"
+        post.publish()
+        post.set_tags(["Sea"])
+        record(post, EntryVersion.Reason.WRITING, now - timedelta(hours=1), post.author)
+        post.set_tags([])
+        post.title, post.content = "Third", written("Third text")
+        post.save()
+
+        page.goto(self.url(f"/sites/ada/posts/{post.pk}/versions/"))
+        page.get_by_role("button", name="Restore").click()
+        expect(page.get_by_text("This is an older version.")).to_be_visible()
+        text = page.locator("#text")
+        expect(text).to_have_text("Second text")
+
+        # The details wait for a person, also after the page loads again.
+        page.reload()
+        page.get_by_role("button", name="Details").click()
+        expect(page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
+        self.assertFalse(post.tags.exists())
+
+        # The text saves itself, without a conflict.
+        page.get_by_label("Title", exact=True).fill("Second again")
+        panel = page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Update").click()
+        expect(page.get_by_text("Updated. Readers see the new text.")).to_be_visible()
+        expect(page.get_by_text("This is an older version.")).to_have_count(0)
+        post.refresh_from_db()
+        self.assertEqual(post.public_title, "Second again")
+        self.assertIn("Second text", str(post.public_content))
+        self.assertEqual([tag.name for tag in post.tags.all()], ["Sea"])
+
     def test_all_facts_stand_above_the_text(self):
         page = self.page
         Post.objects.filter(pk=self.post.pk).update(slug="first")
@@ -70,6 +104,22 @@ class HistoryTest(BrowserTestCase):
         back = page.get_by_role("main").get_by_role("link", name="Second").bounding_box()
         assert back
         self.assertLess(back["y"], 50)
+
+    def test_the_box_keeps_its_height_without_the_button(self):
+        page, post = self.page, self.post
+        page.set_viewport_size({"width": 1280, "height": 800})
+        page.goto(self.url(f"/sites/ada/posts/{post.pk}/versions/"))
+        box = page.get_by_role("article").locator("header")
+        details = box.locator("dl")
+        expect(page.get_by_text("Present state")).to_be_visible()
+        present = details.evaluate("(list) => list.offsetTop - list.parentElement.offsetTop")
+
+        post.title = "Third"
+        post.save()
+        page.reload()
+        expect(page.get_by_role("button", name="Restore")).to_be_visible()
+        older = details.evaluate("(list) => list.offsetTop - list.parentElement.offsetTop")
+        self.assertEqual(older, present)
 
     def test_a_phone_shows_the_timeline_first(self):
         page = self.page

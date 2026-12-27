@@ -25,6 +25,17 @@
         <p class="mt-2 text-sm text-muted{% if is_chosen %} max-lg:hidden{% endif %}">{% blocktranslate count days=expiry_days %}Versions from writing are deleted after {{ days }} day. Published ones stay.{% plural %}Versions from writing are deleted after {{ days }} days. Published ones stay.{% endblocktranslate %}</p>
     {% endif %}
 
+    {% if discard_url %}
+        <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl border border-zinc-200 px-4 py-3 text-sm dark:border-zinc-800{% if is_chosen %} max-lg:hidden{% endif %}">
+            <span class="badge" data-stage="changed">{% translate "Unpublished changes" %}</span>
+            <p class="min-w-0 flex-1 basis-60">{% translate "Readers still see the published text. Your changes become a version before they are discarded." %}</p>
+            <form method="post" action="{{ discard_url }}" hx-boost="false">
+                {% csrf_token %}
+                <button class="button-plain">{% translate "Discard the changes" %}</button>
+            </form>
+        </div>
+    {% endif %}
+
     {% if not days %}
         <p class="mt-6 text-muted">{% translate "There are no versions yet. Publishing stores one, and so does writing every few minutes." %}</p>
     {% else %}
@@ -50,7 +61,8 @@
 
             <article aria-labelledby="version-heading" class="min-w-0{% if not is_chosen %} max-lg:hidden{% endif %}">
                 <header class="rounded-xl border border-zinc-200 bg-zinc-50 p-4 sm:px-5 dark:border-zinc-800 dark:bg-zinc-900">
-                    <div class="flex items-start gap-4">
+                    {# As high as the button, which the present state lacks. #}
+                    <div class="flex items-start gap-4 max-sm:flex-wrap sm:min-h-10 sm:items-center">
                         <div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1.5">
                             <h2 id="version-heading" class="text-lg font-semibold">{{ version.revision.date_created|date:"DATETIME_FORMAT" }}</h2>
                             {% if is_published %}
@@ -59,6 +71,15 @@
                                 <span class="badge" data-stage="draft">{% translate "While writing" %}</span>
                             {% endif %}
                         </div>
+                        {% if is_present %}
+                            <span class="flex-none text-sm text-muted">{% translate "Present state" %}</span>
+                        {% else %}
+                            {# Not boosted, since the answer is the editor. #}
+                            <form method="post" action="{{ restore_url }}" hx-boost="false" class="flex-none max-sm:order-last max-sm:w-full">
+                                {% csrf_token %}
+                                <button class="button-main inline-flex items-center justify-center gap-1.5 max-sm:w-full">{% lucide "undo-2" size=16 aria_hidden="true" %}{% translate "Restore" %}</button>
+                            </form>
+                        {% endif %}
                         {% if not is_published %}
                             <button type="button" popovertarget="delete-version" title="{% translate 'Delete for good' %}" aria-label="{% translate 'Delete this version' %}" data-removes class="row-button -my-1 -mr-2">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
                             <form method="post" action="{{ delete_url }}" id="delete-version" popover class="popup-panel text-sm">

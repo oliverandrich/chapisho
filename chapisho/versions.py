@@ -17,7 +17,7 @@ from django.db.models.functions import Cast
 from django.utils import timezone
 from reversion.models import Revision, Version
 
-from chapisho.models import Entry, EntryVersion, Page, Post, Site, User
+from chapisho.models import Entry, EntryVersion, Image, Page, Post, Site, Tag, User
 
 Reason = EntryVersion.Reason
 
@@ -25,8 +25,9 @@ Reason = EntryVersion.Reason
 INTERVAL = timedelta(minutes=10)
 
 # What a person changes, and what a restoration brings back.
+TEXT = ["title", "content", "excerpt", "cover"]
 STATE = [
-    *("title", "content", "excerpt", "cover"),
+    *TEXT,
     *("card_image", "card_is_drawn", "share_title", "share_description"),
 ]
 POST_STATE = [*STATE, "reference", "reference_kind"]
@@ -60,14 +61,15 @@ def about(version: Version) -> EntryVersion:
     return cast(Any, version.revision).entry_version
 
 
-def tag_names(entry: Entry) -> list[str]:
-    return sorted(tag.name for tag in entry.tags.all()) if isinstance(entry, Post) else []
+def sorted_tags(entry: Entry) -> list[Tag]:
+    tags = entry.tags.all() if isinstance(entry, Post) else []
+    return sorted(tags, key=lambda tag: tag.name)
 
 
 def holds(version: Version, entry: Entry) -> bool:
     """Whether the version holds the present state of the entry."""
 
-    if about(version).tag_names != tag_names(entry):
+    if about(version).tag_names != [tag.name for tag in sorted_tags(entry)]:
         return False
 
     held = version.field_dict
@@ -99,8 +101,13 @@ def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User
         reversion.set_user(user)
         reversion.set_date_created(date)
         shown = entry.image_ids | ({entry.card_image_id} if entry.card_image_id else set())
+        tags = sorted_tags(entry)
         reversion.add_meta(
-            EntryVersion, reason=reason, tag_names=tag_names(entry), image_ids=sorted(shown)
+            EntryVersion,
+            reason=reason,
+            tag_names=[tag.name for tag in tags],
+            tag_ids=[tag.pk for tag in tags],
+            image_ids=sorted(shown),
         )
         reversion.add_to_revision(entry)
 
@@ -123,8 +130,11 @@ def record_seen(entry: Entry) -> None:
     record(seen, Reason.PUBLISHED, date, None)
 
 
-def record_before_change(entry: Entry) -> None:
-    """Store the working copy that a change is about to overwrite, at most once per INTERVAL."""
+def record_before_change(entry: Entry, *, at_once: bool = False) -> None:
+    """Store the working copy that a change is about to overwrite.
+
+    That happens at most once per INTERVAL, unless the change replaces all of it `at_once`.
+    """
 
     if entry.revision == 0:
         return
@@ -134,8 +144,56 @@ def record_before_change(entry: Entry) -> None:
 
     last = EntryVersion.objects.filter(revision__version__in=versions(entry))
     recorded_at = last.aggregate(Max("recorded_at"))["recorded_at__max"]
-    if timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
+    if at_once or timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
         record(entry, Reason.WRITING, entry.updated_at, entry.edited_by)
+
+
+def replace_text(
+    entry: Entry, text: dict[str, Any], user_id: int, version: Version | None = None
+) -> None:
+    """Put another text into the working copy, as a save of the editor does.
+
+    The details of `version` then wait in the form, since saved ones may be public at once.
+    """
+
+    record_before_change(entry, at_once=True)
+    known = entry.image_ids
+    for name in TEXT:
+        setattr(entry, name, text[name])
+    entry.restored_from = version
+
+    # media.delete_images() waits for this lock, and then finds the image in use.
+    added = Image.objects.filter(site=entry.site_id, pk__in=entry.image_ids - known)
+    list(added.select_for_update(no_key=True))
+
+    # An open tab with the older text gets a conflict.
+    entry.revision += 1
+    entry.edited_by_id = user_id
+    entry.save(update_fields=[*TEXT, "restored_from", "revision", "edited_by", "updated_at"])
+
+
+def details(version: Version) -> dict[str, Any]:
+    """The details of a version, as the fields of DetailsForm take them."""
+
+    held = version.field_dict
+    found = {
+        "card_image": held["card_image_id"],
+        # A hidden field would send False as a word.
+        "card_is_drawn": "on" if held["card_is_drawn"] else "",
+        "share_title": held["share_title"],
+        "share_description": held["share_description"],
+    }
+    if "tags" in held:
+        # A renamed tag has its present name, and a deleted one that of the version.
+        present = {tag.pk: tag.name for tag in Tag.objects.filter(pk__in=held["tags"])}
+        stored = zip(about(version).tag_ids, about(version).tag_names, strict=False)
+        names = {*present.values(), *(name for pk, name in stored if pk not in present)}
+        found |= {
+            "tags": ", ".join(sorted(names)),
+            "reference": held["reference"],
+            "reference_kind": held["reference_kind"],
+        }
+    return found
 
 
 def kept_images(site: Site) -> dict[tuple[type[Post | Page], int], set[int]]:

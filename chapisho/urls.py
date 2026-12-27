@@ -134,6 +134,18 @@ urlpatterns = [
         {"model": Post},
         name="delete_version_post",
     ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/restore/",
+        history.restore_version,
+        {"model": Post},
+        name="restore_version_post",
+    ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/discard/",
+        history.discard_changes,
+        {"model": Post},
+        name="discard_post",
+    ),
     path("sites/<slug:site>/pages/", writing.listing, {"model": Page}, name="pages"),
     path(
         "sites/<slug:site>/pages/selected/",
@@ -179,6 +191,18 @@ urlpatterns = [
         history.delete_version,
         {"model": Page},
         name="delete_version_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/restore/",
+        history.restore_version,
+        {"model": Page},
+        name="restore_version_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/discard/",
+        history.discard_changes,
+        {"model": Page},
+        name="discard_page",
     ),
     path("sites/<slug:site>/videos/", videos.load_video, name="load_video"),
     path("sites/<slug:site>/bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),

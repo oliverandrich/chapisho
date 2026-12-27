@@ -571,6 +571,11 @@ class Entry(models.Model):
     # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
     revision = models.PositiveIntegerField(default=0, editable=False)
 
+    # The version whose details wait in the form of the editor until somebody saves them.
+    restored_from = models.ForeignKey(
+        "reversion.Version", on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
+    )
+
     status = models.CharField(
         _("status"), max_length=20, choices=Status.choices, default=Status.DRAFT
     )
@@ -978,6 +983,8 @@ class EntryVersion(models.Model):
     reason = models.CharField(max_length=20, choices=Reason.choices)
     # The version itself holds numbers, which say nothing once a tag is deleted.
     tag_names = models.JSONField(default=list)
+    # Their numbers in the same order.
+    tag_ids = models.JSONField(default=list)
     # The images in the text, the cover and the preview image. Those of a published version stay.
     image_ids = models.JSONField(default=list)
     # The date of the revision is that of the text, which may be much older.

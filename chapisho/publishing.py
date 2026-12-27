@@ -70,6 +70,7 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     if action in {"publish", "submit"} and says_nothing:
         raise ValidationError(_("There is nothing to publish yet."))
 
+    entry.restored_from = None
     entry.card_is_drawn = details["card_is_drawn"]
     entry.card_image = None if entry.card_is_drawn else details["card_image"]
     entry.share_title = details["share_title"]

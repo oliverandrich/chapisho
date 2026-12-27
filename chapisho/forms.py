@@ -360,6 +360,8 @@ def details_version(entry: Entry) -> str:
             *(entry.status, entry.slug, str(entry.published_at)),
             *(tags, reference, entry.card_image_id, entry.card_is_drawn),
             *(entry.share_title, entry.share_description),
+            # A tab from before a restoration does not show the details that wait.
+            entry.restored_from_id,
         ]
     )
     return hashlib.sha256(details.encode()).hexdigest()[:16]
@@ -495,8 +497,16 @@ class DetailsForm(forms.Form):
     )
 
     def __init__(
-        self, *args, entry: Entry, may_publish: bool, usable_images: QuerySet[Image], **kwargs
+        self,
+        *args,
+        entry: Entry,
+        may_publish: bool,
+        usable_images: QuerySet[Image],
+        held: dict[str, Any] | None = None,
+        **kwargs,
     ):
+        """`held` are the details of an earlier version, which stand in the place of the stored."""
+
         initial = {
             "slug": entry.slug,
             "published_at": entry.published_at,
@@ -510,7 +520,7 @@ class DetailsForm(forms.Form):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
-        super().__init__(*args, initial=initial, **kwargs)
+        super().__init__(*args, initial=initial | (held or {}), **kwargs)
 
         self.entry = entry
         # media.delete_images() waits for the lock, and then finds the image in use.
