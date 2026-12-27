@@ -61,6 +61,26 @@ class TrashTest(BrowserTestCase):
         page.wait_for_url(self.address)
         expect(page.get_by_role("heading", name="Tea")).to_be_visible()
 
+    def test_a_row_with_unpublished_changes_fits_a_phone(self):
+        page = self.page
+        Post.objects.filter(title="Tea").update(title="Green tea")
+        self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
+        page.set_viewport_size({"width": 360, "height": 800})
+        page.goto(self.url("/sites/ada/posts/"))
+
+        # The German words are the longer ones.
+        expect(page.get_by_text("Unveröffentlichte Änderungen")).to_be_visible()
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 360)
+
+    def test_the_states_of_all_rows_end_at_the_same_place(self):
+        Post.objects.filter(title="Tea").update(title="Green tea")
+        self.page.reload()
+
+        badges = self.page.locator("li .badge")
+        expect(badges).to_have_count(4)
+        ends = badges.evaluate_all("all => all.map(b => b.getBoundingClientRect().right)")
+        self.assertEqual(len({round(end) for end in ends}), 1, ends)
+
     def test_several_posts_are_deleted_for_good(self):
         page = self.page
         page.set_viewport_size({"width": 360, "height": 800})

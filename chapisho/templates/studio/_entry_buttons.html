@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{# At the end of a row in _entries.html. The link of the row covers it, so they lie above it. #}
-<form method="post" action="{{ selection_url }}" class="relative z-1 -mr-2 flex flex-none">
+<form method="post" action="{{ selection_url }}" class="relative z-1 -mr-2 flex flex-none max-sm:ml-auto">
     {% if may_edit %}
         {% csrf_token %}
         <input type="hidden" name="selected" value="{{ entry.pk }}">

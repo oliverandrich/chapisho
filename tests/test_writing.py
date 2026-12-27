@@ -264,11 +264,11 @@ class ListTest(WritingCase):
                 badge = f'<span class="badge" data-stage="{stage}">{label}</span>'
                 response = self.client.get(reverse("posts", args=["ada"]))
                 self.assertContains(response, badge, html=True)
-                self.assertNotContains(response, "Changed")
+                self.assertNotContains(response, "Unpublished changes")
                 self.assertContains(self.client.get(self.url("edit", post)), badge, html=True)
 
         Post.objects.update(title="Other", published_at=now)
-        badge = '<span class="badge" data-stage="changed">Changed</span>'
+        badge = '<span class="badge" data-stage="changed">Unpublished changes</span>'
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), badge, html=True)
 
     def test_a_post_shows_when_it_appears_and_when_it_changed(self):

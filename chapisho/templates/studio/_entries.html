@@ -33,12 +33,12 @@
                     </p>
                 </div>
             </div>
-            <div class="{% if selection_url %}max-sm:pl-23{% else %}max-sm:pl-15{% endif %} flex items-center justify-between gap-2 sm:justify-end">
+            <div class="{% if selection_url %}max-sm:pl-23{% else %}max-sm:pl-15{% endif %} flex items-center justify-between gap-2 max-sm:flex-wrap sm:justify-end">
                 <p class="flex flex-wrap gap-1.5 sm:flex-col-reverse sm:items-end">
                     {% if entry.trashed_at %}
                         <span class="badge" data-stage="hidden">{% blocktranslate with state=entry.state %}Before: {{ state }}{% endblocktranslate %}</span>
                     {% else %}
-                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Changed" %}</span>{% endif %}
+                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Unpublished changes" %}</span>{% endif %}
                         {% include "studio/_state.html" %}
                     {% endif %}
                 </p>
