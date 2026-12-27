@@ -58,6 +58,43 @@ class PublishingTest(EditorCase):
         expect(self.page.get_by_label("Address", exact=True)).to_have_value("taken")
         expect(self.text).to_have_text("Text")
 
+    def test_from_writing_to_an_older_version_and_back(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        page, post = self.page, self.new_post()
+        page.get_by_label("Title").fill("Hello")
+        self.write("We left in the morning")
+        page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = page.get_by_role("complementary", name="Details")
+        panel.get_by_label("Tags").fill("Sea")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(page.locator("p[role=status]")).to_have_text("Published.")
+
+        self.write(" and got lost")
+        page.get_by_role("banner").get_by_role("button", name="Update").click()
+        expect(page.locator("p[role=status]")).to_contain_text("Updated")
+
+        page.get_by_role("link", name="Versions").click()
+        page.get_by_role("link", name="Changes", exact=True).click()
+        expect(page.locator("article ins")).to_have_text("and got lost")
+
+        timeline = page.get_by_role("navigation", name="All versions")
+        timeline.get_by_role("link").last.click()
+        page.get_by_role("button", name="Restore").click()
+        expect(self.text).to_have_text("We left in the morning")
+
+        post.refresh_from_db()
+        port = urlsplit(self.url("/")).port
+        blog = f"http://ada.localhost:{port}/{post.address}/"
+        reader = self.new_page()
+        reader.goto(blog)
+        expect(reader.get_by_text("and got lost")).to_be_visible()
+
+        page.get_by_role("banner").get_by_role("button", name="Update").click()
+        expect(page.locator("p[role=status]")).to_contain_text("Updated")
+        reader.reload()
+        expect(reader.get_by_text("We left in the morning")).to_be_visible()
+        expect(reader.get_by_text("and got lost")).to_have_count(0)
+
     def test_an_unsaved_text_is_not_published(self):
         post = self.new_post()
         self.page.route("**/save/", lambda route: route.abort())

@@ -64,7 +64,7 @@ Only `record()` there stores one: after a publication, and before a change overw
 `EntryVersion` adds the reason, the names of the tags and the time of recording to reversion's `Revision`.
 The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
 Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.
-A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there.
+A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there, and into `comparison.py`.
 Images of a published version count as used, through `EntryVersion.image_ids`. Those of versions from writing may be deleted.
 `<package>/history.py` shows the versions of an entry. It deletes single ones from writing, but no published one.
 With `?compare=before` or `?compare=present` it shows differences instead, through `<package>/comparison.py`.
