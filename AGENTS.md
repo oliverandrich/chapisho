@@ -65,6 +65,7 @@ Only `record()` there stores one: after a publication, and before a change overw
 The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
 Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.
 A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there.
+Images of a published version count as used, through `EntryVersion.image_ids`. Those of versions from writing may be deleted.
 `<package>/history.py` shows the versions of an entry. It deletes single ones from writing, but no published one.
 The utility `entry-text` in `app.css` styles the HTML of `content.py` in the studio.
 `<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.

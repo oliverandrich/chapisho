@@ -1,5 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The studio's overview of uploaded images. One that a post or page shows cannot be deleted."""
+"""The studio's overview of uploaded images. One in use cannot be deleted.
+
+A post or page uses the images it shows now, and those that readers saw in an earlier version.
+"""
 
 from collections import defaultdict
 from collections.abc import Collection
@@ -17,7 +20,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_http_methods, require_POST
 
-from chapisho import content, images
+from chapisho import content, images, versions
 from chapisho.folders import back_to_media, by_folder
 from chapisho.forms import ImageForm
 from chapisho.lists import chosen, filtered, search_words, selected, with_filters, with_query
@@ -65,13 +68,26 @@ def references(site: Site) -> References:
             for number, pk in entries.values_list(value, "pk").iterator():
                 if type(number) is int:
                     found[number].add((model, pk))
+
+    for key, numbers in versions.kept_images(site).items():
+        for number in numbers:
+            found[number].add(key)
     return found
+
+
+def shown_now(entry: Entry) -> set[int]:
+    """The images in the working copy, in what readers see, and the preview image."""
+
+    # A draft has no public content.
+    readers = content.with_cover(entry.public_content or {}, entry.public_cover)
+    card = {entry.card_image_id} if entry.card_image_id else set()
+    return entry.image_ids | content.image_ids(readers) | card
 
 
 def uses(
     site: Site, numbers: Collection[int], known: References | None = None
 ) -> dict[int, list[Entry]]:
-    """The posts and pages that show each of these images, in the working copy or to readers.
+    """The posts and pages that show each of these images, now or in a published version.
 
     `known` saves a second search if the caller has the references already.
     """
@@ -82,14 +98,17 @@ def uses(
 
     known = references(site) if known is None else known
     candidates = set().union(*(known.get(number, ()) for number in found))
+    entries: list[Post | Page] = []
     for model in (Post, Page):
         keys = [pk for other, pk in candidates if other is model]
-        for entry in model.everything.select_related("site").in_bulk(keys).values():
-            # A draft has no public content.
-            readers = content.with_cover(entry.public_content or {}, entry.public_cover)
-            shown = entry.image_ids | content.image_ids(readers) | {entry.card_image_id}
-            for number in shown & found.keys():
-                found[number].append(entry)
+        entries += model.everything.select_related("site").in_bulk(keys).values()
+
+    # After the entries: a save meanwhile moves an image from its entry into a version.
+    kept = versions.kept_images(site)
+    for entry in entries:
+        shown = shown_now(entry) | kept.get((type(entry), entry.pk), set())
+        for number in shown & found.keys():
+            found[number].append(entry)
     return found
 
 
@@ -108,13 +127,16 @@ def shown_image(
         "image": image,
         "picture": images.picture(image),
         "is_used": bool(entries) or image.pk in on_site,
-        "links": [use_link(entry) for entry in entries if access.may_edit(entry)],
+        "links": [use_link(entry, image) for entry in entries if access.may_edit(entry)],
     }
 
 
-def use_link(entry: Entry) -> tuple[str, str]:
+def use_link(entry: Entry, image: Image) -> tuple[str, str]:
     if entry.trashed_at is None:
-        return entry.label, entry_url("edit", entry)
+        if image.pk in shown_now(entry):
+            return entry.label, entry_url("edit", entry)
+        label = _("%(entry)s (in a version)") % {"entry": entry.label}
+        return label, entry_url("versions", entry)
 
     # Nobody can open an entry in the trash.
     label = _("%(entry)s (trash)") % {"entry": entry.label}

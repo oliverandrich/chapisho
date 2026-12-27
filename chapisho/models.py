@@ -978,6 +978,8 @@ class EntryVersion(models.Model):
     reason = models.CharField(max_length=20, choices=Reason.choices)
     # The version itself holds numbers, which say nothing once a tag is deleted.
     tag_names = models.JSONField(default=list)
+    # The images in the text, the cover and the preview image. Those of a published version stay.
+    image_ids = models.JSONField(default=list)
     # The date of the revision is that of the text, which may be much older.
     recorded_at = models.DateTimeField(default=timezone.now)
 

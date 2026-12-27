@@ -5,16 +5,19 @@ Only record() stores one. reversion's own revert() has no place here: it would r
 the address and the counter that keeps an older browser tab from overwriting a newer state.
 """
 
+from collections import defaultdict
 from copy import copy
 from datetime import datetime, timedelta
 from typing import Any, cast
 
 import reversion
-from django.db.models import Field, Max, QuerySet
+from django.contrib.contenttypes.models import ContentType
+from django.db.models import CharField, Field, Max, QuerySet
+from django.db.models.functions import Cast
 from django.utils import timezone
 from reversion.models import Revision, Version
 
-from chapisho.models import Entry, EntryVersion, Page, Post, User
+from chapisho.models import Entry, EntryVersion, Page, Post, Site, User
 
 Reason = EntryVersion.Reason
 
@@ -95,7 +98,10 @@ def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User
     with reversion.create_revision(manage_manually=True):
         reversion.set_user(user)
         reversion.set_date_created(date)
-        reversion.add_meta(EntryVersion, reason=reason, tag_names=tag_names(entry))
+        shown = entry.image_ids | ({entry.card_image_id} if entry.card_image_id else set())
+        reversion.add_meta(
+            EntryVersion, reason=reason, tag_names=tag_names(entry), image_ids=sorted(shown)
+        )
         reversion.add_to_revision(entry)
 
 
@@ -130,6 +136,23 @@ def record_before_change(entry: Entry) -> None:
     recorded_at = last.aggregate(Max("recorded_at"))["recorded_at__max"]
     if timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
         record(entry, Reason.WRITING, entry.updated_at, entry.edited_by)
+
+
+def kept_images(site: Site) -> dict[tuple[type[Post | Page], int], set[int]]:
+    """The numbers of the images in the published versions of each post and page of the site."""
+
+    found = defaultdict(set)
+    for model in (Post, Page):
+        entries = model.everything.filter(site=site).order_by()
+        published = EntryVersion.objects.filter(
+            reason=Reason.PUBLISHED,
+            revision__version__content_type=ContentType.objects.get_for_model(model),
+            # reversion stores the number of an entry as text.
+            revision__version__object_id__in=entries.values(key=Cast("pk", CharField())),
+        )
+        for pk, numbers in published.values_list("revision__version__object_id", "image_ids"):
+            found[model, int(pk)].update(numbers)
+    return found
 
 
 def delete_with_entry(instance: Entry, **_kwargs: Any) -> None:

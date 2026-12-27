@@ -2210,3 +2210,8 @@ msgid "An image of this version no longer exists."
 msgid_plural "%(number)s images of this version no longer exist."
 msgstr[0] "Ein Bild dieser Version gibt es nicht mehr."
 msgstr[1] "%(number)s Bilder dieser Version gibt es nicht mehr."
+
+#: chapisho/media.py
+#, python-format
+msgid "%(entry)s (in a version)"
+msgstr "%(entry)s (in einer Version)"
