@@ -13,6 +13,7 @@ from django.urls import include, path, re_path
 from chapisho import (
     bookmarks,
     folders,
+    history,
     images,
     media,
     moderation,
@@ -115,6 +116,24 @@ urlpatterns = [
         {"model": Post},
         name="preview_post",
     ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/versions/",
+        history.show_versions,
+        {"model": Post},
+        name="versions_post",
+    ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/",
+        history.show_versions,
+        {"model": Post},
+        name="version_post",
+    ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/delete/",
+        history.delete_version,
+        {"model": Post},
+        name="delete_version_post",
+    ),
     path("sites/<slug:site>/pages/", writing.listing, {"model": Page}, name="pages"),
     path(
         "sites/<slug:site>/pages/selected/",
@@ -142,6 +161,24 @@ urlpatterns = [
         preview.open_preview,
         {"model": Page},
         name="preview_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/versions/",
+        history.show_versions,
+        {"model": Page},
+        name="versions_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/",
+        history.show_versions,
+        {"model": Page},
+        name="version_page",
+    ),
+    path(
+        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/delete/",
+        history.delete_version,
+        {"model": Page},
+        name="delete_version_page",
     ),
     path("sites/<slug:site>/videos/", videos.load_video, name="load_video"),
     path("sites/<slug:site>/bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),

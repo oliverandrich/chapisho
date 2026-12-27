@@ -234,6 +234,66 @@
   }
 }
 
+/* The text of a version. Its HTML comes from content.py and carries no classes of Tailwind. */
+@utility entry-text {
+  @apply leading-relaxed wrap-anywhere;
+
+  & > * + * {
+    @apply mt-4;
+  }
+  & :is(h2, h3, h4, h5, h6) {
+    @apply mt-8 font-semibold;
+  }
+  & h2 {
+    @apply text-xl;
+  }
+  & h3 {
+    @apply text-lg;
+  }
+  & a {
+    @apply text-accent underline underline-offset-3;
+  }
+  & ul {
+    @apply list-disc pl-6;
+  }
+  & ol {
+    @apply list-decimal pl-6;
+  }
+  & blockquote {
+    @apply border-l-3 border-zinc-300 pl-4 italic dark:border-zinc-700;
+  }
+  & pre {
+    @apply overflow-x-auto rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-900;
+  }
+  & :is(img, video) {
+    @apply h-auto max-h-96 w-auto max-w-full rounded-lg;
+  }
+  & figcaption {
+    @apply mt-1.5 text-sm text-muted;
+  }
+  & .gallery > div {
+    @apply grid grid-cols-2 gap-2 sm:grid-cols-3;
+  }
+  & .gallery img {
+    @apply size-full object-cover;
+  }
+  & :is(.bookmark, .video) a {
+    @apply flex items-center gap-4 rounded-lg border border-zinc-200 p-4 text-inherit no-underline dark:border-zinc-800;
+  }
+  & :is(.bookmark, .video) img {
+    @apply h-20 w-32 flex-none object-cover;
+  }
+  & .bookmark a > span {
+    @apply grid min-w-0 flex-1 gap-1;
+  }
+  & .bookmark span > span {
+    @apply line-clamp-2 text-sm text-muted;
+  }
+  & hr {
+    @apply my-8 border-zinc-300 dark:border-zinc-700;
+  }
+}
+
 /* The look of a field, also for a button that opens a menu. */
 @utility field-box {
   @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;

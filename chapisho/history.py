@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The page with the versions of a post or page. versions.py stores them."""
+
+import re
+from dataclasses import dataclass
+from datetime import date
+from itertools import groupby
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from django.contrib import messages
+from django.core.exceptions import PermissionDenied
+from django.http import HttpRequest, HttpResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.html import escape
+from django.utils.safestring import SafeString, mark_safe
+from django.utils.translation import gettext as _
+from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
+from reversion.models import Version
+
+from chapisho import content, images
+from chapisho.models import Entry, EntryVersion, Post
+from chapisho.lists import with_filters
+from chapisho.rights import Access, Right
+from chapisho.studio import blog_url, site_page
+from chapisho.versions import about, versions
+from chapisho.writing import editable, entries, entry_url, entry_view
+
+# Two slashes begin the address of another host.
+INNER_LINK = re.compile(r'href="/(?!/)')
+
+
+@dataclass
+class Row:
+    """A version in the timeline."""
+
+    version: Version
+    url: str
+    is_published: bool
+    # Empty for somebody whose name the account may not see.
+    author: str
+
+
+def version_url(entry: Entry, version: Version, name: str = "version") -> str:
+    kind = entry._meta.model_name
+    return reverse(f"{name}_{kind}", args=[entry.site.slug, entry.pk, version.pk])
+
+
+def is_published(version: Version) -> bool:
+    return about(version).reason == EntryVersion.Reason.PUBLISHED
+
+
+def author_name(access: Access, version: Version) -> str:
+    """Who wrote the version. With ACCOUNT_IDENTITY=email the name is an address."""
+
+    user = version.revision.user
+    may_see = access.may(Right.EDIT_OTHERS) or (user and user.pk == access.user_id)
+    return str(user) if user and may_see else ""
+
+
+def timeline(request: HttpRequest, access: Access, entry: Entry) -> list[tuple[date, list[Row]]]:
+    """The versions by the days on which they were written, the newest one first."""
+
+    # The states are long, and only the open version needs its own.
+    found = sorted(
+        versions(entry).defer("serialized_data"),
+        key=lambda version: (version.revision.date_created, version.pk),
+        reverse=True,
+    )
+    zone = ZoneInfo(entry.site.time_zone)
+    days = groupby(
+        found, lambda version: timezone.localtime(version.revision.date_created, zone).date()
+    )
+
+    def row(version: Version) -> Row:
+        url = with_filters(request, version_url(entry, version))
+        return Row(version, url, is_published(version), author_name(access, version))
+
+    return [(day, [row(version) for version in group]) for day, group in days]
+
+
+def text_html(entry: Entry, state: dict, pictures: dict[int, content.Picture]) -> SafeString:
+    """The text of a version. Links within the blog lead there and not into the studio."""
+
+    html = content.render(state, pictures, on_page=True)
+    # The renderer escapes quotation marks in the text, so this finds attributes only.
+    blog = blog_url(entry.site, "/")
+    return mark_safe(INNER_LINK.sub(f'href="{escape(blog)}', html)) if blog else html
+
+
+def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, Any]:
+    """What the page shows of a version."""
+
+    held = version.field_dict
+    state = content.with_cover(held["content"], held["cover"])
+    card = held["card_image_id"]
+    shown = [state, content.with_cover({}, {"image": card})] if card else [state]
+    pictures = images.pictures(entry.site, *shown)
+    needed = set().union(*(content.image_ids(each) for each in shown))
+    return {
+        "version": version,
+        "held": held,
+        "author": author_name(access, version),
+        "status": Entry.Status(held["status"]).label,
+        "address": entry.address_with(held["slug"]) if held["slug"] else "",
+        "html": text_html(entry, state, pictures),
+        "card": pictures.get(card),
+        "tag_names": about(version).tag_names,
+        "reference_kind": Post.Reference(held["reference_kind"]).label
+        if held.get("reference")
+        else "",
+        "lost_images": len(needed - pictures.keys()),
+        "is_published": is_published(version),
+    }
+
+
+@entry_view
+@never_cache
+def show_versions(
+    request: HttpRequest,
+    access: Access,
+    pk: int,
+    model: type[Entry],
+    version_pk: int | None = None,
+) -> HttpResponse:
+    """The timeline with one version, which is the newest one unless the address names another."""
+
+    entry = editable(access, entries(access, model), pk)
+    days = timeline(request, access, entry)
+    if version_pk is None:
+        chosen = days[0][1][0].version if days else None
+    else:
+        chosen = get_object_or_404(versions(entry), pk=version_pk)
+
+    context = {
+        "entry": entry,
+        "days": days,
+        "edit_url": with_filters(request, entry_url("edit", entry)),
+        "versions_url": with_filters(request, entry_url("versions", entry)),
+        "expiry_days": EntryVersion.EXPIRY_DAYS,
+        # A phone shows either the timeline or the version.
+        "is_chosen": version_pk is not None,
+    }
+    if chosen:
+        context |= shown_version(access, entry, chosen)
+        context["delete_url"] = with_filters(request, version_url(entry, chosen, "delete_version"))
+    return site_page(request, access, "studio/versions.html", context)
+
+
+@entry_view
+@require_POST
+def delete_version(
+    request: HttpRequest, access: Access, pk: int, model: type[Entry], version_pk: int
+) -> HttpResponse:
+    """Deletes a version from writing. Those that readers saw are kept."""
+
+    entry = editable(access, entries(access, model), pk)
+    version = get_object_or_404(versions(entry), pk=version_pk)
+    if is_published(version):
+        raise PermissionDenied
+
+    version.revision.delete()
+    messages.success(request, _("The version is deleted."))
+    return redirect(with_filters(request, entry_url("versions", entry)))

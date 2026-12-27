@@ -427,6 +427,7 @@ def editor_page(
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_public else "",
+        "versions_url": with_filters(request, entry_url("versions", entry)),
         "details_version": details_version(entry),
         "may_publish": may_publish,
         "data": data,

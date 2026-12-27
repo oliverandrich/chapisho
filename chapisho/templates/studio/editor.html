@@ -24,6 +24,9 @@
                     {% lucide "eye" size=20 aria_hidden="true" %}
                 </a>
             {% endif %}
+            <a href="{{ versions_url }}" title="{% translate 'Versions' %}" aria-label="{% translate 'Versions' %}" class="rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
+                {% lucide "history" size=20 aria_hidden="true" %}
+            </a>
             <button type="button" popovertarget="details" aria-label="{% translate 'Details' %}" class="cursor-pointer rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 {% lucide "sliders-horizontal" size=20 aria_hidden="true" %}
             </button>

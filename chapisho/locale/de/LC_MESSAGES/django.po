@@ -2176,3 +2176,37 @@ msgstr "Website blockieren. Der Blog lehnt ihre Webmentions dann ab."
 #: chapisho/models.py
 msgid "While writing"
 msgstr "Beim Schreiben"
+
+#: chapisho/history.py
+msgid "The version is deleted."
+msgstr "Die Version ist gelöscht."
+
+#: chapisho/templates/studio/versions.html
+msgid "Versions"
+msgstr "Versionen"
+
+#: chapisho/templates/studio/versions.html
+msgid "All versions"
+msgstr "Alle Versionen"
+
+#: chapisho/templates/studio/versions.html
+msgid "Delete this version"
+msgstr "Diese Version löschen"
+
+#: chapisho/templates/studio/versions.html
+msgid "There are no versions yet. Publishing stores one, and so does writing every few minutes."
+msgstr "Es gibt noch keine Versionen. Beim Veröffentlichen entsteht eine, und beim Schreiben alle paar Minuten."
+
+#: chapisho/templates/studio/versions.html
+#, python-format
+msgid "Versions from writing are deleted after %(days)s day. Published ones stay."
+msgid_plural "Versions from writing are deleted after %(days)s days. Published ones stay."
+msgstr[0] "Versionen, die beim Schreiben entstehen, werden nach %(days)s Tag gelöscht. Veröffentlichte bleiben."
+msgstr[1] "Versionen, die beim Schreiben entstehen, werden nach %(days)s Tagen gelöscht. Veröffentlichte bleiben."
+
+#: chapisho/templates/studio/versions.html
+#, python-format
+msgid "An image of this version no longer exists."
+msgid_plural "%(number)s images of this version no longer exist."
+msgstr[0] "Ein Bild dieser Version gibt es nicht mehr."
+msgstr[1] "%(number)s Bilder dieser Version gibt es nicht mehr."

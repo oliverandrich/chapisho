@@ -743,6 +743,11 @@ class Entry(models.Model):
 
         raise NotImplementedError
 
+    def address_with(self, slug: str) -> str:
+        """The address that the entry has with this slug."""
+
+        raise NotImplementedError
+
     def is_taken(self, slug: str) -> bool:
         """Whether `slug` would give the entry the address of another post or page."""
 
@@ -914,6 +919,9 @@ class Page(Entry):
             PageAddress.objects.update_or_create(
                 page=self, slug=self.slug, defaults={"used_at": timezone.now()}
             )
+
+    def address_with(self, slug: str) -> str:
+        return slug
 
     @property
     def address(self) -> str:

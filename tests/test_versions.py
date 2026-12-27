@@ -4,6 +4,7 @@
 from datetime import timedelta
 from typing import cast
 
+from django.db.models import F
 from django.utils import timezone
 from reversion.models import Revision
 
@@ -30,6 +31,7 @@ class VersionCase(PublishingCase):
         then = timezone.now() - by
         type(entry).everything.filter(pk=entry.pk).update(created_at=then, updated_at=then)
         EntryVersion.objects.update(recorded_at=then)
+        Revision.objects.update(date_created=F("date_created") - by)
         entry.refresh_from_db()
 
     def titles(self, entry: Post | Page) -> list[str]:
