@@ -84,18 +84,17 @@ class LineField(forms.CharField):
         return content.one_line(super().to_python(value) or "")
 
 
-class RoundPictureInput(forms.FileInput):
-    """The field in _round_picture.html, whose circle stands for it."""
+class DropAreaInput(forms.FileInput):
+    """A file input that lies unseen over a picture, inside an element with data-drop-area."""
 
-    def __init__(self):
-        # picture.mjs sends a file it finds, so the browser must not restore an earlier choice.
-        attrs = {"accept": "image/*", "autocomplete": "off", "class": "peer sr-only"}
-        super().__init__(attrs=attrs)
+    def __init__(self, shape: str = "rounded-full"):
+        classes = f"peer absolute inset-0 z-1 size-full cursor-pointer opacity-0 {shape}"
+        super().__init__(attrs={"accept": "image/*", "autocomplete": "off", "class": classes})
 
 
 class PictureForm(forms.Form):
     picture = forms.FileField(
-        widget=RoundPictureInput,
+        widget=DropAreaInput,
         help_text=_("Such as a photo of you or a logo. The start page shows it in a circle."),
     )
 
@@ -129,7 +128,7 @@ class PhotoForm(forms.Form):
     MIN_SIDE = 200
 
     photo = forms.FileField(
-        widget=RoundPictureInput,
+        widget=DropAreaInput,
     )
 
     def clean_photo(self) -> ContentFile:

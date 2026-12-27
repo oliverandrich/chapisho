@@ -1,11 +1,11 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A picture in a circle, which is also its button. picture.mjs sends a chosen or dropped file at once. #}
-<div data-round-picture class="group flex items-start gap-5">
-    <form method="post" action="{{ change_url }}" enctype="multipart/form-data" class="relative flex-none" novalidate>
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A picture in a circle, which is also its button. The file input lies over it, so the browser takes a click and a dropped file. #}
+<div data-drop-area hx-sync:inherited="closest [data-drop-area]:drop" class="group flex items-start gap-5">
+    <form method="post" action="{{ change_url }}" enctype="multipart/form-data" hx-trigger="change, submit" title="{{ choose }}" class="relative flex-none [&.htmx-request]:pointer-events-none" novalidate>
         {% csrf_token %}
         {{ field }}
-        <label data-circle for="{{ field.id_for_label }}" title="{{ choose }}" class="relative block size-24 cursor-pointer rounded-full outline-offset-4 group-data-over:outline-2 group-data-over:outline-dashed group-data-over:outline-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+        <label data-circle for="{{ field.id_for_label }}" class="relative block size-24 rounded-full outline-offset-4 group-data-over:outline-2 group-data-over:outline-dashed group-data-over:outline-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
             <span class="sr-only">{{ choose }}</span>
-            <span class="block size-full overflow-hidden rounded-full bg-zinc-200 text-zinc-500 group-aria-busy:animate-pulse dark:bg-zinc-800 dark:text-zinc-400">
+            <span class="block size-full overflow-hidden rounded-full bg-zinc-200 text-zinc-500 in-[.htmx-request]:animate-pulse dark:bg-zinc-800 dark:text-zinc-400">
                 {% if src %}
                     <img src="{{ src }}" alt="" width="96" height="96" class="size-full object-cover">
                 {% elif is_person %}
@@ -16,7 +16,7 @@
                 {% endif %}
             </span>
             {# Always visible, since a touch screen has no hover. #}
-            <span class="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border-2 border-white bg-accent text-on-accent group-has-[label:hover]:bg-accent-strong dark:border-gray-950">{% lucide "camera" size=16 aria_hidden="true" %}</span>
+            <span class="absolute -right-1 -bottom-1 flex size-8 items-center justify-center rounded-full border-2 border-white bg-accent text-on-accent group-has-[input:hover]:bg-accent-strong dark:border-gray-950">{% lucide "camera" size=16 aria_hidden="true" %}</span>
         </label>
     </form>
     <div class="flex min-w-0 flex-1 flex-col items-start gap-1 pt-4 text-sm">

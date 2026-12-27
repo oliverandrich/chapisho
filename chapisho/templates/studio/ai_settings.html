@@ -4,7 +4,7 @@
 
 {% block page %}
     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "AI bots" %}</h1>
-    <form method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" data-saves-itself class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
+    <form method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" hx-trigger="change, submit" hx-sync="this:drop" class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
         {% csrf_token %}
         <div role="radiogroup" aria-label="{% translate 'AI bots' %}" class="group divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for radio, explanation in form.explained %}
             <label class="flex cursor-pointer gap-3 px-4 py-3">
@@ -26,5 +26,4 @@
         {% endfor %}</div>
         {% for error in form.ai_bots.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
     </form>
-    <script type="module" src="{% static 'js/switches.mjs' %}"></script>
 {% endblock page %}

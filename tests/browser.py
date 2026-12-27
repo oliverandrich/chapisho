@@ -8,6 +8,7 @@ import base64
 import os
 import time
 from importlib import import_module
+from pathlib import Path
 from typing import Any
 from unittest import mock
 from urllib.parse import urlsplit
@@ -102,6 +103,20 @@ class BrowserTestCase(StaticLiveServerTestCase):
         page.on("pageerror", lambda error: self.page_errors.append(str(error)))
         self.pages.append(page)
         return page
+
+    def drag(self, target: Locator, path: Path, *kinds: str) -> None:
+        """What Chromium does with a file from the computer, which no event of a page can."""
+
+        if self.browser.browser_type.name != "chromium":
+            self.skipTest("Only the protocol of Chromium drops a file as a person does.")
+        box = target.bounding_box()
+        assert box is not None
+        place = {"x": box["x"] + box["width"] / 2, "y": box["y"] + box["height"] / 2}
+        data = {"items": [], "files": [str(path)], "dragOperationsMask": 1}
+        devtools = self.page.context.new_cdp_session(self.page)
+        for kind in kinds:
+            devtools.send("Input.dispatchDragEvent", {"type": kind, "data": data, **place})
+        devtools.detach()
 
     def tearDown(self):
         try:

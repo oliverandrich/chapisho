@@ -97,18 +97,7 @@ saving = startSaving({
 whenEdited(redrawImages);
 
 const lines = [title, excerpt];
-// Firefox does not know field-sizing, which lets the fields grow with their text.
-const fit = () => {
-    if (CSS.supports("field-sizing", "content")) return;
-
-    for (const field of lines) {
-        field.style.height = "auto";
-        field.style.height = `${field.scrollHeight}px`;
-    }
-};
-fit();
 if (data.kind === "note") editor.focus();
-addEventListener("resize", fit);
 
 // The limit matters to those who come close to it.
 const countExcerpt = () => {
@@ -123,7 +112,6 @@ const lineChanged = () => {
         // Pasted line breaks. The server stores one line.
         if (field.value.includes("\n")) field.value = field.value.replace(/\s*\n\s*/g, " ");
     }
-    fit();
     countExcerpt();
     saving.changed();
 };
@@ -216,7 +204,8 @@ async function sendDetails(action) {
     return true;
 }
 
-// Enter in a field would press the first button of the form, which publishes.
+// Enter must not publish. The disabled button in editor.html holds back a text field, but
+// Chromium still submits the form from a date field.
 form.addEventListener("keydown", (event) => {
     if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
 });

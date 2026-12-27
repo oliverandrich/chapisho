@@ -1,2 +1,2 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Restored boxes would select rows that nobody sees selected. `stays` marks one that cannot be deleted. #}
-<input type="checkbox" form="selection" name="selected" value="{{ value }}" autocomplete="off"{% if stays %} data-stays{% endif %} aria-label="{% blocktranslate %}Select {{ name }}{% endblocktranslate %}" class="select-box">
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Restored boxes would select rows that nobody sees selected. `stays` marks one that cannot be deleted. Without an id, a morph would reuse the box for another row, which nobody selected. #}
+<input type="checkbox" id="select-{{ value }}" form="selection" name="selected" value="{{ value }}" autocomplete="off"{% if stays %} data-stays{% endif %} aria-label="{% blocktranslate %}Select {{ name }}{% endblocktranslate %}" class="select-box">

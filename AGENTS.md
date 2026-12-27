@@ -10,9 +10,11 @@ The project package is the directory named after the project.
 It is itself the one Django app in `INSTALLED_APPS`.
 `<package>.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
 `profile.py` serves the profile of an account at `/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
-`_round_picture.html` shows its photo and the picture of a site; `assets/js/picture.mjs` sends a new file at once.
-A switch or a choice in the studio saves itself: `assets/js/switches.mjs` sends a form with `data-saves-itself` on every change.
-Both modules send through `assets/js/send_once.mjs`, which holds back a second request until the answer is there.
+`_round_picture.html` shows its photo and the picture of a site.
+`DropAreaInput` lies unseen over a picture in an element with `data-drop-area`, so the browser takes a click and a dropped file.
+`assets/js/drop_area.mjs` only marks that area and refuses a file beside it.
+A form that saves itself has `hx-trigger="change, submit"` and `hx-sync="this:drop"`, which drops a second request until the answer is there.
+`hx-disable` would take the focus from the field.
 A form has a button if somebody types in it or tries something out first, such as the card settings.
 `_add_form.html` is a form for a new row of a list, behind a link with a plus icon. `assets/js/add_form.mjs` opens and closes it.
 The studio shows people by `User.display_name`, with `_person.html` or `_avatar.html`.
@@ -297,9 +299,9 @@ Messages float above the page, so they need no scrolling.
 A list whose rows can be selected includes `_select.html` in each row and `_selection.html` once. With `selection_url`, `_list.html` loads `assets/js/selection.js`. `lists.selected()` reads the keys. `_delete_selected.html` is its button that deletes.
 The folders of the media page are in `folders.py`. A folder changes no address of an image.
 `assets/js/editor/picker.mjs` opens the dialog with the images of the media page. `media.choose_images()` renders its content.
-`assets/js/csrf.js` sets the `X-CSRFToken` header on every htmx request from the `csrftoken` cookie.
-The cookie follows the token rotation in `login()`, which a token fixed in the page does not.
-Keep `CSRF_COOKIE_HTTPONLY` off, so the script can read the cookie.
+`hx-headers:inherited` on `<body>` sends the CSRF token with every htmx request.
+`login()` rotates the token, so signing in must load a whole page, without `hx-boost`.
+Keep `CSRF_COOKIE_HTTPONLY` off, since the editor reads the cookie in `editor/data.mjs`.
 Every page sets that cookie, which makes responses vary on `Cookie`.
 `CONTENT_SECURITY_POLICY` in settings.py sets the Content Security Policy.
 Outside `DEBUG` responses enforce it, unless a view overrides it with `csp_override`.

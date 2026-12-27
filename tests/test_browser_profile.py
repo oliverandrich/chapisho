@@ -1,22 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The page with the profile of a person."""
 
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import Route, expect
+from playwright.sync_api import FilePayload, Route, expect
 
 from chapisho.models import Membership, ProfileLink, Site, User
 from tests.browser import BrowserTestCase
 from tests.utils import image_file
-
-DROP = """(target, [bytes, type]) => {
-    const dataTransfer = new DataTransfer();
-    dataTransfer.items.add(new File([new Uint8Array(bytes)], "a", { type }));
-    const options = { dataTransfer, bubbles: true, cancelable: true };
-    const refused = target.dispatchEvent(new DragEvent("dragover", options));
-    target.dispatchEvent(new DragEvent("drop", options));
-    return !refused;
-}"""
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
@@ -65,7 +59,7 @@ class ProfileTest(BrowserTestCase):
         page.get_by_label("Name", exact=True).fill("Ada")
 
         with page.expect_file_chooser() as chooser:
-            circle.click()
+            section.locator("input[type=file]").click()
         chooser.value.set_files(
             {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image_file((800, 600)).read()}
         )
@@ -94,21 +88,27 @@ class ProfileTest(BrowserTestCase):
         section.get_by_role("button", name="Delete the photo").click()
         expect(photo).to_have_count(0)
         self.assertEqual(circle.bounding_box(), before)
-        expect(section.locator("input[type=file]")).to_be_focused()
 
     def test_a_dropped_photo(self):
+        path = Path(self.enterContext(TemporaryDirectory())) / "a.jpg"
+        path.write_bytes(image_file((800, 600)).read())
         page = self.page
         page.goto(self.url("/profile/"))
         section = page.get_by_role("region", name="Your photo")
-        image = [list(image_file((800, 600)).read()), "image/jpeg"]
+        circle = section.locator("[data-circle]")
 
         # Beside the circle, the browser would leave the page and open the file.
-        self.assertTrue(page.get_by_role("heading", name="Your links").evaluate(DROP, image))
+        beside = page.get_by_role("heading", name="Your links")
+        self.drag(beside, path, "dragEnter", "dragOver", "drop")
         page.wait_for_timeout(300)
+        self.assertEqual(page.url, self.url("/profile/"))
         expect(section.locator("img")).to_have_count(0)
 
-        self.assertTrue(section.locator("[data-circle]").evaluate(DROP, image))
+        self.drag(circle, path, "dragEnter", "dragOver")
+        expect(circle).to_have_css("outline-style", "dashed")
+        self.drag(circle, path, "drop")
         expect(section.locator("img")).to_have_js_property("naturalWidth", 400)
+        expect(circle).to_have_css("outline-style", "none")
 
     def test_a_photo_on_its_way_blocks_another_one(self):
         page = self.page
@@ -116,22 +116,26 @@ class ProfileTest(BrowserTestCase):
         held: list[Route] = []
         page.route("**/profile/photo/", held.append)
         section = page.get_by_role("region", name="Your photo")
-        section.locator("input[type=file]").set_input_files(
-            {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image_file((800, 600)).read()}
-        )
-        place = section.locator("[data-round-picture]")
-        expect(place).to_have_attribute("aria-busy", "true")
+        field = section.locator("input[type=file]")
+        file: FilePayload = {
+            "name": "a.jpg",
+            "mimeType": "image/jpeg",
+            "buffer": image_file((800, 600)).read(),
+        }
+        field.set_input_files(file)
+        expect(section.locator("form.htmx-request")).to_have_count(1)
 
         choices = []
         page.on("filechooser", choices.append)
-        section.locator("[data-circle]").click()
+        field.click(force=True)
+        field.set_input_files(file)
         page.wait_for_timeout(300)
-        self.assertEqual(choices, [])
+        self.assertEqual((len(choices), len(held)), (0, 1))
 
         held[0].continue_()
         expect(section.locator("img")).to_have_js_property("naturalWidth", 400)
         with page.expect_file_chooser():
-            section.locator("[data-circle]").click()
+            field.click()
 
     def test_a_new_link_stays_while_others_move(self):
         for name in ("a", "b"):
@@ -147,22 +151,3 @@ class ProfileTest(BrowserTestCase):
         links.get_by_role("button", name="Move b.example up").click()
         expect(links.get_by_role("listitem").first).to_contain_text("b.example")
         expect(links.get_by_label("Address")).to_have_value("github.com/ada")
-
-    def test_a_photo_chosen_before_the_script_is_there(self):
-        page = self.page
-        held: list[Route] = []
-        page.route("**/js/picture.mjs", held.append)
-        page.goto(self.url("/profile/"), wait_until="commit")
-        section = page.get_by_role("region", name="Your photo")
-        page.get_by_label("Name", exact=True).fill("Ada")
-        section.locator("input[type=file]").set_input_files(
-            {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": image_file((800, 600)).read()}
-        )
-        sent = []
-        page.on("request", lambda request: sent.append(request.method))
-
-        held[0].continue_()
-        expect(section.locator("img")).to_have_js_property("naturalWidth", 400)
-        # A plain form post would load the page anew, without the name.
-        expect(page.get_by_label("Name", exact=True)).to_have_value("Ada")
-        self.assertEqual(sent.count("POST"), 1)

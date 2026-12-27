@@ -3,8 +3,7 @@
 // The listeners sit on the document, since htmx swaps the page without loading it again.
 const boxes = () => [...document.querySelectorAll("input[form=selection]")];
 const isBox = (element) => element.matches?.("input[form=selection]");
-let last = null,
-    kept = new Set();
+let last = null;
 
 /** Shows how many rows are selected, and how many of them can be deleted. */
 function count() {
@@ -52,14 +51,7 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
-// A morph may reuse the box of one row for another row, which nobody selected.
-document.addEventListener("htmx:before:swap", () => {
-    kept = new Set(boxes().flatMap((box) => (box.checked ? [box.value] : [])));
-});
-document.addEventListener("htmx:after:swap", () => {
-    for (const box of boxes()) box.checked &&= kept.has(box.value);
-    count();
-});
+document.addEventListener("htmx:after:swap", count);
 
 // The browser's way back may bring a page with its checked boxes.
 addEventListener("pageshow", count);

@@ -7,7 +7,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Domain, Membership, Post, Site, User
+from chapisho.models import Domain, Membership, Mention, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_media import single
 from tests.test_writing import written
@@ -60,6 +60,28 @@ class TrashTest(BrowserTestCase):
         page.get_by_role("link", name="View Tea on the blog").click()
         page.wait_for_url(self.address)
         expect(page.get_by_role("heading", name="Tea")).to_be_visible()
+
+    def test_a_search_selects_no_other_row(self):
+        post = Post.objects.get(title="Sea")
+        post.set_tags(["Sea", "Sun", "Tea"])
+        for title in ("Sea", "Sun", "Tea"):
+            baker.make(Mention, site=self.site, post=post, author_name=title, status="waiting")
+
+        page = self.page
+        for name in ("posts", "tags", "mentions"):
+            with self.subTest(name):
+                page.goto(self.url(f"/sites/ada/{name}/"))
+                boxes = page.get_by_role("checkbox")
+                expect(boxes).to_have_count(3)
+                ids = page.locator("[id]").evaluate_all("(nodes) => nodes.map(({ id }) => id)")
+                self.assertCountEqual(ids, set(ids))
+                boxes.first.check()
+                other = boxes.last.get_attribute("aria-label") or ""
+
+                page.get_by_role("searchbox").fill(other.removeprefix("Select "))
+                expect(boxes).to_have_count(1)
+                expect(boxes).to_have_accessible_name(other)
+                expect(boxes).not_to_be_checked()
 
     def test_a_row_with_unpublished_changes_fits_a_phone(self):
         page = self.page

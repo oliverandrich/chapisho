@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from model_bakery import baker
-from playwright.sync_api import FilePayload, Locator, Route, expect
+from playwright.sync_api import FilePayload, Route, expect
 
 from chapisho.models import Domain, Image, Post, Site
 from tests.test_browser_editor import EditorCase
@@ -118,33 +118,21 @@ class CoverTest(EditorCase):
         self.assertEqual(self.cover(post)["image"], numbers[-1])
 
     def test_a_real_drop_reaches_one_place_only(self):
-        if self.browser.browser_type.name != "chromium":
-            self.skipTest("Only the protocol of Chromium drops a file as a person does.")
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         path = Path(folder.name, "a.jpg")
         path.write_bytes(image_file((600, 400)).read())
-        protocol = self.context.new_cdp_session(self.page)
-
-        def drop(target: Locator) -> None:
-            box = target.bounding_box()
-            assert box
-            place = {"x": box["x"] + 20, "y": box["y"] + 10}
-            data = {"items": [], "files": [str(path)], "dragOperationsMask": 1}
-            for name in ("dragEnter", "dragOver", "drop"):
-                event = {"type": name, "data": data} | place
-                protocol.send("Input.dispatchDragEvent", event)
 
         # The image takes the place of the empty paragraph before the event reaches the page.
         post = self.new_post()
         expect(self.text).to_have_attribute("contenteditable", "true")
-        drop(self.text.locator("p"))
+        self.drag(self.text.locator("p"), path, "dragEnter", "dragOver", "drop")
         expect(self.page.locator("[data-block=image] img")).to_be_visible()
         self.assertEqual(self.cover(post), {})
         self.assertEqual(Image.objects.count(), 1)
 
         path.write_bytes(image_file((600, 400), red=90).read())
-        drop(self.page.get_by_label("Title"))
+        self.drag(self.page.get_by_label("Title"), path, "dragEnter", "dragOver", "drop")
         expect(self.picture).to_be_visible()
         self.assertEqual(self.cover(post)["image"], Image.objects.latest("pk").pk)
         self.assertEqual(Image.objects.count(), 2)

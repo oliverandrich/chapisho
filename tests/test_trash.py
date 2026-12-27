@@ -99,9 +99,7 @@ class TrashTest(TrashCase):
         foreign = self.draft(title="Foreign", site=self.other_site)
 
         response = self.client.get(self.list_url())
-        self.assertContains(
-            response, f'type="checkbox" form="selection" name="selected" value="{own.pk}"'
-        )
+        self.assertContains(response, f'name="selected" value="{own.pk}"')
         self.assertNotContains(response, f'name="selected" value="{published.pk}"')
         self.change("trash", own, published, other, foreign)
         self.assertEqual(set(Post.objects.all()), {published, other, foreign})

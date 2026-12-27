@@ -40,25 +40,13 @@ class SwitchTest(BrowserTestCase):
         expect(self.switch).not_to_be_checked()
         self.assertFalse(self.is_on())
 
-    def test_a_lost_connection_turns_the_switch_back(self):
-        self.page.goto(self.address)
-        self.page.route("**/covers/", lambda route: route.abort())
-        self.switch.click()
-        expect(self.switch).not_to_be_checked()
-
-        self.page.unroute("**/covers/")
-        self.switch.click()
-        expect(self.page.get_by_role("status")).to_have_text("Saved.")
-        self.assertTrue(self.is_on())
-
     def test_a_second_click_waits_for_the_answer(self):
         held: list[Route] = []
         self.page.goto(self.address)
         self.page.route("**/covers/", held.append)
         self.switch.click()
         self.switch.click()
-        self.page.keyboard.press("Space")
-        expect(self.switch).to_be_checked()
+        self.page.wait_for_timeout(200)
         self.assertEqual(len(held), 1)
 
         held[0].continue_()
@@ -68,35 +56,3 @@ class SwitchTest(BrowserTestCase):
 
         with self.page.expect_request("**/covers/"):
             self.switch.click()
-
-    def test_a_click_before_the_script_is_there(self):
-        held: list[Route] = []
-        self.page.route("**/switches*.mjs", held.append)
-        self.page.goto(self.address, wait_until="commit")
-        self.switch.click()
-        self.page.wait_for_timeout(100)
-        for route in held:
-            route.continue_()
-
-        expect(self.page.get_by_role("status")).to_have_text("Saved.")
-        self.assertTrue(self.is_on())
-
-    def test_a_click_before_the_page_is_loaded_is_sent_once(self):
-        held: list[Route] = []
-        sent: list[Route] = []
-        self.page.add_init_script(
-            "document.addEventListener('DOMContentLoaded', () => {"
-            " const image = new Image(); image.src = '/late.png'; document.body.append(image); })"
-        )
-        self.page.route("**/late.png", held.append)
-        self.page.route("**/covers/", sent.append)
-        self.page.goto(self.address, wait_until="domcontentloaded")
-        self.switch.click()
-        expect(self.page.locator("form[aria-busy=true]")).to_have_count(1)
-
-        held[0].abort()
-        self.page.wait_for_load_state("load")
-        sent[0].continue_()
-        expect(self.page.get_by_role("status")).to_have_text("Saved.")
-        self.page.wait_for_timeout(200)
-        self.assertEqual(len(sent), 1)

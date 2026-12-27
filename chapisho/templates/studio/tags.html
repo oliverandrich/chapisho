@@ -1,10 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
-{% block page %}
-    {{ block.super }}
-    <script type="module" src="{% static 'js/popovers.js' %}"></script>
-{% endblock page %}
-
 {% block list %}
     {% translate "The posts stay and lose these tags." as effect %}
     {% include "studio/_selection.html" with actions="studio/_delete_selected.html" %}
@@ -15,7 +10,7 @@
                 <div class="relative z-1 -mx-3 flex-none">{% include "studio/_select.html" with value=tag.pk name=tag.name only %}</div>
                 <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
                     {% blocktranslate asvar rename with name=tag.name %}Rename {{ name }}{% endblocktranslate %}
-                    <button type="button" popovertarget="rename-{{ tag.pk }}"{% if form.errors %} data-opened{% endif %} aria-label="{{ rename }}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ tag.name }}</button>
+                    <button type="button" popovertarget="rename-{{ tag.pk }}" aria-label="{{ rename }}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ tag.name }}</button>
                     <span class="text-sm text-zinc-600 dark:text-zinc-400">{% blocktranslate count number=tag.post_count %}{{ number }} post{% plural %}{{ number }} posts{% endblocktranslate %}</span>
                 </p>
                 {% blocktranslate asvar delete with name=tag.name %}Delete {{ name }}{% endblocktranslate %}

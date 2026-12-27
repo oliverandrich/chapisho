@@ -55,7 +55,11 @@ def listing(request: HttpRequest, access: Access, refused: TagForm | None = None
         "rows": [(tag, forms.get(tag.pk) or TagForm(instance=tag)) for tag in page],
         "selection_url": with_filters(request, reverse("delete_tags", args=[access.site.slug])),
     }
-    return site_page(request, access, "studio/tags.html", context)
+    response = site_page(request, access, "studio/tags.html", context)
+    if refused:
+        # A morph keeps the popover of the form open.
+        response["HX-Reswap"] = "innerMorph show:none"
+    return response
 
 
 @site_view(Right.EDIT_OTHERS)
