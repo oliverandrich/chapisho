@@ -12,7 +12,6 @@ from model_bakery import baker
 from chapisho import media, outbound, sharing
 from chapisho.announcing import foreign_links
 from chapisho.content import ContentError, image_ids, is_empty, links, render, teaser
-from chapisho.markdown import markdown
 from chapisho.microformats import Preview, preview_of
 from chapisho.models import Image, Membership, Post, Site, User
 from chapisho.outbound import Answer
@@ -185,9 +184,6 @@ class RenderTest(SimpleTestCase):
                 self.assertIn(">sea.example<", html)
                 self.assertEqual(html.count("sea.example<"), 1)
                 self.assertNotIn("<img", html)
-        self.assertEqual(
-            markdown(document(bare), {}, "https://a.example/"), f"[sea.example]({URL})"
-        )
 
     def test_only_web_pages_have_cards(self):
         for url in ("javascript:x", "mailto:a@b.example", "/about/", "", "https://[", "https://"):
@@ -195,19 +191,12 @@ class RenderTest(SimpleTestCase):
                 content = document(CARD | {"url": url})
                 self.assertEqual(render(content, {1: PICTURE}, on_page=True), "")
                 self.assertEqual(render(content, {1: PICTURE}), "")
-                self.assertEqual(markdown(content, {}, "https://a.example/"), "")
                 self.assertEqual(list(links(content)), [])
 
     def test_a_wrong_node_is_refused(self):
         for change in ({"title": 1}, {"image": -1}, {"site": None}, {"description": "\0"}):
             with self.subTest(change), self.assertRaises(ContentError):
                 render(document(CARD | change), {})
-
-    def test_markdown(self):
-        self.assertEqual(
-            markdown(document(CARD), {1: PICTURE}, "https://a.example/"),
-            f"[Boats \\& \\<sails\\>]({URL})\\\nAll about boats.\\\nThe Sea",
-        )
 
     def test_the_words_of_the_card_are_no_sentence_of_the_post(self):
         words = {"type": "paragraph", "children": [{"type": "text", "text": "My words."}]}

@@ -267,6 +267,7 @@ dependencies = [
     { name = "django-tailwind-cli" },
     { name = "django-tasks-db" },
     { name = "environs", extra = ["django"] },
+    { name = "html-to-markdown" },
     { name = "idna" },
     { name = "lucide" },
     { name = "markupsafe" },
@@ -313,6 +314,7 @@ requires-dist = [
     { name = "django-tailwind-cli", specifier = ">=4.10.1" },
     { name = "django-tasks-db", specifier = ">=0.13.0" },
     { name = "environs", extras = ["django"], specifier = ">=15.2.0" },
+    { name = "html-to-markdown", specifier = ">=4.2,<5" },
     { name = "idna", specifier = ">=3.10" },
     { name = "lucide", specifier = ">=1.1.4" },
     { name = "markupsafe", specifier = ">=3" },
@@ -1085,6 +1087,18 @@ wheels = [
     { url = "https://files.pythonhosted.org/packages/e0/36/b35747582fa4f1a5453f8f3002405dbac788e450cec7674dc2d204b6ccb5/greenlet-3.5.6-cp315-cp315t-musllinux_1_2_x86_64.whl", hash = "sha256:de9923832f2d8c1a5ecd8d7260465a6ca5a86888a0d129e3bd5cf0406d2fc5bf", size = 1702383, upload-time = "2026-09-14T14:35:58.143Z" },
     { url = "https://files.pythonhosted.org/packages/ed/69/6ec22ac9351e474d2a134d0ff9400dc80362d1c20f0721088ffffdfc205b/greenlet-3.5.6-cp315-cp315t-win_amd64.whl", hash = "sha256:2ab5f42ac6c238eb71770715e6e909ad9a1a92b6c681ccb64cd5a0f07edb953f", size = 331845, upload-time = "2026-09-14T14:27:41.723Z" },
     { url = "https://files.pythonhosted.org/packages/30/cf/697c051fd534e223461fb8b523890e21a24eeca229cd50624cff6f02fabd/greenlet-3.5.6-cp315-cp315t-win_arm64.whl", hash = "sha256:f9fe868463ec7e1363733af77e38a5fda3e9b63940337048c945d69e0c80ff24", size = 315070, upload-time = "2026-09-14T14:22:21.476Z" },
+]
+
+[[package]]
+name = "html-to-markdown"
+version = "4.2.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/a7/eb/580291db312823b06e7d9d6418a65942ac12b3a9b43eb1e7479323c2223c/html_to_markdown-4.2.0.tar.gz", hash = "sha256:604b1e9077134c540b8247cd25a9ca6d769c3e433458b90b0e41fb6d36e8ff34", size = 6479546, upload-time = "2026-12-25T17:38:52.561Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/da/48/bfe53557ccd3601e1c7da17a9946937c678226d42af06f6e135df5f4a35e/html_to_markdown-4.2.0-cp311-abi3-macosx_15_0_arm64.whl", hash = "sha256:2f07d5eedf45ace7f651b2ea120e6f63ee51095757a74684790a97bbe911182d", size = 8727433, upload-time = "2026-12-25T17:38:44.73Z" },
+    { url = "https://files.pythonhosted.org/packages/d8/40/3d8c6d636b6b48bae899b3d8ddf42fbcccc3185872e13401d924f8012583/html_to_markdown-4.2.0-cp311-abi3-manylinux2014_aarch64.manylinux_2_17_aarch64.whl", hash = "sha256:958944f1277c0426dd2664593bdfac076e071dcde0bba75a3b24a8b6c8c9e3e8", size = 8982477, upload-time = "2026-12-25T17:38:46.858Z" },
+    { url = "https://files.pythonhosted.org/packages/ae/31/6512acb836a3caab3a5667cc9c63f7b624a9078200fbb618d6782f30a2fd/html_to_markdown-4.2.0-cp311-abi3-manylinux2014_x86_64.manylinux_2_17_x86_64.whl", hash = "sha256:e8200fdc6ffef090d08c718894d86eede14c8e767e3f18671a317205425a6392", size = 9519537, upload-time = "2026-12-25T17:38:48.774Z" },
+    { url = "https://files.pythonhosted.org/packages/04/5a/5cef6504307d4894ae87af34eef1ae70f9699d4e628b80131e2b945c8ee0/html_to_markdown-4.2.0-cp311-abi3-win_amd64.whl", hash = "sha256:c5d8924f397e5cbee6624bdeb58aef43aa82a012494ed96db49c13aebc0850bc", size = 9617353, upload-time = "2026-12-25T17:38:50.785Z" },
 ]
 
 [[package]]

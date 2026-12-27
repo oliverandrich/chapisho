@@ -12,10 +12,9 @@ from django.utils import timezone
 from chapisho import blog, images
 from chapisho.content import plain_text, render
 from chapisho.forms import ImageForm
-from chapisho.markdown import markdown
 from chapisho.models import Image, Post, Site
 from tests.test_blog import BlogCase
-from tests.test_content import PICTURE, PLAIN, document
+from tests.test_content import PLAIN, document
 from tests.test_media import showing
 
 JANE = replace(PLAIN, credit="Jane <Doe>", credit_url="https://a.example/?a=1&b=2")
@@ -57,21 +56,6 @@ class RenderTest(SimpleTestCase):
     def test_excerpts_leave_the_credit_out(self):
         node = {"type": "image", "image": 1}
         self.assertEqual(plain_text(render(document(node), {1: JANE})).strip(), "")
-
-    def test_markdown(self):
-        base = "https://ada.example/post/"
-        image = "![](https://ada.example/media/b.gif)"
-        credit = r"[Jane \<Doe\>](https://a.example/?a=1&b=2)"
-        one = {"type": "image", "image": 1, "caption": "1. Mia"}
-        gallery = {"type": "gallery", "images": [{"image": 1}, {"image": 2}, {"image": 1}]}
-        for node, expected in (
-            (one, rf"{image}\n\n1\. Mia · {credit}".replace(r"\n", "\n")),
-            (one | {"caption": ""}, f"{image}\n\n{credit}"),
-            (gallery, f"{image}\n{image}\n{image}\n\n{credit} · John"),
-        ):
-            with self.subTest(expected):
-                self.assertEqual(markdown(document(node), {1: JANE, 2: JOHN}, base), expected)
-        self.assertIn(PICTURE.src, markdown(document(one), {1: PICTURE}, base))
 
 
 class PageTest(BlogCase):

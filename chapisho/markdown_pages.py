@@ -8,15 +8,32 @@ from zoneinfo import ZoneInfo
 from django.http import Http404, HttpResponse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import SafeString
 from django.views.decorators.http import require_safe
+from html_to_markdown import ConversionOptions, HighlightStyle, convert
 
 from chapisho import blog, content, images
 from chapisho.bots import is_ai_bot
-from chapisho.markdown import escape, heading, markdown
+from chapisho.feeds import clean
 from chapisho.middleware import SiteRequest, short_redirect
 from chapisho.models import Entry, Page, Post, Site
 
 LATEST = 100
+
+
+def markdown(html: str, base: str | None = None) -> str:
+    """The HTML of content.py as Markdown. Addresses in it become complete with `base`."""
+
+    options = ConversionOptions(
+        base_url=base,
+        escape_asterisks=True,
+        escape_underscores=True,
+        # Markdown has no sign for marked text.
+        highlight_style=HighlightStyle.NONE,
+    )
+    # The library refuses a text with many control characters.
+    return (convert(clean(html), options).content or "").strip()
 
 
 def wants_markdown(request: SiteRequest) -> bool:
@@ -84,9 +101,10 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     ]
 
     shown = entry.public_shown_content
-    text = markdown(shown, images.pictures(site, shown), url)
-    parts = ["\n".join(["---", *lines, "---"]), heading(escape(entry.public_title), 1), text]
-    response = text_response(site, parts, "text/markdown")
+    title = format_html("<h1>{}</h1>", entry.public_title) if entry.public_title else ""
+    html = content.render(shown, images.pictures(site, shown))
+    text = "\n".join(["---", *lines, "---", "", markdown(title + html, url)])
+    response = text_response(site, text, "text/markdown")
     # Search engines list the page itself.
     response["Link"] = f'<{url}>; rel="canonical"'
     return response
@@ -109,8 +127,7 @@ def iso(date: datetime | None) -> str:
     return date.isoformat() if date else ""
 
 
-def text_response(site: Site, parts: list[str], kind: str) -> HttpResponse:
-    text = "\n\n".join(part for part in parts if part)
+def text_response(site: Site, text: str, kind: str) -> HttpResponse:
     response = HttpResponse(f"{text}\n", content_type=f"{kind}; charset=utf-8")
     # LocaleMiddleware would name the language that the client asks for.
     response["Content-Language"] = site.language
@@ -125,28 +142,30 @@ def overview(request: SiteRequest) -> HttpResponse:
     require_support(site)
     zone = ZoneInfo(site.time_zone)
 
-    def links(entries: list[Entry]) -> str:
-        return "\n".join(
-            f"- [{escape(entry_name(entry))}]"
-            f"({request.build_absolute_uri(blog.markdown_path(entry))})"
-            + (
-                f": {timezone.localtime(entry.published_at, zone):%Y-%m-%d}"
-                if isinstance(entry, Post)
-                else ""
-            )
+    def date(entry: Entry) -> str:
+        if not isinstance(entry, Post):
+            return ""
+        return f": {timezone.localtime(entry.published_at, zone):%Y-%m-%d}"
+
+    def section(name: str, entries: list[Entry]) -> SafeString:
+        if not entries:
+            return SafeString()
+
+        rows = (
+            (request.build_absolute_uri(blog.markdown_path(entry)), entry_name(entry), date(entry))
             for entry in entries
         )
+        items = format_html_join("", '<li><a href="{}">{}</a>{}</li>', rows)
+        return format_html("<h2>{}</h2><ul>{}</ul>", name, items)
 
-    pages = links(list(Page.objects.filter(site=site).public().defer("content").order_by("slug")))
+    pages = Page.objects.filter(site=site).public().defer("content").order_by("slug")
     latest = Post.objects.filter(site=site).public().listed().defer("content")
-    posts = links(list(latest.order_by("-published_at", "-pk")[:LATEST]))
-    parts = [
-        heading(escape(site.name), 1),
-        f"> {escape(site.tagline)}" if site.tagline else "",
-        f"## Pages\n\n{pages}" if pages else "",
-        f"## Posts\n\n{posts}" if posts else "",
-    ]
-    return text_response(site, parts, "text/plain")
+    posts = latest.order_by("-published_at", "-pk")[:LATEST]
+    html = format_html("<h1>{}</h1>", site.name)
+    if site.tagline:
+        html += format_html("<blockquote><p>{}</p></blockquote>", site.tagline)
+    html += section("Pages", list(pages)) + section("Posts", list(posts))
+    return text_response(site, markdown(html), "text/plain")
 
 
 def entry_name(entry: Entry) -> str:

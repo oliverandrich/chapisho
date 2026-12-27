@@ -5,9 +5,10 @@ from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
 
-from chapisho.models import Page, Post
+from chapisho.models import Image, Page, Post
 from tests.test_blog import DAY, BlogCase
 from tests.test_bots import BROWSER, GPTBOT, agent
+from tests.test_content import document, node, text
 from tests.test_writing import written
 
 ACCEPTS = {"accept": "text/markdown, text/html;q=0.8"}
@@ -26,8 +27,8 @@ class MarkdownCase(BlogCase):
     def assert_markdown(self, response, *texts: str) -> None:
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/markdown; charset=utf-8")
-        for text in texts:
-            self.assertIn(text, response.content.decode())
+        for expected in texts:
+            self.assertIn(expected, response.content.decode())
 
 
 class EntryTest(MarkdownCase):
@@ -49,7 +50,7 @@ class EntryTest(MarkdownCase):
             'tags: ["Travel"]\n'
             "---\n\n"
             '# The "Sea" \\*\n\n'
-            "Salt \\& wind\n",
+            "Salt & wind\n",
         )
         self.assert_markdown(response)
 
@@ -57,6 +58,49 @@ class EntryTest(MarkdownCase):
         post.refresh_from_db()
         assert post.public_updated_at
         return post.public_updated_at.isoformat()
+
+    def test_each_kind_of_block(self):
+        image = Image.objects.create(
+            site=self.site, file="images/x.jpg", width=4, height=3, alt="A [cat]", credit="Jane"
+        )
+        nested = node("listitem", node("list", node("listitem", text("b")), tag="ol"))
+        blocks = [
+            node("heading", text("C# *"), tag="h2"),
+            node("paragraph", text("un", 1), text("clear "), text("x_y", 16)),
+            node("paragraph", node("link", text("me"), url="/me/"), text(" 1 < 2")),
+            node("paragraph", text("1986. A year"), {"type": "linebreak"}, text("- it was")),
+            node("list", node("listitem", text("a")), nested, tag="ul"),
+            node("quote", text("Two")),
+            {"type": "horizontalrule"},
+            node("code", text("if a:"), {"type": "linebreak"}, text("  b"), language="python"),
+            {"type": "diagram", "code": "graph TD", "caption": "Flow"},
+            {"type": "image", "image": image.pk, "caption": "Mia"},
+            {"type": "embed", "url": "https://vimeo.com/1", "title": "A film"},
+            {"type": "bookmark", "url": "https://sea.example/", "title": "Boats", "site": "Sea"},
+        ]
+        post = Post(site=self.site, title="All", content=document(*blocks))
+        post.publish(DAY)
+        found = self.visit(f"/{post.address}.md").content.decode()
+        for expected in (
+            "\n\n## C# \\*\n\n",
+            "**un**clear `x_y`\n",
+            "[me](http://ada.example/me/) 1 \\< 2\n",
+            "\n1986\\. A year  \n\\- it was\n",
+            "\n- a\n  1. b\n",
+            "\n> Two\n",
+            "\n---\n\n```python\nif a:\n  b\n```\n",
+            "\n```mermaid\ngraph TD\n```\n",
+            f"\n![A \\[cat\\]](http://ada.example{image.file.url})\n\n*Mia · Jane*\n",
+            "[Vimeo: A film](https://vimeo.com/1)\n",
+            "[Boats](https://sea.example/)  \nSea\n",
+        ):
+            with self.subTest(expected):
+                self.assertIn(expected, found)
+
+    def test_control_characters(self):
+        # The library refuses a text with many of them, such as one from a terminal.
+        post = self.published(text="\x1b" * 200 + "Wind")
+        self.assert_markdown(self.visit(f"/{post.address}.md"), "\n\nWind\n")
 
     def test_a_note_and_a_page(self):
         note = self.published(title="", slug="", kind="note", text="A thought")
@@ -131,8 +175,8 @@ class OverviewTest(MarkdownCase):
         self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
         self.assertEqual(
             response.content.decode(),
-            "# ada\n\n"
-            "> Coffee \\& \\[cats\\]\n\n"
+            "# ada\n"
+            "> Coffee & \\[cats\\]\n\n"
             "## Pages\n\n"
             "- [About](http://ada.example/about.md)\n\n"
             "## Posts\n\n"

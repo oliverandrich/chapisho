@@ -11,7 +11,6 @@ from django.urls import reverse
 from model_bakery import baker
 
 from chapisho import content, diagrams
-from chapisho.markdown import markdown
 from chapisho.models import Membership, Site, User
 from tests.test_content import document, paragraph
 
@@ -219,11 +218,6 @@ class DiagramBlockTest(SimpleTestCase):
             html = page(diagram(), diagram(f"{FLOW}\n  C --> D"))
         self.assertEqual(html.count("<svg"), 1)
         self.assertEqual(html.count("language-mermaid"), 1)
-
-    def test_markdown_gets_a_fence(self):
-        text = markdown(document(diagram(caption="How *it* works")), {}, "https://a.example/")
-        self.assertEqual(text, f"```mermaid\n{FLOW}\n```\n\nHow \\*it\\* works")
-        self.assertEqual(markdown(document(diagram("")), {}, "https://a.example/"), "")
 
 
 class PreviewTest(TestCase):

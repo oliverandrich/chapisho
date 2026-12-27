@@ -100,7 +100,7 @@ Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapi
 That script replaces the link to a video by its player after a click. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in that script and in the `frame-src` of the settings.
 `bookmarks.py` reads a page of another site for a card. Its image never stands for the own post.
-Only a page shows the card. `content.render()` without `on_page` and `markdown.py` write its words.
+Only a page shows the card. `content.render()` without `on_page` writes its words, for feeds and for Markdown.
 `sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
 Its `thumbnails()` chooses the images in the studio's lists, where a drawn card never shows.
 `assets/js/editor/card.mjs` shows the same image and texts in the details panel, for the working copy.
@@ -139,7 +139,7 @@ A page has its slug alone. `PageAddress` holds each one it was published under, 
 `<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
 `public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
-`<package>/markdown.py` writes the same content as Markdown. A new node type needs both renderers.
+`html-to-markdown` turns the HTML of `content.py` into Markdown, so a new node type needs one renderer only.
 `<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support.
 `AIBotMiddleware` in `<package>/bots.py` follows `Site.ai_bots`. Its bot list comes from django-bots, so update that package regularly.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
