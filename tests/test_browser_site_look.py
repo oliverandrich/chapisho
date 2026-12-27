@@ -50,8 +50,7 @@ class SiteLookTest(BrowserTestCase):
             "mimeType": "image/jpeg",
             "buffer": image_file((600, 400)).read(),
         }
-        page.get_by_label("Picture", exact=True).set_input_files(photo)
-        page.get_by_role("button", name="Use this picture").click()
+        page.locator("#picture input[type=file]").set_input_files(photo)
         expect(page.get_by_role("button", name="Remove the picture")).to_be_visible()
 
         page.get_by_role("link", name="Menus").click()

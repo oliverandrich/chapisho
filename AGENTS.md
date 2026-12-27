@@ -10,7 +10,7 @@ The project package is the directory named after the project.
 It is itself the one Django app in `INSTALLED_APPS`.
 `<package>.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
 `profile.py` serves the profile of an account at `/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
-`_round_picture.html` shows its photo; `assets/js/picture.mjs` sends a new file at once.
+`_round_picture.html` shows its photo and the picture of a site; `assets/js/picture.mjs` sends a new file at once.
 Never show `username` on a blog: it is the login, and accounts named by address have none.
 An email address belongs to one account at most, whatever its case.
 

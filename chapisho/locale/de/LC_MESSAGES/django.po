@@ -1045,10 +1045,6 @@ msgid "links"
 msgstr "Links"
 
 #: chapisho/forms.py
-msgid "Picture"
-msgstr "Bild"
-
-#: chapisho/forms.py
 msgid "Such as a photo of you or a logo. The start page shows it in a circle."
 msgstr "Zum Beispiel ein Foto von dir oder ein Logo. Die Startseite zeigt es rund."
 
@@ -1079,10 +1075,6 @@ msgstr "Bild der Site"
 #: chapisho/templates/studio/look_settings.html
 msgid "Remove the picture"
 msgstr "Bild entfernen"
-
-#: chapisho/templates/studio/look_settings.html
-msgid "Use this picture"
-msgstr "Dieses Bild verwenden"
 
 #: chapisho/templates/studio/_links.html
 msgid "These links stand at the top of every page of the blog."
@@ -2337,6 +2329,14 @@ msgstr "Foto ändern"
 #: chapisho/templates/studio/profile.html
 msgid "Upload a photo"
 msgstr "Foto hochladen"
+
+#: chapisho/templates/studio/look_settings.html
+msgid "Change the picture"
+msgstr "Bild ändern"
+
+#: chapisho/templates/studio/look_settings.html
+msgid "Upload a picture"
+msgstr "Bild hochladen"
 
 #: chapisho/templates/studio/_round_picture.html
 msgid "Click the circle or drop an image on it."

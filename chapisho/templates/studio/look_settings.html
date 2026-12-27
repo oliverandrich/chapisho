@@ -38,20 +38,12 @@
 
         <section id="picture" hx-target:inherited="#picture" hx-select:inherited="#picture" class="mt-12 max-w-xl" aria-labelledby="picture-heading">
             <h2 id="picture-heading" class="text-lg font-semibold">{% translate "Picture of the site" %}</h2>
-            {% if picture %}
-                <div class="mt-4 flex items-center gap-4">
-                    <img src="{{ picture.src }}" alt="" width="72" height="72" class="size-18 rounded-full object-cover">
-                    <form method="post" action="{% url 'remove_picture' site.slug %}">
-                        {% csrf_token %}
-                        <button class="button-danger">{% translate "Remove the picture" %}</button>
-                    </form>
-                </div>
-            {% endif %}
-            <form method="post" action="{% url 'change_picture' site.slug %}" enctype="multipart/form-data" class="mt-4 flex flex-col gap-3" novalidate>
-                {% csrf_token %}
-                {% include "studio/_field.html" with field=picture_form.picture %}
-                <div><button class="button-plain">{% translate "Use this picture" %}</button></div>
-            </form>
+            {% url 'change_picture' site.slug as change_url %}
+            {% url 'remove_picture' site.slug as remove_url %}
+            {% if picture %}{% translate "Change the picture" as choose %}{% else %}{% translate "Upload a picture" as choose %}{% endif %}
+            {% translate "Remove" as remove %}
+            {% translate "Remove the picture" as remove_label %}
+            <div class="mt-4">{% include "studio/_round_picture.html" with field=picture_form.picture src=picture.src %}</div>
         </section>
 
         <section id="covers" hx-target:inherited="#covers" hx-select:inherited="#covers" class="mt-12 max-w-xl" aria-labelledby="covers-heading">
@@ -71,4 +63,5 @@
             </form>
         </section>
     </div>
+    <script type="module" src="{% static 'js/picture.mjs' %}"></script>
 {% endblock page %}

@@ -87,8 +87,7 @@ class RoundPictureInput(forms.FileInput):
 
 class PictureForm(forms.Form):
     picture = forms.FileField(
-        label=_("Picture"),
-        widget=forms.FileInput(attrs={"accept": "image/*"}),
+        widget=RoundPictureInput,
         help_text=_("Such as a photo of you or a logo. The start page shows it in a circle."),
     )
 
