@@ -339,14 +339,15 @@ class VideoTest(RenderCase):
         )
         self.assert_renders(
             frame | {"title": "Fog", "height": 352, "size": "wide"},
-            html=f'<figure class="video wide">{link} data-height="352">'
+            html=f'<figure class="video frame wide">{link} data-height="352" data-title="Fog">'
             "<span>open.music.example: Fog</span></a></figure>",
         )
         # A frame without a height of its own gets the shape of a video.
         for height in (0, -1):
             self.assert_renders(
                 frame | {"height": height},
-                html=f'<figure class="video">{link}><span>open.music.example</span></a></figure>',
+                html=f'<figure class="video frame">{link}><span>open.music.example</span></a>'
+                "</figure>",
             )
 
     def test_a_frame_needs_https_and_a_host(self):

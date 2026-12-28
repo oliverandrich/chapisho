@@ -53,14 +53,19 @@ const PLAYERS = {
     frame: (_details, link) => link,
 };
 
-/** The height that the frame of Instagram reports, in a string. */
-function reportedHeight(data) {
-    if (typeof data !== "string" || !data.includes('"MEASURE"')) return 0;
+/** The height that a frame reports in one of the usual forms, some of them in a string. */
+function reportedHeight(message) {
+    let data = message;
     try {
-        return Number(JSON.parse(data).details?.height) || 0;
+        if (typeof message === "string") data = JSON.parse(message);
     } catch {
         return 0;
     }
+
+    // AMP, which Datawrapper follows, and Embedly.
+    if (data?.type === "embed-size" || data?.context === "iframe.resize") return Number(data.height);
+    // Instagram.
+    return data?.type === "MEASURE" ? Number(data.details?.height) : 0;
 }
 
 /** Call `apply` with each height in pixels that `read` finds in a message of the frame. */
@@ -105,6 +110,15 @@ function play(link) {
     frame.focus({ preventScroll: true });
 }
 
+/** Name the source of a loaded frame as a caption, since charts and maps have no room for a bar. */
+function addCaption(link, source) {
+    const { title } = link.dataset;
+    const caption = document.createElement("figcaption");
+    link.replaceWith(caption);
+    link.textContent = title ?? nameOf(link);
+    caption.append(link, title ? ` · ${source}` : "");
+}
+
 /** Whether a click opens a new tab or saves the link. */
 const opensElsewhere = (event) =>
     event.ctrlKey || event.metaKey || event.shiftKey || event.altKey;
@@ -124,7 +138,12 @@ for (const link of document.querySelectorAll(".video a[data-provider]")) {
         event.preventDefault();
         link.removeEventListener("click", start);
         play(link);
-        hint.textContent = (isFrame ? texts.framePlaying : texts.videoPlaying).replace("{name}", name);
+        if (isFrame) {
+            hint.remove();
+            addCaption(link, texts.framePlaying.replace("{name}", name));
+        } else {
+            hint.textContent = texts.videoPlaying.replace("{name}", name);
+        }
     };
     link.addEventListener("click", start);
 }

@@ -81,17 +81,26 @@ class VideoTest(BrowserTestCase):
     def test_a_frame_of_another_site(self):
         post = Post(site=self.site, title="Frames")
         frame = {"type": "embed", "platform": "frame", "url": "https://music.example/embed/1"}
-        measured = frame | {"url": "https://www.instagram.com/p/abc/embed/captioned/"}
+        # How Instagram, Datawrapper and Embedly name the height.
+        reports = {
+            "www.instagram.com": 'JSON.stringify({ type: "MEASURE", details: { height: 796 } })',
+            "chart.example": '{ sentinel: "amp", type: "embed-size", height: 640 }',
+            "resize.example": 'JSON.stringify({ context: "iframe.resize", height: 480 })',
+        }
         post.content = showing(
-            frame | {"title": "Fog", "height": 352}, frame, measured, frame | {"height": 10**6}
+            frame | {"title": "Fog", "height": 352},
+            frame,
+            frame | {"height": 10**6},
+            *(frame | {"url": f"https://{host}/1", "height": 300} for host in reports),
         )
         post.publish()
-        report = """<script>parent.postMessage(
-            JSON.stringify({ type: "MEASURE", details: { height: 796 } }), "*")</script>"""
-        self.context.route(
-            "https://www.instagram.com/**",
-            lambda route: route.fulfill(content_type="text/html", body=report),
-        )
+
+        def report(route: Route) -> None:
+            message = reports[urlsplit(route.request.url).netloc]
+            body = f"<script>parent.postMessage({message}, '*')</script>"
+            route.fulfill(content_type="text/html", body=body)
+
+        self.context.route(lambda url: urlsplit(url).netloc in reports, report)
 
         for theme in ("default", "plain"):
             with (
@@ -110,10 +119,21 @@ class VideoTest(BrowserTestCase):
 
                 for figure in figures.all():
                     figure.get_by_role("link").click()
-                fixed, free, reported, tall = (figure.locator("iframe") for figure in figures.all())
+                fixed, free, tall, *reported = (
+                    figure.locator("iframe") for figure in figures.all()
+                )
                 expect(fixed.content_frame.get_by_text("The player")).to_be_visible()
-                # Without the border of the theme. Spotify's player shrinks for one pixel less.
+                # Spotify's player shrinks for one pixel less.
                 expect(fixed).to_have_js_property("clientHeight", 352)
+                expect(fixed).to_have_css("border-top-width", "0px")
+                caption = figures.first.locator("figcaption")
+                expect(caption).to_have_text("Fog · loaded from music.example")
+                link = caption.get_by_role("link", name="Fog", exact=True)
+                expect(link).to_have_attribute("href", "https://music.example/embed/1")
+                for name, value in (("border-top-width", "0px"), ("padding-top", "0px")):
+                    expect(link).to_have_css(name, value)
+                # Without a title, the name of the site is enough.
+                expect(figures.nth(1).locator("figcaption")).to_have_text("music.example")
                 # It must neither send the reader away nor lose the session of its own site.
                 sandbox = (fixed.get_attribute("sandbox") or "").split()
                 self.assertIn("allow-same-origin", sandbox)
@@ -122,7 +142,8 @@ class VideoTest(BrowserTestCase):
                 box = free.bounding_box()
                 assert box
                 self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
-                expect(reported).to_have_js_property("clientHeight", 796)
+                for shown, height in zip(reported, (796, 640, 480), strict=True):
+                    expect(shown).to_have_js_property("clientHeight", height)
                 # Nobody can bury the rest of the page below it.
                 expect(tall).to_have_js_property("clientHeight", 5000)
 

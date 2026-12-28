@@ -272,7 +272,7 @@ def embed_script(data: dict[str, Any]) -> Markup:
         "video-hint": _("A click loads the video from {name}."),
         "video-playing": _("The video is loaded from {name}."),
         "frame-hint": _("A click loads the content from {name}."),
-        "frame-playing": _("The content is loaded from {name}."),
+        "frame-playing": _("loaded from {name}"),
         "show-post": _("Load the original from {name}"),
         "post-shown": _("The original is loaded from {name}."),
     }

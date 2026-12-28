@@ -106,6 +106,7 @@ That script puts the player in place of the preview image after a click, and kee
 A new provider needs an entry in `VIDEOS`, in `READERS` in `embeds.py`, in that script and in the `frame-src` of the settings.
 `assets/js/editor/embed_code.mjs` reads the embed code of a site in the browser. Its HTML and scripts are never stored.
 A code of a known video or post becomes the block of its link. Any other iframe becomes an embed with the platform `frame`.
+After the click it stands without a border, and a `<figcaption>` names its title and its site.
 It keeps an https address, a height and a title that somebody can write. A link to Instagram becomes such a frame too.
 `embeds.py` reads the page at the link of an embed. A page without a video becomes a bookmark.
 A PeerTube server names itself in `og:platform`. The editor stores that as the `platform` of the node, since any site may have such an address.

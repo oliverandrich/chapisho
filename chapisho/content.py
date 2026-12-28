@@ -578,8 +578,11 @@ class Renderer:
             if provider is FRAME:
                 # The address of a frame is no help to anybody.
                 words = [host_name(url), title]
-                if height > 0:
-                    attributes += format_html(' data-height="{}"', height)
+                # For the caption below the loaded frame.
+                details = [("height", max(height, 0)), ("title", title)]
+                attributes += format_html_join(
+                    "", ' data-{}="{}"', (row for row in details if row[1])
+                )
 
             # A link until the reader plays the video, so nothing loads from the provider.
             link = format_html(
@@ -590,6 +593,8 @@ class Renderer:
                 ": ".join(filter(None, words)),
             )
             classes = "video portrait" if provider.is_portrait else sized("video", size)
+            if provider is FRAME:
+                classes = sized("video frame", size)
             return self.figure(classes, link, "")
 
         if SAFE_URL.match(url):

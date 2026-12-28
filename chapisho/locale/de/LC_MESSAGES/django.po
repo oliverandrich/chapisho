@@ -624,8 +624,8 @@ msgid "A click loads the content from {name}."
 msgstr "Ein Klick lädt den Inhalt von {name}."
 
 #: chapisho/blog.py
-msgid "The content is loaded from {name}."
-msgstr "Der Inhalt wird von {name} geladen."
+msgid "loaded from {name}"
+msgstr "geladen von {name}"
 
 #: chapisho/writing.py
 msgid "The post could not be loaded. The old text stays."
