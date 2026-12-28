@@ -328,7 +328,10 @@ The elements that Lexical creates get theirs from `theme` in `editor.mjs`.
 `assets/css/editor.css` holds only what classes express badly, such as the columns of the text and its caret.
 Browser tests find the parts of the editor by role, label or attributes such as `data-block`, never by a class.
 `base.html` enables `hx-boost` for the whole page.
-`assets/favicon.svg` is a generic icon that `base.html` links; replace it with the project's own.
+`_wordmark.html` shows the name in the sidebar and above the cards of `registration/card.html`.
+It holds outlines of IBM Plex Sans Bold and a dot in the accent colour, as Sikio's wordmark does.
+`assets/images/app-icon.svg` holds the same outlines; `icon-*.png` and `apple-touch-icon.png` are rendered from it.
+`favicon.svg` holds the c and the dot, with colours for light and dark; `favicon.ico` is rendered from it.
 
 The project runs on ASGI, under granian: `runserver` in development, `runprodserver` in production.
 Both commands come from `django-granian-asgi`, which stands before `django.contrib.staticfiles` in `INSTALLED_APPS`.

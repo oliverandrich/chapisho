@@ -9,6 +9,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
+from django.views.generic import TemplateView
 
 from chapisho import (
     bookmarks,
@@ -28,11 +29,20 @@ from chapisho import (
     writing,
 )
 from chapisho.models import Page, Post
-from chapisho.views import closed, serve_static, studio_robots
+from chapisho.views import closed, favicon, serve_static, studio_robots
 
 urlpatterns = [
     path("", studio.home, name="home"),
     path("robots.txt", studio_robots, name="robots"),
+    path("favicon.ico", favicon),
+    # A template, so the icons carry the hashed names of the static files.
+    path(
+        "manifest.webmanifest",
+        TemplateView.as_view(
+            template_name="manifest.webmanifest", content_type="application/manifest+json"
+        ),
+        name="manifest",
+    ),
     path("new-site/", studio.new_site, name="new_site"),
     path("sites/<slug:site>/", overview.overview, name="site"),
     path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),

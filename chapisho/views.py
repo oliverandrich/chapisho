@@ -3,7 +3,15 @@ from collections.abc import AsyncIterator, Iterable, Iterator
 
 from asgiref.sync import sync_to_async
 from django.contrib.staticfiles.views import serve
-from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBase, StreamingHttpResponse
+from django.http import (
+    Http404,
+    HttpRequest,
+    HttpResponse,
+    HttpResponseBase,
+    HttpResponseRedirect,
+    StreamingHttpResponse,
+)
+from django.templatetags.static import static
 from django.utils.cache import patch_cache_control
 
 
@@ -17,6 +25,15 @@ def studio_robots(request: HttpRequest) -> HttpResponseBase:
     """Search engines find nothing in the studio. Each blog has a robots.txt of its own."""
 
     return HttpResponse("User-agent: *\nDisallow: /\n", content_type="text/plain")
+
+
+def favicon(request: HttpRequest) -> HttpResponseBase:
+    """Safari asks for /favicon.ico whatever the page links.
+
+    Temporary, since the hashed name of the static file changes with the icon.
+    """
+
+    return HttpResponseRedirect(static("images/favicon.ico"))
 
 
 async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:

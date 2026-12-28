@@ -14,13 +14,14 @@
 
         {# A popover on narrow screens; wide ones always show it. #}
         <aside id="sidebar" popover class="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-64 flex-col border-r border-zinc-200 bg-zinc-50 p-3 text-inherit open:flex backdrop:bg-black/40 lg:flex dark:border-zinc-800 dark:bg-zinc-900">
+            <a href="{% url 'home' %}" class="mb-3 self-start rounded-md p-2">{% include "_wordmark.html" with class="h-7" only %}</a>
             {% if frame.site %}
                 <button type="button" popovertarget="sites" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
                     {% include "studio/_site_mark.html" with name=frame.site.name %}
                     <span class="min-w-0 flex-1 truncate font-semibold">{{ frame.site.name }}</span>
                     {% lucide "chevrons-up-down" size=18 class="shrink-0 text-zinc-400" aria_hidden="true" %}
                 </button>
-                <div id="sites" popover class="fixed top-16 left-3 m-0 max-h-96 popup w-58 overflow-y-auto rounded-xl p-1.5 text-inherit">
+                <div id="sites" popover class="max-h-96 popup menu-below w-58 overflow-y-auto opens-right rounded-xl p-1.5 text-inherit">
                     <ul>
                         {% for other in frame.sites %}
                             <li>
@@ -39,8 +40,6 @@
                         </a>
                     {% endif %}
                 </div>
-            {% else %}
-                <p class="p-2 font-semibold">Chapisho</p>
             {% endif %}
 
             <nav class="mt-5 flex-1 overflow-y-auto" aria-label="{{ frame.site.name|default:"Chapisho" }}">
