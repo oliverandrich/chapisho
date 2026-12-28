@@ -677,16 +677,21 @@ class Renderer:
         """The images of a post, or else the page that it recommends."""
 
         is_hidden = bool(read(node, "hidden", str, ""))
+        items = [item for item in gallery_items(node) if image_id(item) in self.pictures]
+        sizes = SIZES["regular"]
+        if len(items) == 1:
+            # A theme shows a single one in its own size, which a browser takes from `sizes`.
+            sizes = f"min({self.pictures[image_id(items[0])].width}px, 720px, 100vw)"
+
         shown = []
-        for item in gallery_items(node):
-            picture = self.picture(item, SIZES["regular"])
-            if picture and read(item, "kind", str, "") == "video":
+        for item in items:
+            picture = self.picture(item, sizes) or mark_safe("")
+            if read(item, "kind", str, "") == "video":
                 # The script of the blog loads the original at a click on it.
                 picture = format_html(
                     '<a class="play" href="{}">{}<span>Video</span></a>', url, picture
                 )
-            if picture:
-                shown.append(picture)
+            shown.append(picture)
         if shown and not self.on_page:
             return mark_safe("") if is_hidden else join(element("p", each) for each in shown)
         if shown:

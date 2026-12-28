@@ -73,7 +73,7 @@ pre { overflow-x: auto; font-size: 0.9rem; }
 .social-post > p { margin-top: 0; }
 .social-post blockquote { margin: 0; border: 0; padding: 0; overflow-wrap: anywhere; }
 .social-post > p img { display: inline-block; width: 2.5rem; height: 2.5rem; margin-right: 0.5rem; vertical-align: middle; object-fit: cover; }
-.social-post .images img { display: block; max-height: 34rem; width: auto; margin-top: 0.75rem; }
+.social-post .images img { display: block; width: auto; margin-top: 0.75rem; }
 .social-post :is(.play, .preview) { display: block; margin-top: 0.75rem; }
 .social-post .preview { border: 1px solid; padding: 0.75rem; }
 .social-post .preview img { display: block; max-height: 10rem; width: auto; margin-bottom: 0.5rem; }

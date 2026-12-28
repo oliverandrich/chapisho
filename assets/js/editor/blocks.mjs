@@ -1153,7 +1153,7 @@ export class SocialPostNode extends Block {
                             "div",
                             { className: "relative w-fit" },
                             image(
-                                "max-h-136 max-w-full rounded-md group-has-[>:nth-child(2)]/images:aspect-4/3 group-has-[>:nth-child(2)]/images:w-full group-has-[>:nth-child(2)]/images:object-cover",
+                                "max-w-full rounded-md group-has-[>:nth-child(2)]/images:aspect-4/3 group-has-[>:nth-child(2)]/images:w-full group-has-[>:nth-child(2)]/images:object-cover",
                             ),
                             el("span", { className: "absolute bottom-2 left-2 rounded-md bg-black/75 px-2 text-sm text-white" }, "Video"),
                         ),

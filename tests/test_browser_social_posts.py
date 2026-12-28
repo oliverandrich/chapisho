@@ -10,7 +10,7 @@ from model_bakery import baker
 from playwright.sync_api import Route, expect
 
 from chapisho import bookmarks, embeds, social_posts
-from chapisho.models import Domain, Image, Post
+from chapisho.models import Domain, Image, Post, Site
 from chapisho.social_posts import LinkPreview, PostImage, SocialPost
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
@@ -204,6 +204,38 @@ class OriginalTest(EditorCase):
         figure = self.page.locator(".social-post")
         figure.get_by_text("Video", exact=True).click()
         expect(figure.locator("iframe")).to_be_visible()
+
+    def test_a_tall_image_fills_the_card(self):
+        # The second one has variants, whose `sizes` decide about its width. The last one has none.
+        tall, narrow, small = (
+            stored_image(self.site, self.user, image_file(size))
+            for size in ((1200, 1600), (300, 600), (90, 120))
+        )
+        for image, has_variants in ((tall, True), (narrow, True), (small, False)):
+            image.refresh_from_db()
+            self.assertEqual(image.has_variants, has_variants)
+
+        width = "(each) => each.getBoundingClientRect().width"
+        for image in (tall, narrow, small):
+            images = [{"image": image.pk, "kind": "image"}]
+            places = {}
+            for theme in ("default", "plain"):
+                Site.objects.update(theme=theme)
+                self.show(images=images)
+                shown = self.page.locator(".social-post .images img")
+                expect(shown).to_have_js_property("complete", True)
+                places[theme] = (shown.evaluate(width), shown.locator("xpath=..").evaluate(width))
+
+            content = showing(SOCIAL_POST | {"images": images})
+            self.open(Post.objects.create(site=self.site, author=self.user, content=content))
+            shown = self.page.locator("[data-block=social-post] img:visible")
+            expect(shown).to_have_count(1)
+            words = self.page.locator("[data-block=social-post] p", has_text="Moon")
+            places["editor"] = (shown.evaluate(width), words.evaluate(width))
+
+            for place, (found, available) in places.items():
+                with self.subTest(place=place, image=image.width):
+                    self.assertAlmostEqual(found, min(image.width, available), delta=1)
 
     def test_a_warning_opens_on_demand(self):
         self.show(warning="Water")
