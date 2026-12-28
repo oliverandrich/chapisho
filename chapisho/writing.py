@@ -102,6 +102,7 @@ EDITOR_TEXTS = [
     gettext_noop("Move left"),
     gettext_noop("Move right"),
     gettext_noop("Move up"),
+    gettext_noop("Name or source"),
     gettext_noop("No language"),
     gettext_noop("Normal"),
     gettext_noop("Not saved yet. The next attempt follows in a moment."),
@@ -116,6 +117,7 @@ EDITOR_TEXTS = [
     gettext_noop("Right"),
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
+    gettext_noop("Source"),
     gettext_noop("Start writing, or type / to insert a block"),
     gettext_noop("Strikethrough"),
     gettext_noop("Subheading"),
@@ -160,6 +162,7 @@ EDITOR_ICONS = [
     "square-play",
     "text-quote",
     "trash-2",
+    "user",
     "workflow",
     "x",
 ]

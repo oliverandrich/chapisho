@@ -262,6 +262,12 @@
   & blockquote {
     @apply border-l-3 border-zinc-300 pl-4 italic dark:border-zinc-700;
   }
+  & blockquote > * + * {
+    @apply mt-3;
+  }
+  & .quote figcaption::before {
+    content: "— ";
+  }
   & .infobox {
     @apply rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 dark:border-zinc-800 dark:bg-zinc-900;
   }

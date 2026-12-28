@@ -35,7 +35,8 @@ EXPORTS = {
         $applyNodeReplacement $hasUpdateTag $createNodeSelection $createParagraphNode $getNearestNodeFromDOMNode
         $getNodeByKey $getRoot $getSelection $insertNodes $isNodeSelection $isParagraphNode
         $getState $isRangeSelection $isTextNode $setSelection $setState CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
-        COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode ElementNode
+        COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode
+        DELETE_CHARACTER_COMMAND ElementNode
         FORMAT_TEXT_COMMAND HISTORIC_TAG HISTORY_MERGE_TAG HISTORY_PUSH_TAG
         INDENT_CONTENT_COMMAND INSERT_PARAGRAPH_COMMAND KEY_ARROW_DOWN_COMMAND KEY_ARROW_UP_COMMAND
         KEY_DOWN_COMMAND KEY_ENTER_COMMAND KEY_ESCAPE_COMMAND KEY_TAB_COMMAND
@@ -54,7 +55,7 @@ EXPORTS = {
     "@lexical/markdown": "TRANSFORMERS registerMarkdownShortcuts",
     "@lexical/rich-text": """
         $createHeadingNode $createQuoteNode $isHeadingNode $isQuoteNode DRAG_DROP_PASTE
-        RichTextExtension
+        QuoteContainerNode QuoteContainerReplacementExtension RichTextExtension
     """,
     "@lexical/selection": "$setBlocksType",
 }

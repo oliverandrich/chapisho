@@ -96,7 +96,7 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .entry > .e-content > * { margin-inline: var(--text); }
 .entry > .e-content > .wide { margin-inline: var(--wide); }
 .entry > .e-content > .full { margin-inline: 0; }
-.entry > .e-content > :is(h2, h3, h4, h5, h6, figure, pre, hr, .infobox) { clear: both; }
+.entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox) { clear: both; }
 .entry > .date { margin-bottom: 0.5rem; }
 .entry .minutes { color: var(--quiet); font-weight: 400; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
@@ -145,9 +145,12 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 
 /* What the editor writes. */
 strong { color: var(--strong); }
-blockquote { margin: 0; border-left: 3px solid var(--accent); padding-left: 1.25rem; color: var(--strong); font-size: 1.1em; }
+blockquote, .quote { border-left: 3px solid var(--accent); padding-left: 1.25rem; }
+blockquote { margin: 0; color: var(--strong); font-size: 1.1em; }
 blockquote > :first-child { margin-top: 0; }
 blockquote > :last-child { margin-bottom: 0; }
+/* With a source. The line at the side stands beside both. */
+.quote > blockquote { border: 0; padding: 0; }
 .infobox { border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1.1rem 1.35rem; font-size: 0.95em; }
 .infobox > * { margin-block: 0.7em; }
 .infobox > h3 { margin: 1em 0 0.3em; padding-top: 0; font-size: 1.12em; font-weight: 700; line-height: 1.4; }
@@ -158,7 +161,7 @@ blockquote > :last-child { margin-bottom: 0; }
   .entry > .e-content > .left { float: left; width: 300px; margin: 0.4rem 2rem 1.4rem var(--wide); }
   .entry > .e-content > .right { float: right; width: 300px; margin: 0.4rem var(--wide) 1.4rem 2rem; }
   /* As wide as the space beside the box, so that their markers and lines stand there too. */
-  .entry > .e-content > .left ~ :is(ul, ol, blockquote) { display: flow-root; }
+  .entry > .e-content > .left ~ :is(ul, ol, blockquote, .quote) { display: flow-root; }
 }
 ul, ol { padding-left: 1.4em; }
 li::marker { color: var(--quiet); }
@@ -176,11 +179,13 @@ mark { border-radius: 3px; background: light-dark(#fce7f3, #831843); padding-inl
 mark :is(strong, code) { background: none; color: inherit; }
 hr { margin-block: 1.5rem 2.9rem; border: 0; border-top: 1px solid var(--line); }
 figure { margin: 0; }
-.e-content > figure, .entry > .cover { margin-block: 0.8rem 2.2rem; }
-.entry > .e-content > figure { margin-top: 0; padding-top: 0.8rem; }
+.e-content > figure:not(.quote), .entry > .cover { margin-block: 0.8rem 2.2rem; }
+.entry > .e-content > figure:not(.quote) { margin-top: 0; padding-top: 0.8rem; }
 figure img { width: 100%; border-radius: 12px; }
 .full img { border-radius: 0; }
 figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-size: 0.875rem; }
+.quote > figcaption { text-align: left; }
+.quote > figcaption::before { content: "— "; }
 .credit { font-size: 0.8125rem; }
 .credit a { color: inherit; }
 .credit a:hover { color: var(--accent); }

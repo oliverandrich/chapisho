@@ -31,14 +31,8 @@ class InfoboxTest(EditorCase):
         post = self.new_post()
         self.text.click()
         self.insert("info box")
-        self.write(*lines)
+        self.write_lines(*lines)
         return post
-
-    def write(self, *lines: str) -> None:
-        for number, line in enumerate(lines):
-            if number:
-                self.page.keyboard.press("Enter")
-            self.page.keyboard.type(line)
 
     def back(self, letters: int) -> None:
         """Move the cursor. Safari scrolls the page with Home instead."""
@@ -137,11 +131,11 @@ class InfoboxTest(EditorCase):
     def test_a_heading_from_the_menu(self):
         post = self.new_box()
         self.insert("heading")
-        self.write("One", "Two")
+        self.write_lines("One", "Two")
         self.assertEqual(self.saved(post), headed("One", "Two"))
 
         # Outside of a box, the toolbar and the Markdown make headings.
-        self.write("", "", "", "/heading")
+        self.write_lines("", "", "", "/heading")
         expect(self.page.get_by_role("listbox")).to_be_hidden()
 
     def test_every_heading_of_a_box_has_one_size(self):
@@ -252,9 +246,9 @@ class InfoboxTest(EditorCase):
     def test_a_box_is_moved_and_deleted(self):
         post = self.new_post()
         self.text.click()
-        self.write("Above", "")
+        self.write_lines("Above", "")
         self.insert("info box")
-        self.write("One", "Two")
+        self.write_lines("One", "Two")
 
         # The bar stays away while somebody writes.
         self.page.keyboard.press("ArrowLeft")

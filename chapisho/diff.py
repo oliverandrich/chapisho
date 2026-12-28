@@ -20,7 +20,7 @@ from chapisho.content import RenderedBlock
 PIECE = re.compile(r"(?P<tag><[^>]*>)|(?P<space>\s+)|(?P<word>(?:&#?\w+;|[\w'’])+|.)", re.DOTALL)
 LINE = "<br>"
 LINK = re.compile(r'<a href="([^"]*)"')
-LINE_TAG = re.compile(r"</?(?:p|li|ul|ol|blockquote|br|h[1-6])\b")
+LINE_TAG = re.compile(r"</?(?:p|li|ul|ol|blockquote|figure|figcaption|br|h[1-6])\b")
 
 # How much two blocks must have in common to count as one that changed.
 SIMILARITY = 0.5

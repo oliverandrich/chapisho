@@ -13,7 +13,7 @@ import {
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
-import { $boxAround } from "./infobox.mjs";
+import { $containerAround, $isInfobox, $isQuoteSource } from "./containers.mjs";
 
 /** The empty or "/..." paragraph the cursor is in, or null. */
 function $line() {
@@ -24,8 +24,15 @@ function $line() {
     return $isParagraphNode(block) ? block : null;
 }
 
-/** The slash menu and the plus button that opens it. A box offers the items with
- * `isForBox`, and the text all but those with `isForText: false`. */
+function $placeOf(line) {
+    const container = $containerAround(line);
+    if (!container) return "text";
+    if ($isInfobox(container)) return "box";
+    return $isQuoteSource(container.getLastChild()) ? "sourced quote" : "quote";
+}
+
+/** The slash menu and the plus button that opens it. Each item names its `places`,
+ * which are "text", "box", "quote" and "sourced quote". Without them it is for the text. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
         className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1",
@@ -96,10 +103,10 @@ export function registerMenu(editor, shell, items) {
         );
     }
 
-    function render(query, line, isInBox) {
+    function render(query, line, place) {
         found = items.filter(
             (item) =>
-                (isInBox ? item.isForBox : item.isForText !== false) &&
+                (item.places ?? ["text"]).includes(place) &&
                 [item.label, ...item.words].some((word) => word.toLowerCase().includes(query)),
         );
         if (!found.length) return close();
@@ -168,7 +175,7 @@ export function registerMenu(editor, shell, items) {
                 block && {
                     key: block.getKey(),
                     text: block.getTextContent(),
-                    isInBox: Boolean($boxAround(block)),
+                    place: $placeOf(block),
                 }
             );
         });
@@ -181,7 +188,7 @@ export function registerMenu(editor, shell, items) {
 
         const query = line?.text.match(/^\/([^\s/]*(?: [^\s/]+)?)$/)?.[1];
         if (query === undefined || dismissed) close();
-        else render(query.toLowerCase(), element, line.isInBox);
+        else render(query.toLowerCase(), element, line.place);
     }
 
     const key = (command, action) =>

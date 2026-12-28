@@ -13,7 +13,7 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { blockButtons, choiceButtons } from "./blocks.mjs";
 import { button, el, gettext } from "./dom.mjs";
-import { $boxAround, $isInfobox } from "./infobox.mjs";
+import { $containerAround, $isInfobox } from "./containers.mjs";
 
 // The code block is a node of Lexical, which has no field for a size.
 const size = createState("size", { parse: (value) => (value === "wide" ? "wide" : "regular") });
@@ -31,7 +31,9 @@ export function $codeWithCursor() {
 
 function $boxWithCursor() {
     const selection = $getSelection();
-    return $isRangeSelection(selection) ? $boxAround(selection.anchor.getNode()) : null;
+    const container =
+        $isRangeSelection(selection) && $containerAround(selection.anchor.getNode());
+    return $isInfobox(container) ? container : null;
 }
 
 /** One bar for all of these blocks. They hold text only, so the bar stands outside of them. */

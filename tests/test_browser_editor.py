@@ -107,6 +107,12 @@ class EditorCase(BrowserTestCase):
         expect(self.page.get_by_role("option").first).to_be_visible()
         self.page.keyboard.press("Enter")
 
+    def write_lines(self, *lines: str) -> None:
+        for number, line in enumerate(lines):
+            if number:
+                self.page.keyboard.press("Enter")
+            self.page.keyboard.type(line)
+
     def drop(self, selector: str, *kinds: str) -> None:
         files = [[kind, base64.b64encode(self.photo(kind)).decode()] for kind in kinds]
         self.page.evaluate(DROP, [selector, files])
@@ -213,6 +219,7 @@ class WritingTest(EditorCase):
         keyboard.press("Enter")
         self.insert("quote")
         keyboard.type("wise")
+        keyboard.press("Enter")
         keyboard.press("Enter")
         self.insert("divider")
         keyboard.type("end")

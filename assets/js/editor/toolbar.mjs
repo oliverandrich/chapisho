@@ -3,7 +3,6 @@
 import {
     $createHeadingNode,
     $createParagraphNode,
-    $createQuoteNode,
     $getSelection,
     $isCodeNode,
     $isHeadingNode,
@@ -20,7 +19,13 @@ import {
     TOGGLE_LINK_COMMAND,
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
-import { $boxAround, BOX_HEADING } from "./infobox.mjs";
+import {
+    $containerAround,
+    $isInfobox,
+    $selectedTexts,
+    $toggleQuote,
+    BOX_HEADING,
+} from "./containers.mjs";
 
 // Underlined text looks like a link, so it has a shortcut only.
 const FORMATS = ["bold", "italic", "strikethrough", "code"];
@@ -81,7 +86,12 @@ export function registerToolbar(editor, shell, { $toCard }) {
             block("h3", () => $createHeadingNode("h3")),
             BUTTON,
         ),
-        quote: button(gettext("Quote"), icon("text-quote"), block("quote", $createQuoteNode), BUTTON),
+        quote: button(
+            gettext("Quote"),
+            icon("text-quote"),
+            () => editor.update($toggleQuote),
+            BUTTON,
+        ),
         link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
         card: button(
             gettext("Turn into a link card"),
@@ -150,23 +160,23 @@ export function registerToolbar(editor, shell, { $toCard }) {
         )
             return null;
 
-        const node = selection.anchor.getNode();
-        const top = node.getTopLevelElement();
+        const texts = $selectedTexts(selection);
+        const top = texts[0]?.getTopLevelElement();
         if (!top || $isCodeNode(top)) return null;
 
         const link = selection
             .getNodes()
             .flatMap((item) => [item, ...item.getParents()])
             .find($isLinkNode);
-        const isInBox = Boolean($boxAround(top));
-        const isOneLine = top.is(selection.focus.getNode().getTopLevelElement());
+        const container = $containerAround(top);
+        const isOneLine = top.is(texts.at(-1).getTopLevelElement());
         return {
             ...Object.fromEntries(FORMATS.map((name) => [name, selection.hasFormat(name)])),
             link: link?.getURL(),
             top,
-            isInBox,
-            page: isOneLine && !isInBox ? $onlyLink(top) : null,
-            block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(top) ? "quote" : "",
+            container,
+            page: isOneLine && !container ? $onlyLink(top) : null,
+            block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(container) ? "quote" : "",
         };
     }
 
@@ -195,11 +205,12 @@ export function registerToolbar(editor, shell, { $toCard }) {
 
         for (const name of FORMATS)
             controls[name].setAttribute("aria-pressed", state[name]);
-        for (const name of ["h2", "h3", "quote"]) {
+        for (const name of ["h2", "h3", "quote"])
             controls[name].setAttribute("aria-pressed", state.block === name);
-            // The headings of a box have one size.
-            controls[name].hidden = state.isInBox && name !== BOX_HEADING;
-        }
+        // The headings of a box have one size, and a quote holds none.
+        controls.h2.hidden = Boolean(state.container);
+        controls[BOX_HEADING].hidden = $isQuoteNode(state.container);
+        controls.quote.hidden = $isInfobox(state.container);
         controls.link.setAttribute("aria-pressed", Boolean(state.link));
         controls.card.hidden = !state.page;
         place();

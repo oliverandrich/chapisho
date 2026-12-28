@@ -37,6 +37,7 @@ import {
     ListExtension,
     OUTDENT_CONTENT_COMMAND,
     PASTE_COMMAND,
+    QuoteContainerReplacementExtension,
     registerMarkdownShortcuts,
     SKIP_DOM_SELECTION_TAG,
     RichTextExtension,
@@ -64,18 +65,23 @@ import { registerAutolink } from "./autolink.mjs";
 import { registerBlockBar } from "./blockbar.mjs";
 import { gettext } from "./dom.mjs";
 import {
-    $boxAround,
+    $containerAround,
     $infobox,
-    $isInfobox,
+    $isContainer,
+    $isQuoteSource,
+    $quoteSource,
     BOX_HEADING,
     InfoboxNode,
-    registerInfobox,
-} from "./infobox.mjs";
+    QuoteSourceNode,
+    registerContainers,
+} from "./containers.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 const BLOCKS = [ImageNode, GalleryNode, EmbedNode, DiagramNode, BookmarkNode, InfoboxNode];
+// The places of the menu for what a box and a quote may hold too.
+const EVERYWHERE = ["text", "box", "quote", "sourced quote"];
 
 /** Typing `---` draws a divider. */
 const divider = {
@@ -106,12 +112,12 @@ function $canIndent(selection, isOutdent) {
     );
 }
 
-/** The code block or box at the end of the text, if the cursor is at its very end. */
+/** The code block, box or quote at the end of the text, if the cursor is at its very end. */
 function $finishedBlock() {
     const selection = $getSelection();
     const last = $getRoot().getLastChild();
     if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
-    if (!$isCodeNode(last) && !$isInfobox(last)) return null;
+    if (!$isCodeNode(last) && !$isContainer(last)) return null;
 
     const { anchor } = selection;
     const node = anchor.getNode();
@@ -133,6 +139,14 @@ function $place(line, block) {
     $setSelection(selection);
 }
 
+/** Put a box or quote in place of the line, with an empty line inside. */
+function $enclose(line, container) {
+    const paragraph = $createParagraphNode();
+    line.replace(container);
+    container.append(paragraph);
+    paragraph.select();
+}
+
 function $become(line, block) {
     line.replace(block);
     block.select();
@@ -151,14 +165,14 @@ export function mountEditor(root, { state, kind, onChange }) {
         defineExtension({
             name: "chapisho",
             namespace: "chapisho",
-            nodes: BLOCKS,
+            nodes: [...BLOCKS, QuoteSourceNode],
             theme: {
                 blockCursor: "block-caret",
                 heading: {
                     h2: "pt-[0.7em] mb-[0.45em] text-[1.7rem]/tight font-bold tracking-tight",
                     h3: "pt-[0.6em] mb-[0.4em] text-[1.32rem]/tight font-bold",
                 },
-                quote: "border-l-3 border-accent pl-5 italic",
+                quote: "border-l-3 border-accent pl-5 italic [&>*+*]:mt-3",
                 list: {
                     ul: "list-disc pl-6",
                     ol: "list-decimal pl-6",
@@ -193,6 +207,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             ...$start(state, kind),
             dependencies: [
                 RichTextExtension,
+                QuoteContainerReplacementExtension,
                 HistoryExtension,
                 ListExtension,
                 CodeExtension,
@@ -238,17 +253,13 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["quote"],
             icon: "text-quote",
             hint: ">",
-            run: (at) => $become(at, $createQuoteNode()),
+            run: (at) => $enclose(at, $createQuoteNode()),
         },
         {
             label: gettext("Info box"),
             words: ["info", "box", "aside", "note"],
             icon: "info",
-            run: (at) => {
-                const box = $infobox();
-                at.replace(box);
-                box.getFirstChild().select();
-            },
+            run: (at) => $enclose(at, $infobox()),
         },
         {
             // Elsewhere the toolbar offers headings of two sizes.
@@ -256,8 +267,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["heading", "title"],
             icon: "heading",
             hint: "##",
-            isForBox: true,
-            isForText: false,
+            places: ["box"],
             run: (at) => $become(at, $createHeadingNode(BOX_HEADING)),
         },
         {
@@ -265,7 +275,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["list", "bullet"],
             icon: "list",
             hint: "-",
-            isForBox: true,
+            places: EVERYWHERE,
             run: () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND),
         },
         {
@@ -273,8 +283,15 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["numbered"],
             icon: "list-ordered",
             hint: "1.",
-            isForBox: true,
+            places: EVERYWHERE,
             run: () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND),
+        },
+        {
+            label: gettext("Source"),
+            words: ["source", "name", "author", "cite"],
+            icon: "user",
+            places: ["quote"],
+            run: (at) => $become(at, $quoteSource()),
         },
         {
             label: gettext("Code"),
@@ -367,7 +384,7 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });
     registerAutolink(editor);
-    registerInfobox(editor);
+    registerContainers(editor);
     // The bar sets the width of the code, and the other button stands in its corner.
     registerBlockBar(editor, shell);
     registerLanguages(editor, shell);
@@ -392,7 +409,16 @@ export function mountEditor(root, { state, kind, onChange }) {
         export: () => null,
         replace: $startDiagram,
     };
-    registerMarkdownShortcuts(editor, [divider, diagram, ...TRANSFORMERS]);
+    // Many people type a dash before a name. In the source of a quote it starts no list.
+    const shortcuts = [divider, diagram, ...TRANSFORMERS].map(({ replace, ...rest }) =>
+        replace
+            ? {
+                  ...rest,
+                  replace: (line, ...others) => !$isQuoteSource(line) && replace(line, ...others),
+              }
+            : rest,
+    );
+    registerMarkdownShortcuts(editor, shortcuts);
     editor.registerCommand(
         KEY_ENTER_COMMAND,
         (event) => {
@@ -479,7 +505,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 return false;
 
             const at = selection.anchor.getNode().getTopLevelElement();
-            if (!$isParagraphNode(at) || at.getTextContent() || $boxAround(at)) return false;
+            if (!$isParagraphNode(at) || at.getTextContent() || $containerAround(at)) return false;
 
             event.preventDefault();
             $place(at, $embed(text));
@@ -502,7 +528,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 const line = $isRangeSelection(selection)
                     ? selection.anchor.getNode().getTopLevelElement()
                     : $getRoot().getLastChild();
-                const paragraph = (line && $boxAround(line)) ?? line;
+                const paragraph = (line && $containerAround(line)) ?? line;
                 if ($isParagraphNode(paragraph) && paragraph.isEmpty()) $place(paragraph, node);
                 else if (paragraph) paragraph.insertAfter(node);
                 else $insertNodes([node]);

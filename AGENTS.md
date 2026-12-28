@@ -57,8 +57,10 @@ Its `title` and `content` are the working copy; readers get `public_title` and `
 `<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
 A new kind of block needs a method there and a node in `assets/js/editor/blocks.mjs`.
 It accepts the nestings that Lexical creates from pasted pages, since a refused state cannot be saved.
-`assets/js/editor/infobox.mjs` holds the box beside the text, the only block with other blocks inside that Lexical edits.
-It keeps paragraphs, lists and headings of one size, and other blocks move below it. Lexical's `getTopLevelElement()` returns a line of the box, not the box.
+`assets/js/editor/containers.mjs` holds the rules of the blocks with other blocks inside: the box beside the text, and quotes.
+They keep paragraphs and lists, a box also headings of one size, and other blocks move below. Lexical's `getTopLevelElement()` returns a line inside, not the box or the quote.
+A quote is a `quote-container` once somebody changed its post, and a `quote` before.
+Its last line may be a `quote-source`, which `content.py` renders as the `<figcaption>` of a `<figure class="quote">` around the `<blockquote>`.
 A theme gets the classes `left` and `right`. In a grid `float` has no effect, so the blocks of a text stand in none.
 `<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
 `<package>/overview.py` holds the first page of a site. It shows the same rows through `entry_rows()` and `mention_rows()`.

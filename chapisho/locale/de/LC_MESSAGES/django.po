@@ -1466,6 +1466,14 @@ msgid "Find a language"
 msgstr "Sprache suchen"
 
 #: chapisho/writing.py
+msgid "Name or source"
+msgstr "Name oder Quelle"
+
+#: chapisho/writing.py
+msgid "Source"
+msgstr "Quelle"
+
+#: chapisho/writing.py
 msgid "No language"
 msgstr "Keine Sprache"
 

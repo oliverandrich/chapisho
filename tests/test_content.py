@@ -3,7 +3,7 @@ from dataclasses import replace
 
 from django.test import SimpleTestCase
 
-from chapisho.content import ContentError, Picture, image_ids, render, words
+from chapisho.content import ContentError, Picture, image_ids, render, rendered_blocks, words
 
 PICTURE = Picture(src="/media/a.jpg", width=1200, height=800, srcset="/media/a/300w.avif 300w")
 PLAIN = Picture(src="/media/b.gif", width=10, height=20)
@@ -84,6 +84,13 @@ class TextTest(RenderCase):
             {"type": "horizontalrule"},
             html="<blockquote><p>x</p></blockquote><hr>",
         )
+
+    def test_a_quote_with_paragraphs(self):
+        # The editor stores every quote like this since it can hold more than one line.
+        quote = node("quote-container", paragraph("a"), paragraph("b"))
+        self.assert_renders(quote, html="<blockquote><p>a</p><p>b</p></blockquote>")
+        (block,) = rendered_blocks(document(quote), {})
+        self.assertTrue(block.is_text)
 
     def test_code_keeps_its_lines(self):
         code = node(

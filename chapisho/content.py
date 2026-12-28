@@ -194,6 +194,19 @@ def root_nodes(content: Any) -> list[dict]:
     return children(root)
 
 
+# Blocks that a pasted page may leave inside of a line or of code. Each one is a line of its own.
+LINES = {
+    "code",
+    "paragraph",
+    "heading",
+    "quote",
+    "quote-container",
+    "quote-source",
+    "list",
+    "listitem",
+}
+
+
 def code_text(node: dict, depth: int = 0) -> str:
     if depth > MAX_DEPTH:
         raise ContentError("The content is nested too deeply.")
@@ -202,8 +215,7 @@ def code_text(node: dict, depth: int = 0) -> str:
     is_open = False
     for child in children(node):
         kind = child.get("type")
-        # A pasted page brings blocks along. Each one is a line of its own.
-        if kind in {"code", "paragraph", "heading", "quote", "list", "listitem"}:
+        if kind in LINES:
             lines.append(code_text(child, depth + 1))
             is_open = False
             continue
@@ -242,6 +254,10 @@ class Renderer:
             "paragraph": self.paragraph,
             "heading": self.heading,
             "quote": self.quote,
+            # What the editor makes of each quote since it can hold several paragraphs.
+            "quote-container": self.quote,
+            # Read by quote(). Anywhere else it is a line like others.
+            "quote-source": self.paragraph,
             "list": self.listing,
             "code": self.code,
         }
@@ -279,7 +295,7 @@ class Renderer:
 
         lines, open_line = [], []
         for child in children(node):
-            if child.get("type") in self.text_blocks or child.get("type") == "listitem":
+            if child.get("type") in LINES:
                 lines += [join(iter(open_line)), self.inline(child, depth + 1)]
                 open_line = []
             else:
@@ -322,7 +338,14 @@ class Renderer:
         return element(tag, self.inline(node, depth))
 
     def quote(self, node: dict, depth: int) -> SafeString:
-        return element("blockquote", self.flow(node, depth, wrapper="p"))
+        *lines, last = children(node) or [{}]
+        source = self.inline(last, depth) if last.get("type") == "quote-source" else ""
+        text = self.flow({"children": lines}, depth, wrapper="p") if source else ""
+        if not text:
+            return element("blockquote", self.flow(node, depth, wrapper="p"))
+
+        # HTML keeps the source out of the <blockquote>, which holds nothing but the quoted words.
+        return self.figure("quote", element("blockquote", text), source)
 
     def infobox(self, node: dict, depth: int) -> SafeString:
         position = read(node, "position", str, "regular")
@@ -711,7 +734,7 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
 
 
 def plain_text(source: str) -> str:
-    """The words of rendered content, without diagrams and the captions of its images."""
+    """The words of rendered content, without diagrams, captions and the sources of quotes."""
 
     source = CAPTION.sub("", DIAGRAM.sub(" ", source))
     return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
