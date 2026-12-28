@@ -42,6 +42,7 @@ OPEN_TO_CONTRIBUTORS = {
     "site",
     "posts",
     "new_post",
+    "new_link",
     "edit_post",
     "save_post",
     "change_post",

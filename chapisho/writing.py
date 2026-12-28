@@ -40,11 +40,12 @@ from lucide.templatetags.lucide import lucide
 
 from reversion.models import Version
 
-from chapisho import cards, content, diagrams, highlighting, images, sharing, versions
+from chapisho import cards, content, diagrams, highlighting, images, outbound, sharing, versions
 from chapisho.blog import entry_data, entry_path, link_title
-from chapisho.forms import DetailsForm, details_version
+from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
+from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
 
@@ -340,11 +341,39 @@ def new_entry(request: HttpRequest, access: Access, model: type[Entry]) -> HttpR
     kind = {}
     if model is Post and "kind" in request.POST:
         kind = {"kind": request.POST["kind"]}
-        if kind["kind"] not in Post.Kind:
+        # A link needs an address, which new_link() asks for.
+        if kind["kind"] not in Post.Kind or kind["kind"] == Post.Kind.LINK:
             return HttpResponseBadRequest("Unknown kind.")
 
     # The lists leave it out until it is saved, and a task deletes it if that never happens.
     entry = model.objects.create(site=access.site, author_id=access.user_id, **kind)
+    return redirect(entry_url("edit", entry))
+
+
+@site_view(Right.WRITE)
+def new_link(request: HttpRequest, access: Access) -> HttpResponse:
+    """Asks for the address of a page, and creates a draft with it and the title of the page."""
+
+    form = LinkPostForm(request.POST or None)
+    if not form.is_valid():
+        return site_page(request, access, "studio/new_link.html", {"form": form})
+
+    outbound.release_connection()
+    address = form.cleaned_data["reference"]
+    title = title_at(address)
+
+    entry = Post.objects.create(
+        site=access.site,
+        author_id=access.user_id,
+        edited_by_id=access.user_id,
+        kind=Post.Kind.LINK,
+        title=title,
+        reference=address,
+        reference_title=title,
+        reference_kind=Post.Reference.REPOST,
+        # The lists show it at once, since somebody chose the page.
+        revision=1,
+    )
     return redirect(entry_url("edit", entry))
 
 
@@ -423,6 +452,7 @@ def editor_page(
         "entry": entry,
         "is_post": isinstance(entry, Post),
         "is_note": isinstance(entry, Post) and entry.kind == Post.Kind.NOTE,
+        "is_link": isinstance(entry, Post) and entry.kind == Post.Kind.LINK,
         "back_url": list_url(access.site, type(entry), query=request.GET),
         "change_url": entry_url("change", entry, query=request.GET),
         "form": form,

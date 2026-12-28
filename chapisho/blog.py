@@ -118,6 +118,7 @@ def feed_title(site: Site, choice: FeedChoice = None) -> str:
         Post.Kind.ARTICLE: _("Articles"),
         Post.Kind.NOTE: _("Notes"),
         Post.Kind.PHOTO: _("Photos"),
+        Post.Kind.LINK: _("Links"),
     }
     if choice is None:
         return site.name
@@ -387,6 +388,7 @@ def reference_data(entry: Entry) -> dict[str, str] | None:
         "kind": entry.reference_kind,
         "url": entry.reference,
         "title": entry.reference_name,
+        "host": entry.reference_host,
     }
 
 

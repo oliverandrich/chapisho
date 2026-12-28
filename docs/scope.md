@@ -60,7 +60,8 @@ One account can hold a different role on each site.
 
 ## Content
 
-- `Post` has a kind: article, note or photo. Notes and photos need no title.
+- `Post` has a kind: article, note, photo or link. Notes and photos need no title.
+- A link shares a page of another site. Its title leads there, and its text is the comment.
 - A photo post with several images is a gallery. Images have an order, an alt text and a caption.
 - `Page` is separate and appears in no feed or timeline.
 - Posts and pages are drafts, in review, scheduled or published.

@@ -107,6 +107,7 @@ urlpatterns = [
         name="change_posts",
     ),
     path("sites/<slug:site>/posts/new/", writing.new_entry, {"model": Post}, name="new_post"),
+    path("sites/<slug:site>/posts/new/link/", writing.new_link, name="new_link"),
     path("sites/<slug:site>/posts/<int:pk>/", writing.edit, {"model": Post}, name="edit_post"),
     path("sites/<slug:site>/posts/<int:pk>/save/", writing.save, {"model": Post}, name="save_post"),
     path(

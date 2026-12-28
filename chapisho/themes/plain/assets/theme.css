@@ -14,7 +14,8 @@ nav a { display: inline-block; margin-right: 1rem; }
 .social { margin-top: 0.75rem; }
 .social a { padding: 0.5rem 0; line-height: 0; color: inherit; }
 .lead { color: light-dark(#666, #aaa); font-size: 1.1875rem; }
-.date, .notice, figcaption, small { font-size: 0.9rem; }
+.date, .notice, .host, figcaption, small { font-size: 0.9rem; }
+.host { font-weight: normal; }
 .notice { border: 1px solid; padding: 0.5rem 1rem; }
 
 /* The person who wrote a post. The photo is as high as the name, one line of text and the icons. */

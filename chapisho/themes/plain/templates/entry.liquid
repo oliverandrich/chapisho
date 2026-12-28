@@ -1,6 +1,6 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
 <article class="h-entry">
-    {% if entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
+    {% if entry.kind == 'link' %}<h1>{% render 'link', post: entry %}</h1>{% elsif entry.title != blank %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
     {% if entry.lead != blank %}<p class="lead p-summary">{{ entry.lead }}</p>{% endif %}
     {% if entry.cover %}
         <figure class="cover">
@@ -11,7 +11,7 @@
             {% render 'caption', image: entry.cover %}
         </figure>
     {% endif %}
-    {% if entry.reference %}<p class="reference">{% render 'reference', page: entry.reference %}</p>{% endif %}
+    {% if entry.reference and entry.kind != 'link' %}<p class="reference">{% render 'reference', page: entry.reference %}</p>{% endif %}
     <div class="e-content">{{ entry.content }}</div>
     {% if entry.kind != 'page' %}
         <p class="date"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% for tag in entry.tags %} · <a href="{{ tag.url }}" class="p-category" rel="tag">{{ tag.name }}</a>{% endfor %}</p>

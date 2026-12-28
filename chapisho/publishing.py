@@ -62,7 +62,12 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         if entry.reference != details["reference"]:
             entry.reference_title = ""
         entry.reference = details["reference"]
-        entry.reference_kind = details["reference_kind"] or Post.Reference.REPLY
+        # Missing for a link, which keeps its own.
+        kind = details.get("reference_kind", entry.reference_kind)
+        entry.reference_kind = kind or Post.Reference.REPLY
+        if entry.kind == Post.Kind.LINK and action == "publish" and not entry.title:
+            # Readers need something to click.
+            entry.title = entry.reference_name
 
     if action in {"publish", "submit"} and content.is_empty(entry.content):
         if isinstance(entry, Post):

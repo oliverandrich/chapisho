@@ -30,6 +30,7 @@ from chapisho import social
 from chapisho.content import (
     COVER_TEXT_LENGTH,
     excerpt,
+    host_name,
     image_ids,
     is_empty,
     search_text,
@@ -836,6 +837,8 @@ class Post(Entry):
         ARTICLE = "article", _("Article")
         NOTE = "note", _("Note")
         PHOTO = "photo", _("Photo")
+        # Shares the page in `reference`, which its title leads to.
+        LINK = "link", _("Link")
 
     class Reference(models.TextChoices):
         REPLY = "reply", pgettext_lazy("reference", "Reply")
@@ -871,8 +874,12 @@ class Post(Entry):
         return self.kind == self.Kind.ARTICLE
 
     @property
+    def reference_host(self) -> str:
+        return host_name(self.reference)
+
+    @property
     def reference_name(self) -> str:
-        return self.reference_title or urlsplit(self.reference).hostname or ""
+        return self.reference_title or self.reference_host
 
     @property
     def label(self) -> str:

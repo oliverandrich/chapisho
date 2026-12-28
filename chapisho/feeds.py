@@ -42,6 +42,8 @@ class Item:
     id: str
     url: str
     title: str
+    # The page that a link shares, or nothing.
+    external_url: str
     # The title, or else the first words.
     name: str
     # What the author wrote as one, or nothing.
@@ -67,6 +69,11 @@ def clean(text: str) -> str:
 
 def reference_line(post: Post, language: str) -> str:
     """The page that the post answers, likes or shares, which its text may not mention."""
+
+    if post.kind == Post.Kind.LINK:
+        # The title says the rest.
+        link = format_html('<a href="{}">{}</a>', post.reference, post.reference_host)
+        return format_html("<p>{}</p>", link)
 
     with translation.override(language):
         texts = {
@@ -108,6 +115,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
             Item(
                 id=post_id(post),
                 url=url,
+                external_url=post.reference if post.kind == Post.Kind.LINK else "",
                 title=clean(post.public_title),
                 name=clean(name or content.excerpt_of(content.plain_text(html), 80)),
                 summary=clean(post.public_excerpt),
@@ -169,7 +177,11 @@ def json_feed(title: str, language: str, home: str, url: str, found: list[Item])
                 author["avatar"] = item.avatar
             entry["authors"] = [author]
         # A note goes without a title, and most posts without a summary.
-        optional = {"title": item.title, "summary": item.summary}
+        optional = {
+            "title": item.title,
+            "summary": item.summary,
+            "external_url": item.external_url,
+        }
         entries.append(entry | {name: text for name, text in optional.items() if text})
 
     feed = {

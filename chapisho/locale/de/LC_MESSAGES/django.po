@@ -1187,6 +1187,18 @@ msgstr "Notizen"
 msgid "Photos"
 msgstr "Fotos"
 
+#: chapisho/blog.py
+msgid "Links"
+msgstr "Links"
+
+#: chapisho/forms.py
+msgid "The draft starts with the title of the page. You can change it."
+msgstr "Der Entwurf beginnt mit dem Titel der Seite. Du kannst ihn ändern."
+
+#: chapisho/templates/studio/new_link.html
+msgid "Create the draft"
+msgstr "Entwurf anlegen"
+
 #: chapisho/preview.py
 msgid "Preview of the start page. Its links lead to the blog as it is now."
 msgstr "Vorschau der Startseite. Ihre Links führen zum Blog, wie er jetzt ist."

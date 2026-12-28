@@ -97,7 +97,7 @@ saving = startSaving({
 whenEdited(redrawImages);
 
 const lines = [title, excerpt];
-if (data.kind === "note") editor.focus();
+if (data.kind === "note" || (data.kind === "link" && data.title)) editor.focus();
 
 // The limit matters to those who come close to it.
 const countExcerpt = () => {

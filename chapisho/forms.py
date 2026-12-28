@@ -501,6 +501,16 @@ class ImageForm(forms.ModelForm):
         return cleaned
 
 
+class LinkPostForm(forms.Form):
+    """The page of another site that a new link shares."""
+
+    reference = PageURLField(
+        label=_("Address of the page"),
+        max_length=1000,
+        help_text=_("The draft starts with the title of the page. You can change it."),
+    )
+
+
 class DetailsForm(forms.Form):
     """The address, the tags and the date of an entry. The editor saves its text."""
 
@@ -594,6 +604,10 @@ class DetailsForm(forms.Form):
         if not isinstance(entry, Post):
             for name in ("tags", "reference", "reference_kind"):
                 del self.fields[name]
+        elif entry.kind == Post.Kind.LINK:
+            self.fields["reference"].required = True
+            # A link always shares its page.
+            del self.fields["reference_kind"]
         if may_publish:
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:

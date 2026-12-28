@@ -9,7 +9,7 @@ from http import HTTPStatus
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.db import IntegrityError, connection
+from django.db import IntegrityError
 from django.http import Http404, HttpRequest, JsonResponse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
@@ -55,9 +55,7 @@ def fetch(url: str) -> tuple[Preview, bytes]:
 def load_bookmark(request: HttpRequest, access: Access) -> JsonResponse:
     """Stores the image like an upload, and answers with what the block needs."""
 
-    # A slow page would keep the connection from other requests. The next query opens one.
-    if not connection.in_atomic_block:
-        connection.close()
+    outbound.release_connection()
     try:
         preview, data = fetch(request.POST.get("url", ""))
     except FAILURES:

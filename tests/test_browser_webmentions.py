@@ -73,6 +73,57 @@ class WebmentionTest(BrowserTestCase):
         expect(reactions.get_by_text("Liked by Bob")).to_be_visible()
         expect(reactions.get_by_role("article")).to_contain_text("I was there too.")
 
+    def test_a_link_from_the_studio(self):
+        author = baker.make(User)
+        baker.make(Membership, user=author, site=self.bob, role="author")
+        self.sign_in(author)
+
+        page = self.page
+        with override_settings(DEBUG=True):
+            page.goto(self.url("/sites/bob/posts/"))
+            page.get_by_role("button", name="More kinds of posts").click()
+            page.get_by_role("link", name="New link").click()
+            page.get_by_label("Address of the page").fill(self.address)
+            page.get_by_role("button", name="Create the draft").click()
+            # The page of Ada names its title.
+            expect(page.get_by_label("Title")).to_have_value("Beach")
+            expect(page.get_by_role("link", name=self.address)).to_be_visible()
+            page.get_by_role("textbox", name="Content").click()
+            page.keyboard.type("Sand between the toes.")
+            page.get_by_role("banner").get_by_role("button", name="Publish").click()
+            panel = page.get_by_role("complementary", name="Details")
+            panel.get_by_role("button", name="Publish", exact=True).click()
+            expect(page.get_by_text("Published.", exact=True)).to_be_visible()
+        self.announce()
+
+        page.goto(f"http://bob.localhost:{urlsplit(self.live_server_url).port}/")
+        expect(page.get_by_text("Sand between the toes.")).to_be_visible()
+        self.assertEqual(Mention.objects.get().kind, "repost")
+        page.get_by_role("link", name="Beach", exact=True).click()
+        page.wait_for_url(self.address)
+
+    def test_the_title_of_a_link_starts_its_text(self):
+        post = Post(site=self.bob, title="Beach", kind="link", reference=self.address)
+        post.reference_kind = "repost"
+        post.content = written("Sand between the toes. " * 20)
+        post.publish()
+
+        blog = f"http://bob.localhost:{urlsplit(self.live_server_url).port}/"
+        for path in ("", f"{post.address}/"):
+            with self.subTest(path):
+                self.page.goto(blog + path)
+                title = self.page.get_by_role("link", name="Beach", exact=True)
+                # The first line of the text stands beside the title, the next ones below it.
+                script = """title => {
+                    const text = document.querySelector(".e-content > p").getClientRects();
+                    const own = title.getClientRects()[0];
+                    return [text[0].left > own.right, Math.abs(text[0].top - own.top) < 2,
+                        text[1].left === own.left];
+                }"""
+                self.assertEqual(title.evaluate(script), [True, True, True])
+                separator = """title => getComputedStyle(title.parentElement, "::after").content"""
+                self.assertEqual(title.evaluate(separator), '" – "')
+
     def sign_in_editor(self) -> None:
         editor = baker.make(User)
         baker.make(Membership, user=editor, site=self.ada, role="editor")

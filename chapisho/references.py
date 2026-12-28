@@ -14,18 +14,23 @@ from chapisho.microformats import title_of
 from chapisho.models import Post
 
 
-@task
-def load_title(pk: int, url: str) -> None:
-    """Without a title the blog names the host, and the next publication tries again."""
+def title_at(url: str) -> str:
+    """What the page at `url` calls itself, or an empty string without a page or a title."""
 
     try:
         # A long page names its title at its start.
         answer = outbound.request(url, accept="text/html", is_cut=True)
     except outbound.FAILURES:
-        return
+        return ""
     if answer.status != HTTPStatus.OK or answer.headers.get_content_type() not in PAGE_TYPES:
-        return
+        return ""
+    return title_of(answer.body, answer.headers)
 
-    # The post may refer to another page by now.
-    same = Post.objects.filter(pk=pk, reference=url)
-    same.update(reference_title=title_of(answer.body, answer.headers))
+
+@task
+def load_title(pk: int, url: str) -> None:
+    """Without a title the blog names the host, and the next publication tries again."""
+
+    if title := title_at(url):
+        # The post may refer to another page by now.
+        Post.objects.filter(pk=pk, reference=url).update(reference_title=title)

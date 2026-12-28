@@ -455,7 +455,7 @@ class ListTest(WritingCase):
                 self.assertContains(response, f"My {kind}")
                 self.assertContains(response, 'truncate">My ', count=1)
                 self.assertContains(response, f'<option value="{kind}" selected>')
-        self.assertContains(self.client.get(url, {"kind": "x"}), 'truncate">My ', count=3)
+        self.assertContains(self.client.get(url, {"kind": "x"}), 'truncate">My ', count=4)
 
         # Pages have no kind.
         self.entry(Page, title="My page")

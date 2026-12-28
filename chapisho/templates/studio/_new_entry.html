@@ -17,6 +17,10 @@
                 {% lucide "image" size=18 aria_hidden="true" %}
                 {% translate "New photo post" %}
             </button>
+            <a href="{% url 'new_link' site.slug %}" class="menu-item">
+                {% lucide "link" size=18 aria_hidden="true" %}
+                {% translate "New link" %}
+            </a>
         </div>
     {% else %}
         <button class="button-main">{% translate "New page" %}</button>

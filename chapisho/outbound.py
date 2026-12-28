@@ -20,6 +20,7 @@ from threading import Thread, Timer
 from typing import Any
 from urllib.parse import urlencode, urljoin, urlsplit
 
+from django import db
 from django.conf import settings
 from django.utils.encoding import iri_to_uri
 
@@ -127,6 +128,16 @@ def remaining(deadline: float) -> float:
     if seconds <= 0:
         raise TimeoutError("The server is too slow.")
     return seconds
+
+
+def release_connection() -> None:
+    """For a view that waits for another site.
+
+    A slow page would keep the connection from other requests. The next query opens one.
+    """
+
+    if not db.connection.in_atomic_block:
+        db.connection.close()
 
 
 def request(

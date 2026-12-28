@@ -22,13 +22,17 @@
     <article class="{{ post.kind }} h-entry">
         <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>
         <div class="text">
-            {% if post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
-            {% if post.kind == 'article' and post.title != blank %}
-                <p class="p-summary">{{ post.excerpt }}</p>
-                <p class="below">{{ 'minutes' | t: count: post.minutes }}{% if post.reference %} · {% render 'reference', page: post.reference %}{% endif %}</p>
+            {% if post.kind == 'link' %}
+                {% render 'link', post: post, level: 2 %}
             {% else %}
-                <div class="e-content">{{ post.content }}</div>
-                {% if post.reference %}<p class="below">{% render 'reference', page: post.reference %}</p>{% endif %}
+                {% if post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}
+                {% if post.kind == 'article' and post.title != blank %}
+                    <p class="p-summary">{{ post.excerpt }}</p>
+                    <p class="below">{{ 'minutes' | t: count: post.minutes }}{% if post.reference %} · {% render 'reference', page: post.reference %}{% endif %}</p>
+                {% else %}
+                    <div class="e-content">{{ post.content }}</div>
+                    {% if post.reference %}<p class="below">{% render 'reference', page: post.reference %}</p>{% endif %}
+                {% endif %}
             {% endif %}
         </div>
         {% if post.author %}{% render 'author', name: post.author.name, photo: post.author.photo %}{% endif %}

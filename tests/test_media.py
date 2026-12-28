@@ -306,7 +306,8 @@ class KindTest(WritingCase):
     def test_each_kind_has_its_own_start(self):
         self.sign_in(Role.CONTRIBUTOR)
         self.assertEqual(self.create().kind, "article")
-        for kind in Post.Kind:
+        # A link starts with a form of its own.
+        for kind in set(Post.Kind) - {Post.Kind.LINK}:
             with self.subTest(kind):
                 post = self.create(kind=kind)
                 self.assertEqual(post.kind, kind)
