@@ -319,18 +319,21 @@ export function choiceButtons(names, set) {
 
 const SIZES = ["regular", "wide", "full"];
 
-/** The buttons that choose the size of a block, and a function that marks the chosen one. */
-function sizeButtons(dom, editor, key) {
+/** The buttons that choose the size of a block, and a function that marks the chosen one.
+ * `resized` learns about a new size. */
+function sizeButtons(dom, editor, key, resized) {
     const names = {
         regular: gettext("Normal"),
         wide: gettext("Wide"),
         full: gettext("Full width"),
     };
-    const [sizes, mark] = choiceButtons(names, (size) =>
+    const [sizes, mark] = choiceButtons(names, (size) => {
+        const isNew = dom.dataset.size !== size;
         change(editor, key, (node) => {
             node.__size = size;
-        }),
-    );
+        });
+        if (isNew) resized?.(size);
+    });
     const show = (chosen) => {
         dom.dataset.size = chosen;
         mark(chosen);
@@ -603,11 +606,12 @@ export function addPictures(node, numbers) {
 
 /** Let the server fetch what belongs to a link. Publishing waits for it, as it does for an upload.
  * `store` puts the answer of `load` into the node. Undo takes it back along with the link,
- * unless `tag` asks for a step of its own. */
-async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TAG) {
-    if (uploads.get(key)?.url === url) return;
+ * unless `tag` asks for a step of its own. A request with another `size` replaces this one. */
+async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TAG, size = "") {
+    const running = uploads.get(key);
+    if (running?.url === url && running.size === size) return;
 
-    const state = { url, previews: [url], error: "" };
+    const state = { url, size, previews: [url], error: "" };
     // An undo may have made room for another link, whose request replaces this one.
     const isCurrent = () => uploads.get(key) === state;
     uploads.set(key, state);
@@ -634,13 +638,15 @@ async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TA
 /** Let the server read the page at the link of an embed. A post of somebody else and a page without
  * a video get a block of their own, which takes its place. If that fails, a link with `isVideo`
  * stays with the error, and any other becomes an empty card. */
-function loadPreview(editor, key, url, isVideo) {
+async function loadPreview(editor, key, url, isVideo, tag) {
+    let unmeasured = "";
     const load = async (address) => {
         try {
             const answer = await loadEmbed(address);
-            // The server knows the heights of some sites.
-            if (answer.platform !== "frame" || answer.heights.height) return answer;
-            return { ...answer, heights: await measureFrame(answer.url) };
+            // Such as a page on PeerTube whose video is gone. The block keeps what it has then.
+            if (isVideo && (answer.type !== "embed" || !answer.image))
+                throw new Error(gettext("The preview image could not be loaded."));
+            return answer;
         } catch (error) {
             if (isVideo) throw error;
             // Somebody can still write the words of the card.
@@ -652,9 +658,12 @@ function loadPreview(editor, key, url, isVideo) {
             node.__url = answer.url;
             node.__platform = answer.platform;
             node.__image = answer.image;
-            node.__title = answer.title;
+            // The title of a video is optional for the server.
+            node.__title = answer.title || node.__title;
             node.__height = answer.heights?.height ?? 0;
             node.__narrowHeight = answer.heights?.narrowHeight ?? 0;
+            // The server knows the heights of some sites.
+            if (answer.platform === "frame" && !node.__height) unmeasured = answer.url;
             return;
         }
 
@@ -669,16 +678,27 @@ function loadPreview(editor, key, url, isVideo) {
         node.replace(other);
         if (isSelected) $selectBlock(other);
     };
-    return loadDetails(editor, key, url, load, store);
+    await loadDetails(editor, key, url, load, store, tag);
+    if (unmeasured) await loadHeights(editor, key, unmeasured);
 }
 
-/** Store how high the frame of an embed code is, where it tells more than the code. */
-function loadHeights(editor, key, url) {
+/** Whether a frame may load `url`. The clipboard may hold a block with any address, such as a script. */
+const isSafe = (url) => url.startsWith("https://");
+
+/** Store how high a frame is in a block of this size. A silent one keeps the height it has, such as
+ * the one of its code. */
+async function loadHeights(editor, key, url, size = editor.getElementByKey(key).dataset.size) {
+    if (!isSafe(url)) return;
+
     const store = (node, { height, narrowHeight }) => {
-        node.__height = height ?? node.__height;
-        node.__narrowHeight = narrowHeight ?? node.__narrowHeight;
+        // An undo may have taken the size back.
+        if (node.__size !== size) return;
+
+        node.__height = height || node.__height;
+        node.__narrowHeight = narrowHeight || node.__narrowHeight;
     };
-    return loadDetails(editor, key, url, measureFrame, store);
+    const load = (address) => measureFrame(address, size);
+    await loadDetails(editor, key, url, load, store, HISTORY_MERGE_TAG, size);
 }
 
 /** A block with the fields of an answer. Each class lists its own in $config(). */
@@ -746,13 +766,14 @@ function linkForm(editor, key, placeholder, label, load, read = readAddress) {
     return [form, show];
 }
 
-/** Shows the frame of another site above `card`, and returns the function that brings it up to
- * date. A new address gets a new frame, since the browser would list the old one in its history. */
+/** Shows the frame of another site above `card`. Returns the function that brings it up to date, and
+ * one that makes the next call load it again. A new address gets a new frame, since the browser
+ * would list the old one in its history. */
 function framePreview(card) {
     let frame = null,
         listening = null,
         shown = "";
-    return (url, title, height) => {
+    const showFrame = (url, title, height) => {
         if (shown !== url) {
             shown = url;
             listening?.abort();
@@ -772,6 +793,10 @@ function framePreview(card) {
         }
         if (frame) frame.title = title;
     };
+    const forget = () => {
+        shown = "";
+    };
+    return [showFrame, forget];
 }
 
 /** The keys of new blocks that already have a link, such as a pasted one. */
@@ -807,7 +832,12 @@ export class EmbedNode extends Block {
 
     build(dom, editor, key) {
         dom.classList.add("block-frame", "rounded-lg");
-        const [sizes, markSize] = sizeButtons(dom, editor, key);
+        let shown = "",
+            isVideo = false,
+            isFrame = false;
+        const [sizes, markSize] = sizeButtons(dom, editor, key, (size) => {
+            if (isFrame) loadHeights(editor, key, shown, size);
+        });
         const poster = el("img", {
             className:
                 "block aspect-video h-auto w-full rounded-t-lg object-cover group-data-[size=full]/block:rounded-none",
@@ -829,23 +859,33 @@ export class EmbedNode extends Block {
         const address = el("span", { className: "block text-sm break-all text-muted" });
         const state = el("span", { className: "block text-sm break-all text-muted", role: "status" });
         const problem = el("span", { className: ERROR, role: "alert" });
-        let shown = "",
-            isVideo = false;
-        const LINK = { className: "mt-1.5 text-sm text-accent" };
-        const load = button(
-            gettext("Load preview image"),
-            gettext("Load preview image"),
-            () => loadPreview(editor, key, shown, isVideo),
-            LINK,
+        const TOOL = { className: "tool-button" };
+        const reload = button(
+            gettext("Load again"),
+            gettext("Load again"),
+            () => {
+                if (uploads.get(key)?.previews.length) return;
+                if (!isFrame) {
+                    loadPreview(editor, key, shown, isVideo, HISTORY_PUSH_TAG);
+                    return;
+                }
+
+                forgetFrame();
+                loadHeights(editor, key, shown);
+            },
+            TOOL,
         );
         const remove = button(
             gettext("Remove image"),
             gettext("Remove image"),
-            () =>
+            () => {
+                // The button goes away, and the focus would go with it.
+                reload.focus();
                 change(editor, key, (node) => {
                     node.__image = 0;
-                }),
-            LINK,
+                });
+            },
+            TOOL,
         );
         const card = el(
             "div",
@@ -853,10 +893,10 @@ export class EmbedNode extends Block {
                 className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [iframe+&]:rounded-t-none [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
             },
             icon("square-play", "size-8 flex-none text-accent"),
-            el("div", { className: "min-w-0 flex-1" }, name, title, address, state, problem, load, remove),
+            el("div", { className: "min-w-0 flex-1" }, name, title, address, state, problem),
         );
         card.dataset.card = "";
-        const showFrame = framePreview(card);
+        const [showFrame, forgetFrame] = framePreview(card);
         const [form, showForm] = linkForm(
             editor,
             key,
@@ -868,7 +908,7 @@ export class EmbedNode extends Block {
             },
             readEmbed,
         );
-        dom.append(bar(editor, key, ...sizes), form, poster, card);
+        dom.append(bar(editor, key, ...sizes, reload, remove), form, poster, card);
         // Not before Lexical has finished drawing.
         if (linked.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown, isVideo));
 
@@ -879,29 +919,28 @@ export class EmbedNode extends Block {
             const src = image?.src ?? "";
             const known = provider(node.__url);
             shown = node.__url;
-            const isFrame = node.__platform === "frame";
+            isFrame = node.__platform === "frame";
             isVideo = !isFrame && Boolean(known || node.__platform);
             markSize(node.__size);
             showForm(node);
-            card.hidden = !node.__url;
+            card.hidden = reload.hidden = !node.__url;
             showImage(poster, src);
             name.textContent = node.__title || (known?.name ?? "");
             name.hidden = isFrame;
             title.hidden = !isFrame;
             show(title, node.__title);
-            // The clipboard may hold a block with any address, such as a script.
-            const isSafe = isFrame && node.__url.startsWith("https://");
-            showFrame(isSafe ? node.__url : "", node.__title || hostOf(node.__url), node.__height);
+            showFrame(isFrame && isSafe(node.__url) ? node.__url : "", node.__title || hostOf(node.__url), node.__height);
             address.textContent = node.__url;
+            // The frame stays in sight, so the card under it keeps its height.
+            address.hidden = isFrame && isLoading;
             const doing = isVideo
                 ? gettext("Loading the preview image …")
                 : gettext("Loading the page …");
             state.textContent = isLoading ? doing : "";
             problem.textContent =
                 pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
-            // An image can be missing, such as one deleted among the media.
-            load.hidden =
-                isLoading || isFrame || (node.__image > 0 && !image?.missing);
+            // A disabled button would lose the focus.
+            reload.setAttribute("aria-disabled", isLoading);
             remove.hidden = !node.__image;
         };
     }

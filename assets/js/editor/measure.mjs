@@ -3,8 +3,10 @@
 
 import { onHeight, reportedHeight, SANDBOX } from "../frames.mjs";
 
-// The width of the text on the blog, and on a phone.
-const WIDTHS = { height: 720, narrowHeight: 342 };
+// The width of the text on the blog, of a wide block, and on a phone. The full width depends on the
+// window of the reader, so its height is an estimate.
+const WIDTHS = { regular: 720, wide: 1020, full: 1280 };
+const NARROW = 342;
 // A frame reports its height again while its images load. One that is silent has none to report.
 const QUIET = 2500;
 const LONGEST = 8000;
@@ -47,12 +49,13 @@ function measure(url, width) {
     });
 }
 
-/** The heights that the frame at `url` reports, by the field of the block. A silent one has none.
+/** The heights that the frame at `url` reports in a block of this size. They are 0 for a silent one.
  * On a page with an editable area, Firefox lets no frame follow a `<meta http-equiv="refresh">`.
  * Datawrapper sends one for an address without the number of the version, which its code has. */
-export async function measureFrame(url) {
-    const found = await Promise.all(
-        Object.entries(WIDTHS).map(async ([field, width]) => [field, await measure(url, width)]),
-    );
-    return Object.fromEntries(found.filter(([, height]) => height));
+export async function measureFrame(url, size) {
+    const [height, narrowHeight] = await Promise.all([
+        measure(url, WIDTHS[size]),
+        measure(url, NARROW),
+    ]);
+    return { height, narrowHeight };
 }

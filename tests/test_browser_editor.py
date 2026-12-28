@@ -729,7 +729,6 @@ class BlockTest(EditorCase):
         self.paste("https://www.tiktok.com/@ada/video/12345")
         block = self.page.locator("[data-block=embed]")
         expect(block.get_by_label("Title of the content")).to_have_value("TikTok")
-        expect(block.get_by_role("button", name="Load preview image")).to_be_hidden()
         self.assertIn('href="https://www.tiktok.com/player/v1/12345"', self.saved(post))
 
     def test_another_page_becomes_a_link_card(self):
@@ -900,10 +899,22 @@ class BlockTest(EditorCase):
         )
 
         self.has_preview = True
-        block.get_by_role("button", name="Load preview image").click()
+        block.locator("[data-card] span").first.click()
+        reload = block.get_by_role("button", name="Load again")
+        reload.click()
         expect(block).to_contain_text("Sea and sun")
         poster = block.locator("> img")
         expect(poster).to_have_js_property("naturalWidth", 640)
+
+        # A failure keeps what is there.
+        self.has_preview = False
+        reload.click()
+        expect(block.get_by_role("alert").last).to_have_text(
+            "The preview image could not be loaded."
+        )
+        expect(block).to_contain_text("Sea and sun")
+        expect(poster).to_be_visible()
+        self.has_preview = True
         block.get_by_role("button", name="Wide").click()
         self.saved(post)
         image = Image.objects.get()
@@ -918,7 +929,47 @@ class BlockTest(EditorCase):
         block.locator("[data-card] strong").click()
         block.get_by_role("button", name="Remove image").click()
         expect(poster).to_be_hidden()
-        expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
+        expect(block.get_by_role("button", name="Load again")).to_be_visible()
+
+    def test_a_page_that_lost_its_video_keeps_the_block(self):
+        url = "https://sea.example/w/1"
+        node = {"type": "embed", "version": 1, "url": url, "platform": "peertube", "title": "Fog"}
+        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        self.open(post)
+        block = self.page.locator("[data-block=embed]")
+        block.locator("[data-card] strong").click()
+        block.get_by_role("button", name="Load again").click()
+        expect(block.get_by_role("alert").last).to_have_text(
+            "The preview image could not be loaded."
+        )
+        expect(block).to_contain_text("Fog")
+
+    def test_loading_again_never_empties_a_video(self):
+        source = image_file((600, 400))
+        image = stored_image(self.site, self.user, source)
+        node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ"}
+        node |= {"title": "Fog", "image": image.pk}
+        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        self.open(post)
+        block = self.page.locator("[data-block=embed]")
+        poster = block.locator("> img")
+        block.locator("[data-card] strong").click()
+        reload = block.get_by_role("button", name="Load again")
+
+        # A server that sends no image, and then one whose title is late.
+        found = Found("embed", "https://youtu.be/dQw4w9WgXcQ")
+        with mock.patch.object(embeds, "fetch", return_value=found):
+            reload.click()
+            expect(block.get_by_role("alert").last).to_have_text(
+                "The preview image could not be loaded."
+            )
+        expect(poster).to_have_js_property("naturalWidth", 600)
+
+        found = replace(found, data=image_file((640, 480)).read())
+        with mock.patch.object(embeds, "fetch", return_value=found):
+            reload.click()
+            expect(poster).to_have_js_property("naturalWidth", 640)
+        expect(block).to_contain_text("Fog")
 
     def test_a_late_answer_for_another_link_changes_nothing(self):
         post = self.new_post()
@@ -946,7 +997,8 @@ class BlockTest(EditorCase):
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         expect(block.get_by_role("alert").last).to_have_text("This image no longer exists.")
-        expect(block.get_by_role("button", name="Load preview image")).to_be_visible()
+        block.locator("[data-card] span").first.click()
+        expect(block.get_by_role("button", name="Load again")).to_be_visible()
         block.get_by_role("button", name="Remove image").click()
         expect(block.locator("[data-card] [role=alert]")).to_be_empty()
         self.saved(post)
@@ -957,7 +1009,8 @@ class BlockTest(EditorCase):
         post = Post.objects.create(site=self.site, author=self.user, content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
-        block.get_by_role("button", name="Load preview image").click()
+        block.locator("[data-card] span").first.click()
+        block.get_by_role("button", name="Load again").click()
         expect(block).to_contain_text("Sea and sun")
         self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
 

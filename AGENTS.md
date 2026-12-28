@@ -108,7 +108,10 @@ Only YouTube, PeerTube and the posts below have a treatment of their own. Everyt
 `FRAME_LINKS` in `embeds.py` turns links to Vimeo, TikTok and Instagram into frames. A new site needs an entry there, and its name among the words of the slash menu in `editor.mjs`.
 `assets/js/frames.mjs` builds these frames and reads the reported heights, for the blog and the editor.
 The editor shows the frame itself, whatever `Site.frames_wait` says. It takes clicks only while its block is selected.
-`assets/js/editor/measure.mjs` measures a new frame in the width of the text and of a phone, so its overlay has the right size.
+`assets/js/editor/measure.mjs` measures a frame in the width of its block and of a phone, so its overlay has the right size.
+It does so for a new frame, after a change of the width and with "Load again". For the full width it assumes 1280 pixels.
+Every block with content of another site has "Load again" in its bar. What fails to load leaves the old content in place.
+Images, videos, frames and diagrams can be wide. The cards of posts and links are text and keep its width.
 `allow_frames()` in `policy.py` therefore lets the page of the editor load frames from any site.
 `assets/js/editor/embed_code.mjs` reads the embed code of a site in the browser. Its HTML and scripts are never stored.
 A code of a known video or post becomes the block of its link. Any other iframe becomes a frame.

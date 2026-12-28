@@ -1328,10 +1328,6 @@ msgid "The preview image could not be loaded."
 msgstr "Das Vorschaubild konnte nicht geladen werden."
 
 #: chapisho/writing.py
-msgid "Load preview image"
-msgstr "Vorschaubild laden"
-
-#: chapisho/writing.py
 msgid "Loading the preview image …"
 msgstr "Vorschaubild wird geladen …"
 

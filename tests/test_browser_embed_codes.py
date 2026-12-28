@@ -22,6 +22,7 @@ class EmbedCodeTest(EditorCase):
     def setUp(self):
         super().setUp()
         self.asked: list[str] = []
+        self.extra = 0
 
     def frame(self, url: str) -> str:
         if "spotify" in url:
@@ -31,14 +32,20 @@ class EmbedCodeTest(EditorCase):
         <button style="width: 9rem; height: 5rem" onclick="textContent = 'Playing'">Play</button>
         <script>
             requestAnimationFrame(() => {
-                const height = 1000 + innerWidth;
+                const height = 1000 + innerWidth + EXTRA;
                 parent.postMessage({ sentinel: "amp", type: "embed-size", height }, "*");
             });
-        </script>"""
+        </script>""".replace("EXTRA", str(self.extra))
 
     def embed(self, url: str) -> Found:
         self.asked.append(url)
         return super().embed(url)
+
+    def wait_for_heights(self) -> None:
+        # One frame in the width of the block, and one in that of a phone.
+        measured = self.page.locator("body > iframe")
+        expect(measured).to_have_count(2)
+        expect(measured).to_have_count(0)
 
     def test_what_a_code_leads_to(self):
         self.new_post()
@@ -127,9 +134,6 @@ class EmbedCodeTest(EditorCase):
         title = block.get_by_label("Title of the content")
         expect(title).to_have_value("Fog")
         expect(block).to_contain_text("open.spotify.com")
-        # The server need not ask the other site.
-        expect(block.get_by_role("button", name="Load preview image")).to_be_hidden()
-
         title.fill("Fog at sea")
         html = self.saved(post)
         self.assertIn('data-host="open.spotify.com" data-height="352"', html)
@@ -163,10 +167,7 @@ class EmbedCodeTest(EditorCase):
             field = self.page.get_by_label("Link to embed").last
             field.fill(text)
             field.press("Enter")
-            # One in the width of the text, and one in that of a phone.
-            measured = self.page.locator("body > iframe")
-            expect(measured).to_have_count(2)
-            expect(measured).to_have_count(0)
+            self.wait_for_heights()
 
         html = self.saved(post)
         self.assertEqual(html.count('data-height="1720" data-narrow-height="1342"'), 2)
@@ -206,6 +207,55 @@ class EmbedCodeTest(EditorCase):
         self.page.reload()
         expect(shown).to_have_js_property("clientHeight", 1720)
 
+    def test_a_frame_is_measured_in_the_chosen_width(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("embed")
+        field = self.page.get_by_label("Link to embed")
+        field.fill('<iframe src="https://chart.example/1" height="300"></iframe>')
+        field.press("Enter")
+        block = self.page.locator("[data-block=embed]")
+        block.locator("[data-card] span").first.click()
+        # The measurement in the first width is still running.
+        block.get_by_role("button", name="Wide").click()
+        self.wait_for_heights()
+        html = self.saved(post)
+        self.assertIn('data-height="2020" data-narrow-height="1342"', html)
+
+        # One undo takes back the width and the height.
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(block).to_have_attribute("data-size", "regular")
+        self.assertNotIn("2020", self.saved(post))
+
+        # An undo while the editor measures leaves the height as well.
+        block.get_by_role("button", name="Wide").click()
+        expect(block).to_have_attribute("data-size", "wide")
+        self.page.keyboard.press("ControlOrMeta+z")
+        self.wait_for_heights()
+        expect(block).to_have_attribute("data-size", "regular")
+        self.assertNotIn("2020", self.saved(post))
+
+    def test_a_frame_loads_again(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("embed")
+        field = self.page.get_by_label("Link to embed")
+        field.fill('<iframe src="https://chart.example/1" height="300"></iframe>')
+        field.press("Enter")
+        self.wait_for_heights()
+        self.assertIn('data-height="1720"', self.saved(post))
+
+        # The site changed its content since.
+        self.extra = 50
+        block = self.page.locator("[data-block=embed]")
+        block.locator("[data-card] span").first.click()
+        block.get_by_role("button", name="Load again").click()
+        expect(block.locator("iframe")).to_have_js_property("clientHeight", 1770)
+        self.wait_for_heights()
+        self.assertIn('data-height="1770" data-narrow-height="1392"', self.saved(post))
+        # The server knows nothing about a frame.
+        self.assertEqual(self.asked, [])
+
     def test_a_pasted_block_runs_no_script(self):
         self.new_post()
         self.text.click()
@@ -216,6 +266,13 @@ class EmbedCodeTest(EditorCase):
         block = self.page.locator("[data-block=embed]")
         expect(block.get_by_label("Title of the content")).to_have_value("Fog")
         expect(block.locator("iframe")).to_have_count(0)
+
+        # Measuring would load the address too.
+        block.locator("[data-card] input").click()
+        for name in ("Load again", "Wide"):
+            block.get_by_role("button", name=name).click()
+            self.page.wait_for_timeout(300)
+            expect(self.page.locator("iframe")).to_have_count(0)
 
     def test_the_code_of_a_video_becomes_the_video(self):
         post = self.new_post()
