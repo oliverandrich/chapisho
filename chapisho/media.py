@@ -15,6 +15,7 @@ from django.db.models import Func, JSONField, Q
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils.functional import Promise
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_http_methods, require_POST
@@ -29,11 +30,21 @@ from chapisho.studio import site_page
 from chapisho.writing import TRASH, entry_url, list_url
 
 PER_PAGE = 48
-# The key in the session for somebody's choice of small tiles.
-SMALL_TILES_KEY = "media.small_tiles"
+# How the page shows the images. The first one is the default.
+VIEWS = ("large", "small", "list")
+# The key in the session for somebody's choice of a view.
+VIEW_KEY = "media.view"
 # containing_words() looks for every word in any of these.
 SEARCHED = ["name", "alt", "credit"]
 USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
+# The settings pages that choose an image for the site, and what they use it for.
+SITE_USES = {
+    "look_settings": gettext_lazy("Picture of the site"),
+    "card_settings": gettext_lazy("Background of the preview images"),
+}
+
+# What a use is called, and where to change it if the person may.
+type Use = tuple[str | Promise, str | None]
 
 
 class ImageValues(Func):
@@ -111,26 +122,42 @@ def uses(
     return found
 
 
-def shown_by_site(site: Site) -> set[int | None]:
-    """The picture of the site, and the background of its preview images."""
+def shown_by_site(site: Site) -> dict[int, list[str]]:
+    """The images that the site itself uses, each with the pages of SITE_USES that choose it."""
 
-    return {site.picture_id, site.card_background_id if site.uses_background else None}
+    found = defaultdict(list)
+    if site.picture_id:
+        found[site.picture_id].append("look_settings")
+    if site.uses_background and site.card_background_id:
+        found[site.card_background_id].append("card_settings")
+    return found
 
 
 def shown_image(
-    access: Access, image: Image, entries: list[Entry], on_site: set[int | None]
+    image: Image, entries: list[Entry], on_site: dict[int, list[str]]
 ) -> dict[str, Any]:
-    """An image with its uses. The title of somebody else's draft stays hidden."""
-
     return {
         "image": image,
         "picture": images.picture(image),
-        "is_used": bool(entries) or image.pk in on_site,
-        "links": [use_link(entry, image) for entry in entries if access.may_edit(entry)],
+        "use_count": len(entries) + len(on_site.get(image.pk, [])),
     }
 
 
-def use_link(entry: Entry, image: Image) -> tuple[str, str]:
+def named_uses(
+    access: Access, image: Image, entries: list[Entry], on_site: dict[int, list[str]]
+) -> dict[str, Any]:
+    """The uses of an image by name. The title of somebody else's draft stays hidden."""
+
+    by_site: list[Use] = []
+    for page in on_site.get(image.pk, []):
+        url = reverse(page, args=[access.site.slug]) if access.may(Right.CHANGE_SITE) else None
+        by_site.append((SITE_USES[page], url))
+
+    links = [use_link(entry, image) for entry in entries if access.may_edit(entry)]
+    return {"uses": by_site + links, "hidden_uses": len(entries) - len(links)}
+
+
+def use_link(entry: Entry, image: Image) -> Use:
     if entry.trashed_at is None:
         if image.pk in shown_now(entry):
             return entry.label, entry_url("edit", entry)
@@ -149,14 +176,14 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
     found = containing_words(access.images(), query, SEARCHED)
     known, on_site = references(site), shown_by_site(site)
     if use := chosen(request, "use", dict(USES)):
-        is_used = Q(pk__in=(known.keys() | on_site) - {None})
+        is_used = Q(pk__in=known.keys() | on_site.keys())
         found = found.filter(is_used if use == "used" else ~is_used)
 
     found, folder_context = by_folder(request, site, found)
     found = found.select_related("uploaded_by", "folder")
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     used = uses(site, {image.pk for image in page}, known)
-    rows = [shown_image(access, image, used[image.pk], on_site) for image in page]
+    rows = [shown_image(image, used[image.pk], on_site) for image in page]
 
     # The form with the search would drop the folder otherwise.
     folder = {"folder": folder_context["folder_key"]} if folder_context["folder_key"] else {}
@@ -171,8 +198,8 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         "query": query,
         "selects": [("use", pgettext("filter", "Use"), use, [("", _("All images")), *USES])],
         "is_filtered": bool(query or use),
-        "has_small_tiles": request.session.get(SMALL_TILES_KEY, False),
-        "tiles_url": reverse("media_tiles", args=[site.slug], query=request.GET),
+        "view": request.session.get(VIEW_KEY, VIEWS[0]),
+        "view_url": reverse("media_view", args=[site.slug], query=request.GET),
         "move_url": reverse("move_images", args=[site.slug], query=request.GET),
         "selection_url": reverse("delete_images", args=[site.slug], query=request.GET),
     }
@@ -199,10 +226,12 @@ def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
 
     # Outside of the dialog, a link or a form replaces the whole body.
     is_in_dialog = not request.headers.get("HX-Target", "body").startswith("body")
+    entries, on_site = uses(access.site, [pk])[pk], shown_by_site(access.site)
     context = {
         "form": form,
         "is_in_dialog": is_in_dialog,
-        "row": shown_image(access, image, uses(access.site, [pk])[pk], shown_by_site(access.site)),
+        "row": shown_image(image, entries, on_site),
+        **named_uses(access, image, entries, on_site),
         "may_edit_others": access.may(Right.EDIT_OTHERS),
         "save_url": request.get_full_path(),
         "back_url": reverse("media", args=[access.site.slug], query=request.GET),
@@ -261,8 +290,9 @@ def choose_images(request: HttpRequest, access: Access) -> HttpResponse:
 
 @site_view(Right.WRITE)
 @require_POST
-def choose_tiles(request: HttpRequest, access: Access) -> HttpResponse:
-    """Remembers the size of the tiles until the person signs out."""
+def choose_view(request: HttpRequest, access: Access) -> HttpResponse:
+    """Remembers how somebody wants to see the images until the person signs out."""
 
-    request.session[SMALL_TILES_KEY] = request.POST.get("tiles") == "small"
+    view = request.POST.get("view")
+    request.session[VIEW_KEY] = view if view in VIEWS else VIEWS[0]
     return back_to_media(request, access)

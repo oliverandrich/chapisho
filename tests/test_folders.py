@@ -67,14 +67,19 @@ class FolderTest(WritingCase):
         self.assertEqual(numbers(folder=self.trips.pk), [3, 2, 1])
         self.assertEqual(numbers(q="tea"), [1, 1, 0])
 
-    def test_the_size_of_the_tiles_is_remembered(self):
+    def test_the_view_is_remembered(self):
         self.sign_in(Role.EDITOR)
-        self.assertFalse(self.page().context["has_small_tiles"])
-        for size, is_small in (("small", True), ("x", False), ("small", True), ("large", False)):
-            with self.subTest(size=size):
-                response = self.post("media_tiles", query="?q=x", tiles=size)
+        self.assertEqual(self.page().context["view"], "large")
+        for sent, view in (
+            ("small", "small"),
+            ("x", "large"),
+            ("list", "list"),
+            ("large", "large"),
+        ):
+            with self.subTest(sent=sent):
+                response = self.post("media_view", query="?q=x", view=sent)
                 self.assertEqual(response["Location"], reverse("media", args=["ada"]) + "?q=x")
-                self.assertEqual(self.page().context["has_small_tiles"], is_small)
+                self.assertEqual(self.page().context["view"], view)
 
     def test_an_empty_folder_says_so(self):
         self.sign_in(Role.EDITOR)

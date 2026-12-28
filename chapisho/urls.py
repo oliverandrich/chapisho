@@ -224,7 +224,7 @@ urlpatterns = [
     path("sites/<slug:site>/media/<int:pk>/", media.edit_image, name="edit_image"),
     path("sites/<slug:site>/media/choose/", media.choose_images, name="choose_images"),
     path("sites/<slug:site>/media/delete/", media.delete_images, name="delete_images"),
-    path("sites/<slug:site>/media/tiles/", media.choose_tiles, name="media_tiles"),
+    path("sites/<slug:site>/media/view/", media.choose_view, name="media_view"),
     path("sites/<slug:site>/media/move/", folders.move_images, name="move_images"),
     path("sites/<slug:site>/media/folders/", folders.create_folder, name="create_folder"),
     path(

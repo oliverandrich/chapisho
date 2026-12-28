@@ -153,7 +153,8 @@ An upload loses its metadata before it reaches `MEDIA_ROOT`. Photos are scaled t
 `Image.fingerprint` finds it, and the task `fingerprint_images` fills in older ones.
 django-pictures then writes AVIF variants in a task; until they exist, pages show the original.
 Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
-`<package>/media.py` lists the images and deletes unused ones.
+`<package>/media.py` lists the images, as tiles or rows, and deletes unused ones.
+Each image there shows the number of its uses; its dialog names them.
 A description and a credit belong to the image, a caption to its use in a post. Contents store no description.
 Readers see the credit after the caption, through `Renderer.caption()` or, for a cover, `caption.liquid` of the theme.
 `image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.

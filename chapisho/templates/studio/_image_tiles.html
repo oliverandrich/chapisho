@@ -1,0 +1,27 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<ul class="mt-6 grid {% if view == "small" %}grid-cols-3 gap-x-3 gap-y-5 sm:grid-cols-4 lg:grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))]{% else %}grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-[repeat(auto-fill,minmax(13.5rem,1fr))]{% endif %}">
+    {% for row in rows %}
+        <li id="image-{{ row.image.pk }}" class="group relative min-w-0 text-sm">
+            {# Devices without a pointer cannot hover, so they always see the box. #}
+            <div class="absolute top-0 left-0 z-1 focus-within:opacity-100 group-hover:opacity-100 has-checked:opacity-100 [@media(hover:hover)]:opacity-0">
+                {% include "studio/_select.html" with value=row.image.pk name=row.image stays=row.use_count %}
+            </div>
+            {% url 'edit_image' site.slug row.image.pk as image_url %}
+            <a href="{{ image_url }}{{ filters }}" hx-get="{{ image_url }}{{ filters }}" class="relative block overflow-hidden rounded-lg bg-zinc-100 group-has-checked:ring-2 group-has-checked:ring-accent group-has-checked:ring-offset-2 dark:bg-zinc-800 dark:ring-offset-zinc-950">
+                <picture>
+                    {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="{% if view == "small" %}(min-width: 1024px) 180px, 33vw{% else %}(min-width: 1024px) 270px, 50vw{% endif %}">{% endif %}
+                    <img src="{{ row.picture.src }}" alt="{{ row.image }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="aspect-square w-full object-contain">
+                </picture>
+                {% if row.use_count %}<span class="absolute top-2 right-2 flex items-center gap-1 rounded-full bg-white/90 px-2 py-0.5 text-xs font-medium text-zinc-900 tabular-nums shadow-sm dark:bg-zinc-900/90 dark:text-zinc-100">{% include "studio/_use_count.html" with count=row.use_count only %}</span>{% endif %}
+            </a>
+            {% if view == "small" %}
+                <p class="mt-1.5 truncate text-xs" title="{{ row.image }}">{{ row.image }}</p>
+            {% else %}
+                <p class="mt-2 truncate font-medium" title="{{ row.image }}">{{ row.image }}</p>
+                <p class="mt-1 flex items-center justify-between gap-2 text-zinc-600 dark:text-zinc-400">
+                    {% if may_edit_others and row.image.uploaded_by %}{% include "studio/_person.html" with person=row.image.uploaded_by only %}{% endif %}
+                    {% include "studio/_uploaded_at.html" with date=row.image.created_at only %}
+                </p>
+            {% endif %}
+        </li>
+    {% endfor %}
+</ul>

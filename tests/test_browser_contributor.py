@@ -163,7 +163,7 @@ class ContributorToReaderTest(BrowserTestCase):
         expect(self.page.get_by_text("Our summer")).to_be_visible()
         expect(self.page.get_by_role("link", name="Our summer")).to_have_count(0)
         self.page.get_by_role("navigation").get_by_role("link", name="Media").click()
-        expect(self.page.get_by_text("In use", exact=True)).to_be_visible()
+        expect(self.page.get_by_text("In use: 1")).to_be_visible()
         self.page.get_by_role("checkbox").check()
         self.page.get_by_role("button", name="Delete", exact=True).click()
         expect(self.page.get_by_role("button", name="Delete for good")).to_be_disabled()

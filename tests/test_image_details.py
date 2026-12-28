@@ -7,7 +7,7 @@ from typing import Any
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho.models import Image, Post
+from chapisho.models import Image, Post, Site
 from tests.test_writing import Role, WritingCase
 
 TEXTS = {
@@ -129,7 +129,7 @@ class ImageDetailsTest(WritingCase):
     def test_the_page_names_the_uses(self):
         user = self.sign_in(Role.AUTHOR)
         image = self.image(uploaded_by=user)
-        self.assertNotContains(self.client.get(self.address(image)), "In use")
+        self.assertNotContains(self.client.get(self.address(image)), "Used in")
         content = {"root": {"type": "root", "children": [{"type": "image", "image": image.pk}]}}
         for title, author in (("Mine", user), ("Theirs", None)):
             baker.make(
@@ -137,7 +137,25 @@ class ImageDetailsTest(WritingCase):
             )
 
         page = self.client.get(self.address(image))
-        self.assertContains(page, "In use")
+        self.assertContains(page, "Used in")
         self.assertContains(page, "Mine")
+        self.assertContains(page, "1 entry that you cannot open")
         # The title of somebody else's draft stays hidden.
         self.assertNotContains(page, "Theirs")
+
+    def test_the_page_names_the_uses_by_the_site(self):
+        for role in (Role.EDITOR, Role.ADMIN):
+            image = self.image(uploaded_by=self.sign_in(role))
+            Site.objects.filter(pk=self.site.pk).update(
+                picture=image, card_background=image, card_style=Site.CardStyle.BACKGROUND
+            )
+            page = self.client.get(self.address(image))
+            for name, text in (
+                ("look_settings", "Picture of the site"),
+                ("card_settings", "Background of the preview images"),
+            ):
+                with self.subTest(role, text=text):
+                    self.assertContains(page, text)
+                    # Editors cannot change the site.
+                    link = f'<a href="{reverse(name, args=["ada"])}" class="text-accent'
+                    self.assertEqual(link in page.content.decode(), role == Role.ADMIN)

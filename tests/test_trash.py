@@ -175,7 +175,7 @@ class EverywhereElseTest(TrashCase):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
         self.trashed(title="Beach", content=single(image))
 
-        response = self.client.get("/sites/ada/media/")
+        response = self.client.get(f"/sites/ada/media/{image.pk}/")
         self.assertContains(response, "Beach (trash)")
         self.assertContains(response, f'href="{self.list_url(query="?status=trash")}"')
         self.client.post("/sites/ada/media/delete/", {"selected": [image.pk]})

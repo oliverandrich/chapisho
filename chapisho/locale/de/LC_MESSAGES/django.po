@@ -595,7 +595,7 @@ msgstr "Video"
 msgid "Quote"
 msgstr "Zitat"
 
-#: chapisho/writing.py
+#: chapisho/writing.py chapisho/templates/studio/_media_bar.html
 msgid "List"
 msgstr "Liste"
 
@@ -920,7 +920,9 @@ msgstr "Vorschau. Wer diesen Link hat, kann den Text eine Woche lang lesen."
 msgid "Media"
 msgstr "Medien"
 
-#: chapisho/templates/studio/media.html
+#: chapisho/templates/studio/_image_list.html
+#: chapisho/templates/studio/_use_count.html
+#: chapisho/templates/studio/look_settings.html
 msgid "In use"
 msgstr "Verwendet"
 
@@ -1068,7 +1070,7 @@ msgstr "Das ist keine Adresse einer Seite."
 msgid "Choose a page or enter an address."
 msgstr "Wähle eine Seite oder gib eine Adresse ein."
 
-#: chapisho/templates/studio/look_settings.html
+#: chapisho/media.py chapisho/templates/studio/look_settings.html
 msgid "Picture of the site"
 msgstr "Bild der Site"
 
@@ -1955,6 +1957,38 @@ msgid_plural "%(number)s images are in no folder now."
 msgstr[0] "%(number)s Bild ist jetzt in keinem Ordner."
 msgstr[1] "%(number)s Bilder sind jetzt in keinem Ordner."
 
+#: chapisho/media.py
+msgid "Background of the preview images"
+msgstr "Hintergrund der Vorschaubilder"
+
+#: chapisho/templates/studio/_uses.html
+msgid "Used in"
+msgstr "Verwendet in"
+
+#: chapisho/templates/studio/_uses.html
+#, python-format
+msgid "%(number)s entry that you cannot open"
+msgid_plural "%(number)s entries that you cannot open"
+msgstr[0] "%(number)s Eintrag, den du nicht öffnen kannst"
+msgstr[1] "%(number)s Einträge, die du nicht öffnen kannst"
+
+#: chapisho/templates/studio/_uploaded_at.html
+#, python-format
+msgid "Uploaded on %(date)s"
+msgstr "Hochgeladen am %(date)s"
+
+#: chapisho/templates/studio/_image_list.html
+msgid "Uploaded"
+msgstr "Hochgeladen"
+
+#: chapisho/templates/studio/_image_list.html
+msgid "Uploaded by"
+msgstr "Person"
+
+#: chapisho/templates/studio/_image_list.html
+msgid "Folder"
+msgstr "Ordner"
+
 #: chapisho/templates/studio/_media_bar.html
 msgid "Large tiles"
 msgstr "Große Kacheln"
@@ -2003,7 +2037,7 @@ msgstr "Der Link braucht einen Text."
 msgid "Open the file"
 msgstr "Datei öffnen"
 
-#: chapisho/templates/studio/media.html
+#: chapisho/templates/studio/_image_dialog.html
 msgid ""
 "Nothing was saved. You may be signed out. Sign in again in another tab, then "
 "save once more."

@@ -1065,7 +1065,7 @@ class KindTest(EditorCase):
         self.assertEqual(self.saved(post).count("<img"), 2)
 
         self.page.goto(self.url("/sites/ada/media/"))
-        expect(self.page.get_by_text("In use:")).to_have_count(2)
+        expect(self.page.get_by_text("In use: 1")).to_have_count(2)
         expect(self.page.get_by_role("img", name="a.jpg")).to_be_visible()
 
     def test_a_block_is_selected_only_while_somebody_is_in_the_text(self):

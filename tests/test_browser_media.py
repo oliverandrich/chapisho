@@ -99,6 +99,31 @@ class SelectionTest(BrowserTestCase):
         page.mouse.click(5, 300)
         expect(dialog).to_be_hidden()
 
+    def test_the_dialog_has_its_button_at_the_bottom_right(self):
+        page = self.page
+        dialog = page.get_by_role("dialog", name="Image")
+        for width in (360, 1200):
+            with self.subTest(width):
+                page.set_viewport_size({"width": width, "height": 600})
+                page.goto(self.url("/sites/ada/media/"))
+                page.get_by_role("link", name="tea 3").click()
+                expect(dialog.get_by_label("Name")).to_be_visible()
+
+                # It is in sight although the dialog scrolls.
+                self.assertTrue(dialog.evaluate("(node) => node.scrollHeight > node.clientHeight"))
+                outer = dialog.bounding_box()
+                button = self.button("Save changes").bounding_box()
+                assert outer and button
+                right = outer["x"] + outer["width"] - button["x"] - button["width"]
+                bottom = outer["y"] + outer["height"] - button["y"] - button["height"]
+                self.assertTrue(0 < right < 45 and 0 < bottom < 30, (right, bottom))
+
+                image = dialog.locator("img").bounding_box()
+                uses = dialog.get_by_role("region", name="Used in").bounding_box()
+                assert image and uses
+                self.assertEqual(uses["x"], image["x"])
+                self.assertGreater(uses["y"], image["y"] + image["height"])
+
     def test_a_text_that_was_not_saved_stays_in_the_dialog(self):
         page = self.page
         dialog = page.get_by_role("dialog", name="Image")
@@ -141,10 +166,11 @@ class SelectionTest(BrowserTestCase):
         address = self.url(f"/sites/ada/media/{image.pk}/?q=tea")
         self.page.set_viewport_size({"width": 1920, "height": 1000})
         self.page.goto(address)
-        # The form stays as narrow as the variant of the image that its `sizes` ask for.
+        # The image takes most of the room, up to the variant that its `sizes` ask for.
         box = self.page.get_by_role("main").locator("img").bounding_box()
         assert box
-        self.assertLessEqual(box["width"], 470)
+        self.assertGreater(box["width"], 800)
+        self.assertLessEqual(box["width"], 850)
 
         self.page.get_by_label("Link of the credit").fill("https://example.org/")
         self.button("Save changes").click()
@@ -240,6 +266,29 @@ class SelectionTest(BrowserTestCase):
         expect(self.button("Small tiles")).to_have_attribute("aria-pressed", "true")
         self.assertLess(image.evaluate("(node) => node.clientWidth"), width)
         expect(self.bar).to_contain_text("1 selected")
+
+    def test_the_list_opens_the_dialog_and_keeps_the_selection(self):
+        page = self.page
+        self.box("tea 1").check()
+        self.button("List").click()
+        expect(self.button("List")).to_have_attribute("aria-pressed", "true")
+        expect(self.bar).to_contain_text("1 selected")
+
+        # The whole row opens the dialog, and its box does not.
+        row = page.get_by_role("listitem").filter(has_text="tea 3")
+        box = row.bounding_box()
+        assert box
+        row.click(position={"x": box["width"] - 8, "y": box["height"] / 2})
+        dialog = page.get_by_role("dialog", name="Image")
+        expect(dialog.get_by_role("link", name="Post")).to_be_visible()
+        dialog.get_by_label("Description").fill("At six")
+        self.button("Save changes").click()
+        expect(dialog).to_be_hidden()
+        expect(self.button("List")).to_have_attribute("aria-pressed", "true")
+        expect(self.box("tea 1")).to_be_checked()
+
+        page.set_viewport_size({"width": 360, "height": 640})
+        self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 360)
 
     def test_images_move_into_folders(self):
         page = self.page

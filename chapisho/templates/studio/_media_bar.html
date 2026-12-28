@@ -31,10 +31,11 @@
                 </form>
             </div>
         {% endif %}
-        <form method="post" action="{{ tiles_url }}" hx-post="{{ tiles_url }}" hx-target="#found" hx-select="#found" hx-swap="outerMorph" class="flex gap-1">
+        <form method="post" action="{{ view_url }}" hx-post="{{ view_url }}" hx-target="#found" hx-select="#found" hx-swap="outerMorph" class="flex gap-1">
             {% csrf_token %}
-            <button name="tiles" value="large" aria-label="{% translate 'Large tiles' %}" aria-pressed="{{ has_small_tiles|yesno:'false,true' }}" class="tool-button cursor-pointer text-faint">{% lucide "grid-2x2" size=18 aria_hidden="true" %}</button>
-            <button name="tiles" value="small" aria-label="{% translate 'Small tiles' %}" aria-pressed="{{ has_small_tiles|yesno:'true,false' }}" class="tool-button cursor-pointer text-faint">{% lucide "grid-3x3" size=18 aria_hidden="true" %}</button>
+            <button name="view" value="large" aria-label="{% translate 'Large tiles' %}" aria-pressed="{% if view == 'large' %}true{% else %}false{% endif %}" class="tool-button cursor-pointer text-faint">{% lucide "grid-2x2" size=18 aria_hidden="true" %}</button>
+            <button name="view" value="small" aria-label="{% translate 'Small tiles' %}" aria-pressed="{% if view == 'small' %}true{% else %}false{% endif %}" class="tool-button cursor-pointer text-faint">{% lucide "grid-3x3" size=18 aria_hidden="true" %}</button>
+            <button name="view" value="list" aria-label="{% translate 'List' %}" aria-pressed="{% if view == 'list' %}true{% else %}false{% endif %}" class="tool-button cursor-pointer text-faint">{% lucide "list" size=18 aria_hidden="true" %}</button>
         </form>
     </div>
 </div>

@@ -63,7 +63,7 @@ OPEN_TO_CONTRIBUTORS = {
     "edit_image",
     "delete_images",
     "move_images",
-    "media_tiles",
+    "media_view",
     "create_folder",
 }
 

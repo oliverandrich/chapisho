@@ -12,7 +12,7 @@ from django.utils import timezone
 from model_bakery import baker
 
 from chapisho import content, media
-from chapisho.models import Entry, EntryQuerySet, Image, Membership, Page, Post, Site, User
+from chapisho.models import Entry, EntryQuerySet, Folder, Image, Membership, Page, Post, Site, User
 from tests.test_writing import Role, WritingCase, written
 from tests.utils import image_file, stored_image
 
@@ -141,10 +141,9 @@ class MediaTest(WritingCase):
         for model, fields in uses:
             with self.subTest(model=model, fields=fields):
                 entry = self.entry(model, title="Holiday", **fields)
-                self.assertContains(self.page(), self.url("edit", entry))
+                self.assertContains(self.page(), "In use: </span>1")
                 self.assertRedirects(self.delete(image), reverse("media", args=["ada"]))
                 self.assertTrue(Image.objects.filter(pk=image.pk).exists())
-                self.assertContains(self.page(), "Holiday")
                 entry.delete()
 
         self.delete(image)
@@ -199,6 +198,34 @@ class MediaTest(WritingCase):
                 image = self.image(uploaded_by=self.people[owner])
                 self.delete(image)
                 self.assertNotEqual(Image.objects.filter(pk=image.pk).exists(), deletes)
+
+    def test_every_view_shows_the_number_of_uses(self):
+        self.sign_in(Role.EDITOR)
+        image = self.image(name="used")
+        self.image(name="unused")
+        for title in ("One", "Two"):
+            self.entry(title=title, content=single(image))
+        self.site.picture = image
+        self.site.save()
+
+        for view in ("large", "small", "list"):
+            self.client.post(reverse("media_view", args=["ada"]), {"view": view})
+            with self.subTest(view):
+                response = self.page()
+                self.assertContains(response, "In use: </span>3", count=1)
+                # The dialog lists them.
+                self.assertNotContains(response, "Two")
+
+    def test_only_the_list_names_the_folder(self):
+        self.sign_in(Role.EDITOR)
+        folder = Folder.objects.create(site=self.site, name="Trips")
+        self.image(folder=folder, uploaded_by=self.people[Role.AUTHOR])
+        heading = ">Folder</span>"
+        self.assertNotContains(self.page(), heading)
+        self.client.post(reverse("media_view", args=["ada"]), {"view": "list"})
+        self.assertContains(self.page(), heading)
+        # The page of the folder needs no column for it.
+        self.assertNotContains(self.page(folder=folder.pk), heading)
 
     def test_a_use_in_the_post_of_another_names_no_title(self):
         author = self.sign_in(Role.AUTHOR)

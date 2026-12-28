@@ -1,0 +1,33 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The columns have fixed widths, so that the headings stand above them. A phone shows fewer. #}
+<div class="mt-6 text-sm">
+    <div class="flex items-center gap-4 px-4 pb-2 text-muted max-sm:hidden" aria-hidden="true">
+        <span class="min-w-0 flex-1 pl-23">{% translate "Name" %}</span>
+        {% if may_edit_others %}<span class="w-36 flex-none">{% translate "Uploaded by" %}</span>{% endif %}
+        <span class="w-24 flex-none">{% translate "Uploaded" %}</span>
+        {% if not folder_key %}<span class="w-32 flex-none max-md:hidden">{% translate "Folder" %}</span>{% endif %}
+        <span class="w-20 flex-none text-right">{% translate "In use" %}</span>
+    </div>
+    <ul class="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        {% for row in rows %}
+            <li id="image-{{ row.image.pk }}" class="relative flex items-center gap-4 px-4 py-2 hover:bg-zinc-50 has-checked:bg-zinc-50 dark:hover:bg-zinc-900 dark:has-checked:bg-zinc-900">
+                <div class="flex min-w-0 flex-1 items-center gap-3">
+                    {# The link of the name covers the row, so the box lies above it. #}
+                    <div class="relative z-1 -mx-3 flex-none">{% include "studio/_select.html" with value=row.image.pk name=row.image stays=row.use_count %}</div>
+                    <picture class="flex-none">
+                        {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="96px">{% endif %}
+                        <img src="{{ row.picture.src }}" alt="" width="{{ row.picture.width }}" height="{{ row.picture.height }}" loading="lazy" class="size-12 rounded-md bg-zinc-100 object-cover dark:bg-zinc-800">
+                    </picture>
+                    <div class="min-w-0">
+                        {% url 'edit_image' site.slug row.image.pk as image_url %}
+                        <a href="{{ image_url }}{{ filters }}" hx-get="{{ image_url }}{{ filters }}" title="{{ row.image }}" class="block truncate font-medium after:absolute after:inset-0">{{ row.image }}</a>
+                        <p class="text-muted sm:hidden">{% include "studio/_uploaded_at.html" with date=row.image.created_at only %}</p>
+                    </div>
+                </div>
+                {% if may_edit_others %}<div class="flex w-36 flex-none max-sm:hidden">{% if row.image.uploaded_by %}{% include "studio/_person.html" with person=row.image.uploaded_by only %}{% endif %}</div>{% endif %}
+                <div class="w-24 flex-none text-muted max-sm:hidden">{% include "studio/_uploaded_at.html" with date=row.image.created_at only %}</div>
+                {% if not folder_key %}<div class="w-32 flex-none truncate text-muted max-md:hidden">{{ row.image.folder|default:"" }}</div>{% endif %}
+                <div class="flex flex-none items-center justify-end gap-1 text-muted tabular-nums sm:w-20">{% if row.use_count %}{% include "studio/_use_count.html" with count=row.use_count only %}{% endif %}</div>
+            </li>
+        {% endfor %}
+    </ul>
+</div>
