@@ -19,7 +19,7 @@ from tests.test_blog import DAY, BlogCase
 from tests.test_content import PICTURE, document
 from tests.test_media import showing
 from tests.utils import image_file
-from tests.test_videos import VideoCase
+from tests.test_embeds import VideoCase
 
 URL = "https://sea.example/boats?a=1&b=2"
 JPEG = image_file((1200, 630)).read()
@@ -57,18 +57,18 @@ class PreviewTest(SimpleTestCase):
             title="Boats | The Sea",
         )
         image = "https://sea.example/images/boat.jpg"
-        expected = Preview("Boats & sails", "All about boats.", "The Sea", image)
+        expected = Preview("Boats & sails", "All about boats.", "The Sea", image, URL)
         self.assertEqual(self.read(html), expected)
 
     def test_a_page_without_it(self):
         html = b"""<title>Boats</title><meta name="Description" content="Some words">
             <meta name="twitter:image" content="https://cdn.example/x.png">"""
-        expected = Preview("Boats", "Some words", "sea.example", "https://cdn.example/x.png")
+        expected = Preview("Boats", "Some words", "sea.example", "https://cdn.example/x.png", URL)
         self.assertEqual(self.read(html), expected)
 
     def test_a_page_that_says_nothing(self):
         url = "https://www.sea.example/"
-        self.assertEqual(preview_of(b"", headers(), url), Preview("", "", "sea.example", ""))
+        self.assertEqual(preview_of(b"", headers(), url), Preview("", "", "sea.example", "", url))
 
     def test_an_image_needs_a_web_address(self):
         for address in ("data:image/png;base64,AA", "javascript:x", "ftp://a/b", "x" * 2000, ""):

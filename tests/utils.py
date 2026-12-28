@@ -55,7 +55,7 @@ OPEN_TO_CONTRIBUTORS = {
     "discard_post",
     "card_post",
     "upload_image",
-    "load_video",
+    "load_embed",
     "load_bookmark",
     "draw_diagram",
     "image",

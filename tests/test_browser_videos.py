@@ -3,6 +3,7 @@
 
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from model_bakery import baker
 from playwright.sync_api import Route, expect
 
@@ -30,9 +31,10 @@ class VideoTest(BrowserTestCase):
 
         self.context.route(lambda url: ".localhost" not in urlsplit(url).netloc, answer)
 
-    def open(self, *urls: str) -> None:
+    def open(self, *urls: str, platform: str = "") -> None:
         post = Post(site=self.site, title="Videos")
-        post.content = showing(*({"type": "embed", "url": url} for url in urls))
+        video = {"type": "embed", "platform": platform}
+        post.content = showing(*(video | {"url": url} for url in urls))
         post.publish()
         self.page.goto(f"{self.blog}/{post.address}/")
 
@@ -56,11 +58,40 @@ class VideoTest(BrowserTestCase):
                 expect(player).to_be_focused()
                 # YouTube refuses to play without the origin of the page.
                 self.assertEqual(self.requests, [(address, f"{self.blog}/")])
-                expect(figure.get_by_role("link")).to_have_count(0)
 
         box = youtube.locator("iframe").bounding_box()
         assert box
         self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
+
+    def test_a_video_of_peertube(self):
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            self.open("https://tube.example/w/abc?start=1m30s", platform="peertube")
+            figure = self.page.locator(".video")
+            # Not PeerTube, since a click tells the server of the video about the reader.
+            expect(figure).to_contain_text("A click loads the video from tube.example.")
+            figure.get_by_role("link").click()
+            player = figure.locator("iframe")
+            expect(player.content_frame.get_by_text("The player")).to_be_visible()
+
+        # Without p2p=0, other viewers of the video would see the address of the reader.
+        address = "https://tube.example/videos/embed/abc?autoplay=1&p2p=0&start=90"
+        self.assertEqual(self.requests[0][0], address)
+        self.assertNotIn("allow-top-navigation", player.get_attribute("sandbox") or "allow-top-")
+
+    def test_a_video_of_tiktok_stands_upright(self):
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            self.open("https://www.tiktok.com/@ada/video/12345")
+            figure = self.page.locator(".video")
+            figure.get_by_role("link").click()
+            player = figure.locator("iframe")
+            expect(player.content_frame.get_by_text("The player")).to_be_visible()
+
+        address = "https://www.tiktok.com/player/v1/12345?autoplay=1"
+        self.assertEqual(self.requests[0][0], address)
+        box = player.bounding_box()
+        assert box
+        self.assertAlmostEqual(box["width"] / box["height"], 9 / 16, places=1)
+        self.assertLess(box["height"], 800)
 
     def test_the_preview_image_comes_from_the_blog(self):
         image = stored_image(self.site, baker.make(User), image_file((640, 480)))
@@ -68,7 +99,8 @@ class VideoTest(BrowserTestCase):
             with self.subTest(size):
                 post = Post(site=self.site, title="Video")
                 video = {"type": "embed", "url": YOUTUBE, "title": "Sea", "size": size}
-                post.content = showing(video | {"image": image.pk})
+                below = {"type": "paragraph", "children": [{"type": "text", "text": "Below"}]}
+                post.content = showing(video | {"image": image.pk}, below)
                 post.publish()
                 self.page.goto(f"{self.blog}/{post.address}/")
 
@@ -91,6 +123,11 @@ class VideoTest(BrowserTestCase):
                 self.assertEqual(size_of_card, [1200, 630])
                 self.assertEqual(self.requests, [])
 
+                paragraph = self.page.get_by_text("Below", exact=True)
+                # A click scrolls the image into view first.
+                poster.scroll_into_view_if_needed()
+                place = paragraph.bounding_box()
+                assert place
                 poster.click()
                 player = figure.locator("iframe")
                 expect(player).to_have_attribute("title", "YouTube: Sea")
@@ -99,6 +136,13 @@ class VideoTest(BrowserTestCase):
                 # The player takes exactly the place of the image.
                 self.assertAlmostEqual(box["width"], shown["width"], delta=2)
                 self.assertAlmostEqual(box["height"], shown["height"], delta=2)
+                # Its title stays below it, and nothing moves.
+                expect(figure.get_by_role("link", name="YouTube: Sea")).to_be_visible()
+                expect(poster).to_have_count(0)
+                expect(figure).to_contain_text("The video is loaded from YouTube.")
+                after = paragraph.bounding_box()
+                assert after
+                self.assertAlmostEqual(after["y"], place["y"], delta=1)
                 self.requests.clear()
 
     def test_a_video_starts_where_its_link_says(self):
@@ -113,10 +157,17 @@ class VideoTest(BrowserTestCase):
             "https://vimeo.com/12345#t=1m30s": f"{vimeo}12345?autoplay=1&dnt=1#t=90s",
         }
         self.open(*cases)
-        for address in cases.values():
-            # A played video is no link any more.
-            self.page.locator(".video a").first.click()
+        for number, address in enumerate(cases.values()):
+            self.page.locator(".video a").nth(number).click()
             expect(self.page.locator("iframe").last).to_have_attribute("src", address)
+
+    def test_the_title_of_a_playing_video_leads_to_the_provider(self):
+        self.open(YOUTUBE)
+        link = self.page.locator(".video").get_by_role("link")
+        link.click()
+        expect(self.page.locator("iframe")).to_have_count(1)
+        link.click()
+        self.page.wait_for_url(YOUTUBE)
 
     def test_a_click_for_a_new_tab_opens_the_provider(self):
         self.open(YOUTUBE)

@@ -4,7 +4,6 @@ import {
     $createCodeNode,
     $createHeadingNode,
     $createHorizontalRuleNode,
-    $createNodeSelection,
     $createParagraphNode,
     $createQuoteNode,
     $getNearestNodeFromDOMNode,
@@ -49,6 +48,7 @@ import {
     $embed,
     $gallery,
     $image,
+    $selectBlock,
     addPictures,
     BookmarkNode,
     DiagramNode,
@@ -134,9 +134,7 @@ function $place(line, block) {
     line.replace(block);
     if (!block.getNextSibling()) block.insertAfter($createParagraphNode());
 
-    const selection = $createNodeSelection();
-    selection.add(block.getKey());
-    $setSelection(selection);
+    $selectBlock(block);
 }
 
 /** Put a box or quote in place of the line, with an empty line inside. */
@@ -235,8 +233,8 @@ export function mountEditor(root, { state, kind, onChange }) {
             after: inBlock("[data-upload]"),
         },
         {
-            label: gettext("Video"),
-            words: ["video", "youtube", "vimeo", "embed"],
+            label: gettext("Embed"),
+            words: ["embed", "video", "youtube", "vimeo", "peertube", "tiktok"],
             icon: "square-play",
             run: (at) => $place(at, $embed()),
             after: inBlock("input"),
@@ -441,9 +439,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             const node = $getNearestNodeFromDOMNode(event.target);
             if (!isBlock(node)) return false;
 
-            const selection = $createNodeSelection();
-            selection.add(node.getKey());
-            $setSelection(selection);
+            $selectBlock(node);
             return true;
         },
         COMMAND_PRIORITY_LOW,

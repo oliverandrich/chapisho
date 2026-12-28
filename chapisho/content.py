@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import groupby
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from django.core.validators import URLValidator
@@ -55,9 +55,19 @@ UNSTORABLE = re.compile("[\0\ud800-\udfff]")
 check_page_url = URLValidator(schemes=["http", "https"])
 LANGUAGE = re.compile(r"[a-z0-9+#-]+")
 
-# The number of the video, and the key that an unlisted one needs.
+
+class Provider(NamedTuple):
+    """A site whose videos play in a post. `pattern` finds the number of one in its address."""
+
+    key: str
+    name: str
+    pattern: re.Pattern
+    # Its videos stand upright, and it names no preview image.
+    is_portrait: bool = False
+
+
 VIDEOS = [
-    (
+    Provider(
         "youtube",
         "YouTube",
         re.compile(
@@ -66,16 +76,47 @@ VIDEOS = [
             re.ASCII,
         ),
     ),
-    (
+    Provider(
         "vimeo",
         "Vimeo",
+        # An unlisted video needs a key.
         re.compile(
             r"https?://(?:www\.)?vimeo\.com/(?:channels/[\w-]+/)?(?P<video>\d+)(?!\w)"
             r"(?:(?:/|\?(?:\S*&)?h=)(?P<key>[0-9a-f]+))?(?!\w)\S*",
             re.ASCII,
         ),
     ),
+    Provider(
+        "tiktok",
+        "TikTok",
+        re.compile(
+            r"https?://(?:www\.|m\.)?tiktok\.com/(?P<author>@[\w.-]+)/video/(?P<video>\d+)"
+            r"(?:[/?#]\S*)?",
+            re.ASCII,
+        ),
+        is_portrait=True,
+    ),
 ]
+# Anybody may run a server for it, and any other site may have such an address. The editor
+# therefore stores that the page is one of PeerTube. The host goes into the policy of a page.
+PEERTUBE = Provider(
+    "peertube",
+    "PeerTube",
+    re.compile(
+        r"https://(?P<host>[a-z0-9.-]+(?::\d+)?)/(?:w|videos/watch)/(?P<video>[\w-]+)(?:[;?#]\S*)?",
+        re.ASCII | re.IGNORECASE,
+    ),
+)
+
+
+def find_video(url: str, platform: str = "") -> tuple[Provider, re.Match] | None:
+    """The provider of the video at `url`, or None for any other page."""
+
+    providers = [*VIDEOS, PEERTUBE] if platform == PEERTUBE.key else VIDEOS
+    for provider in providers:
+        if match := provider.pattern.fullmatch(url):
+            return provider, match
+    return None
 
 
 class ContentError(ValueError):
@@ -460,25 +501,34 @@ class Renderer:
         return self.figure("gallery wide", element("div", join(iter(found))), caption)
 
     def video(self, node: dict, depth: int) -> SafeString:
-        url = read(node, "url", str, "")
+        url, platform = read(node, "url", str, ""), read(node, "platform", str, "")
         title, size = read(node, "title", str, ""), read_size(node)
+        if platform not in {"", PEERTUBE.key}:
+            raise ContentError("Unknown platform.")
+
         # The title in the same link describes the image, which needs no other text.
         picture = self.picture(node, SIZES[size], is_described=False) or mark_safe("")
-        for provider, name, pattern in VIDEOS:
-            if match := pattern.fullmatch(url):
-                key = match.groupdict().get("key")
-                # A link until the reader plays the video, so nothing loads from the provider.
-                link = format_html(
-                    '<a href="{}" data-provider="{}" data-video="{}"{}>{}<span>{}: {}</span></a>',
-                    url,
-                    provider,
-                    match["video"],
-                    format_html(' data-key="{}"', key) if key else "",
-                    picture,
-                    name,
-                    title or url,
-                )
-                return self.figure(sized("video", size), link, "")
+        if found := find_video(url, platform):
+            provider, match = found
+            details = match.groupdict()
+            # Only values that the patterns admit.
+            attributes = format_html_join(
+                "",
+                ' data-{}="{}"',
+                ((name, details[name]) for name in ("video", "key", "host") if details.get(name)),
+            )
+            # A link until the reader plays the video, so nothing loads from the provider.
+            link = format_html(
+                '<a href="{}" data-provider="{}"{}>{}<span>{}: {}</span></a>',
+                url,
+                provider.key,
+                attributes,
+                picture,
+                provider.name,
+                title or url,
+            )
+            classes = "video portrait" if provider.is_portrait else sized("video", size)
+            return self.figure(classes, link, "")
 
         if SAFE_URL.match(url):
             return format_html('<p><a href="{}">{}</a></p>', url, url)

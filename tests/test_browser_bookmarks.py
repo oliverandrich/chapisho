@@ -20,9 +20,11 @@ class BookmarkTest(EditorCase):
     def setUp(self):
         super().setUp()
         # No test asks a real site.
-        fetch = mock.patch.object(bookmarks, "fetch", side_effect=self.fetch)
-        fetch.start()
-        self.addCleanup(fetch.stop)
+        page = mock.patch.object(bookmarks, "read_page", side_effect=self.read_page)
+        image = mock.patch.object(bookmarks, "read_image", side_effect=lambda *_args: self.data)
+        for each in (page, image):
+            each.start()
+            self.addCleanup(each.stop)
         self.is_there = True
         self.preview = Preview("Boats", "All about boats.", "The Sea", "")
         self.data = image_file((1200, 630)).read()
@@ -31,10 +33,10 @@ class BookmarkTest(EditorCase):
         self.title = self.page.get_by_label("Title of the page")
         self.image = self.block.locator("img")
 
-    def fetch(self, url: str) -> tuple[Preview, bytes]:
+    def read_page(self, url: str, deadline: float) -> Preview:
         if not self.is_there:
             raise OSError("The site does not answer.")
-        return self.preview, self.data
+        return self.preview
 
     def add(self, address: str) -> Post:
         post = self.new_post()

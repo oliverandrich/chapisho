@@ -248,6 +248,9 @@ class Preview:
     description: str
     site: str
     image: str
+    # Where the page is, after redirects, and the software behind it if it names one.
+    url: str = ""
+    platform: str = ""
 
 
 def preview_of(html: bytes, headers: Message, url: str) -> Preview:
@@ -276,6 +279,8 @@ def preview_of(html: bytes, headers: Message, url: str) -> Preview:
         ),
         content.fitting_line(first("og:site_name"), NAME_LENGTH) or content.host_name(url),
         image,
+        url,
+        first("og:platform"),
     )
 
 

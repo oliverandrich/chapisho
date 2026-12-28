@@ -6,6 +6,7 @@ Readers get the image from the blog, so the other site learns nothing about them
 
 import time
 from http import HTTPStatus
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -25,29 +26,30 @@ MAX_BYTES = 10 * 1024 * 1024
 SECONDS = 15
 
 
-def fetch(url: str) -> tuple[Preview, bytes]:
-    """The words of the page at `url` and its image, or no bytes without a usable one.
+def read_page(url: str, deadline: float) -> Preview:
+    """The words of the page at `url`. Raises one of FAILURES if there is none."""
 
-    Raises one of FAILURES if there is no page.
-    """
-
-    deadline = time.monotonic() + SECONDS
     # The head of a long page says enough.
     seconds = outbound.remaining(deadline)
     answer = outbound.request(url, accept="text/html", seconds=seconds, is_cut=True)
     if answer.status != HTTPStatus.OK or answer.headers.get_content_type() not in PAGE_TYPES:
         raise OSError("There is no page at this address.")
 
-    preview = preview_of(answer.body, answer.headers, answer.url)
+    return preview_of(answer.body, answer.headers, answer.url)
+
+
+def read_image(preview: Preview, deadline: float) -> bytes:
+    """The image that a page names, or no bytes without a usable one."""
+
     if not preview.image:
-        return preview, b""
+        return b""
 
     try:
         seconds = outbound.remaining(deadline)
         found = outbound.request(preview.image, seconds=seconds, limit=MAX_BYTES)
     except FAILURES:
-        return preview, b""
-    return preview, found.body if found.status == HTTPStatus.OK else b""
+        return b""
+    return found.body if found.status == HTTPStatus.OK else b""
 
 
 @site_view(Right.WRITE)
@@ -56,25 +58,32 @@ def load_bookmark(request: HttpRequest, access: Access) -> JsonResponse:
     """Stores the image like an upload, and answers with what the block needs."""
 
     outbound.release_connection()
+    deadline = time.monotonic() + SECONDS
     try:
-        preview, data = fetch(request.POST.get("url", ""))
+        preview = read_page(request.POST.get("url", ""), deadline)
     except FAILURES:
         message = _("The page could not be loaded. You can write the title yourself.")
         return JsonResponse({"message": message}, status=400)
 
     words = {"title": preview.title, "description": preview.description, "site": preview.site}
+    image = store_image(access, preview.title, read_image(preview, deadline))
+    return JsonResponse(words | image, status=201 if image["image"] else 200)
+
+
+def store_image(access: Access, title: str, data: bytes) -> dict[str, Any]:
+    """Stores a preview image like an upload. Returns the number 0 without a usable one."""
+
     if not data:
-        return JsonResponse(words | {"image": 0})
+        return {"image": 0}
 
     # A file name has no slash, and store() keeps the end of a long one.
-    upload = SimpleUploadedFile(f"{preview.title.replace('/', ' ')[:90] or 'page'}.jpg", data)
+    upload = SimpleUploadedFile(f"{title.replace('/', ' ')[:90] or 'page'}.jpg", data)
     try:
         image = images.store(access, upload)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except ValidationError:
         # Such as an SVG. The words are worth a card.
-        return JsonResponse(words | {"image": 0})
+        return {"image": 0}
 
-    details = {"image": image.pk} | images.block_data(images.picture(image))
-    return JsonResponse(words | details, status=201)
+    return {"image": image.pk} | images.block_data(images.picture(image))

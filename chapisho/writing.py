@@ -74,6 +74,7 @@ EDITOR_TEXTS = [
     gettext_noop("Diagram"),
     gettext_noop("Diagram as Mermaid text"),
     gettext_noop("Divider"),
+    gettext_noop("Embed"),
     gettext_noop("Find a language"),
     gettext_noop("Format text"),
     gettext_noop("From the media"),
@@ -92,7 +93,7 @@ EDITOR_TEXTS = [
     gettext_noop("Link address"),
     gettext_noop("Link card"),
     gettext_noop("Link to the page"),
-    gettext_noop("Link to the video"),
+    gettext_noop("Link to embed"),
     gettext_noop("List"),
     gettext_noop("Load again"),
     gettext_noop("Load preview image"),
@@ -107,7 +108,7 @@ EDITOR_TEXTS = [
     gettext_noop("Normal"),
     gettext_noop("Not saved yet. The next attempt follows in a moment."),
     gettext_noop("Numbered list"),
-    gettext_noop("Paste a YouTube or Vimeo link"),
+    gettext_noop("Paste the link to a video or a page"),
     gettext_noop("Paste or type a link"),
     gettext_noop("Paste the address of a page"),
     gettext_noop("Quote"),
@@ -132,7 +133,6 @@ EDITOR_TEXTS = [
     gettext_noop("Turn into a link card"),
     gettext_noop("Upload"),
     gettext_noop("Upload an image"),
-    gettext_noop("Video"),
     gettext_noop("Wide"),
     gettext_noop("You are signed out. Sign in again in another tab, then go on here."),
     gettext_noop("You may no longer change this text."),
@@ -435,7 +435,12 @@ def editor_page(
             for number, picture in shown.items()
         },
         "videos": [
-            {"name": name, "pattern": pattern.pattern} for _key, name, pattern in content.VIDEOS
+            {
+                "name": each.name,
+                "pattern": each.pattern.pattern,
+                "isPortrait": each.is_portrait,
+            }
+            for each in content.VIDEOS
         ],
         "languages": {"names": highlighting.LANGUAGES, "aliases": highlighting.ALIASES},
         "card": {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT},
@@ -447,7 +452,7 @@ def editor_page(
             # The number of an image follows.
             "details": reverse("media", args=[access.site.slug]),
             "media": reverse("choose_images", args=[access.site.slug]),
-            "videos": reverse("load_video", args=[access.site.slug]),
+            "embeds": reverse("load_embed", args=[access.site.slug]),
             "bookmarks": reverse("load_bookmark", args=[access.site.slug]),
             "diagrams": reverse("draw_diagram", args=[access.site.slug]),
         },

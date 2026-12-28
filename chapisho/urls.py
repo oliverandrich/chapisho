@@ -13,6 +13,7 @@ from django.views.generic import TemplateView
 
 from chapisho import (
     bookmarks,
+    embeds,
     folders,
     history,
     images,
@@ -25,7 +26,6 @@ from chapisho import (
     studio,
     tags,
     team,
-    videos,
     writing,
 )
 from chapisho.models import Page, Post
@@ -216,7 +216,7 @@ urlpatterns = [
         {"model": Page},
         name="discard_page",
     ),
-    path("sites/<slug:site>/videos/", videos.load_video, name="load_video"),
+    path("sites/<slug:site>/embeds/", embeds.load_embed, name="load_embed"),
     path("sites/<slug:site>/bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),
     path("sites/<slug:site>/diagrams/", writing.draw_diagram, name="draw_diagram"),
     path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),

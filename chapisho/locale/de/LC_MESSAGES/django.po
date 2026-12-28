@@ -592,12 +592,12 @@ msgid "Remove image"
 msgstr "Bild entfernen"
 
 #: chapisho/writing.py
-msgid "Paste a YouTube or Vimeo link"
-msgstr "Link von YouTube oder Vimeo einfügen"
+msgid "Paste the link to a video or a page"
+msgstr "Link zu einem Video oder einer Seite einfügen"
 
 #: chapisho/writing.py
-msgid "Link to the video"
-msgstr "Link zum Video"
+msgid "Link to embed"
+msgstr "Link zum Einbetten"
 
 #: chapisho/writing.py
 msgid "This link is not supported."
@@ -612,8 +612,8 @@ msgid "Gallery"
 msgstr "Galerie"
 
 #: chapisho/writing.py
-msgid "Video"
-msgstr "Video"
+msgid "Embed"
+msgstr "Einbetten"
 
 #: chapisho/writing.py
 msgid "Info box"
@@ -1188,6 +1188,10 @@ msgid "A click loads the video from {name}."
 msgstr "Ein Klick lädt das Video von {name}."
 
 #: chapisho/blog.py
+msgid "The video is loaded from {name}."
+msgstr "Das Video wird von {name} geladen."
+
+#: chapisho/blog.py
 msgid "Articles"
 msgstr "Artikel"
 
@@ -1283,7 +1287,7 @@ msgctxt "choice about AI bots"
 msgid "Block"
 msgstr "Blockieren"
 
-#: chapisho/videos.py
+#: chapisho/embeds.py
 msgid "The preview image could not be loaded."
 msgstr "Das Vorschaubild konnte nicht geladen werden."
 
@@ -1709,7 +1713,7 @@ msgstr "Titelbild"
 msgid "Cover image"
 msgstr "Titelbild"
 
-#: chapisho/bookmarks.py
+#: chapisho/bookmarks.py chapisho/embeds.py
 msgid "The page could not be loaded. You can write the title yourself."
 msgstr "Die Seite konnte nicht geladen werden. Du kannst den Titel selbst eintragen."
 

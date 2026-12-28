@@ -2,9 +2,13 @@
 // Images, galleries, videos, diagrams and cards for other pages in the text.
 import {
     $applyNodeReplacement,
+    $createNodeSelection,
     $createParagraphNode,
     $getNodeByKey,
     $getRoot,
+    $getSelection,
+    $isNodeSelection,
+    $setSelection,
     arrayValue,
     DecoratorNode,
     enumValue,
@@ -24,7 +28,7 @@ import {
     drawDiagram,
     imageData,
     loadBookmark,
-    loadVideo,
+    loadEmbed,
     lookUp,
     sendImage,
 } from "./images.mjs";
@@ -588,11 +592,12 @@ export function addPictures(node, numbers) {
 }
 
 // Python writes a named group as (?P<name>…), JavaScript as (?<name>…).
-const VIDEOS = data.videos.map(({ name, pattern }) => [
-    name,
-    new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`),
-]);
-export const provider = (url) => VIDEOS.find(([, pattern]) => pattern.test(url))?.[0];
+const VIDEOS = data.videos.map(({ pattern, ...details }) => ({
+    ...details,
+    pattern: new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`),
+}));
+/** The provider of the video at `url`, if the address alone tells it. */
+export const provider = (url) => VIDEOS.find(({ pattern }) => pattern.test(url));
 
 /** Let the server fetch what belongs to a link. Publishing waits for it, as it does for an upload.
  * `store` puts the answer of `load` into the node. Undo takes it back along with the link,
@@ -624,17 +629,103 @@ async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TA
     refresh(editor, key);
 }
 
-const loadPreview = (editor, key, url) =>
-    loadDetails(editor, key, url, loadVideo, (node, { image, title }) => {
-        node.__image = image;
-        node.__title = title;
+/** Let the server read the page at the link of an embed. For a page without a video, a card takes
+ * its place. If that fails, a link with `isVideo` stays with the error, and any other becomes an
+ * empty card. */
+function loadPreview(editor, key, url, isVideo) {
+    const load = async (address) => {
+        try {
+            return await loadEmbed(address);
+        } catch (error) {
+            if (isVideo) throw error;
+            // Somebody can still write the words of the card.
+            return { type: "bookmark", error: error.message };
+        }
+    };
+    const store = (node, { type, error, url: target, image, title, platform, ...words }) => {
+        if (type === "embed") {
+            node.__url = target;
+            node.__platform = platform;
+            node.__image = image;
+            node.__title = title;
+            return;
+        }
+
+        const card = $applyNodeReplacement(new BookmarkNode());
+        card.__url = node.__url;
+        card.__title = title ?? "";
+        card.__description = words.description ?? "";
+        card.__site = words.site ?? "";
+        card.__image = image ?? 0;
+        if (error) uploads.set(card.getKey(), { previews: [], error });
+
+        const selection = $getSelection();
+        const isSelected = $isNodeSelection(selection) && selection.has(key);
+        node.replace(card);
+        if (isSelected) $selectBlock(card);
+    };
+    return loadDetails(editor, key, url, load, store);
+}
+
+/** Select one block and nothing else. */
+export function $selectBlock(node) {
+    const selection = $createNodeSelection();
+    selection.add(node.getKey());
+    $setSelection(selection);
+}
+
+/** The field for the link of a new block, and a function that hides it once the node has one.
+ * `load` gets each new link after the node has it. */
+function linkForm(editor, key, placeholder, label, load) {
+    let last = "";
+    const error = el("span", { className: ERROR, role: "alert" });
+    const input = el("input", {
+        type: "url",
+        className: "w-full text-base outline-none",
+        placeholder,
+        "aria-label": label,
     });
+    const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
+    isolate(input);
+
+    /** Store a usable link, and tell whether it is one. */
+    const apply = () => {
+        const text = input.value.trim();
+        const url = pageUrl(text);
+        error.textContent = !text || url ? "" : gettext("This link is not supported.");
+        // Leaving the field after Enter reports the same link again.
+        if (url && url !== last) {
+            change(editor, key, (node) => {
+                node.__url = url;
+            });
+            last = url;
+            load(url);
+        }
+        return Boolean(url);
+    };
+    input.addEventListener("change", apply);
+    input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+
+        event.preventDefault();
+        if (apply()) continueBelow(editor, key);
+    });
+
+    const show = (node) => {
+        // An undo takes the link back.
+        last = node.__url;
+        form.hidden = Boolean(node.__url);
+    };
+    return [form, show];
+}
 
 /** The keys of new blocks that already have a link, such as a pasted one. */
 const linked = new Set();
 
 export class EmbedNode extends Block {
     __url = "";
+    // The software of the server, if the address alone does not tell the provider.
+    __platform = "";
     __image = 0;
     __title = "";
     __size = "regular";
@@ -644,6 +735,7 @@ export class EmbedNode extends Block {
             extends: DecoratorNode,
             json: nodeSchema()({
                 url: withField(stringValue(), { field: "__url" }),
+                platform: withField(stringValue(), { field: "__platform" }),
                 image: withField(numberValue(), { field: "__image" }),
                 title: withField(stringValue(), { field: "__title" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
@@ -664,12 +756,13 @@ export class EmbedNode extends Block {
         const address = el("span", { className: "block text-sm break-all text-muted" });
         const state = el("span", { className: "block text-sm break-all text-muted", role: "status" });
         const problem = el("span", { className: ERROR, role: "alert" });
-        let shown = "";
+        let shown = "",
+            isVideo = false;
         const LINK = { className: "mt-1.5 text-sm text-accent" };
         const load = button(
             gettext("Load preview image"),
             gettext("Load preview image"),
-            () => loadPreview(editor, key, shown),
+            () => loadPreview(editor, key, shown, isVideo),
             LINK,
         );
         const remove = button(
@@ -690,58 +783,40 @@ export class EmbedNode extends Block {
             el("div", {}, name, address, state, problem, load, remove),
         );
         card.dataset.card = "";
-        const error = el("span", { className: ERROR, role: "alert" });
-        const input = el("input", {
-            type: "url",
-            className: "w-full text-base outline-none",
-            placeholder: gettext("Paste a YouTube or Vimeo link"),
-            "aria-label": gettext("Link to the video"),
-        });
-        const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
-        isolate(input);
-
-        /** Store a supported link, and tell whether it is one. */
-        const apply = () => {
-            const url = input.value.trim();
-            const isSupported = Boolean(provider(url));
-            error.textContent = !url || isSupported ? "" : gettext("This link is not supported.");
-            if (isSupported) {
-                change(editor, key, (node) => {
-                    node.__url = url;
-                });
-                loadPreview(editor, key, url);
-            }
-            return isSupported;
-        };
-        input.addEventListener("change", apply);
-        input.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter") return;
-
-            event.preventDefault();
-            if (apply()) continueBelow(editor, key);
-        });
+        const [form, showForm] = linkForm(
+            editor,
+            key,
+            gettext("Paste the link to a video or a page"),
+            gettext("Link to embed"),
+            (url) => loadPreview(editor, key, url, Boolean(provider(url))),
+        );
         dom.append(bar(editor, key, ...sizes), form, poster, card);
         // Not before Lexical has finished drawing.
-        if (linked.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown));
+        if (linked.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown, isVideo));
 
         return (node) => {
             const pending = uploads.get(key);
             const isLoading = Boolean(pending?.previews.length);
             const image = details(editor, key, node.__image);
             const src = image?.src ?? "";
+            const known = provider(node.__url);
             shown = node.__url;
-            markSize(node.__size);
-            form.hidden = Boolean(node.__url);
+            isVideo = Boolean(known || node.__platform);
+            markSize(known?.isPortrait ? "regular" : node.__size);
+            sizes.forEach((each) => (each.hidden = Boolean(known?.isPortrait)));
+            showForm(node);
             card.hidden = !node.__url;
             poster.hidden = !src;
             if (src && poster.getAttribute("src") !== src) poster.src = src;
-            name.textContent = node.__title || (provider(node.__url) ?? "");
+            name.textContent = node.__title || (known?.name ?? "");
             address.textContent = node.__url;
-            state.textContent = isLoading ? gettext("Loading the preview image …") : "";
+            const doing = isVideo ? gettext("Loading the preview image …") : gettext("Loading the page …");
+            state.textContent = isLoading ? doing : "";
             problem.textContent =
                 pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
             // An image can be missing, such as one deleted among the media.
-            load.hidden = isLoading || (node.__image > 0 && !image?.missing);
+            load.hidden =
+                isLoading || known?.isPortrait || (node.__image > 0 && !image?.missing);
             remove.hidden = !node.__image;
         };
     }
@@ -770,7 +845,7 @@ export class BookmarkNode extends Block {
     build(dom, editor, key) {
         dom.classList.add("block-frame", "rounded-lg");
         let shown = "";
-        const load = (tag) => {
+        const load = (url, tag) => {
             const [oldTitle, oldDescription] = [title.value, description.value];
             const store = (node, answer) => {
                 // Somebody may have typed while the page was on its way.
@@ -780,10 +855,10 @@ export class BookmarkNode extends Block {
                 node.__site = answer.site;
                 node.__image = answer.image;
             };
-            loadDetails(editor, key, shown, loadBookmark, store, tag);
+            loadDetails(editor, key, url, loadBookmark, store, tag);
         };
         const TOOL = { className: "tool-button" };
-        const reload = button(gettext("Load again"), gettext("Load again"), () => load(HISTORY_PUSH_TAG), TOOL);
+        const reload = button(gettext("Load again"), gettext("Load again"), () => load(shown, HISTORY_PUSH_TAG), TOOL);
         const remove = button(
             gettext("Remove image"),
             gettext("Remove image"),
@@ -844,41 +919,16 @@ export class BookmarkNode extends Block {
             picture,
         );
 
-        const error = el("span", { className: ERROR, role: "alert" });
-        const input = el("input", {
-            type: "url",
-            className: "w-full text-base outline-none",
-            placeholder: gettext("Paste the address of a page"),
-            "aria-label": gettext("Link to the page"),
-        });
-        const form = el("div", { className: `rounded-lg px-5 py-4.5 ${SOFT}` }, input, error);
-        isolate(input);
-
-        /** Store a usable address, and tell whether it is one. */
-        const apply = () => {
-            const text = input.value.trim();
-            const url = pageUrl(text);
-            error.textContent = !text || url ? "" : gettext("This link is not supported.");
-            // Leaving the field after Enter reports the same address again.
-            if (url && url !== shown) {
-                change(editor, key, (node) => {
-                    node.__url = url;
-                });
-                shown = url;
-                load();
-            }
-            return Boolean(url);
-        };
-        input.addEventListener("change", apply);
-        input.addEventListener("keydown", (event) => {
-            if (event.key !== "Enter") return;
-
-            event.preventDefault();
-            if (apply()) continueBelow(editor, key);
-        });
+        const [form, showForm] = linkForm(
+            editor,
+            key,
+            gettext("Paste the address of a page"),
+            gettext("Link to the page"),
+            load,
+        );
         dom.append(bar(editor, key, reload, remove), form, card);
         // Not before Lexical has finished drawing.
-        if (linked.delete(key)) queueMicrotask(() => load());
+        if (linked.delete(key)) queueMicrotask(() => load(shown));
 
         return (node) => {
             const pending = uploads.get(key);
@@ -886,7 +936,7 @@ export class BookmarkNode extends Block {
             const stored = details(editor, key, node.__image);
             const src = stored?.src ?? "";
             shown = node.__url;
-            form.hidden = Boolean(node.__url);
+            showForm(node);
             card.hidden = reload.hidden = !node.__url;
             picture.hidden = !src;
             if (src && image.getAttribute("src") !== src) image.src = src;

@@ -11,6 +11,7 @@ from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
+from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
@@ -21,6 +22,7 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
+from django.views.decorators.csp import csp_override, csp_report_only_override
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
@@ -51,6 +53,10 @@ FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 DESCRIPTION_LENGTH = 200
 # The newest ones below an entry.
 MENTIONS_LENGTH = 200
+
+# The server of a video, as content.py writes it. Only the characters of a host may enter the
+# policy.
+PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
 POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
@@ -261,9 +267,9 @@ def video_script(data: dict[str, Any]) -> Markup:
     if not is_shown(' data-provider="', data):
         return Markup("")
 
-    script = '<script type="module" src="{}" data-video-hint="{}"></script>'
-    hint = _("A click loads the video from {name}.")
-    return Markup(script).format(static("js/videos.mjs"), hint)
+    script = '<script type="module" src="{}" data-video-hint="{}" data-video-playing="{}"></script>'
+    hint, playing = _("A click loads the video from {name}."), _("The video is loaded from {name}.")
+    return Markup(script).format(static("js/videos.mjs"), hint, playing)
 
 
 def render(site: Site, template: str, data: dict[str, Any]) -> str:
@@ -309,6 +315,28 @@ def blog_page(
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
+    return with_players(request, response, data)
+
+
+def with_players(
+    request: SiteRequest, response: HttpResponse, data: dict[str, Any]
+) -> HttpResponse:
+    """Allow the players of the PeerTube servers whose videos the page shows, and of no others."""
+
+    hosts = {host for each in shown_entries(data) for host in PLAYER.findall(each["content"])}
+    if not hosts:
+        return response
+
+    frames = [f"https://{host}" for host in sorted(hosts)]
+    # DEBUG sets the second one, and production the first.
+    for override, policy in (
+        (csp_override, settings.SECURE_CSP),
+        (csp_report_only_override, settings.SECURE_CSP_REPORT_ONLY),
+    ):
+        if policy:
+            allowed = policy | {"frame-src": [*policy["frame-src"], *frames]}
+            response = override(allowed)(lambda _request, shown=response: shown)(request)
+
     return response
 
 

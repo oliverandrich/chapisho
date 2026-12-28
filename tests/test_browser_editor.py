@@ -2,6 +2,7 @@
 import base64
 import json
 import re
+from dataclasses import replace
 from unittest import mock
 
 from django.conf import settings
@@ -9,7 +10,8 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, Locator, expect
 
-from chapisho import content, images, videos
+from chapisho import content, embeds, images
+from chapisho.embeds import Found
 from chapisho.models import Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_content import document
@@ -50,16 +52,27 @@ class EditorCase(BrowserTestCase):
         self.text = self.page.locator("#text")
         self.photos = 0
 
-        # No test asks a real provider.
-        video = mock.patch.object(videos, "fetch", side_effect=self.video)
-        video.start()
-        self.addCleanup(video.stop)
+        # No test asks a real site.
+        embed = mock.patch.object(embeds, "fetch", side_effect=self.embed)
+        embed.start()
+        self.addCleanup(embed.stop)
         self.has_preview = True
 
-    def video(self, url: str) -> tuple[str, bytes]:
+    def embed(self, url: str) -> Found:
+        """What the server finds at a link. A few hosts stand for the kinds of sites."""
+
         if not self.has_preview:
-            raise OSError("The provider does not answer.")
-        return "Sea and sun", image_file((640, 480)).read()
+            raise OSError("The site does not answer.")
+
+        found = Found("embed", url, title="Sea and sun", data=image_file((640, 480)).read())
+        host = content.host_name(url)
+        if host == "tube.example":
+            return replace(found, platform="peertube")
+        if host == "tiktok.com":
+            return replace(found, title="@ada", data=b"")
+        if content.find_video(url):
+            return found
+        return replace(found, kind="bookmark", description="All about it.", site="The Sea")
 
     def open(self, post: Post) -> None:
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
@@ -673,15 +686,71 @@ class BlockTest(EditorCase):
         post = self.new_post()
         self.text.click()
         self.insert("video")
-        self.page.keyboard.type("https://a.example/")
+        self.page.keyboard.type("mailto:ada@a.example")
         self.page.keyboard.press("Enter")
         expect(self.page.locator("[data-block]").get_by_role("alert")).to_have_text(
             "This link is not supported."
         )
-        field = self.page.get_by_label("Link to the video")
+        field = self.page.get_by_label("Link to embed")
         field.fill("https://www.youtube.com/live/dQw4w9WgXcQ")
         field.press("Enter")
         self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
+
+    def test_a_video_of_peertube(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("embed")
+        # Without https://, as somebody types it.
+        self.page.keyboard.type("tube.example/w/abc")
+        self.page.keyboard.press("Enter")
+        block = self.page.locator("[data-block=embed]")
+        expect(block).to_contain_text("Sea and sun")
+        expect(block.locator("> img")).to_have_js_property("naturalWidth", 640)
+        self.assertIn('data-video="abc" data-host="tube.example"', self.saved(post))
+
+    def test_a_video_of_tiktok_has_neither_image_nor_sizes(self):
+        post = self.new_post()
+        self.text.click()
+        self.paste("https://www.tiktok.com/@ada/video/12345")
+        block = self.page.locator("[data-block=embed]")
+        expect(block.locator("strong")).to_have_text("@ada")
+        block.locator("[data-card] strong").click()
+        expect(block.get_by_role("button", name="Move up")).to_be_visible()
+        for name in ("Load preview image", "Wide"):
+            expect(block.get_by_role("button", name=name)).to_be_hidden()
+        self.assertIn('<figure class="video portrait">', self.saved(post))
+
+    def test_another_page_becomes_a_link_card(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("embed")
+        self.page.keyboard.type("https://sea.example/boats")
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("Below")
+        card = self.page.locator("[data-block=bookmark]")
+        expect(card.get_by_label("Title of the page")).to_have_value("Sea and sun")
+        expect(card.locator("img")).to_be_visible()
+        expect(self.page.locator("[data-block=embed]")).to_have_count(0)
+        html = self.saved(post)
+        self.assertIn("All about it.", html)
+        self.assertLess(html.index("All about it."), html.index("<p>Below</p>"))
+
+        # One step back leads to the empty block, as for a video.
+        self.page.keyboard.press("ControlOrMeta+z")
+        self.page.keyboard.press("ControlOrMeta+z")
+        expect(card).to_have_count(0)
+
+    def test_a_page_that_does_not_answer_becomes_a_card_without_words(self):
+        post = self.new_post()
+        self.text.click()
+        self.has_preview = False
+        self.insert("embed")
+        self.page.keyboard.type("https://sea.example/boats")
+        self.page.keyboard.press("Enter")
+        card = self.page.locator("[data-block=bookmark]")
+        expect(card.get_by_role("alert").last).to_contain_text("write the title yourself")
+        card.get_by_label("Title of the page").fill("Boats")
+        self.assertIn('<a href="https://sea.example/boats">Boats</a>', self.saved(post))
 
     def test_writing_goes_on_below_a_video(self):
         post = self.new_post()
@@ -843,9 +912,9 @@ class BlockTest(EditorCase):
         post = self.new_post()
         self.text.click()
         held = []
-        self.page.route("**/videos/", held.append)
+        self.page.route("**/embeds/", held.append)
         self.insert("video")
-        field = self.page.get_by_label("Link to the video")
+        field = self.page.get_by_label("Link to embed")
         field.fill("https://youtu.be/dQw4w9WgXcQ")
         field.press("Enter")
         while not held:
@@ -853,7 +922,7 @@ class BlockTest(EditorCase):
 
         self.page.keyboard.press("ControlOrMeta+z")
         expect(field).to_be_visible()
-        with self.page.expect_response("**/videos/"):
+        with self.page.expect_response("**/embeds/"):
             held[0].continue_()
         self.saved(post)
         embed = [n for n in post.content["root"]["children"] if n["type"] == "embed"]

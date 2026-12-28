@@ -306,6 +306,38 @@ class VideoTest(RenderCase):
             html=f'<figure class="video">{link}{text}</a></figure>',
         )
 
+    def test_a_video_of_peertube(self):
+        for url, number in (
+            ("https://tube.example/w/kkGMgK9Ztn?start=1m", "kkGMgK9Ztn"),
+            ("https://tube.example:8443/videos/watch/9c9de5e8-0a1e", "9c9de5e8-0a1e"),
+        ):
+            host = url.split("/")[2]
+            with self.subTest(url):
+                self.assert_renders(
+                    {"type": "embed", "url": url, "platform": "peertube", "title": "Sea"},
+                    html=f'<figure class="video"><a href="{url}" data-provider="peertube"'
+                    f' data-video="{number}" data-host="{host}"><span>PeerTube: Sea</span></a>'
+                    "</figure>",
+                )
+                # Any site may have such an address, so the server looks at the page first.
+                link = f'<p><a href="{url}">{url}</a></p>'
+                self.assert_renders({"type": "embed", "url": url}, html=link)
+
+    def test_only_a_server_can_be_the_host_of_a_player(self):
+        for host in ("a;script-src", "a.example *", "ada@tube.example", "tube.example:x", "'self'"):
+            url = f"https://{host}/w/abc"
+            with self.subTest(url):
+                html = render(document({"type": "embed", "url": url, "platform": "peertube"}), {})
+                self.assertNotIn("data-provider", html)
+
+    def test_a_video_of_tiktok_has_one_size(self):
+        url = "https://www.tiktok.com/@ada.sea/video/7106594312292453675?lang=de"
+        self.assert_renders(
+            {"type": "embed", "url": url, "title": "@ada.sea", "size": "wide"},
+            html=f'<figure class="video portrait"><a href="{url}" data-provider="tiktok"'
+            ' data-video="7106594312292453675"><span>TikTok: @ada.sea</span></a></figure>',
+        )
+
     def test_an_unlisted_video_keeps_the_key_its_player_needs(self):
         for url in ("https://vimeo.com/12345/abcdef1234", "https://vimeo.com/12345?h=abcdef1234"):
             with self.subTest(url):

@@ -53,29 +53,30 @@ export async function sendImage(file) {
     }
 }
 
-function send(file) {
+async function send(file) {
     const failure = gettext("The upload failed. Please try again.");
-    return post(data.urls.images, "file", file, failure).then(({ image }) => image);
+    const { isOk, answer } = await ask(data.urls.images, "file", file, failure);
+    if (!isOk || !answer.image) throw new Error(answer.message ?? failure);
+
+    const { image, ...details } = answer;
+    learn(image, details);
+    return image;
 }
 
-/** Let the server fetch the preview image of a video. Returns its number and the title. */
-export const loadVideo = (url) =>
-    post(
-        data.urls.videos,
-        "url",
-        url,
-        gettext("The server does not answer. Please try again in a moment."),
-    );
-
 /** Let the server read a page. Returns its title, description, site and image, which is 0 without one. */
-export async function loadBookmark(url) {
+export const loadBookmark = (url) => load(data.urls.bookmarks, url);
+
+/** Let the server read the page at a link. Returns the `type` of the block for it, and what that shows. */
+export const loadEmbed = (url) => load(data.urls.embeds, url);
+
+async function load(address, url) {
     const failure = gettext("The server does not answer. Please try again in a moment.");
-    const { isOk, answer } = await ask(data.urls.bookmarks, "url", url, failure);
+    const { isOk, answer } = await ask(address, "url", url, failure);
     if (!isOk || !("title" in answer)) throw new Error(answer.message ?? failure);
 
-    const { title, description, site, image, ...details } = answer;
-    if (image) learn(image, details);
-    return { title, description, site, image };
+    const { image, src, width, height, alt, ...details } = answer;
+    if (image) learn(image, { src, width, height, alt });
+    return { image, ...details };
 }
 
 /** Let the server draw a diagram. Returns the SVG, or the reason why there is none.
@@ -91,16 +92,7 @@ export async function drawDiagram(code) {
     return { svg: "", error: failure, isLost: true };
 }
 
-/** Send a value and return the stored image. The message of an error is for people. */
-async function post(address, name, value, failure) {
-    const { isOk, answer } = await ask(address, name, value, failure);
-    if (!isOk || !answer.image) throw new Error(answer.message ?? failure);
-
-    const { image, title, ...details } = answer;
-    learn(image, details);
-    return { image, title };
-}
-
+/** Send a value. The message of an error is for people. */
 async function ask(address, name, value, failure) {
     const body = new FormData();
     body.append(name, value);

@@ -242,5 +242,12 @@ figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-s
 }
 .video small { display: block; margin-top: 0.5rem; color: var(--quiet); font-size: 0.875rem; }
 .video iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; }
+/* The title stays below the player, in one frame with it. */
+.playing.video a { display: block; padding: 0.8rem 1.25rem; }
+.playing.video a::before { content: none; }
+.playing.video:where(:not(.portrait)) a { border-top: 0; border-radius: 0 0 12px 12px; }
+.playing.video:where(:not(.portrait)) iframe { border: 1px solid var(--line); border-bottom: 0; border-radius: 12px 12px 0 0; }
+.playing.portrait a { margin-top: 0.7rem; }
+.portrait.video iframe { width: min(100%, 325px); margin-inline: auto; aspect-ratio: 9 / 16; }
 .full.video :is(a, iframe) { border-inline: 0; border-radius: 0; }
 .full.video small { padding-inline: 1.25rem; }

@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from unittest import mock
 
+from django.conf import settings
 from django.test import TestCase, override_settings
 from django.utils import timezone
 from model_bakery import baker
@@ -184,6 +185,29 @@ class EntryPageTest(BlogCase):
         self.assertTrue(loads("/"))
         self.assertContains(self.get(), "Ein Klick lädt das Video von {name}.")
         self.assertFalse(loads("/archive/"))
+
+    def test_a_page_allows_only_the_servers_whose_videos_it_shows(self):
+        def frames(path: str) -> list[str]:
+            policy = self.get(path).headers["Content-Security-Policy"]
+            directives = dict(part.strip().split(" ", 1) for part in policy.split(";"))
+            self.assertEqual(directives["script-src"], "'self'")
+            return directives["frame-src"].split()
+
+        everywhere = settings.CONTENT_SECURITY_POLICY["frame-src"]
+        videos = []
+        for host in ("b.example", "a.example:8443"):
+            post = Post(site=self.site, kind="note")
+            url = f"https://{host}/w/abc"
+            post.content = showing({"type": "embed", "url": url, "platform": "peertube"})
+            post.publish()
+            videos.append(post)
+
+        # A development .env turns DEBUG on, which sends the policy as report-only.
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            self.assertEqual(frames(f"/{videos[0].address}/"), [*everywhere, "https://b.example"])
+            hosts = ["https://a.example:8443", "https://b.example"]
+            self.assertEqual(frames("/"), [*everywhere, *hosts])
+            self.assertEqual(frames("/archive/"), everywhere)
 
     def test_a_missing_slash_is_added(self):
         post = self.published()
