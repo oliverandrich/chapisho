@@ -175,6 +175,9 @@ class PublishingTest(EditorCase):
         self.new_post()
         title, excerpt = self.page.get_by_label("Title"), self.page.get_by_label("Excerpt")
         keys = self.page.keyboard
+        # Home and End do not move the caret in WebKit on macOS.
+        to_start = "field => field.setSelectionRange(0, 0)"
+        to_end = "field => field.setSelectionRange(field.value.length, field.value.length)"
 
         # It is optional: Enter leads past it.
         title.click()
@@ -183,15 +186,16 @@ class PublishingTest(EditorCase):
         expect(self.text).to_be_focused()
 
         title.click()
-        keys.press("End")
+        title.evaluate(to_end)
         keys.press("ArrowDown")
         expect(excerpt).to_be_focused()
         keys.type("Why I walk")
-        keys.press("Home")
+        excerpt.evaluate(to_start)
         keys.press("ArrowUp")
         expect(title).to_be_focused()
 
-        excerpt.press("End")
+        excerpt.focus()
+        excerpt.evaluate(to_end)
         keys.type(" early")
         keys.press("Enter")
         keys.type("Fog above the lake")
