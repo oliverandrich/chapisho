@@ -62,6 +62,10 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .date a:hover { text-decoration: underline; }
 .below { color: var(--quiet); font-size: 0.8125rem; }
 .below a { color: inherit; }
+.below [rel="tag"] { display: inline-block; margin-right: 0.6em; text-decoration: none; }
+.below > * + *::before { content: "·"; margin-inline: 0.15em 0.4em; }
+/* The icon "tag" of Lucide. As a mask it takes the color of the text. */
+[rel="tag"]::before { content: ""; display: inline-block; width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.125em; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z'/%3E%3Ccircle cx='7.5' cy='7.5' r='.5' fill='black'/%3E%3C/svg%3E") center / contain no-repeat; }
 .below a:hover { color: var(--accent); }
 .pages { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; width: var(--column); margin: 1rem auto; border-top: 1px solid var(--line); padding-top: 2rem; }
 .pages > :last-child { text-align: end; }

@@ -9,7 +9,7 @@ from model_bakery import baker
 
 from chapisho import blog
 from chapisho.content import MAX_HTML
-from chapisho.models import Domain, Image, Page, Post, Site
+from chapisho.models import Domain, Image, Page, Post, Site, Tag
 from tests.test_media import showing
 from tests.test_writing import written
 
@@ -92,6 +92,32 @@ class TimelineTest(BlogCase):
         # The host, the count, the posts, their tags, their images and the links of the site.
         with self.assertNumQueries(6):
             self.assertContains(self.get(), "/media/images/x.jpg", 4)
+
+    def test_the_line_below_a_text(self):
+        reference = {"reference": "https://eve.example/", "reference_title": "Walk <1>"}
+        link = '<a class="p-category" href="/tag/sea/" rel="tag">Sea &amp; sun</a>'
+        answered = '<a class="u-in-reply-to" href="https://eve.example/">Walk &lt;1&gt;</a>'
+        answer = f"In reply to {answered}"
+        cases: list[tuple[dict[str, Any], list[str]]] = [
+            ({"kind": "article"}, ["1 minute read", link]),
+            ({"kind": "article"} | reference, ["1 minute read", answer, link]),
+            ({"kind": "note", "title": ""}, [link]),
+            ({"kind": "link", "reference_kind": "repost"} | reference, [link]),
+        ]
+        for fields, expected in cases:
+            with self.subTest(fields):
+                post = self.published(**fields)
+                post.set_tags(["Sea & sun"])
+                Tag.objects.update(slug="sea")
+                for path in ("/", "/tag/sea/"):
+                    parts = "".join(f"<span>{part}</span>" for part in expected)
+                    self.assertInHTML(
+                        f'<p class="below">{parts}</p>', self.get(path).content.decode()
+                    )
+                post.delete()
+
+        self.published(kind="note", title="")
+        self.assertNotContains(self.get(), 'class="below"')
 
     def test_long_notes_fit_on_one_page(self):
         for _ in range(3):
