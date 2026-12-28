@@ -78,6 +78,54 @@ class VideoTest(BrowserTestCase):
         self.assertEqual(self.requests[0][0], address)
         self.assertNotIn("allow-top-navigation", player.get_attribute("sandbox") or "allow-top-")
 
+    def test_a_frame_of_another_site(self):
+        post = Post(site=self.site, title="Frames")
+        frame = {"type": "embed", "platform": "frame", "url": "https://music.example/embed/1"}
+        measured = frame | {"url": "https://www.instagram.com/p/abc/embed/captioned/"}
+        post.content = showing(
+            frame | {"title": "Fog", "height": 352}, frame, measured, frame | {"height": 10**6}
+        )
+        post.publish()
+        report = """<script>parent.postMessage(
+            JSON.stringify({ type: "MEASURE", details: { height: 796 } }), "*")</script>"""
+        self.context.route(
+            "https://www.instagram.com/**",
+            lambda route: route.fulfill(content_type="text/html", body=report),
+        )
+
+        for theme in ("default", "plain"):
+            with (
+                self.subTest(theme=theme),
+                self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY),
+            ):
+                Site.objects.update(theme=theme)
+                self.requests.clear()
+                self.page.goto(f"{self.blog}/{post.address}/")
+                figures = self.page.locator(".video")
+                expect(figures.first).to_contain_text("music.example: Fog")
+                expect(figures.first).to_contain_text(
+                    "A click loads the content from music.example."
+                )
+                self.assertEqual(self.requests, [])
+
+                for figure in figures.all():
+                    figure.get_by_role("link").click()
+                fixed, free, reported, tall = (figure.locator("iframe") for figure in figures.all())
+                expect(fixed.content_frame.get_by_text("The player")).to_be_visible()
+                # Without the border of the theme. Spotify's player shrinks for one pixel less.
+                expect(fixed).to_have_js_property("clientHeight", 352)
+                # It must neither send the reader away nor lose the session of its own site.
+                sandbox = (fixed.get_attribute("sandbox") or "").split()
+                self.assertIn("allow-same-origin", sandbox)
+                self.assertNotIn("allow-top-navigation", sandbox)
+
+                box = free.bounding_box()
+                assert box
+                self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
+                expect(reported).to_have_js_property("clientHeight", 796)
+                # Nobody can bury the rest of the page below it.
+                expect(tall).to_have_js_property("clientHeight", 5000)
+
     def test_a_video_of_tiktok_stands_upright(self):
         with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
             self.open("https://www.tiktok.com/@ada/video/12345")

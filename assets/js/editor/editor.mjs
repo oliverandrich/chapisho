@@ -56,13 +56,13 @@ import {
     GalleryNode,
     ImageNode,
     isBlock,
-    provider,
     setPicture,
     SocialPostNode,
     uploadInto,
     redrawBlocks,
 } from "./blocks.mjs";
 import { registerAutolink } from "./autolink.mjs";
+import { provider } from "./embed_code.mjs";
 import { registerBlockBar } from "./blockbar.mjs";
 import { gettext } from "./dom.mjs";
 import {
@@ -255,6 +255,10 @@ export function mountEditor(root, { state, kind, onChange }) {
                 "bluesky",
                 "x",
                 "twitter",
+                "instagram",
+                "facebook",
+                "spotify",
+                "map",
             ],
             icon: "square-play",
             run: (at) => $place(at, $embed()),

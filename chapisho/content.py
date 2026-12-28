@@ -79,7 +79,7 @@ VIDEOS = [
         "YouTube",
         re.compile(
             r"https?://(?:(?:www\.|m\.)?youtube\.com/(?:watch\?(?:\S*&)?v=|(?:shorts|live|embed)/)"
-            r"|youtu\.be/)(?P<video>[\w-]{11})(?![\w-])\S*",
+            r"|youtu\.be/)(?!videoseries|live_stream)(?P<video>[\w-]{11})(?![\w-])\S*",
             re.ASCII,
         ),
     ),
@@ -104,16 +104,28 @@ VIDEOS = [
         is_portrait=True,
     ),
 ]
+# Its host goes into the policy of a page.
+SERVER = r"https://(?P<host>[a-z0-9.-]+(?::\d+)?)"
 # Anybody may run a server for it, and any other site may have such an address. The editor
-# therefore stores that the page is one of PeerTube. The host goes into the policy of a page.
+# therefore stores that the page is one of PeerTube.
 PEERTUBE = Provider(
     "peertube",
     "PeerTube",
     re.compile(
-        r"https://(?P<host>[a-z0-9.-]+(?::\d+)?)/(?:w|videos/watch)/(?P<video>[\w-]+)(?:[;?#]\S*)?",
+        SERVER + r"/(?:w|videos/watch)/(?P<video>[\w-]+)(?:[;?#]\S*)?",
         re.ASCII | re.IGNORECASE,
     ),
 )
+# The iframe of any other site, from its embed code. The address is the one of the frame itself.
+FRAME = Provider(
+    "frame",
+    "",
+    re.compile(
+        SERVER + r"(?:[/?#]\S*)?",
+        re.ASCII | re.IGNORECASE,
+    ),
+)
+SERVERS = {provider.key: provider for provider in (PEERTUBE, FRAME)}
 
 
 # Any server may have such an address, as for PeerTube.
@@ -121,7 +133,7 @@ MASTODON = Provider(
     "mastodon",
     "Mastodon",
     re.compile(
-        r"https://(?P<host>[a-z0-9.-]+(?::\d+)?)/(?P<author>@[\w.-]+(?:@[\w.-]+)?)/(?P<post>\d+)"
+        SERVER + r"/(?P<author>@[\w.-]+(?:@[\w.-]+)?)/(?P<post>\d+)"
         r"(?:[/?#]\S*)?",
         re.ASCII | re.IGNORECASE,
     ),
@@ -160,8 +172,7 @@ def find_post(url: str) -> tuple[Provider, re.Match] | None:
 def find_video(url: str, platform: str = "") -> tuple[Provider, re.Match] | None:
     """The provider of the video at `url`, or None for any other page."""
 
-    providers = [*VIDEOS, PEERTUBE] if platform == PEERTUBE.key else VIDEOS
-    for provider in providers:
+    for provider in [SERVERS[platform]] if platform else VIDEOS:
         if match := provider.pattern.fullmatch(url):
             return provider, match
     return None
@@ -554,21 +565,29 @@ class Renderer:
     def video(self, node: dict, depth: int) -> SafeString:
         url, platform = read(node, "url", str, ""), read(node, "platform", str, "")
         title, size = read(node, "title", str, ""), read_size(node)
-        if platform not in {"", PEERTUBE.key}:
+        height = read(node, "height", int, 0)
+        if platform and platform not in SERVERS:
             raise ContentError("Unknown platform.")
 
         # The title in the same link describes the image, which needs no other text.
         picture = self.picture(node, SIZES[size], is_described=False) or mark_safe("")
         if found := find_video(url, platform):
             provider, match = found
+            attributes = provider_attributes(provider, match, "video", "key", "host")
+            words = [provider.name, title or url]
+            if provider is FRAME:
+                # The address of a frame is no help to anybody.
+                words = [host_name(url), title]
+                if height > 0:
+                    attributes += format_html(' data-height="{}"', height)
+
             # A link until the reader plays the video, so nothing loads from the provider.
             link = format_html(
-                '<a href="{}"{}>{}<span>{}: {}</span></a>',
+                '<a href="{}"{}>{}<span>{}</span></a>',
                 url,
-                provider_attributes(provider, match, "video", "key", "host"),
+                attributes,
                 picture,
-                provider.name,
-                title or url,
+                ": ".join(filter(None, words)),
             )
             classes = "video portrait" if provider.is_portrait else sized("video", size)
             return self.figure(classes, link, "")

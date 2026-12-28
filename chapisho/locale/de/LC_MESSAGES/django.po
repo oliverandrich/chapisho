@@ -608,8 +608,24 @@ msgid "View on {site}"
 msgstr "Auf {site} ansehen"
 
 #: chapisho/writing.py
-msgid "Paste the link to a video, a post or a page"
-msgstr "Link zu einem Video, einem Post oder einer Seite einfügen"
+msgid "Paste a link or an embed code"
+msgstr "Link oder Embed-Code einfügen"
+
+#: chapisho/writing.py
+msgid "Title of the content"
+msgstr "Titel des Inhalts"
+
+#: chapisho/writing.py
+msgid "This code holds no address of a page. Please paste the link instead."
+msgstr "Dieser Code enthält keine Adresse einer Seite. Bitte füge stattdessen den Link ein."
+
+#: chapisho/blog.py
+msgid "A click loads the content from {name}."
+msgstr "Ein Klick lädt den Inhalt von {name}."
+
+#: chapisho/blog.py
+msgid "The content is loaded from {name}."
+msgstr "Der Inhalt wird von {name} geladen."
 
 #: chapisho/writing.py
 msgid "The post could not be loaded. The old text stays."

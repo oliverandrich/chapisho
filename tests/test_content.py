@@ -330,6 +330,37 @@ class VideoTest(RenderCase):
                 html = render(document({"type": "embed", "url": url, "platform": "peertube"}), {})
                 self.assertNotIn("data-provider", html)
 
+    def test_a_frame_of_another_site(self):
+        url = "https://open.music.example:8443/embed/track/1?a=1&b=2"
+        frame = {"type": "embed", "url": url, "platform": "frame"}
+        link = (
+            '<a href="https://open.music.example:8443/embed/track/1?a=1&amp;b=2"'
+            ' data-provider="frame" data-host="open.music.example:8443"'
+        )
+        self.assert_renders(
+            frame | {"title": "Fog", "height": 352, "size": "wide"},
+            html=f'<figure class="video wide">{link} data-height="352">'
+            "<span>open.music.example: Fog</span></a></figure>",
+        )
+        # A frame without a height of its own gets the shape of a video.
+        for height in (0, -1):
+            self.assert_renders(
+                frame | {"height": height},
+                html=f'<figure class="video">{link}><span>open.music.example</span></a></figure>',
+            )
+
+    def test_a_frame_needs_https_and_a_host(self):
+        for url in ("http://a.example/x", "https://a;script-src/x", "https://a@b.example/", "/x"):
+            with self.subTest(url):
+                html = render(document({"type": "embed", "url": url, "platform": "frame"}), {})
+                self.assertNotIn("data-provider", html)
+
+    def test_a_playlist_is_no_video(self):
+        for name in ("videoseries?list=PL1", "live_stream?channel=UC1"):
+            url = f"https://www.youtube.com/embed/{name}"
+            with self.subTest(url):
+                self.assertNotIn("data-video", render(document({"type": "embed", "url": url}), {}))
+
     def test_a_video_of_tiktok_has_one_size(self):
         url = "https://www.tiktok.com/@ada.sea/video/7106594312292453675?lang=de"
         self.assert_renders(

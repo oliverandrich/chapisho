@@ -1,12 +1,15 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Plays the videos of a blog in place, and shows the originals of posts on other sites. Until a
-// click, nothing loads from the provider, so it learns nothing about the readers of the page.
+// Plays the videos of a blog in place, and shows the originals of posts and the frames of other
+// sites. Until a click, nothing loads from the provider, so it learns nothing about the readers of the page.
 
 const NAMES = { youtube: "YouTube", vimeo: "Vimeo", tiktok: "TikTok", x: "X", bluesky: "Bluesky" };
-/** Whom a click tells about the reader. Anybody may run a server for PeerTube or Mastodon. */
-const nameOf = ({ dataset: { host, provider } }) => host ?? NAMES[provider];
+/** Whom a click tells about the reader. A host stands for any other site or server. */
+const nameOf = ({ dataset: { host, provider } }) =>
+    host?.replace(/^www\./, "") ?? NAMES[provider];
 // In pixels. A long post with several images needs less.
 const MAX_HEIGHT = 5000;
+// Any site or server may be behind a frame. It must not send the reader to another page.
+const SANDBOX = "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox";
 
 // A time such as 90, 90s or 1h2m3s.
 function seconds(time) {
@@ -47,7 +50,39 @@ const PLAYERS = {
         if (start) url.searchParams.set("start", start);
         return url;
     },
+    frame: (_details, link) => link,
 };
+
+/** The height that the frame of Instagram reports, in a string. */
+function reportedHeight(data) {
+    if (typeof data !== "string" || !data.includes('"MEASURE"')) return 0;
+    try {
+        return Number(JSON.parse(data).details?.height) || 0;
+    } catch {
+        return 0;
+    }
+}
+
+/** Call `apply` with each height in pixels that `read` finds in a message of the frame. */
+function onHeight(frame, read, apply) {
+    addEventListener("message", ({ source, data }) => {
+        if (source !== frame.contentWindow) return;
+
+        const pixels = Math.ceil(read(data));
+        if (pixels > 0) apply(Math.min(pixels, MAX_HEIGHT));
+    });
+}
+
+/** Give a frame its own height. The themes give it the shape of a video otherwise. */
+function fitHeight(frame, height) {
+    const apply = (pixels) => {
+        // A border of the theme is part of the height.
+        const border = frame.offsetHeight - frame.clientHeight;
+        frame.style.height = `${pixels + border}px`;
+    };
+    if (height > 0) apply(Math.min(height, MAX_HEIGHT));
+    onHeight(frame, reportedHeight, apply);
+}
 
 /** Put the player in place of the preview image. The title stays below it, as a link. */
 function play(link) {
@@ -59,14 +94,13 @@ function play(link) {
     frame.allowFullscreen = true;
     // The site sends no referrer to others, but YouTube plays nothing without one.
     frame.referrerPolicy = "strict-origin-when-cross-origin";
-    // Anybody may run a server for PeerTube. It must not send the reader to another page.
-    if (link.dataset.host)
-        frame.sandbox = "allow-same-origin allow-scripts allow-popups allow-forms";
+    if (link.dataset.host) frame.sandbox = `${SANDBOX} allow-forms`;
     frame.src = PLAYERS[link.dataset.provider](link.dataset, new URL(link.href));
 
     link.querySelector("picture, img")?.remove();
     link.before(frame);
     link.closest(".video").classList.add("playing");
+    if (link.dataset.provider === "frame") fitHeight(frame, Number(link.dataset.height ?? 0));
     // It stands where somebody just clicked, so the page need not scroll there.
     frame.focus({ preventScroll: true });
 }
@@ -79,8 +113,9 @@ const texts = document.querySelector("script[data-video-hint]").dataset;
 
 for (const link of document.querySelectorAll(".video a[data-provider]")) {
     const name = nameOf(link);
+    const isFrame = link.dataset.provider === "frame";
     const hint = document.createElement("small");
-    hint.textContent = texts.videoHint.replace("{name}", name);
+    hint.textContent = (isFrame ? texts.frameHint : texts.videoHint).replace("{name}", name);
     link.after(hint);
 
     const start = (event) => {
@@ -89,7 +124,7 @@ for (const link of document.querySelectorAll(".video a[data-provider]")) {
         event.preventDefault();
         link.removeEventListener("click", start);
         play(link);
-        hint.textContent = texts.videoPlaying.replace("{name}", name);
+        hint.textContent = (isFrame ? texts.framePlaying : texts.videoPlaying).replace("{name}", name);
     };
     link.addEventListener("click", start);
 }
@@ -130,14 +165,10 @@ function showOriginal(link) {
     const frame = document.createElement("iframe");
     frame.title = figure.querySelector("strong").textContent;
     frame.src = address(link.dataset);
-    // Anybody may run a server for Mastodon. It must not send the reader to another page.
-    frame.sandbox =
-        "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox";
-    addEventListener("message", ({ source, data }) => {
-        if (source !== frame.contentWindow || !data || typeof data !== "object") return;
-
-        const pixels = Math.ceil(height(data));
-        if (pixels > 0) frame.height = Math.min(pixels, MAX_HEIGHT);
+    frame.sandbox = SANDBOX;
+    const read = (data) => data && typeof data === "object" && height(data);
+    onHeight(frame, read, (pixels) => {
+        frame.height = pixels;
     });
     // Mastodon reports its height only when asked.
     frame.addEventListener("load", () =>

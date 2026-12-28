@@ -271,6 +271,8 @@ def embed_script(data: dict[str, Any]) -> Markup:
     texts = {
         "video-hint": _("A click loads the video from {name}."),
         "video-playing": _("The video is loaded from {name}."),
+        "frame-hint": _("A click loads the content from {name}."),
+        "frame-playing": _("The content is loaded from {name}."),
         "show-post": _("Load the original from {name}"),
         "post-shown": _("The original is loaded from {name}."),
     }
@@ -338,7 +340,7 @@ def blog_page(
 def with_players(
     request: SiteRequest, response: HttpResponse, data: dict[str, Any]
 ) -> HttpResponse:
-    """Allow the frames of the PeerTube and Mastodon servers on the page, and of no others."""
+    """Allow the frames of the servers on the page, such as for PeerTube, and of no others."""
 
     hosts = {host for each in shown_entries(data) for host in PLAYER.findall(each["content"])}
     if not hosts:

@@ -21,9 +21,9 @@ import {
     stringValue,
     withField,
 } from "../../vendor/lexical/lexical.mjs";
-import { data } from "./data.mjs";
 import { detailsButton, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
+import { provider, readEmbed } from "./embed_code.mjs";
 import {
     drawDiagram,
     imageData,
@@ -599,14 +599,6 @@ export function addPictures(node, numbers) {
     node.__images = [...node.__images, ...numbers.map((image) => ({ image }))];
 }
 
-// Python writes a named group as (?P<name>…), JavaScript as (?<name>…).
-const VIDEOS = data.videos.map(({ pattern, ...details }) => ({
-    ...details,
-    pattern: new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`),
-}));
-/** The provider of the video at `url`, if the address alone tells it. */
-export const provider = (url) => VIDEOS.find(({ pattern }) => pattern.test(url));
-
 /** Let the server fetch what belongs to a link. Publishing waits for it, as it does for an upload.
  * `store` puts the answer of `load` into the node. Undo takes it back along with the link,
  * unless `tag` asks for a step of its own. */
@@ -685,9 +677,15 @@ export function $selectBlock(node) {
     $setSelection(selection);
 }
 
+const readAddress = (text) => {
+    const url = pageUrl(text);
+    return url && { url };
+};
+
 /** The field for the link of a new block, and a function that hides it once the node has one.
- * `load` gets each new link after the node has it. */
-function linkForm(editor, key, placeholder, label, load) {
+ * `load` gets the fields with each new link, before the block shows them. `read` makes the fields of the node from what
+ * somebody typed, or returns null. */
+function linkForm(editor, key, placeholder, label, load, read = readAddress) {
     let last = "";
     const error = el("span", { className: ERROR, role: "alert" });
     const input = el("input", {
@@ -702,15 +700,17 @@ function linkForm(editor, key, placeholder, label, load) {
     /** Store a usable link, and tell whether it is one. */
     const apply = () => {
         const text = input.value.trim();
-        const url = pageUrl(text);
-        error.textContent = !text || url ? "" : gettext("This link is not supported.");
+        const fields = read(text);
+        const url = fields?.url;
+        const problem = text.includes("<")
+            ? gettext("This code holds no address of a page. Please paste the link instead.")
+            : gettext("This link is not supported.");
+        error.textContent = !text || url ? "" : problem;
         // Leaving the field after Enter reports the same link again.
         if (url && url !== last) {
-            change(editor, key, (node) => {
-                node.__url = url;
-            });
+            change(editor, key, (node) => node.updateFromJSON(fields));
             last = url;
-            load(url);
+            load(fields);
         }
         return Boolean(url);
     };
@@ -735,10 +735,13 @@ const linked = new Set();
 
 export class EmbedNode extends Block {
     __url = "";
-    // The software of the server, if the address alone does not tell the provider.
+    // The software of the server, if the address alone does not tell the provider. "frame" is an
+    // iframe of any other site, which the blog shows as it is.
     __platform = "";
     __image = 0;
     __title = "";
+    // Of a frame, in pixels. Without one it has the shape of a video.
+    __height = 0;
     __size = "regular";
 
     $config() {
@@ -749,6 +752,7 @@ export class EmbedNode extends Block {
                 platform: withField(stringValue(), { field: "__platform" }),
                 image: withField(numberValue(), { field: "__image" }),
                 title: withField(stringValue(), { field: "__title" }),
+                height: withField(numberValue(), { field: "__height" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
             }),
         });
@@ -764,6 +768,17 @@ export class EmbedNode extends Block {
             alt: "",
         });
         const name = el("strong");
+        // No server tells the title of a frame.
+        const title = field(
+            editor,
+            key,
+            gettext("Title of the content"),
+            "w-full font-bold outline-none select-text",
+            (node, value) => {
+                node.__title = value;
+            },
+            { placeholder: gettext("Title") },
+        );
         const address = el("span", { className: "block text-sm break-all text-muted" });
         const state = el("span", { className: "block text-sm break-all text-muted", role: "status" });
         const problem = el("span", { className: ERROR, role: "alert" });
@@ -791,15 +806,18 @@ export class EmbedNode extends Block {
                 className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
             },
             icon("square-play", "size-8 flex-none text-accent"),
-            el("div", {}, name, address, state, problem, load, remove),
+            el("div", { className: "min-w-0 flex-1" }, name, title, address, state, problem, load, remove),
         );
         card.dataset.card = "";
         const [form, showForm] = linkForm(
             editor,
             key,
-            gettext("Paste the link to a video, a post or a page"),
+            gettext("Paste a link or an embed code"),
             gettext("Link to embed"),
-            (url) => loadPreview(editor, key, url, Boolean(provider(url))),
+            ({ url, platform }) => {
+                if (platform !== "frame") loadPreview(editor, key, url, Boolean(provider(url)));
+            },
+            readEmbed,
         );
         dom.append(bar(editor, key, ...sizes), form, poster, card);
         // Not before Lexical has finished drawing.
@@ -812,6 +830,7 @@ export class EmbedNode extends Block {
             const src = image?.src ?? "";
             const known = provider(node.__url);
             shown = node.__url;
+            const isFrame = node.__platform === "frame";
             isVideo = Boolean(known || node.__platform);
             markSize(known?.isPortrait ? "regular" : node.__size);
             sizes.forEach((each) => (each.hidden = Boolean(known?.isPortrait)));
@@ -819,6 +838,9 @@ export class EmbedNode extends Block {
             card.hidden = !node.__url;
             showImage(poster, src);
             name.textContent = node.__title || (known?.name ?? "");
+            name.hidden = isFrame;
+            title.hidden = !isFrame;
+            show(title, node.__title);
             address.textContent = node.__url;
             const doing = isVideo ? gettext("Loading the preview image …") : gettext("Loading the page …");
             state.textContent = isLoading ? doing : "";
@@ -826,7 +848,7 @@ export class EmbedNode extends Block {
                 pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
             // An image can be missing, such as one deleted among the media.
             load.hidden =
-                isLoading || known?.isPortrait || (node.__image > 0 && !image?.missing);
+                isLoading || isFrame || known?.isPortrait || (node.__image > 0 && !image?.missing);
             remove.hidden = !node.__image;
         };
     }
@@ -934,7 +956,7 @@ export class BookmarkNode extends Block {
             key,
             gettext("Paste the address of a page"),
             gettext("Link to the page"),
-            load,
+            ({ url }) => load(url),
         );
         dom.append(bar(editor, key, reload, remove), form, card);
         // Not before Lexical has finished drawing.

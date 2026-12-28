@@ -104,9 +104,12 @@ Its font, Mulish, lies in its assets. A blog loads no font from another server, 
 Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/embeds.mjs`.
 That script puts the player in place of the preview image after a click, and keeps the title below it. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in `READERS` in `embeds.py`, in that script and in the `frame-src` of the settings.
+`assets/js/editor/embed_code.mjs` reads the embed code of a site in the browser. Its HTML and scripts are never stored.
+A code of a known video or post becomes the block of its link. Any other iframe becomes an embed with the platform `frame`.
+It keeps an https address, a height and a title that somebody can write. A link to Instagram becomes such a frame too.
 `embeds.py` reads the page at the link of an embed. A page without a video becomes a bookmark.
 A PeerTube server names itself in `og:platform`. The editor stores that as the `platform` of the node, since any site may have such an address.
-`with_players()` in `blog.py` adds the PeerTube and Mastodon servers of a page to its `frame-src`.
+`with_players()` in `blog.py` adds the PeerTube and Mastodon servers and the frames of a page to its `frame-src`.
 `social_posts.py` reads a post on Mastodon, Bluesky or X. The node `social-post` stores its words as text with links, never HTML of the other site.
 Its avatar, up to four images and the image of a recommended page become images of the site, with the descriptions of the post.
 The card is a copy. "Load again" in the editor replaces it, and a deleted post keeps its words. "Remove images" takes the images out.

@@ -152,7 +152,7 @@ class WritingTest(EditorCase):
     def test_a_text_saves_itself_and_returns(self):
         self.page.goto(self.url("/sites/ada/posts/"))
         self.page.get_by_role("button", name="New post").click()
-        expect(self.page.get_by_label("Title")).to_be_focused()
+        expect(self.page.get_by_label("Title", exact=True)).to_be_focused()
         expect(self.text).to_have_attribute("contenteditable", "true")
 
         self.page.keyboard.type("Hello")
@@ -163,7 +163,7 @@ class WritingTest(EditorCase):
 
         self.page.get_by_role("link", name="Posts").click()
         self.page.get_by_role("link", name="Hello").click()
-        expect(self.page.get_by_label("Title")).to_have_value("Hello")
+        expect(self.page.get_by_label("Title", exact=True)).to_have_value("Hello")
         expect(self.text).to_have_text("First line")
 
     def test_the_editor_starts_next_to_a_content_blocker(self):
@@ -191,7 +191,7 @@ class WritingTest(EditorCase):
         held = []
         self.page.route("**/lexical.mjs", held.append)
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
-        expect(self.page.get_by_label("Title")).to_be_focused()
+        expect(self.page.get_by_label("Title", exact=True)).to_be_focused()
         self.page.keyboard.type("Early")
         expect(self.text).not_to_have_attribute("contenteditable", "true")
 
@@ -499,9 +499,9 @@ class BlockTest(EditorCase):
         self.insert("video")
         self.page.keyboard.type("https://youtu.be/dQw4w9WgXcQ")
         # Beside the block's own bar, which covers a part of the title.
-        self.page.get_by_label("Title").click(position={"x": 5, "y": 10})
+        self.page.get_by_label("Title", exact=True).click(position={"x": 5, "y": 10})
         self.page.keyboard.type("My title")
-        expect(self.page.get_by_label("Title")).to_have_value("My title")
+        expect(self.page.get_by_label("Title", exact=True)).to_have_value("My title")
         # Its details lead to another save, which must not outlive the test.
         expect(self.page.locator("[data-block=embed]")).to_contain_text("Sea and sun")
         self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
@@ -1150,7 +1150,7 @@ class KindTest(EditorCase):
         self.insert("divider")
         self.text.locator("hr").click()
         expect(self.text.locator("hr")).to_have_css("outline-style", "solid")
-        self.page.get_by_label("Title").click()
+        self.page.get_by_label("Title", exact=True).click()
         expect(self.text.locator("hr")).to_have_css("outline-style", "none")
 
     def test_an_image_leaves_its_block(self):
@@ -1258,7 +1258,7 @@ class BlockPositionTest(EditorCase):
         self.text.focus()
         self.page.keyboard.press("ControlOrMeta+Home")
         expect(caret).to_have_css("display", "block")
-        self.page.get_by_label("Title").focus()
+        self.page.get_by_label("Title", exact=True).focus()
         expect(caret).to_have_css("display", "none")
 
         self.text.focus()
@@ -1318,7 +1318,7 @@ class CodeLanguageTest(EditorCase):
         self.assertIn("return 12", self.saved(post))
 
         # Without the cursor in the code, its corner still names the language.
-        self.page.get_by_label("Title").click()
+        self.page.get_by_label("Title", exact=True).click()
         expect(self.button).to_be_hidden()
         code = self.text.locator("code")
         expect(code).to_have_attribute("data-label", "Python")
@@ -1341,7 +1341,7 @@ class CodeLanguageTest(EditorCase):
         # The code makes room for the button.
         code = self.text.locator("code")
         expect(code).to_have_attribute("data-label", "Language")
-        self.page.get_by_label("Title").click()
+        self.page.get_by_label("Title", exact=True).click()
         expect(code).to_have_attribute("data-label", "")
 
     def test_the_menu_for_the_language_works_with_the_keyboard(self):
@@ -1364,7 +1364,7 @@ class CodeLanguageTest(EditorCase):
         post = self.new_code("```py ")
         self.button.click()
         self.search.fill("rust")
-        self.page.get_by_label("Title").click()
+        self.page.get_by_label("Title", exact=True).click()
         expect(self.search).to_be_hidden()
         self.assertEqual(self.language(post), "py")
 
@@ -1493,7 +1493,7 @@ class CodeLanguageTest(EditorCase):
         self.page.keyboard.press("ArrowLeft")
         expect(delete).to_be_visible()
 
-        self.page.get_by_label("Title").click()
+        self.page.get_by_label("Title", exact=True).click()
         expect(delete).to_be_hidden()
 
     def test_the_bar_above_the_code_works_with_the_keyboard(self):
