@@ -4,7 +4,7 @@
 import json
 from email.message import Message
 from unittest import mock
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 from django.db import connection
 from django.test import SimpleTestCase, TestCase, TransactionTestCase
@@ -153,7 +153,25 @@ class PageTest(VideoCase):
         # The image of the page is not needed.
         self.assertEqual(self.asked, [link])
 
-    def test_a_link_becomes_a_frame_without_a_request(self):
+    def test_vimeo_tells_the_title(self):
+        oembed = "https://vimeo.com/api/oembed.json?"
+        for url, video in (
+            ("https://vimeo.com/channels/staffpicks/12345?share=copy", "https://vimeo.com/12345"),
+            # It knows an unlisted video only with its key.
+            ("https://vimeo.com/12345?h=abcdef", "https://vimeo.com/12345/abcdef"),
+        ):
+            with self.subTest(url):
+                answer = self.load(url, {oembed: details(title="Sea /\n Sun")}).json()
+                self.assertEqual((answer["platform"], answer["title"]), ("frame", "Sea / Sun"))
+                (asked,) = self.provider.asked
+                self.assertEqual(parse_qs(urlsplit(asked).query)["url"], [video])
+
+        for body in (b"<html>", b"[]", details(title=" ")):
+            with self.subTest(body):
+                answer = self.load("https://vimeo.com/12345", {oembed: body}).json()
+                self.assertEqual(answer["title"], "Vimeo")
+
+    def test_a_link_becomes_a_frame(self):
         vimeo = "https://player.vimeo.com/video/12345?dnt=1"
         instagram = "https://www.instagram.com"
         for url, name, address in (
@@ -176,7 +194,8 @@ class PageTest(VideoCase):
                 self.assertEqual(response.status_code, 200)
                 found = (answer["url"], answer["platform"], answer["title"], answer["image"])
                 self.assertEqual(found, (address, "frame", name, 0))
-                self.assertEqual(self.provider.asked, [])
+                # The others tell no title.
+                self.assertEqual(len(self.provider.asked), 1 if name == "Vimeo" else 0)
                 # A video of TikTok stands upright.
                 self.assertEqual(answer["heights"]["height"], 580 if name == "TikTok" else 0)
                 # The blog has to admit the address.

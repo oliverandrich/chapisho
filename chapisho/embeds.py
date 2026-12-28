@@ -33,11 +33,16 @@ TITLE_LENGTH = 200
 YOUTUBE_IMAGES = ("maxresdefault", "sddefault", "hqdefault")
 
 
-def youtube_title(video: str, deadline: float) -> str:
-    """The title that YouTube tells in the format of https://oembed.com, or nothing."""
+def read_title(oembed: str, video: str) -> str:
+    """The title that a provider tells in the format of https://oembed.com, or nothing."""
 
-    query = urlencode({"format": "json", "url": f"https://www.youtube.com/watch?v={video}"})
-    details = json.loads(outbound.download(f"https://www.youtube.com/oembed?{query}", deadline))
+    query = urlencode({"format": "json", "url": video})
+    try:
+        body = outbound.download(f"{oembed}?{query}", time.monotonic() + TITLE_SECONDS)
+        details = json.loads(body)
+    except FAILURES:
+        return ""
+
     title = details.get("title") if isinstance(details, dict) else None
     if not isinstance(title, str):
         return ""
@@ -76,12 +81,19 @@ def vimeo_player(match: re.Match) -> str:
     return f"{address}#{start}" if re.fullmatch(r"t=[0-9hms]+", start) else address
 
 
+def vimeo_title(match: re.Match) -> str:
+    video = "/".join(filter(None, match.group("video", "key")))
+    return read_title("https://vimeo.com/api/oembed.json", f"https://vimeo.com/{video}")
+
+
 class FrameLink(NamedTuple):
     """A site whose links become frames, since its address tells the one of the frame."""
 
     name: str
     pattern: re.Pattern
     address: Callable[[re.Match], str]
+    # The others tell none. The oEmbed of TikTok leaves it out, and that of Instagram needs a key.
+    title: Callable[[re.Match], str] = lambda match: ""
     # Without them, the frame has the shape of a video.
     height: int = 0
     narrow_height: int = 0
@@ -97,6 +109,7 @@ FRAME_LINKS = [
             re.ASCII,
         ),
         vimeo_player,
+        vimeo_title,
     ),
     FrameLink(
         "TikTok",
@@ -129,7 +142,7 @@ def find_frame(url: str) -> Found | None:
                 "embed",
                 link.address(match),
                 content.FRAME.key,
-                link.name,
+                link.title(match) or link.name,
                 height=link.height,
                 narrow_height=link.narrow_height,
             )
@@ -178,10 +191,9 @@ def fetch_video(url: str, match: re.Match) -> Found:
     """
 
     deadline = time.monotonic() + SECONDS
-    title = ""
     # The image alone is worth showing, such as for a video that may not be embedded.
-    with suppress(*FAILURES):
-        title = youtube_title(match["video"], min(deadline, time.monotonic() + TITLE_SECONDS))
+    video = f"https://www.youtube.com/watch?v={match['video']}"
+    title = read_title("https://www.youtube.com/oembed", video)
 
     for name in YOUTUBE_IMAGES:
         with suppress(outbound.MissingError):
