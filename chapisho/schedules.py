@@ -28,6 +28,7 @@ DEFAULT_SCHEDULES = [
     (announcing.announce_links, "*/5 * * * *"),
     (tasks.prune_unchecked_mentions, "20 4 * * *"),
     (tasks.prune_cards, "40 4 * * *"),
+    (tasks.prune_fetched_images, "45 4 * * *"),
     (tasks.fingerprint_images, "29 * * * *"),
 ]
 

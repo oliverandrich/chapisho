@@ -17,7 +17,8 @@ from django.db.models.functions import Cast
 from django.utils import timezone
 from reversion.models import Revision, Version
 
-from chapisho.models import Entry, EntryVersion, Image, Page, Post, Site, Tag, User
+from chapisho import images
+from chapisho.models import Entry, EntryVersion, Page, Post, Site, Tag, User
 
 Reason = EntryVersion.Reason
 
@@ -168,9 +169,7 @@ def replace_text(
         setattr(entry, name, text[name])
     entry.restored_from = version
 
-    # media.delete_images() waits for this lock, and then finds the image in use.
-    added = Image.objects.filter(site=entry.site_id, pk__in=entry.image_ids - known)
-    list(added.select_for_update(no_key=True))
+    images.lock_for_use(entry.site_id, entry.image_ids - known)
 
     # An open tab with the older text gets a conflict.
     entry.revision += 1

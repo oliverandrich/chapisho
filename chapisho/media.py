@@ -1,20 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The studio's overview of uploaded images. One in use cannot be deleted.
 
+Images that the server fetched from other sites belong to their blocks, so nobody sees them here.
+
 A post or page uses the images it shows now, and those that readers saw in an earlier version.
 """
 
 from collections import defaultdict
 from collections.abc import Collection
+from datetime import timedelta
 from typing import Any
 
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Func, JSONField, Q
+from django.db.models import Func, JSONField, Q, QuerySet
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.functional import Promise
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
@@ -173,11 +177,15 @@ def use_link(entry: Entry, image: Image) -> Use:
     return label, list_url(entry.site, type(entry), query={"status": TRASH})
 
 
+def uploads(access: Access) -> QuerySet[Image]:
+    return access.images().filter(is_fetched=False)
+
+
 @site_view(Right.WRITE)
 @filtered
 def media(request: HttpRequest, access: Access) -> HttpResponse:
     site, query = access.site, search_words(request)
-    found = containing_words(access.images(), query, SEARCHED)
+    found = containing_words(uploads(access), query, SEARCHED)
     known, on_site = references(site), shown_by_site(site)
     if use := chosen(request, "use", dict(USES)):
         is_used = Q(pk__in=known.keys() | on_site.keys())
@@ -248,6 +256,27 @@ def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     return response
 
 
+@transaction.atomic
+def prune_fetched(site: Site) -> None:
+    """Delete the fetched images of the site that nothing has shown for a day.
+
+    Until then, an undo in the editor may bring one back.
+    """
+
+    now = timezone.now()
+    fetched = Image.objects.filter(site=site, is_fetched=True)
+    # The daily task may begin a little earlier than the day before.
+    lapsed = fetched.filter(unused_since__lt=now - timedelta(hours=23))
+    # writing.save() waits for the lock, as for delete_images(). So it comes before the search.
+    due = set(lapsed.select_for_update().values_list("pk", flat=True))
+
+    shown = references(site).keys() | shown_by_site(Site.objects.get(pk=site.pk)).keys()
+    fetched.filter(pk__in=shown, unused_since__isnull=False).update(unused_since=None)
+    unused = fetched.exclude(pk__in=shown)
+    unused.filter(pk__in=due).delete()
+    unused.filter(unused_since=None).update(unused_since=now)
+
+
 @site_view(Right.WRITE)
 @require_POST
 @transaction.atomic
@@ -281,7 +310,7 @@ def choose_images(request: HttpRequest, access: Access) -> HttpResponse:
     """The images that picker.mjs offers in the editor."""
 
     query = search_words(request)
-    found = containing_words(access.images(), query, SEARCHED)
+    found = containing_words(uploads(access), query, SEARCHED)
     found, context = by_folder(request, access.site, found)
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context |= {

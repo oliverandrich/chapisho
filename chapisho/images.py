@@ -242,19 +242,24 @@ def fingerprint(file: File) -> str:
     return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def store(access: Access, upload: UploadedFile, *, alt: str = "") -> Image:
+def store(
+    access: Access, upload: UploadedFile, *, alt: str = "", is_fetched: bool = False
+) -> Image:
     """Save an uploaded image, or return the one that is already there.
 
-    `alt` describes an image whose file does not do so itself.
+    `alt` describes an image whose file does not do so itself. `is_fetched` tells that it comes
+    from another site and nobody uploaded it.
     """
 
     cleaned = clean_upload(upload)
     if alt:
         cleaned = replace(cleaned, texts={"alt": alt} | cleaned.texts)
-    return store_clean(access, cleaned, upload.name or "")
+    return store_clean(access, cleaned, upload.name or "", is_fetched=is_fetched)
 
 
-def store_clean(access: Access, cleaned: CleanImage, name: str) -> Image:
+def store_clean(
+    access: Access, cleaned: CleanImage, name: str, *, is_fetched: bool = False
+) -> Image:
     """The stored image. A task adds the variants of a new one after the transaction."""
 
     image = Image(
@@ -264,11 +269,14 @@ def store_clean(access: Access, cleaned: CleanImage, name: str) -> Image:
         name=unicodedata.normalize("NFC", name)[-100:],
         is_animated=cleaned.is_animated,
         fingerprint=fingerprint(cleaned.file),
+        is_fetched=is_fetched,
         **cleaned.texts,
     )
     try:
         with transaction.atomic():
             if known := _known(access, image.fingerprint):
+                if known.is_fetched and (known.unused_since or not is_fetched):
+                    _claim(known, image)
                 return _filled(known, cleaned.texts)
             image.file.save(str(cleaned.file.name), cleaned.file)
     except BaseException:
@@ -295,6 +303,17 @@ def _known(access: Access, key: str) -> Image | None:
     return None
 
 
+def _claim(known: Image, image: Image) -> None:
+    """Note that a fetched image is wanted again. An upload of it makes it one of the media."""
+
+    known.unused_since = None
+    if not image.is_fetched:
+        known.is_fetched = False
+        known.name = image.name
+        known.created_at = timezone.now()
+    known.save(update_fields=["unused_since", "is_fetched", "name", "created_at"])
+
+
 def _filled(image: Image, texts: dict[str, str]) -> Image:
     """The image with those texts that it lacks."""
 
@@ -310,6 +329,18 @@ def _filled(image: Image, texts: dict[str, str]) -> Image:
         image.texts_changed_at = timezone.now()
         image.save(update_fields=[*missing, "texts_changed_at"])
     return image
+
+
+def lock_for_use(site_id: int, numbers: set[int]) -> set[int]:
+    """Lock images that a text is about to show. Returns the numbers of those that exist.
+
+    media.py waits for this lock before it deletes any, and then finds them in use.
+    """
+
+    found = Image.objects.filter(site=site_id, pk__in=numbers)
+    known = set(found.select_for_update(no_key=True).values_list("pk", flat=True))
+    found.filter(unused_since__isnull=False).update(unused_since=None)
+    return known
 
 
 def mark_processed(sender, file_name: str, new: list, **_kwargs) -> None:

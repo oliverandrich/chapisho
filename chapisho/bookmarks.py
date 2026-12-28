@@ -71,7 +71,7 @@ def load_bookmark(request: HttpRequest, access: Access) -> JsonResponse:
 
 
 def store_image(access: Access, title: str, data: bytes, *, alt: str = "") -> dict[str, Any]:
-    """Stores a preview image like an upload. Returns the number 0 without a usable one."""
+    """Stores the image of another site. Returns the number 0 without a usable one."""
 
     if not data:
         return {"image": 0}
@@ -79,7 +79,7 @@ def store_image(access: Access, title: str, data: bytes, *, alt: str = "") -> di
     # A file name has no slash, and store() keeps the end of a long one.
     upload = SimpleUploadedFile(f"{title.replace('/', ' ')[:90] or 'page'}.jpg", data)
     try:
-        image = images.store(access, upload, alt=alt)
+        image = images.store(access, upload, alt=alt, is_fetched=True)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except ValidationError:

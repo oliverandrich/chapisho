@@ -172,12 +172,14 @@ django-pictures then writes AVIF variants in a task; until they exist, pages sho
 Its template tag assumes a grid of columns, so `<package>/content.py` renders `<picture>` itself.
 `<package>/media.py` lists the images, as tiles or rows, and deletes unused ones.
 Each image there shows the number of its uses; its dialog names them.
+Images from other sites, `Image.is_fetched`, belong to their blocks. The media page and the picker leave them out.
+An upload of the same image makes it one of the media. The task `prune_fetched_images` deletes those that nothing shows for a day.
 A description and a credit belong to the image, a caption to its use in a post. Contents store no description.
 Readers see the credit after the caption, through `Renderer.caption()` or, for a cover, `caption.liquid` of the theme.
 `image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
-Code that adds an image to a content locks its row, as `writing.save()` does, so no deletion comes between.
+Code that adds an image to a content locks its row through `images.lock_for_use()`, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
 

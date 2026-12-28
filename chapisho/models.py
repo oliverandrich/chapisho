@@ -1347,6 +1347,10 @@ class Image(models.Model):
     # Of the stored file, to find the same image again. "-" stands for a lost file.
     fingerprint = models.CharField(max_length=64, blank=True, editable=False)
     has_variants = models.BooleanField(default=False, editable=False)
+    # From another site, for a block such as a link card. The media page leaves it out.
+    is_fetched = models.BooleanField(default=False, editable=False)
+    # Since when nothing shows a fetched image. tasks.prune_fetched_images() deletes it later.
+    unused_since = models.DateTimeField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:

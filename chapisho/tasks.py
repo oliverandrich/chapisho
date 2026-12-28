@@ -14,9 +14,9 @@ from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 from reversion.models import Revision
 
-from chapisho import cards, images
+from chapisho import cards, images, media
 from chapisho.mentions import check_mention
-from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post
+from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post, Site
 
 logger = structlog.get_logger(__name__)
 
@@ -137,6 +137,14 @@ def prune_cards() -> None:
     """Delete images for shared links after a month. A request for one draws it again."""
 
     cards.delete_older(limit=timezone.now() - timedelta(days=30))
+
+
+@task
+def prune_fetched_images() -> None:
+    """Delete images from other sites that no block shows any more. Nobody else could."""
+
+    for site in Site.objects.filter(images__is_fetched=True).distinct():
+        media.prune_fetched(site)
 
 
 @task

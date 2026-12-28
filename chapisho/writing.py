@@ -687,9 +687,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("An image in this text belongs to somebody else. Please upload your own.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
-    # media.delete_images() waits for this lock, and then finds the image in use.
-    found = Image.objects.filter(site=access.site, pk__in=added).select_for_update(no_key=True)
-    missing = added - {image.pk for image in found}
+    missing = added - images.lock_for_use(access.site.pk, added)
 
     entry.revision += 1
     entry.edited_by_id = access.user_id
