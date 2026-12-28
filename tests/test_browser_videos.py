@@ -219,7 +219,13 @@ class VideoTest(BrowserTestCase):
 
     def test_a_click_for_a_new_tab_opens_the_provider(self):
         self.open(YOUTUBE)
+        link = self.page.locator(".video").get_by_role("link")
+        expect(link).to_have_attribute("href", YOUTUBE)
+
+        # Playwright's WebKit does not intercept the first request of a tab to another host, so the
+        # test would load the real page.
+        link.evaluate("(link) => { link.href = '/?elsewhere'; }")
         with self.context.expect_page() as tab:
-            self.page.locator(".video").get_by_role("link").click(modifiers=["ControlOrMeta"])
-        tab.value.wait_for_url(YOUTUBE)
+            link.click(modifiers=["ControlOrMeta"])
+        tab.value.wait_for_url(f"{self.blog}/?elsewhere")
         expect(self.page.locator("iframe")).to_have_count(0)
