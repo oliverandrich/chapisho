@@ -8,8 +8,9 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.html import escape
 
+from chapisho.blog import PER_PAGE
 from chapisho.forms import details_version
-from chapisho.models import Image, Membership, Page, Post, Tag
+from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag
 from tests.test_blog import DAY, BlogCase
 from tests.test_media import single
 from tests.test_writing import WritingCase, written
@@ -34,6 +35,30 @@ class TagPageTest(BlogCase):
         self.assertContains(response, "<title>Sea &amp; Sun – ada</title>")
         self.assertContains(response, "Beach")
         self.assertNotContains(response, "Mountain")
+
+    def test_the_first_page_of_a_tag_shows_its_description(self):
+        self.site.tagline = "Notes from the coast"
+        self.site.save()
+        for n in range(PER_PAGE + 1):
+            self.tagged("Sea", title=f"Post {n}")
+        Tag.objects.update(description="Waves <& wind>")
+
+        for theme in ("default", "plain"):
+            Site.objects.update(theme=theme)
+            with self.subTest(theme):
+                self.assertContains(self.get("/tag/sea/"), "Waves &lt;&amp; wind&gt;</p>")
+                self.assertNotContains(self.get("/tag/sea/page/2/"), "wind&gt;</p>")
+
+    def test_other_sites_get_the_description_of_a_tag(self):
+        self.site.tagline = "Notes from the coast"
+        self.site.save()
+        self.tagged("Sea")
+        self.assertContains(self.get("/tag/sea/"), 'content="Notes from the coast"', count=2)
+
+        Tag.objects.update(description="Waves and wind")
+        response = self.get("/tag/sea/")
+        self.assertContains(response, '<meta name="description" content="Waves and wind">')
+        self.assertContains(response, '<meta property="og:description" content="Waves and wind">')
 
     def test_a_tag_without_public_posts_does_not_exist(self):
         self.tagged("Secret", date=timezone.now() + timedelta(days=1))
@@ -137,8 +162,9 @@ class TagManagementTest(WritingCase):
         self.post.set_tags(["Sea", "Sun"])
         self.sea, self.sun = Tag.objects.order_by("name")
 
-    def rename(self, tag: Tag, name: str):
-        return self.client.post(f"/sites/ada/tags/{tag.pk}/rename/", {"name": name})
+    def rename(self, tag: Tag, name: str, description: str = ""):
+        data = {"name": name, "description": description}
+        return self.client.post(f"/sites/ada/tags/{tag.pk}/", data)
 
     def delete(self, *tags: Tag):
         data = {"selected": [tag.pk for tag in tags]}
@@ -149,6 +175,8 @@ class TagManagementTest(WritingCase):
             self.sign_in(role)
             with self.subTest(role):
                 self.assertEqual(self.client.get("/sites/ada/tags/").status_code, status)
+                address = f"/sites/ada/tags/{self.sea.pk}/"
+                self.assertEqual(self.client.get(address).status_code, status)
                 link = 'href="/sites/ada/tags/"'
                 self.assertEqual(
                     link in self.client.get("/sites/ada/").content.decode(), status == 200
@@ -164,6 +192,30 @@ class TagManagementTest(WritingCase):
         self.rename(self.sea, "THE SEA")
         self.sea.refresh_from_db()
         self.assertEqual(self.sea.name, "THE SEA")
+
+    def test_a_description_is_one_line_of_plain_text(self):
+        self.sign_in(Membership.Role.EDITOR)
+        self.rename(self.sea, "Sea", " Waves\r\nand  <b>wind</b> ")
+        self.sea.refresh_from_db()
+        self.assertEqual(self.sea.description, "Waves and <b>wind</b>")
+        self.assertContains(
+            self.client.get("/sites/ada/tags/"), "Waves and &lt;b&gt;wind&lt;/b&gt;"
+        )
+
+        response = self.rename(self.sea, "Sea", "x" * 301)
+        self.assertContains(response, "at most 300 characters")
+        self.rename(self.sea, "Sea")
+        self.sea.refresh_from_db()
+        self.assertEqual(self.sea.description, "")
+
+    def test_the_page_of_a_tag_links_to_the_blog_once_it_has_readers(self):
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        self.sign_in(Membership.Role.EDITOR)
+        address = f"/sites/ada/tags/{self.sea.pk}/"
+        self.assertNotContains(self.client.get(address), "ada.example")
+
+        self.post.publish()
+        self.assertContains(self.client.get(address), "ada.example/tag/sea/</a>")
 
     def test_an_unusable_name_says_why(self):
         self.sign_in(Membership.Role.EDITOR)
@@ -218,29 +270,27 @@ class TagManagementTest(WritingCase):
         }.items():
             with self.subTest(query=query):
                 response = self.client.get(f"/sites/ada/tags/{query}")
-                self.assertEqual([tag.name for tag, _form in response.context["rows"]], names)
+                self.assertEqual([tag.name for tag in response.context["rows"]], names)
         self.assertContains(response, "No entry matches")
 
     def test_a_change_leads_back_to_the_same_list(self):
         self.sign_in(Membership.Role.EDITOR)
         query = "?q=s&use=used"
         page = self.client.get(f"/sites/ada/tags/{query}")
-        for path in ("selected/", f"{self.sea.pk}/rename/"):
+        for path, attribute in (("selected/", "action"), (f"{self.sea.pk}/", "href")):
             with self.subTest(path=path):
                 address = f"/sites/ada/tags/{path}{query}"
-                self.assertContains(page, f'action="{escape(address)}"')
+                self.assertContains(page, f'{attribute}="{escape(address)}"')
                 response = self.client.post(address, {"name": "Seas"})
                 self.assertRedirects(response, f"/sites/ada/tags/{query}")
 
-    def test_a_refused_name_stays_in_the_list(self):
+    def test_a_refused_name_stays_in_the_form(self):
         self.sign_in(Membership.Role.EDITOR)
-        response = self.rename(self.sea, "sun")
+        response = self.rename(self.sea, "sun", "Waves")
         self.assertContains(response, 'value="sun"')
-        self.assertEqual([tag for tag, _form in response.context["rows"]], [self.sea, self.sun])
-
-        # A filter there asks for the page of the form.
-        response = self.client.get(f"/sites/ada/tags/{self.sea.pk}/rename/?q=sea")
-        self.assertRedirects(response, "/sites/ada/tags/?q=sea")
+        self.assertContains(response, "Waves</textarea>")
+        # The heading keeps the stored name.
+        self.assertContains(response, "Sea</h1>")
 
     def test_several_tags_are_deleted(self):
         foreign = Tag.objects.create(site=self.other_site, name="Foreign", slug="foreign")

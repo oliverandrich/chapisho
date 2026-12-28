@@ -1126,16 +1126,11 @@ msgstr "Ein anderes Schlagwort heißt schon so."
 msgid "A new tag comes into being in the details of a post."
 msgstr "Ein neues Schlagwort entsteht in den Details eines Beitrags."
 
-#: chapisho/templates/studio/tags.html
-#, python-format
-msgid "Rename %(name)s"
-msgstr "%(name)s umbenennen"
-
 #: chapisho/templates/ithibati/passkeys.html
 msgid "Rename"
 msgstr "Umbenennen"
 
-#: chapisho/templates/studio/tags.html
+#: chapisho/templates/studio/_media_bar.html
 msgid "Save the name"
 msgstr "Namen speichern"
 
@@ -2301,6 +2296,10 @@ msgstr "Links von Personen"
 #: chapisho/forms.py
 msgid "Without one, no blog names you. Your username never appears there."
 msgstr "Ohne ihn nennt dich kein Blog. Dein Benutzername erscheint dort nie."
+
+#: chapisho/forms.py
+msgid "The page of the tag can show it, and so can search engines."
+msgstr "Die Seite des Schlagworts kann sie zeigen, ebenso Suchmaschinen."
 
 #: chapisho/forms.py
 msgid "A sentence about you"

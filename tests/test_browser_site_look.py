@@ -129,7 +129,7 @@ class SiteLookTest(BrowserTestCase):
                 found = page.evaluate("document.documentElement.scrollWidth")
                 self.assertLessEqual(found, 390)
 
-    def test_an_editor_renames_a_tag(self):
+    def test_an_editor_changes_a_tag(self):
         post = Post(site=self.site, title="Beach", content=written("Sand"))
         post.publish()
         post.set_tags(["Sea", "Sun"])
@@ -139,28 +139,25 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/tags/"))
-        # The whole row renames, like the row of a post opens it.
+        # The whole row leads to the tag, like the row of a post.
         page.get_by_text("1 post", exact=True).first.click(force=True)
         name = page.get_by_role("textbox", name="Name")
-        expect(name).to_be_focused()
         name.fill("Sun")
-        page.get_by_role("button", name="Save the name").click()
+        page.get_by_role("textbox", name="Description").fill("Waves and wind")
+        page.get_by_role("button", name="Save").click()
         expect(page.get_by_text("Another tag has this name.")).to_be_visible()
-        # It opens at the button again, and nothing else is open.
-        expect(name).to_have_value("Sun")
-        button = page.get_by_role("button", name="Rename Sea").bounding_box()
-        form = page.locator(":popover-open").bounding_box()
-        assert button and form
-        self.assertLess(abs(form["x"] - button["x"]), 2)
         name.fill("Ocean")
-        page.get_by_role("button", name="Save the name").click()
+        page.get_by_role("button", name="Save").click()
         expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
+        expect(page).to_have_url(self.url("/sites/ada/tags/"))
+        expect(page.get_by_text("Waves and wind")).to_be_visible()
 
         # The reader follows the tag from the post, and the archive leads back.
         page.goto(f"{self.blog}/{post.address}/")
         page.get_by_role("link", name="Ocean").click()
         page.wait_for_url(f"{self.blog}/tag/sea/")
         expect(page.get_by_role("heading", name="Ocean")).to_be_visible()
+        expect(page.get_by_text("Waves and wind")).to_be_visible()
         page.get_by_role("link", name="Ada's Notes").click()
         page.get_by_role("link", name="Archive").click()
         page.get_by_role("link", name="Beach").click()

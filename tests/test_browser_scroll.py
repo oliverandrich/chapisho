@@ -79,9 +79,8 @@ class ScrollTest(BrowserTestCase):
             Tag.objects.create(site=self.site, name=f"tag{number:02}", slug=f"tag{number:02}")
         self.open("tags")
 
-        self.button("Rename tag05").click()
-        self.page.get_by_role("textbox", name="Name").fill("Sea")
-        self.assert_stays(self.button("Save the name"), self.page.get_by_text("Sea", exact=True))
+        self.button("Delete tag05").click()
+        self.assert_stays(self.button("Delete for good"), self.button("Delete tag05"), 0)
 
     def test_the_media(self):
         for number in range(ROWS):

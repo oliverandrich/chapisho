@@ -135,7 +135,8 @@ A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_the
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.
 The code finds the post, and any other slug in front of it redirects.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
-`<package>/tags.py` renames and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
+`<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
+A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.
 `<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
 `public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.

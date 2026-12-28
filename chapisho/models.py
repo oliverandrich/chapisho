@@ -436,6 +436,7 @@ class Tag(models.Model):
     """A subject of posts on one site."""
 
     NAME_LENGTH = 60
+    DESCRIPTION_LENGTH = 300
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="tags")
     name = models.CharField(
@@ -445,6 +446,7 @@ class Tag(models.Model):
         validators=[RegexValidator(",", _("A tag has no comma."), inverse_match=True)],
     )
     slug = models.SlugField(_("address"), max_length=SLUG_LENGTH)
+    description = models.CharField(_("description"), max_length=DESCRIPTION_LENGTH, blank=True)
 
     class Meta:
         ordering = ["name"]

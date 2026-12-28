@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The studio's list of tags. New ones come from the details of a post."""
+"""The studio's list of tags and the page of each. New ones come from the details of a post."""
 
 from django.contrib import messages
 from django.core.paginator import Paginator
@@ -13,11 +13,12 @@ from django.utils.translation import gettext_lazy as _lazy
 from django.utils.translation import ngettext, pgettext
 from django.views.decorators.http import require_POST
 
+from chapisho.blog import list_url
 from chapisho.forms import TagForm
 from chapisho.lists import chosen, filtered, search_words, selected
-from chapisho.models import Site, Tag, containing_words
+from chapisho.models import Post, Site, Tag, containing_words
 from chapisho.rights import Access, Right, site_view
-from chapisho.studio import site_page
+from chapisho.studio import blog_url, site_page
 
 PER_PAGE = 100
 USES = [("used", _lazy("With posts")), ("unused", _lazy("Without posts"))]
@@ -30,12 +31,6 @@ def back_to_tags(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.EDIT_OTHERS)
 @filtered
 def tags(request: HttpRequest, access: Access) -> HttpResponse:
-    return listing(request, access)
-
-
-def listing(request: HttpRequest, access: Access, refused: TagForm | None = None) -> HttpResponse:
-    """`refused` holds the name that one of the tags could not get."""
-
     query = search_words(request)
     found = containing_words(Tag.objects.filter(site=access.site), query, ["name"])
     # A query that counts ignores the order of the model.
@@ -45,42 +40,45 @@ def listing(request: HttpRequest, access: Access, refused: TagForm | None = None
         found = found.filter(post_count=0) if use == "unused" else found.exclude(post_count=0)
 
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
-    forms = {refused.instance.pk: refused} if refused else {}
     context = {
         "title": _("Tags"),
         "query": query,
         "selects": [("use", pgettext("filter", "Use"), use, [("", _("All tags")), *USES])],
         "is_filtered": bool(query or use),
         "page": page,
-        "rows": [(tag, forms.get(tag.pk) or TagForm(instance=tag)) for tag in page],
+        "rows": page,
         "selection_url": reverse("delete_tags", args=[access.site.slug], query=request.GET),
     }
-    response = site_page(request, access, "studio/tags.html", context)
-    if refused:
-        # A morph keeps the popover of the form open.
-        response["HX-Reswap"] = "innerMorph show:none"
-    return response
+    return site_page(request, access, "studio/tags.html", context)
 
 
 @site_view(Right.EDIT_OTHERS)
 @transaction.atomic
-def rename_tag(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
-    """Changes the name alone. The address stays, so links to the tag keep working."""
+def edit_tag(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    """Changes the name and the description. The address stays, so links to the tag keep working."""
 
-    # The filters ask for this address after a refused name.
-    if request.method != "POST":
-        return back_to_tags(request, access)
-
-    # Post.set_tags() waits here too, so no post adds the new name meanwhile.
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    if request.method == "POST":
+        # Post.set_tags() waits here too, so no post adds the new name meanwhile.
+        Site.objects.select_for_update().get(pk=access.site.pk)
     tag = get_object_or_404(Tag, site=access.site, pk=pk)
-    form = TagForm(request.POST, instance=tag)
+    # The form changes its instance, even if it refuses a value.
+    title = tag.name
+
+    form = TagForm(request.POST or None, instance=tag)
     if form.is_valid():
         form.save()
         messages.success(request, _("Saved."))
         return back_to_tags(request, access)
 
-    return listing(request, access, form)
+    # The blog has no page for a tag without public posts.
+    is_public = Post.objects.filter(tags=tag).public().listed().exists()
+    context = {
+        "title": title,
+        "form": form,
+        "back_url": reverse("tags", args=[access.site.slug], query=request.GET),
+        "public_url": blog_url(access.site, list_url("tag", 1, tag.slug)) if is_public else None,
+    }
+    return site_page(request, access, "studio/tag.html", context)
 
 
 @site_view(Right.EDIT_OTHERS)

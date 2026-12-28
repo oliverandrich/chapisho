@@ -135,7 +135,7 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         "og:site_name": site["name"],
         "og:type": "website",
         "og:title": data["tag"]["name"] if "tag" in data else site["name"],
-        "description": site["tagline"],
+        "description": data.get("tag", {}).get("description") or site["tagline"],
     }
     if entry:
         tags["description"] = entry["description"]
@@ -324,7 +324,11 @@ def markdown_path(entry: Entry) -> str:
 
 
 def tag_data(tag: Tag) -> dict[str, str]:
-    return {"name": tag.name, "url": list_url("tag", 1, tag.slug)}
+    return {
+        "name": tag.name,
+        "url": list_url("tag", 1, tag.slug),
+        "description": tag.description,
+    }
 
 
 def entry_data(

@@ -394,12 +394,12 @@ class TagForm(NameForm):
 
     class Meta:
         model = Tag
-        fields = ("name",)
-
-    def __init__(self, *args, instance: Tag, **kwargs):
-        # A page shows the forms of many tags.
-        super().__init__(*args, instance=instance, auto_id=f"tag-{instance.pk}-%s", **kwargs)
-        self.fields["name"].widget.attrs["autofocus"] = True
+        fields = ("name", "description")
+        field_classes = {"description": LineField}  # noqa: RUF012
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
+        help_texts = {  # noqa: RUF012
+            "description": _("The page of the tag can show it, and so can search engines.")
+        }
 
 
 def details_version(entry: Entry) -> str:
