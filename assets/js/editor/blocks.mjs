@@ -21,6 +21,7 @@ import {
     stringValue,
     withField,
 } from "../../vendor/lexical/lexical.mjs";
+import { onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
 import { detailsButton, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
@@ -745,6 +746,34 @@ function linkForm(editor, key, placeholder, label, load, read = readAddress) {
     return [form, show];
 }
 
+/** Shows the frame of another site above `card`, and returns the function that brings it up to
+ * date. A new address gets a new frame, since the browser would list the old one in its history. */
+function framePreview(card) {
+    let frame = null,
+        listening = null,
+        shown = "";
+    return (url, title, height) => {
+        if (shown !== url) {
+            shown = url;
+            listening?.abort();
+            frame?.remove();
+            frame = null;
+            if (!url) return;
+
+            frame = siteFrame(url, title);
+            // It would swallow the click that selects the block.
+            frame.className =
+                "pointer-events-none block aspect-video h-auto w-full rounded-t-lg group-data-[size=full]/block:rounded-none group-[.selected]/block:pointer-events-auto";
+            if (height) frame.style.height = `${height}px`;
+            const current = frame;
+            listening = new AbortController();
+            onHeight(current, reportedHeight, (pixels) => setHeight(current, pixels), listening.signal);
+            card.before(frame);
+        }
+        if (frame) frame.title = title;
+    };
+}
+
 /** The keys of new blocks that already have a link, such as a pasted one. */
 const linked = new Set();
 
@@ -821,12 +850,13 @@ export class EmbedNode extends Block {
         const card = el(
             "div",
             {
-                className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
+                className: `flex items-center gap-4 rounded-lg px-5 py-4.5 text-base/snug [iframe+&]:rounded-t-none [img:not([hidden])+&]:rounded-t-none ${SOFT}`,
             },
             icon("square-play", "size-8 flex-none text-accent"),
             el("div", { className: "min-w-0 flex-1" }, name, title, address, state, problem, load, remove),
         );
         card.dataset.card = "";
+        const showFrame = framePreview(card);
         const [form, showForm] = linkForm(
             editor,
             key,
@@ -859,6 +889,9 @@ export class EmbedNode extends Block {
             name.hidden = isFrame;
             title.hidden = !isFrame;
             show(title, node.__title);
+            // The clipboard may hold a block with any address, such as a script.
+            const isSafe = isFrame && node.__url.startsWith("https://");
+            showFrame(isSafe ? node.__url : "", node.__title || hostOf(node.__url), node.__height);
             address.textContent = node.__url;
             const doing = isVideo
                 ? gettext("Loading the preview image …")

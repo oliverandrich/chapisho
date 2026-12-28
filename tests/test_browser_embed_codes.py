@@ -27,7 +27,9 @@ class EmbedCodeTest(EditorCase):
         if "spotify" in url:
             return super().frame(url)
         # Firefox gives a frame its width only shortly before it draws.
-        return """<script>
+        return """<body style="margin: 0">
+        <button style="width: 9rem; height: 5rem" onclick="textContent = 'Playing'">Play</button>
+        <script>
             requestAnimationFrame(() => {
                 const height = 1000 + innerWidth;
                 parent.postMessage({ sentinel: "amp", type: "embed-size", height }, "*");
@@ -162,12 +164,58 @@ class EmbedCodeTest(EditorCase):
             field.fill(text)
             field.press("Enter")
             # One in the width of the text, and one in that of a phone.
-            expect(self.page.locator("iframe")).to_have_count(2)
-            expect(self.page.locator("iframe")).to_have_count(0)
+            measured = self.page.locator("body > iframe")
+            expect(measured).to_have_count(2)
+            expect(measured).to_have_count(0)
 
         html = self.saved(post)
         self.assertEqual(html.count('data-height="1720" data-narrow-height="1342"'), 2)
         self.assertIn('data-height="352" data-title="Fog"', html)
+
+    def test_the_block_shows_the_frame(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("embed")
+        field = self.page.get_by_label("Link to embed")
+        field.fill('<iframe src="https://chart.example/button" height="300"></iframe>')
+        field.press("Enter")
+        self.page.keyboard.type("Below")
+        block = self.page.locator("[data-block=embed]")
+        shown = block.locator("iframe")
+        # The frame reports its height in the width of the block.
+        expect(shown).to_have_js_property("clientHeight", 1720)
+        block.get_by_label("Title of the content").fill("Boats")
+        expect(shown).to_have_attribute("title", "Boats")
+        self.text.get_by_text("Below").click()
+
+        # The first click selects the block, and only the next one reaches the frame.
+        inside = shown.content_frame.get_by_role("button")
+        block.click(position={"x": 20, "y": 20})
+        expect(block).to_contain_class("selected")
+        expect(inside).to_have_text("Play")
+        block.click(position={"x": 20, "y": 20})
+        expect(inside).to_have_text("Playing")
+
+        # Other changes of the block leave the frame as it is.
+        block.get_by_label("Title of the content").fill("Boats at sea")
+        html = self.saved(post)
+        self.assertIn('data-title="Boats at sea"', html)
+        expect(inside).to_have_text("Playing")
+
+        # The frame comes back with the saved post.
+        self.page.reload()
+        expect(shown).to_have_js_property("clientHeight", 1720)
+
+    def test_a_pasted_block_runs_no_script(self):
+        self.new_post()
+        self.text.click()
+        script = "javascript:parent.document.title='Run'"
+        self.paste_block(
+            {"type": "embed", "version": 1, "platform": "frame", "title": "Fog", "url": script}
+        )
+        block = self.page.locator("[data-block=embed]")
+        expect(block.get_by_label("Title of the content")).to_have_value("Fog")
+        expect(block.locator("iframe")).to_have_count(0)
 
     def test_the_code_of_a_video_becomes_the_video(self):
         post = self.new_post()

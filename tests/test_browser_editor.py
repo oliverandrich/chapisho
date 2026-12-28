@@ -145,6 +145,20 @@ class EditorCase(BrowserTestCase):
             self.skipTest("Firefox gives a page's own paste event no data.")
         self.page.evaluate(PASTE, [html, text])
 
+    def paste_block(self, block: dict) -> None:
+        """What the clipboard holds after somebody copied a block of a post."""
+
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox gives a page's own paste event no data.")
+        script = """(block) => {
+            const data = new DataTransfer();
+            data.setData("application/x-lexical-editor",
+                JSON.stringify({ namespace: "chapisho", nodes: [block] }));
+            const options = { clipboardData: data, bubbles: true, cancelable: true };
+            document.querySelector("#text").dispatchEvent(new ClipboardEvent("paste", options));
+        }"""
+        self.page.evaluate(script, block)
+
 
 class WritingTest(EditorCase):
     def test_the_header_fits_on_a_phone(self):
@@ -663,17 +677,8 @@ class BlockTest(EditorCase):
         image = stored_image(self.site, self.user, source)
         self.new_post()
         self.text.click()
-        block = {"type": "image", "version": 1, "image": image.pk, "caption": ""}
-        script = """(block) => {
-            const data = new DataTransfer();
-            data.setData("application/x-lexical-editor",
-                JSON.stringify({ namespace: "chapisho", nodes: [{ ...block, size: "wide" }] }));
-            const options = { clipboardData: data, bubbles: true, cancelable: true };
-            document.querySelector("#text").dispatchEvent(new ClipboardEvent("paste", options));
-        }"""
-        if self.browser.browser_type.name == "firefox":
-            self.skipTest("Firefox gives a page's own paste event no data.")
-        self.page.evaluate(script, block)
+        block = {"type": "image", "version": 1, "image": image.pk, "caption": "", "size": "wide"}
+        self.paste_block(block)
         shown = self.page.locator("[data-block=image] > img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 

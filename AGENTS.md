@@ -106,7 +106,8 @@ That script puts the player in place of the preview image after a click, and kee
 Only YouTube, PeerTube and the posts below have a treatment of their own. Everything else is a frame, an embed with the platform `frame`.
 `Site.frames_wait` decides whether a frame waits below an overlay with a button, or loads at once near the viewport.
 `FRAME_LINKS` in `embeds.py` turns links to Vimeo, TikTok and Instagram into frames. A new site needs an entry there, and its name among the words of the slash menu in `editor.mjs`.
-`assets/js/frames.mjs` holds the sandbox and reads the reported heights, for the blog and the editor.
+`assets/js/frames.mjs` builds these frames and reads the reported heights, for the blog and the editor.
+The editor shows the frame itself, whatever `Site.frames_wait` says. It takes clicks only while its block is selected.
 `assets/js/editor/measure.mjs` measures a new frame in the width of the text and of a phone, so its overlay has the right size.
 `allow_frames()` in `policy.py` therefore lets the page of the editor load frames from any site.
 `assets/js/editor/embed_code.mjs` reads the embed code of a site in the browser. Its HTML and scripts are never stored.

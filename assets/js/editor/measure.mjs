@@ -48,8 +48,8 @@ function measure(url, width) {
 }
 
 /** The heights that the frame at `url` reports, by the field of the block. A silent one has none.
- * In Firefox, a frame of this page follows no `<meta http-equiv="refresh">`, as Datawrapper sends
- * it. The height from the code stays then, and the blog corrects it once the frame has loaded. */
+ * On a page with an editable area, Firefox lets no frame follow a `<meta http-equiv="refresh">`.
+ * Datawrapper sends one for an address without the number of the version, which its code has. */
 export async function measureFrame(url) {
     const found = await Promise.all(
         Object.entries(WIDTHS).map(async ([field, width]) => [field, await measure(url, width)]),

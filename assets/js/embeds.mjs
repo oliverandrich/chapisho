@@ -3,7 +3,14 @@
 // sites. Until a click, nothing loads from the provider, so it learns nothing about the readers of the page.
 // The settings of a blog may exempt the frames from the click.
 
-import { MAX_HEIGHT, onHeight, reportedHeight, SANDBOX } from "./frames.mjs";
+import {
+    MAX_HEIGHT,
+    onHeight,
+    reportedHeight,
+    SANDBOX,
+    setHeight,
+    siteFrame,
+} from "./frames.mjs";
 
 const NAMES = { youtube: "YouTube", x: "X", bluesky: "Bluesky" };
 /** Whom a click tells about the reader. A host stands for any other site or server. */
@@ -81,25 +88,12 @@ for (const link of document.querySelectorAll(".video:not(.frame) a[data-provider
     link.addEventListener("click", start);
 }
 
-/** The frame of another site. */
-function siteFrame(link, height) {
-    const frame = document.createElement("iframe");
-    frame.title = link.textContent;
-    frame.allow = "encrypted-media; fullscreen; picture-in-picture";
-    frame.allowFullscreen = true;
-    frame.referrerPolicy = "strict-origin-when-cross-origin";
-    frame.sandbox = `${SANDBOX} allow-forms`;
-    frame.loading = "lazy";
-    frame.src = link.href;
-
-    const apply = (pixels) => {
-        // A border of the theme is part of the height.
-        const border = frame.offsetHeight - frame.clientHeight;
-        frame.style.height = `${pixels + border}px`;
-    };
+/** The frame at the link, which follows the height that it reports. */
+function openFrame(link, height) {
+    const frame = siteFrame(link.href, link.textContent);
     // The themes give it the shape of a video otherwise.
     if (height) frame.style.height = `${height}px`;
-    onHeight(frame, reportedHeight, apply);
+    onHeight(frame, reportedHeight, (pixels) => setHeight(frame, pixels));
     return frame;
 }
 
@@ -134,14 +128,14 @@ for (const link of document.querySelectorAll(".video.frame a[data-provider]")) {
     link.textContent = title ?? name;
     caption.append(link, title ? ` · ${name}` : "");
     if (!texts.framesWait) {
-        caption.before(siteFrame(link, pixels));
+        caption.before(openFrame(link, pixels));
         continue;
     }
 
     const [box, button] = overlay(name, title, pixels);
     caption.before(box);
     button.addEventListener("click", () => {
-        const frame = siteFrame(link, pixels);
+        const frame = openFrame(link, pixels);
         box.replaceWith(frame);
         // It stands where somebody just clicked, so the page need not scroll there.
         frame.focus({ preventScroll: true });
