@@ -7,31 +7,58 @@
       color: var(--color-muted);
       opacity: 1;
     }
+    /* Blocks and no grid, since the text flows around a box. A margin at the top would join the one
+       above, so headings have a padding there. */
     .content {
-      display: grid;
-      align-content: start;
+      --text: max(24px, (100% - 720px) / 2);
+      --wide: max(24px, (100% - 1020px) / 2);
+      display: flow-root;
       min-height: 70vh;
       padding-bottom: 30vh;
       outline: 0;
       font-size: 1.19rem;
       line-height: 1.7;
-      grid-template-columns: [full-start] minmax(24px, 1fr) [wide-start] minmax(0, 150px) [text-start] min(
-          100% - 48px,
-          720px
-        ) [text-end] minmax(0, 150px) [wide-end] minmax(24px, 1fr) [full-end];
     }
     .content > * {
-      grid-column: text;
-      margin: 0 0 1.15em;
-      min-width: 0;
+      margin: 0 var(--text) 1.15em;
       overflow-wrap: anywhere;
+    }
+    .content > [data-size="wide"] {
+      margin-inline: var(--wide);
+    }
+    .content > [data-size="full"] {
+      margin-inline: 0;
+    }
+    @media (min-width: 48rem) {
+      .content > aside:not([data-position="regular"]) {
+        width: 300px;
+        margin-top: 0.4em;
+      }
+      .content > [data-position="left"] {
+        float: left;
+        margin-inline: var(--wide) 36px;
+      }
+      .content > [data-position="right"] {
+        float: right;
+        margin-inline: 36px var(--wide);
+      }
+      .content > [data-position="left"] ~ blockquote {
+        display: flow-root;
+      }
+    }
+    /* The margins of the first and last item stay inside. Beside a box, the markers stand there too. */
+    .content > :is(ul, ol) {
+      display: flow-root;
+    }
+    .content > :is(h2, h3, h4, h5, h6, figure, code, hr, aside) {
+      clear: both;
     }
     /* Lexical adds it where no line of text is, such as before an image at the top. */
     .content > .block-caret {
       position: relative;
       height: 0;
       /* It comes and goes with a click, which must move nothing. */
-      margin: 0;
+      margin-bottom: 0;
       pointer-events: none;
     }
     /* Lexical keeps it when the focus moves to another field. */
@@ -52,13 +79,12 @@
     }
     .content.empty::before {
       content: attr(data-placeholder);
-      grid-column: text;
-      grid-row: 1;
+      float: left;
+      /* The empty line stands at the same place. */
+      height: 0;
+      margin-inline: var(--text);
       color: var(--color-faint);
       pointer-events: none;
-    }
-    .content.empty > * {
-      grid-row: 1;
     }
     @media (prefers-reduced-motion: reduce) {
       &,

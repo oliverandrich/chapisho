@@ -20,6 +20,7 @@ import {
     TOGGLE_LINK_COMMAND,
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
+import { $boxAround, BOX_HEADING } from "./infobox.mjs";
 
 // Underlined text looks like a link, so it has a shortcut only.
 const FORMATS = ["bold", "italic", "strikethrough", "code"];
@@ -157,11 +158,14 @@ export function registerToolbar(editor, shell, { $toCard }) {
             .getNodes()
             .flatMap((item) => [item, ...item.getParents()])
             .find($isLinkNode);
+        const isInBox = Boolean($boxAround(top));
+        const isOneLine = top.is(selection.focus.getNode().getTopLevelElement());
         return {
             ...Object.fromEntries(FORMATS.map((name) => [name, selection.hasFormat(name)])),
             link: link?.getURL(),
             top,
-            page: top.is(selection.focus.getNode().getTopLevelElement()) ? $onlyLink(top) : null,
+            isInBox,
+            page: isOneLine && !isInBox ? $onlyLink(top) : null,
             block: $isHeadingNode(top) ? top.getTag() : $isQuoteNode(top) ? "quote" : "",
         };
     }
@@ -191,8 +195,11 @@ export function registerToolbar(editor, shell, { $toCard }) {
 
         for (const name of FORMATS)
             controls[name].setAttribute("aria-pressed", state[name]);
-        for (const name of ["h2", "h3", "quote"])
+        for (const name of ["h2", "h3", "quote"]) {
             controls[name].setAttribute("aria-pressed", state.block === name);
+            // The headings of a box have one size.
+            controls[name].hidden = state.isInBox && name !== BOX_HEADING;
+        }
         controls.link.setAttribute("aria-pressed", Boolean(state.link));
         controls.card.hidden = !state.page;
         place();

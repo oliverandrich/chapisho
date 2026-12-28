@@ -43,6 +43,9 @@ SIZES = {
     "full": "auto, 100vw",
 }
 
+# The classes of a box. A theme lets the text flow around one at a side.
+POSITIONS = {"regular": "infobox", "left": "infobox left", "right": "infobox right"}
+
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 
 # An allow-list from the first character on: browsers skip blanks inside "java script:".
@@ -249,6 +252,7 @@ class Renderer:
             "embed": self.video,
             "diagram": self.diagram,
             "bookmark": self.bookmark,
+            "infobox": self.infobox,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
             "text": self.text,
@@ -319,6 +323,16 @@ class Renderer:
 
     def quote(self, node: dict, depth: int) -> SafeString:
         return element("blockquote", self.flow(node, depth, wrapper="p"))
+
+    def infobox(self, node: dict, depth: int) -> SafeString:
+        position = read(node, "position", str, "regular")
+        if position not in POSITIONS:
+            raise ContentError("Unknown position of a box.")
+
+        content = self.flow(node, depth, wrapper="p")
+        if not content:
+            return content
+        return format_html('<aside class="{}">{}</aside>', POSITIONS[position], content)
 
     def code(self, node: dict, depth: int) -> SafeString:
         code = code_text(node)
@@ -553,7 +567,7 @@ def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[R
         key = f"{html}{sorted(lost)}"
         if kind == "diagram":
             key = repr([node.get(name) or "" for name in ("code", "caption", "alt", "size")])
-        is_text = kind in renderer.text_blocks and kind != "code"
+        is_text = kind == "infobox" or (kind in renderer.text_blocks and kind != "code")
         yield RenderedBlock(html, is_text, key, bool(lost))
 
 
@@ -681,9 +695,11 @@ EXCERPT_LENGTH = 100
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
-# A heading, a video, whose text is its title, or a card for another page.
+# A heading, a video, whose text is its title, a card for another page, or a box beside the text.
 NO_SENTENCE = re.compile(
-    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark)[^>]*>.*?</figure>""", re.DOTALL
+    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark)[^>]*>.*?</figure>"""
+    r"""|<aside .*?</aside>""",
+    re.DOTALL,
 )
 BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre|figure)>|<br>")
 
@@ -704,7 +720,7 @@ def plain_text(source: str) -> str:
 def teaser(source: str, length: int) -> str:
     """The first words of rendered content.
 
-    Headings, the titles of videos and bookmarks stand for a text without other words alone.
+    Headings, the titles of videos, bookmarks and boxes stand for a text without other words alone.
     """
 
     text = plain_text(NO_SENTENCE.sub(" ", source))

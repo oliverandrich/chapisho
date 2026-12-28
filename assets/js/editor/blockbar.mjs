@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The bar above a code block, as the other blocks have it: its size, move and delete.
+// The bar above a code block or a box, as the other blocks have it: its size or position, move and delete.
 import {
     $getNodeByKey,
     $getRoot,
@@ -11,8 +11,9 @@ import {
     createState,
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
-import { blockButtons } from "./blocks.mjs";
+import { blockButtons, choiceButtons } from "./blocks.mjs";
 import { button, el, gettext } from "./dom.mjs";
+import { $boxAround, $isInfobox } from "./infobox.mjs";
 
 // The code block is a node of Lexical, which has no field for a size.
 const size = createState("size", { parse: (value) => (value === "wide" ? "wide" : "regular") });
@@ -28,25 +29,35 @@ export function $codeWithCursor() {
     return $isCodeNode(top) ? top : null;
 }
 
-/** One bar for all code blocks. The code holds text only, so the bar stands outside of it. */
-export function registerCodeBar(editor, shell) {
+function $boxWithCursor() {
+    const selection = $getSelection();
+    return $isRangeSelection(selection) ? $boxAround(selection.anchor.getNode()) : null;
+}
+
+/** One bar for all of these blocks. They hold text only, so the bar stands outside of them. */
+export function registerBlockBar(editor, shell) {
     let key = null;
     let isWriting = false;
     let pointer = "";
 
-    const sizeButton = (value, name) =>
-        button(
-            name,
-            name,
-            () =>
-                editor.update(() => {
-                    const node = $getNodeByKey(key);
-                    if ($isCodeNode(node)) $setState(node, size, value);
-                }),
-            { className: "tool-button" },
+    const choice = ($is, $set, names) =>
+        choiceButtons(names, (value) =>
+            editor.update(() => {
+                const node = $getNodeByKey(key);
+                if ($is(node)) $set(node, value);
+            }),
         );
-    const regular = sizeButton("regular", gettext("Normal"));
-    const wide = sizeButton("wide", gettext("Wide"));
+    const [sizes, markSize] = choice($isCodeNode, (node, value) => $setState(node, size, value), {
+        regular: gettext("Normal"),
+        wide: gettext("Wide"),
+    });
+    const [positions, markPosition] = choice(
+        $isInfobox,
+        (node, value) => {
+            node.getWritable().__position = value;
+        },
+        { regular: gettext("Normal"), left: gettext("Left"), right: gettext("Right") },
+    );
     const bar = el(
         "div",
         {
@@ -55,12 +66,12 @@ export function registerCodeBar(editor, shell) {
             "aria-label": gettext("Block"),
             hidden: true,
         },
-        regular,
-        wide,
-        // Lexical puts the cursor back into the moved code.
+        ...sizes,
+        ...positions,
+        // Lexical puts the cursor back into the moved block.
         ...blockButtons(editor, () => key, () => ({})),
     );
-    // The press must not take the focus from the code.
+    // The press must not take the focus from the block.
     bar.addEventListener("mousedown", (event) => event.preventDefault());
     shell.append(bar);
 
@@ -77,14 +88,15 @@ export function registerCodeBar(editor, shell) {
     function update() {
         const isHere = bar.contains(document.activeElement);
         editor.getEditorState().read(() => {
-            const node = isHere ? $getNodeByKey(key) : $codeWithCursor();
+            const node = isHere ? $getNodeByKey(key) : ($codeWithCursor() ?? $boxWithCursor());
             key = node?.getKey() ?? null;
             const isInside = isHere || editor.getRootElement()?.contains(document.activeElement);
             bar.hidden = !node || !isInside || isWriting;
 
-            const isWide = Boolean(node) && $getState(node, size) === "wide";
-            regular.setAttribute("aria-pressed", !isWide);
-            wide.setAttribute("aria-pressed", isWide);
+            for (const control of sizes) control.hidden = !$isCodeNode(node);
+            for (const control of positions) control.hidden = !$isInfobox(node);
+            if ($isCodeNode(node)) markSize($getState(node, size));
+            if ($isInfobox(node)) markPosition(node.__position);
             for (const each of $getRoot().getChildren()) {
                 const block = $isCodeNode(each) && editor.getElementByKey(each.getKey());
                 if (block) block.dataset.size = $getState(each, size);
@@ -93,7 +105,7 @@ export function registerCodeBar(editor, shell) {
         place();
     }
 
-    /** The bar covers the line above the code, so it stays away while somebody writes. */
+    /** The bar covers the line above the block, so it stays away while somebody writes. */
     function setWriting(value) {
         if (isWriting === value) return;
 
@@ -101,7 +113,7 @@ export function registerCodeBar(editor, shell) {
         update();
     }
     const onKey = ({ key: pressed, ctrlKey, metaKey }) => {
-        // Tab leaves the code, and the bar has to be there for the focus.
+        // Tab leaves the block, and the bar has to be there for the focus.
         if (pressed === "Tab" || pressed.startsWith("Arrow")) setWriting(false);
         else if (WRITING_KEYS.has(pressed) || (pressed.length === 1 && !ctrlKey && !metaKey))
             setWriting(true);

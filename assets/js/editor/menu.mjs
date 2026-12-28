@@ -13,6 +13,7 @@ import {
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
 import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
+import { $boxAround } from "./infobox.mjs";
 
 /** The empty or "/..." paragraph the cursor is in, or null. */
 function $line() {
@@ -23,7 +24,8 @@ function $line() {
     return $isParagraphNode(block) ? block : null;
 }
 
-/** The slash menu and the plus button that opens it. */
+/** The slash menu and the plus button that opens it. A box offers the items with
+ * `isForBox`, and the text all but those with `isForText: false`. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
         className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1",
@@ -94,9 +96,11 @@ export function registerMenu(editor, shell, items) {
         );
     }
 
-    function render(query, line) {
-        found = items.filter((item) =>
-            [item.label, ...item.words].some((word) => word.toLowerCase().includes(query)),
+    function render(query, line, isInBox) {
+        found = items.filter(
+            (item) =>
+                (isInBox ? item.isForBox : item.isForText !== false) &&
+                [item.label, ...item.words].some((word) => word.toLowerCase().includes(query)),
         );
         if (!found.length) return close();
 
@@ -108,7 +112,7 @@ export function registerMenu(editor, shell, items) {
                         id: `block-menu-${index}`,
                         role: "option",
                         className:
-                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1.5 aria-selected:popup-active pointer-coarse:py-2",
+                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1 aria-selected:popup-active pointer-coarse:py-2",
                         onclick: () => choose(index),
                         onmousemove: () => {
                             if (active !== index) mark(index);
@@ -135,21 +139,49 @@ export function registerMenu(editor, shell, items) {
         mark(0);
     }
 
+    /** The plus stands left of the text, or in the gap between the text and a box at a side. */
+    function placePlus(line) {
+        const { top, bottom } = line.getBoundingClientRect(),
+            around = shell.getBoundingClientRect();
+        // A narrow window shows every box in the width of the text.
+        const float = (box) => getComputedStyle(box).float;
+        const own = line.closest("aside");
+        let left;
+        if (own && float(own) !== "none")
+            left = own.getBoundingClientRect().left - plus.offsetWidth - 1;
+        else {
+            const beside = [...root().querySelectorAll("aside[data-position=left]")]
+                .filter((box) => float(box) === "left")
+                .map((box) => box.getBoundingClientRect())
+                .find((box) => box.top < bottom && top < box.bottom);
+            if (beside) left = beside.right + 1;
+        }
+
+        plus.style.left = left === undefined ? "" : `${Math.max(left - around.left, 2)}px`;
+        plus.style.top = `${top - around.top}px`;
+    }
+
     function update({ editorState }) {
         const line = editorState.read(() => {
             const block = $line();
-            return block && { key: block.getKey(), text: block.getTextContent() };
+            return (
+                block && {
+                    key: block.getKey(),
+                    text: block.getTextContent(),
+                    isInBox: Boolean($boxAround(block)),
+                }
+            );
         });
         const element = line && editor.getElementByKey(line.key);
         if (line?.key !== lineKey || !line?.text.startsWith("/")) dismissed = null;
         lineKey = line?.key ?? null;
 
         plus.hidden = !line || line.text !== "" || !editor.isEditable();
-        if (!plus.hidden) plus.style.top = `${element.getBoundingClientRect().top - shell.getBoundingClientRect().top}px`;
+        if (!plus.hidden) placePlus(element);
 
         const query = line?.text.match(/^\/([^\s/]*(?: [^\s/]+)?)$/)?.[1];
         if (query === undefined || dismissed) close();
-        else render(query.toLowerCase(), element);
+        else render(query.toLowerCase(), element, line.isInBox);
     }
 
     const key = (command, action) =>

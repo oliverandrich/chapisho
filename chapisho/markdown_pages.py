@@ -2,6 +2,7 @@
 """Posts and pages as Markdown, on sites that support AI bots, and an overview in /llms.txt."""
 
 import json
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -20,6 +21,7 @@ from chapisho.middleware import SiteRequest, short_redirect
 from chapisho.models import Entry, Page, Post, Site
 
 LATEST = 100
+ASIDE = re.compile("<(/?)aside[^>]*>")
 
 
 def markdown(html: str, base: str | None = None) -> str:
@@ -32,6 +34,8 @@ def markdown(html: str, base: str | None = None) -> str:
         # Markdown has no sign for marked text.
         highlight_style=HighlightStyle.NONE,
     )
+    # Markdown has no box beside the text. Without a sign, its words would belong to the article.
+    html = ASIDE.sub(r"<\1blockquote>", html)
     # The library refuses a text with many control characters.
     return (convert(clean(html), options).content or "").strip()
 

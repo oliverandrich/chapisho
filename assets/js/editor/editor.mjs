@@ -2,6 +2,7 @@
 // The editor of posts and pages.
 import {
     $createCodeNode,
+    $createHeadingNode,
     $createHorizontalRuleNode,
     $createNodeSelection,
     $createParagraphNode,
@@ -60,11 +61,21 @@ import {
     redrawBlocks,
 } from "./blocks.mjs";
 import { registerAutolink } from "./autolink.mjs";
-import { registerCodeBar } from "./code.mjs";
+import { registerBlockBar } from "./blockbar.mjs";
 import { gettext } from "./dom.mjs";
+import {
+    $boxAround,
+    $infobox,
+    $isInfobox,
+    BOX_HEADING,
+    InfoboxNode,
+    registerInfobox,
+} from "./infobox.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { registerToolbar } from "./toolbar.mjs";
+
+const BLOCKS = [ImageNode, GalleryNode, EmbedNode, DiagramNode, BookmarkNode, InfoboxNode];
 
 /** Typing `---` draws a divider. */
 const divider = {
@@ -95,18 +106,20 @@ function $canIndent(selection, isOutdent) {
     );
 }
 
-/** The code block at the end of the text, if the cursor is at its very end. */
-function $finishedCode() {
+/** The code block or box at the end of the text, if the cursor is at its very end. */
+function $finishedBlock() {
     const selection = $getSelection();
     const last = $getRoot().getLastChild();
-    if (!$isRangeSelection(selection) || !selection.isCollapsed() || !$isCodeNode(last)) return null;
+    if (!$isRangeSelection(selection) || !selection.isCollapsed()) return null;
+    if (!$isCodeNode(last) && !$isInfobox(last)) return null;
 
     const { anchor } = selection;
     const node = anchor.getNode();
     const isAtEnd =
         anchor.type === "text"
             ? node.is(last.getLastDescendant()) && anchor.offset === node.getTextContentSize()
-            : node.is(last) && anchor.offset === last.getChildrenSize();
+            : (node.is(last) || node.is(last.getLastDescendant())) &&
+              anchor.offset === node.getChildrenSize();
     return isAtEnd ? last : null;
 }
 
@@ -138,12 +151,12 @@ export function mountEditor(root, { state, kind, onChange }) {
         defineExtension({
             name: "chapisho",
             namespace: "chapisho",
-            nodes: [ImageNode, GalleryNode, EmbedNode, DiagramNode, BookmarkNode],
+            nodes: BLOCKS,
             theme: {
                 blockCursor: "block-caret",
                 heading: {
-                    h2: "mt-[0.7em] mb-[0.45em] text-[1.7rem]/tight font-bold tracking-tight",
-                    h3: "mt-[0.6em] mb-[0.4em] text-[1.32rem]/tight font-bold",
+                    h2: "pt-[0.7em] mb-[0.45em] text-[1.7rem]/tight font-bold tracking-tight",
+                    h3: "pt-[0.6em] mb-[0.4em] text-[1.32rem]/tight font-bold",
                 },
                 quote: "border-l-3 border-accent pl-5 italic",
                 list: {
@@ -159,9 +172,9 @@ export function mountEditor(root, { state, kind, onChange }) {
                     "before:pointer-events-none before:float-right before:-mt-0.5 before:-mr-2 before:ml-2 " +
                     "before:min-w-20 before:pr-6 before:pl-2 before:py-0.5 before:text-right before:font-sans " +
                     "before:text-[0.8125rem]/normal before:text-muted before:content-[attr(data-label)] " +
-                    "data-[label='']:before:hidden data-[size=wide]:col-[wide] dark:bg-zinc-800",
+                    "data-[label='']:before:hidden dark:bg-zinc-800",
                 hr:
-                    "relative h-8 w-full cursor-pointer rounded-lg border-0 after:absolute after:inset-x-0 " +
+                    "relative h-8 cursor-pointer rounded-lg border-0 after:absolute after:inset-x-0 " +
                     "after:top-1/2 after:border-t after:border-zinc-200 dark:after:border-zinc-700 " +
                     "[&.selected]:outline-2 [&.selected]:outline-accent",
                 text: {
@@ -228,10 +241,31 @@ export function mountEditor(root, { state, kind, onChange }) {
             run: (at) => $become(at, $createQuoteNode()),
         },
         {
+            label: gettext("Info box"),
+            words: ["info", "box", "aside", "note"],
+            icon: "info",
+            run: (at) => {
+                const box = $infobox();
+                at.replace(box);
+                box.getFirstChild().select();
+            },
+        },
+        {
+            // Elsewhere the toolbar offers headings of two sizes.
+            label: gettext("Heading"),
+            words: ["heading", "title"],
+            icon: "heading",
+            hint: "##",
+            isForBox: true,
+            isForText: false,
+            run: (at) => $become(at, $createHeadingNode(BOX_HEADING)),
+        },
+        {
             label: gettext("List"),
             words: ["list", "bullet"],
             icon: "list",
             hint: "-",
+            isForBox: true,
             run: () => editor.dispatchCommand(INSERT_UNORDERED_LIST_COMMAND),
         },
         {
@@ -239,6 +273,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             words: ["numbered"],
             icon: "list-ordered",
             hint: "1.",
+            isForBox: true,
             run: () => editor.dispatchCommand(INSERT_ORDERED_LIST_COMMAND),
         },
         {
@@ -332,19 +367,12 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerMenu(editor, shell, items);
     registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });
     registerAutolink(editor);
+    registerInfobox(editor);
     // The bar sets the width of the code, and the other button stands in its corner.
-    registerCodeBar(editor, shell);
+    registerBlockBar(editor, shell);
     registerLanguages(editor, shell);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
-    const blocks = [
-        HorizontalRuleNode,
-        ImageNode,
-        GalleryNode,
-        EmbedNode,
-        DiagramNode,
-        BookmarkNode,
-    ];
-    for (const kind of blocks) {
+    for (const kind of [HorizontalRuleNode, ...BLOCKS]) {
         editor.registerNodeTransform(kind, (node) => {
             const top = node.getTopLevelElement();
             if (top && !top.is(node)) top.insertAfter(node);
@@ -413,12 +441,12 @@ export function mountEditor(root, { state, kind, onChange }) {
     editor.registerCommand(
         KEY_ARROW_DOWN_COMMAND,
         (event) => {
-            const code = event.shiftKey ? null : $finishedCode();
-            if (!code) return false;
+            const block = event.shiftKey ? null : $finishedBlock();
+            if (!block) return false;
 
             event.preventDefault();
             const paragraph = $createParagraphNode();
-            code.insertAfter(paragraph);
+            block.insertAfter(paragraph);
             paragraph.select();
             return true;
         },
@@ -451,7 +479,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 return false;
 
             const at = selection.anchor.getNode().getTopLevelElement();
-            if (!$isParagraphNode(at) || at.getTextContent()) return false;
+            if (!$isParagraphNode(at) || at.getTextContent() || $boxAround(at)) return false;
 
             event.preventDefault();
             $place(at, $embed(text));
@@ -471,9 +499,10 @@ export function mountEditor(root, { state, kind, onChange }) {
             const at = $isNodeSelection(selection) ? selection.getNodes()[0] : null;
             if (at) at.insertAfter(node);
             else {
-                const paragraph = $isRangeSelection(selection)
+                const line = $isRangeSelection(selection)
                     ? selection.anchor.getNode().getTopLevelElement()
                     : $getRoot().getLastChild();
+                const paragraph = (line && $boxAround(line)) ?? line;
                 if ($isParagraphNode(paragraph) && paragraph.isEmpty()) $place(paragraph, node);
                 else if (paragraph) paragraph.insertAfter(node);
                 else $insertNodes([node]);

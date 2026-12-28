@@ -7,7 +7,7 @@ import {
     mergeRegister,
     SKIP_DOM_SELECTION_TAG,
 } from "../../vendor/lexical/lexical.mjs";
-import { $codeWithCursor } from "./code.mjs";
+import { $codeWithCursor } from "./blockbar.mjs";
 import { data } from "./data.mjs";
 import { button, el, gettext, icon, roomFor, showOption } from "./dom.mjs";
 import { matching } from "./tags.mjs";

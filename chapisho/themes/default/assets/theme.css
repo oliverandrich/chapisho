@@ -88,19 +88,23 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 
 /* A post or page. */
 .entry { display: grid; grid-template-columns: [full-start] minmax(24px, 1fr) [wide-start] minmax(0, 150px) [text-start] min(100% - 48px, 720px) [text-end] minmax(0, 150px) [wide-end] minmax(24px, 1fr) [full-end]; padding-top: clamp(1rem, 5vw, 3rem); font-size: 1.0625rem; }
-/* Its blocks take part in the grid, so that an image can be wider than the text. */
-.entry > .e-content { display: contents; }
 .entry > *, .e-content > * { grid-column: text; margin: 0 0 1.4rem; min-width: 0; overflow-wrap: anywhere; }
-.entry > .wide, .e-content > .wide { grid-column: wide; }
-.entry > .full, .e-content > .full { grid-column: full; }
+.entry > .wide { grid-column: wide; }
+/* Its blocks are as wide as the columns, but no part of the grid, since the text flows around a box.
+   A margin at the top would join the one above, so blocks with one have a padding instead. */
+.entry > .e-content { --text: max(24px, (100% - 720px) / 2); --wide: max(24px, (100% - 1020px) / 2); grid-column: full; margin: 0; }
+.entry > .e-content > * { margin-inline: var(--text); }
+.entry > .e-content > .wide { margin-inline: var(--wide); }
+.entry > .e-content > .full { margin-inline: 0; }
+.entry > .e-content > :is(h2, h3, h4, h5, h6, figure, pre, hr, .infobox) { clear: both; }
 .entry > .date { margin-bottom: 0.5rem; }
 .entry .minutes { color: var(--quiet); font-weight: 400; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
 .entry h1 { margin-bottom: 2rem; font-size: clamp(1.625rem, 0.72rem + 3.7vw, 2.5rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.035em; }
 .entry h1:has(+ .lead) { margin-bottom: 1rem; }
 .lead { margin: 0 0 2rem; color: var(--quiet); font-size: 1.125rem; line-height: 1.6; overflow-wrap: anywhere; }
-.entry h2 { margin: 1.4rem 0 0.8rem; font-size: clamp(1.4rem, 1.1rem + 1.5vw, 1.7rem); font-weight: 700; }
-.entry h3 { margin: 1rem 0 0.6rem; font-size: 1.25rem; font-weight: 700; }
+.entry h2 { margin: 0 0 0.8rem; padding-top: 1.4rem; font-size: clamp(1.4rem, 1.1rem + 1.5vw, 1.7rem); font-weight: 700; }
+.entry h3 { margin: 0 0 0.6rem; padding-top: 1rem; font-size: 1.25rem; font-weight: 700; }
 
 /* A link. Its title is the start of its text, unless that starts with an image or a list. */
 .run-in > :is(h1, h2), .run-in > .e-content, .run-in > .e-content > p:first-child { display: inline; }
@@ -144,6 +148,18 @@ strong { color: var(--strong); }
 blockquote { margin: 0; border-left: 3px solid var(--accent); padding-left: 1.25rem; color: var(--strong); font-size: 1.1em; }
 blockquote > :first-child { margin-top: 0; }
 blockquote > :last-child { margin-bottom: 0; }
+.infobox { border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1.1rem 1.35rem; font-size: 0.95em; }
+.infobox > * { margin-block: 0.7em; }
+.infobox > h3 { margin: 1em 0 0.3em; padding-top: 0; font-size: 1.12em; font-weight: 700; line-height: 1.4; }
+.infobox > h3 + * { margin-top: 0; }
+.infobox > :first-child { margin-top: 0; }
+.infobox > :last-child { margin-bottom: 0; }
+@media (min-width: 48rem) {
+  .entry > .e-content > .left { float: left; width: 300px; margin: 0.4rem 2rem 1.4rem var(--wide); }
+  .entry > .e-content > .right { float: right; width: 300px; margin: 0.4rem var(--wide) 1.4rem 2rem; }
+  /* As wide as the space beside the box, so that their markers and lines stand there too. */
+  .entry > .e-content > .left ~ :is(ul, ol, blockquote) { display: flow-root; }
+}
 ul, ol { padding-left: 1.4em; }
 li::marker { color: var(--quiet); }
 pre { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1rem 1.25rem; font-size: 0.9rem; line-height: 1.6; }
@@ -158,9 +174,10 @@ pre { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; back
 :not(pre) > code { border-radius: 5px; background: var(--soft); padding: 0.15em 0.35em; font-size: 0.88em; }
 mark { border-radius: 3px; background: light-dark(#fce7f3, #831843); padding-inline: 0.15em; color: var(--strong); }
 mark :is(strong, code) { background: none; color: inherit; }
-hr { width: 100%; margin-block: 1.5rem 2.9rem; border: 0; border-top: 1px solid var(--line); }
+hr { margin-block: 1.5rem 2.9rem; border: 0; border-top: 1px solid var(--line); }
 figure { margin: 0; }
 .e-content > figure, .entry > .cover { margin-block: 0.8rem 2.2rem; }
+.entry > .e-content > figure { margin-top: 0; padding-top: 0.8rem; }
 figure img { width: 100%; border-radius: 12px; }
 .full img { border-radius: 0; }
 figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-size: 0.875rem; }

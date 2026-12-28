@@ -62,7 +62,7 @@ class Block extends DecoratorNode {
     createDOM(config, editor) {
         const dom = el("figure", {
             className:
-                "group/block relative select-none data-[size=full]:col-[full] data-[size=wide]:col-[wide]",
+                "group/block relative select-none",
         });
         dom.dataset.block = this.getType();
         dom.sync = this.build(dom, editor, this.getKey());
@@ -290,6 +290,19 @@ function chooser(dom, editor, key, multiple, hint, done) {
     return { input, zone, error, library };
 }
 
+/** Buttons for the values of a block, by their names, and a function that marks the chosen one. */
+export function choiceButtons(names, set) {
+    const controls = Object.entries(names).map(([value, name]) => [
+        value,
+        button(name, name, () => set(value), { className: "tool-button" }),
+    ]);
+    const mark = (chosen) => {
+        for (const [value, control] of controls)
+            control.setAttribute("aria-pressed", value === chosen);
+    };
+    return [controls.map(([, control]) => control), mark];
+}
+
 const SIZES = ["regular", "wide", "full"];
 
 /** The buttons that choose the size of a block, and a function that marks the chosen one. */
@@ -299,24 +312,16 @@ function sizeButtons(dom, editor, key) {
         wide: gettext("Wide"),
         full: gettext("Full width"),
     };
-    const sizes = SIZES.map((size) =>
-        button(
-            names[size],
-            names[size],
-            () =>
-                change(editor, key, (node) => {
-                    node.__size = size;
-                }),
-            { className: "tool-button" },
-        ),
+    const [sizes, mark] = choiceButtons(names, (size) =>
+        change(editor, key, (node) => {
+            node.__size = size;
+        }),
     );
-    const mark = (chosen) => {
+    const show = (chosen) => {
         dom.dataset.size = chosen;
-        sizes.forEach((control, index) =>
-            control.setAttribute("aria-pressed", SIZES[index] === chosen),
-        );
+        mark(chosen);
     };
-    return [sizes, mark];
+    return [sizes, show];
 }
 
 export class ImageNode extends Block {

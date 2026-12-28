@@ -536,6 +536,14 @@ msgid "Normal"
 msgstr "Normal"
 
 #: chapisho/writing.py
+msgid "Left"
+msgstr "Links"
+
+#: chapisho/writing.py
+msgid "Right"
+msgstr "Rechts"
+
+#: chapisho/writing.py
 msgid "Wide"
 msgstr "Breit"
 
@@ -606,6 +614,10 @@ msgstr "Galerie"
 #: chapisho/writing.py
 msgid "Video"
 msgstr "Video"
+
+#: chapisho/writing.py
+msgid "Info box"
+msgstr "Infobox"
 
 #: chapisho/writing.py
 msgid "Quote"
