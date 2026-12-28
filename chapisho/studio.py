@@ -38,7 +38,7 @@ from chapisho.forms import (
     SiteForm,
     SocialLinkForm,
 )
-from chapisho.models import Domain, Link, ProfileLink, Site, User
+from chapisho.models import Domain, Link, Membership, ProfileLink, Site, User
 from chapisho.rights import Access, Right, site_view
 
 LAST_SITE_KEY = "studio.last_site"
@@ -82,19 +82,24 @@ def home(request: HttpRequest) -> HttpResponse:
 
 
 @transaction.atomic
-def create_site(site_form: SiteForm, domain_form: DomainForm) -> Site:
+def create_site(user: User, site_form: SiteForm, domain_form: DomainForm) -> Site:
+    """Saves a site with its domain. The creator joins its team as an admin."""
+
     site_form.instance.slug = Site.objects.all().free_slug(site_form.instance.name)
     site = site_form.save()
 
     domain_form.instance.site = site
     domain_form.instance.is_primary = True
     domain_form.save()
+
+    Membership.objects.create(user=user, site=site, role=Membership.Role.ADMIN)
     return site
 
 
 @login_required
 def new_site(request: HttpRequest) -> HttpResponse:
-    if not cast(User, request.user).is_superuser:
+    user = cast(User, request.user)
+    if not user.is_superuser:
         raise PermissionDenied
 
     initial = {"language": get_language(), "time_zone": settings.TIME_ZONE}
@@ -104,7 +109,7 @@ def new_site(request: HttpRequest) -> HttpResponse:
     # Both, so the page names every error at once.
     if all([site_form.is_valid(), domain_form.is_valid()]):
         try:
-            site = create_site(site_form, domain_form)
+            site = create_site(user, site_form, domain_form)
         except IntegrityError:
             # Another request took the short name or the domain after the validation.
             site_form.add_error("name", _("This did not work. Please try again."))

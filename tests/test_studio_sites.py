@@ -89,6 +89,12 @@ class NewSiteTest(SiteCase):
         domain = site.domains.get()
         self.assertEqual((domain.host, domain.is_primary), ("ada.example", True))
 
+    def test_its_creator_belongs_to_the_team(self):
+        self.client.post("/new-site/", NEW)
+        membership = Membership.objects.get(site__slug="adas-notes")
+        self.assertEqual(membership.user_id, int(self.client.session["_auth_user_id"]))
+        self.assertEqual(membership.role, Membership.Role.ADMIN)
+
     def test_equal_and_foreign_names_get_a_short_name_of_their_own(self):
         for number, (name, slug) in enumerate(
             (("Bob", "bob-2"), ("Bob!", "bob-3"), ("日本", "site"), ("x" * 100, "x" * 40))

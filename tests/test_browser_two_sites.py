@@ -52,7 +52,7 @@ class TwoSitesTest(PasskeyBrowserTestCase):
         self.register(link, "joan")
 
         self.page.wait_for_url(self.url("/sites/ada/"))
-        membership = Membership.objects.get()
+        membership = Membership.objects.get(user__username="joan")
         self.assertEqual(
             (str(membership.user), membership.site.slug, membership.role),
             ("joan", "ada", "contributor"),

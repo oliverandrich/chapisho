@@ -42,6 +42,7 @@ One account can hold a different role on each site.
 - The roles follow WordPress.
 - An editor or admin publishes a contributor's post. The contributor cannot edit it afterwards.
 - A contributor keeps writing during the review. An editor can return the post.
+- A superadmin who creates a site becomes an admin in its team.
 - Superadmins and site admins invite people. An invitation carries a site and a role.
 - A site admin invites only to their own sites and sees only the accounts of these sites.
 - Invitations also work for people who already have an account.
