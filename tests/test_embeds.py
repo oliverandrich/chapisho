@@ -35,7 +35,7 @@ class Provider:
         self.answers = answers
         self.asked: list[str] = []
 
-    def request(self, url: str, *, seconds: float, limit: int, redirects: int) -> Answer:
+    def request(self, url: str, *, seconds: float, limit: int, redirects: int = 0) -> Answer:
         self.asked.append(url)
         for start, body in self.answers.items():
             if url.startswith(start):
@@ -52,11 +52,12 @@ class VideoCase(TestCase):
 
     def setUp(self):
         self.client.force_login(self.user)
+        self.address = reverse("load_embed", args=["ada"])
 
     def load(self, url: str, answers: dict[str, bytes]):
         self.provider = Provider(answers)
         with mock.patch.object(outbound, "request", self.provider.request):
-            return self.client.post(reverse("load_embed", args=["ada"]), {"url": url})
+            return self.client.post(self.address, {"url": url})
 
 
 class LoadTest(VideoCase):
@@ -124,7 +125,7 @@ class PageTest(VideoCase):
             return Answer(end or address, 200, headers, html.encode())
 
         with mock.patch.object(outbound, "request", answer):
-            return self.client.post(reverse("load_embed", args=["ada"]), {"url": url}).json()
+            return self.client.post(self.address, {"url": url}).json()
 
     def test_a_video_of_peertube_on_any_server(self):
         html = f'{HTML}<meta property="og:platform" content="PeerTube">'
@@ -198,7 +199,7 @@ class FailureTest(VideoCase):
     def test_a_slow_title_leaves_time_for_the_image(self):
         now = [0.0]
 
-        def slow(url: str, *, seconds: float, limit: int, redirects: int) -> Answer:
+        def slow(url: str, *, seconds: float, limit: int, redirects: int = 0) -> Answer:
             if "oembed" in url:
                 now[0] += seconds
                 raise TimeoutError
@@ -216,7 +217,7 @@ class FailureTest(VideoCase):
                 self.subTest(url),
                 mock.patch.object(outbound, "request", side_effect=OSError("Nobody answers.")),
             ):
-                response = self.client.post(reverse("load_embed", args=["ada"]), {"url": url})
+                response = self.client.post(self.address, {"url": url})
                 self.assertEqual(response.status_code, 400)
                 self.assertIn("write the title yourself", response.json()["message"])
 

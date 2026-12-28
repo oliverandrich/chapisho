@@ -48,9 +48,13 @@ type Use = tuple[str | Promise, str | None]
 
 
 class ImageValues(Func):
-    """Every value under the key `image`, one row each. PostgreSQL searches the stored content."""
+    """Every value under one of IMAGE_KEYS, a row each. PostgreSQL searches the stored content."""
 
-    template = "jsonb_path_query(%(expressions)s, '$.root.children[*].**.image')"
+    keys = " || ".join(f'@.key == "{key}"' for key in content.IMAGE_KEYS)
+    template = (
+        "jsonb_path_query(%(expressions)s, '$.root.children[*].**"
+        f""" ? (@.type() == "object").keyvalue() ? ({keys}).value')"""
+    )
     output_field = JSONField()
 
 

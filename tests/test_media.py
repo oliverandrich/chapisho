@@ -86,6 +86,26 @@ class MediaTest(WritingCase):
         self.site.save()
         self.assertEqual(self.names(use="unused"), {"unused", "g"})
 
+    def test_the_images_of_an_embedded_post_are_in_use(self):
+        self.sign_in(Role.EDITOR)
+        avatar, photo, preview = (self.image(name=name) for name in ("a", "b", "c"))
+        node = {
+            "type": "social-post",
+            "url": "https://social.example/@ada/1",
+            "provider": "mastodon",
+            "avatar": avatar.pk,
+            "images": [{"image": photo.pk}],
+            "linkImage": preview.pk,
+        }
+        for name in ("content", "public_content"):
+            with self.subTest(name):
+                fields = {"content": written("x")} | {name: showing(node)}
+                self.entry(Post, **fields)
+                self.assertEqual(self.names(use="used"), {"a", "b", "c"})
+                self.delete(avatar, photo, preview)
+                self.assertEqual(Image.objects.count(), 3)
+                Post.everything.all().delete()
+
     def test_several_go_at_once_and_those_in_use_stay(self):
         self.sign_in(Role.EDITOR)
         kept, *others = [self.image() for _number in range(4)]

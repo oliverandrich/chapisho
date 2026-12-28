@@ -592,8 +592,28 @@ msgid "Remove image"
 msgstr "Bild entfernen"
 
 #: chapisho/writing.py
-msgid "Paste the link to a video or a page"
-msgstr "Link zu einem Video oder einer Seite einfügen"
+msgid "Remove images"
+msgstr "Bilder entfernen"
+
+#: chapisho/writing.py
+msgid "Some images could not be loaded. The old post stays."
+msgstr "Einige Bilder konnten nicht geladen werden. Der alte Post bleibt."
+
+#: chapisho/content.py chapisho/writing.py
+msgid "Sensitive images"
+msgstr "Heikle Bilder"
+
+#: chapisho/content.py chapisho/writing.py
+msgid "View on {site}"
+msgstr "Auf {site} ansehen"
+
+#: chapisho/writing.py
+msgid "Paste the link to a video, a post or a page"
+msgstr "Link zu einem Video, einem Post oder einer Seite einfügen"
+
+#: chapisho/writing.py
+msgid "The post could not be loaded. The old text stays."
+msgstr "Der Post konnte nicht geladen werden. Der alte Text bleibt."
 
 #: chapisho/writing.py
 msgid "Link to embed"
@@ -1190,6 +1210,14 @@ msgstr "Ein Klick lädt das Video von {name}."
 #: chapisho/blog.py
 msgid "The video is loaded from {name}."
 msgstr "Das Video wird von {name} geladen."
+
+#: chapisho/blog.py
+msgid "Load the original from {name}"
+msgstr "Original von {name} laden"
+
+#: chapisho/blog.py
+msgid "The original is loaded from {name}."
+msgstr "Das Original wird von {name} geladen."
 
 #: chapisho/blog.py
 msgid "Articles"

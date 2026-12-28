@@ -101,12 +101,20 @@ The settings of a site hold its tagline, its picture and its `Link`s in the menu
 A link to a page appears on the blog only while readers can open the page.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
 Its font, Mulish, lies in its assets. A blog loads no font from another server, which would learn about the readers.
-Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/videos.mjs`.
+Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/embeds.mjs`.
 That script puts the player in place of the preview image after a click, and keeps the title below it. Nothing loads from the provider before.
 A new provider needs an entry in `VIDEOS`, in `READERS` in `embeds.py`, in that script and in the `frame-src` of the settings.
 `embeds.py` reads the page at the link of an embed. A page without a video becomes a bookmark.
 A PeerTube server names itself in `og:platform`. The editor stores that as the `platform` of the node, since any site may have such an address.
-`with_players()` in `blog.py` adds the PeerTube servers of a page to its `frame-src`.
+`with_players()` in `blog.py` adds the PeerTube and Mastodon servers of a page to its `frame-src`.
+`social_posts.py` reads a post on Mastodon, Bluesky or X. The node `social-post` stores its words as text with links, never HTML of the other site.
+Its avatar, up to four images and the image of a recommended page become images of the site, with the descriptions of the post.
+The card is a copy. "Load again" in the editor replaces it, and a deleted post keeps its words. "Remove images" takes the images out.
+A video shows its preview image, and a click loads the original. X names no images without a paid account.
+A post that not everybody may read, and one without words and images, becomes a bookmark. Bluesky's oEmbed refuses posts for signed-in people.
+Pixelfed, Friendica and Misskey offer no public API like Mastodon's, so their posts become bookmarks.
+A button of `embeds.mjs` loads the original in a frame. Each site reports the height of its frame in a message of its own form.
+A date in the text needs `localized()` from `blog.py` around `content.render()`, since the browser of a reader chooses the language otherwise.
 The oEmbed of TikTok names no preview image, so its videos show a play sign.
 `bookmarks.py` reads a page of another site for a card. Its image never stands for the own post.
 Only a page shows the card. `content.render()` without `on_page` writes its words, for feeds and for Markdown.

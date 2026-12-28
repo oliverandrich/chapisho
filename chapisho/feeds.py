@@ -23,6 +23,7 @@ from chapisho.blog import (
     feed_title,
     feed_url,
     list_url,
+    localized,
 )
 from chapisho.middleware import SiteRequest
 from chapisho.models import Post, Tag
@@ -98,7 +99,8 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
     feed = []
     for post, shown in zip(posts, contents, strict=True):
         url = request.build_absolute_uri(entry_path(post))
-        html = content.render(shown, pictures)
+        with localized(request.current_site):
+            html = content.render(shown, pictures)
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
         html = LOCAL_URL.sub(lambda match, starts=starts: match[1] + starts[match[2]], html)
         name = post.public_title or content.excerpt_of(content.plain_text(html), 80)

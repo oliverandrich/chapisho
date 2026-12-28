@@ -12,6 +12,7 @@ from chapisho import blog
 from chapisho.content import MAX_HTML
 from chapisho.models import Domain, Image, Page, Post, Site, Tag
 from tests.test_media import showing
+from tests.test_social_posts import SOCIAL_POST
 from tests.test_writing import written
 
 DAY = datetime(2026, 5, 4, 12, tzinfo=UTC)
@@ -170,7 +171,7 @@ class EntryPageTest(BlogCase):
 
     def test_only_pages_with_a_video_load_its_script(self):
         def loads(path: str) -> bool:
-            return "js/videos.mjs" in self.get(path).content.decode()
+            return "js/embeds.mjs" in self.get(path).content.decode()
 
         self.site.language = "de"
         self.site.save()
@@ -194,6 +195,8 @@ class EntryPageTest(BlogCase):
             return directives["frame-src"].split()
 
         everywhere = settings.CONTENT_SECURITY_POLICY["frame-src"]
+        self.assertIn("https://platform.twitter.com", everywhere)
+        self.assertIn("https://embed.bsky.app", everywhere)
         videos = []
         for host in ("b.example", "a.example:8443"):
             post = Post(site=self.site, kind="note")
@@ -208,6 +211,11 @@ class EntryPageTest(BlogCase):
             hosts = ["https://a.example:8443", "https://b.example"]
             self.assertEqual(frames("/"), [*everywhere, *hosts])
             self.assertEqual(frames("/archive/"), everywhere)
+
+            # The original of a post is on the server of its author.
+            post = Post(site=self.site, kind="note", content=showing(SOCIAL_POST))
+            post.publish()
+            self.assertEqual(frames(f"/{post.address}/"), [*everywhere, "https://social.example"])
 
     def test_a_missing_slash_is_added(self):
         post = self.published()
@@ -233,6 +241,20 @@ class PageFrameTest(BlogCase):
         self.assertContains(response, 'lang="de"')
         self.assertContains(response, "5. Mai 2026")
         self.assertEqual(response["Content-Language"], "de")
+
+    def test_the_date_of_an_embedded_post_speaks_the_language_of_the_site(self):
+        self.site.language, self.site.time_zone = "de", "Asia/Tokyo"
+        self.site.ai_bots = Site.AIBots.SUPPORT
+        self.site.save()
+        post = Post(site=self.site, kind="note", content=showing(SOCIAL_POST))
+        post.publish()
+
+        for path in ("/", f"/{post.address}/", f"/{post.address}.md", "/feed.xml"):
+            with self.subTest(path):
+                response = self.client.get(
+                    path, headers={"host": "ada.example", "accept-language": "fr"}
+                )
+                self.assertContains(response, "25. Dezember 2026")
 
     @override_settings(DEBUG=False)
     def test_readers_get_no_cookies(self):

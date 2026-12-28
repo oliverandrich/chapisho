@@ -69,5 +69,17 @@ pre { overflow-x: auto; font-size: 0.9rem; }
 .bookmark strong { text-decoration: underline; }
 .bookmark a > span > span { display: block; font-size: 0.9rem; }
 .bookmark img { margin-top: 0.75rem; }
+.social-post:not(:has(iframe)) { border: 1px solid; padding: 1rem; }
+.social-post > p { margin-top: 0; }
+.social-post blockquote { margin: 0; border: 0; padding: 0; overflow-wrap: anywhere; }
+.social-post > p img { display: inline-block; width: 2.5rem; height: 2.5rem; margin-right: 0.5rem; vertical-align: middle; object-fit: cover; }
+.social-post .images img { display: block; max-height: 34rem; width: auto; margin-top: 0.75rem; }
+.social-post :is(.play, .preview) { display: block; margin-top: 0.75rem; }
+.social-post .preview { border: 1px solid; padding: 0.75rem; }
+.social-post .preview img { display: block; max-height: 10rem; width: auto; margin-bottom: 0.5rem; }
+.social-post figcaption { margin-top: 0.75rem; }
+.social-post button { display: block; margin-top: 0.5rem; font: inherit; }
+.social-post small { display: block; }
+.social-post iframe { display: block; width: 100%; max-width: 600px; border: 0; }
 .video iframe { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }
 .portrait.video iframe { width: min(100%, 325px); aspect-ratio: 9 / 16; }

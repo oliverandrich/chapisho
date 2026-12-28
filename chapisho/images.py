@@ -6,7 +6,7 @@ import io
 import struct
 import threading
 import unicodedata
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, cast
 
 from django.core.exceptions import ValidationError
@@ -242,10 +242,16 @@ def fingerprint(file: File) -> str:
     return hashlib.file_digest(file, "sha256").hexdigest()
 
 
-def store(access: Access, upload: UploadedFile) -> Image:
-    """Save an uploaded image, or return the one that is already there."""
+def store(access: Access, upload: UploadedFile, *, alt: str = "") -> Image:
+    """Save an uploaded image, or return the one that is already there.
 
-    return store_clean(access, clean_upload(upload), upload.name or "")
+    `alt` describes an image whose file does not do so itself.
+    """
+
+    cleaned = clean_upload(upload)
+    if alt:
+        cleaned = replace(cleaned, texts={"alt": alt} | cleaned.texts)
+    return store_clean(access, cleaned, upload.name or "")
 
 
 def store_clean(access: Access, cleaned: CleanImage, name: str) -> Image:

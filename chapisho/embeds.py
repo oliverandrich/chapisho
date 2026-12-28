@@ -1,16 +1,15 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a link shows in a post: a video that plays in place, or a card for any other page.
+"""What a link shows in a post: a video that plays in place, the post of somebody else, or a card.
 
 The server asks the other site once, for the editor. Readers get the image from the blog, so the
-other site learns nothing about them before they play a video.
+other site learns nothing about them before they ask for the original.
 """
 
 import json
 import re
 import time
 from contextlib import suppress
-from dataclasses import dataclass
-from http import HTTPStatus
+from dataclasses import dataclass, field
 from typing import Any, Literal
 from urllib.parse import urlencode
 
@@ -18,9 +17,10 @@ from django.http import HttpRequest, JsonResponse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
-from chapisho import bookmarks, content, outbound
+from chapisho import bookmarks, content, outbound, social_posts
 from chapisho.outbound import FAILURES
 from chapisho.rights import Access, Right, site_view
+from chapisho.social_posts import SocialPost
 
 MAX_BYTES = 5 * 1024 * 1024
 # For all requests about one video together, and for the title, which is optional.
@@ -32,25 +32,11 @@ YOUTUBE_IMAGES = ("maxresdefault", "sddefault", "hqdefault")
 VIMEO_IMAGE = re.compile(r"https://i\.vimeocdn\.com/[\w./?=&%-]+", re.ASCII)
 
 
-class MissingError(OSError):
-    """The provider answered, but without what was asked for."""
-
-
-def download(url: str, deadline: float) -> bytes:
-    """The body behind `url`. Raises one of FAILURES, also for any status but 200."""
-
-    seconds = outbound.remaining(deadline)
-    answer = outbound.request(url, seconds=seconds, limit=MAX_BYTES, redirects=0)
-    if answer.status != HTTPStatus.OK:
-        raise MissingError(f"The provider answered with {answer.status}.")
-    return answer.body
-
-
 def read_details(address: str, video: str, deadline: float) -> dict[str, Any]:
     """What the provider tells about a video, in the format of https://oembed.com."""
 
     query = urlencode({"format": "json", "width": 1280, "url": video})
-    details = json.loads(download(f"{address}?{query}", deadline))
+    details = json.loads(outbound.download(f"{address}?{query}", deadline))
     if not isinstance(details, dict):
         raise ValueError("The details are no object.")
     return details
@@ -60,7 +46,7 @@ def read_details(address: str, video: str, deadline: float) -> dict[str, Any]:
 class Found:
     """What a link leads to. `kind` is the block that shows it."""
 
-    kind: Literal["embed", "bookmark"]
+    kind: Literal["embed", "bookmark", "social-post"]
     url: str
     platform: str = ""
     title: str = ""
@@ -68,6 +54,9 @@ class Found:
     site: str = ""
     # The preview image, if there is one.
     data: bytes = b""
+    post: SocialPost | None = None
+    # The images of the post by their addresses.
+    files: dict[str, bytes] = field(default_factory=dict)
 
 
 def fetch(url: str) -> Found:
@@ -75,6 +64,10 @@ def fetch(url: str) -> Found:
 
     if video := content.find_video(url):
         return fetch_video(url, *video)
+    if post := social_posts.fetch(url):
+        files = social_posts.read_images(post)
+        if post.parts or any(files.get(image.address) for image in post.images):
+            return Found("social-post", post.url, post=post, files=files)
 
     deadline = time.monotonic() + bookmarks.SECONDS
     preview = bookmarks.read_page(url, deadline)
@@ -82,7 +75,7 @@ def fetch(url: str) -> Found:
     if video := content.find_video(preview.url):
         return fetch_video(preview.url, *video)
 
-    data = bookmarks.read_image(preview, deadline)
+    data = bookmarks.read_image(preview.image, deadline)
     platform = preview.platform.lower()
     if platform == content.PEERTUBE.key and content.find_video(preview.url, platform):
         return Found("embed", preview.url, platform, preview.title, data=data)
@@ -124,8 +117,9 @@ def youtube(match: re.Match, deadline: float) -> tuple[str, bytes]:
         title = clean_title(read_details("https://www.youtube.com/oembed", video, limit))
 
     for name in YOUTUBE_IMAGES:
-        with suppress(MissingError):
-            return title, download(f"https://i.ytimg.com/vi/{match['video']}/{name}.jpg", deadline)
+        with suppress(outbound.MissingError):
+            address = f"https://i.ytimg.com/vi/{match['video']}/{name}.jpg"
+            return title, outbound.download(address, deadline, limit=MAX_BYTES)
     raise OSError("The video has no image.")
 
 
@@ -137,7 +131,7 @@ def vimeo(match: re.Match, deadline: float) -> tuple[str, bytes]:
     address = str(details.get("thumbnail_url"))
     if not VIMEO_IMAGE.fullmatch(address):
         raise ValueError("The image is at an unknown address.")
-    return clean_title(details), download(address, deadline)
+    return clean_title(details), outbound.download(address, deadline, limit=MAX_BYTES)
 
 
 READERS = {"youtube": youtube, "vimeo": vimeo}
@@ -161,6 +155,11 @@ def load_embed(request: HttpRequest, access: Access) -> JsonResponse:
         found = fetch(url)
     except FAILURES:
         return refusal(url)
+
+    if found.post:
+        fields = social_posts.store(access, found.post, found.files)
+        status = 201 if fields["pictures"] else 200
+        return JsonResponse({"type": found.kind} | fields, status=status)
 
     image = bookmarks.store_image(access, found.title, found.data)
     if found.data and not image["image"] and content.find_video(url):

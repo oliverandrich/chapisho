@@ -38,15 +38,15 @@ def read_page(url: str, deadline: float) -> Preview:
     return preview_of(answer.body, answer.headers, answer.url)
 
 
-def read_image(preview: Preview, deadline: float) -> bytes:
-    """The image that a page names, or no bytes without a usable one."""
+def read_image(address: str, deadline: float) -> bytes:
+    """The image that a page or a post names, or no bytes without a usable one."""
 
-    if not preview.image:
+    if not address:
         return b""
 
     try:
         seconds = outbound.remaining(deadline)
-        found = outbound.request(preview.image, seconds=seconds, limit=MAX_BYTES)
+        found = outbound.request(address, seconds=seconds, limit=MAX_BYTES)
     except FAILURES:
         return b""
     return found.body if found.status == HTTPStatus.OK else b""
@@ -66,11 +66,11 @@ def load_bookmark(request: HttpRequest, access: Access) -> JsonResponse:
         return JsonResponse({"message": message}, status=400)
 
     words = {"title": preview.title, "description": preview.description, "site": preview.site}
-    image = store_image(access, preview.title, read_image(preview, deadline))
+    image = store_image(access, preview.title, read_image(preview.image, deadline))
     return JsonResponse(words | image, status=201 if image["image"] else 200)
 
 
-def store_image(access: Access, title: str, data: bytes) -> dict[str, Any]:
+def store_image(access: Access, title: str, data: bytes, *, alt: str = "") -> dict[str, Any]:
     """Stores a preview image like an upload. Returns the number 0 without a usable one."""
 
     if not data:
@@ -79,7 +79,7 @@ def store_image(access: Access, title: str, data: bytes) -> dict[str, Any]:
     # A file name has no slash, and store() keeps the end of a long one.
     upload = SimpleUploadedFile(f"{title.replace('/', ' ')[:90] or 'page'}.jpg", data)
     try:
-        image = images.store(access, upload)
+        image = images.store(access, upload, alt=alt)
     except IntegrityError as error:
         raise Http404("The site or the account was deleted meanwhile.") from error
     except ValidationError:

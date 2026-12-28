@@ -58,6 +58,7 @@ import {
     isBlock,
     provider,
     setPicture,
+    SocialPostNode,
     uploadInto,
     redrawBlocks,
 } from "./blocks.mjs";
@@ -79,7 +80,15 @@ import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
-const BLOCKS = [ImageNode, GalleryNode, EmbedNode, DiagramNode, BookmarkNode, InfoboxNode];
+const BLOCKS = [
+    ImageNode,
+    GalleryNode,
+    EmbedNode,
+    DiagramNode,
+    BookmarkNode,
+    SocialPostNode,
+    InfoboxNode,
+];
 // The places of the menu for what a box and a quote may hold too.
 const EVERYWHERE = ["text", "box", "quote", "sourced quote"];
 
@@ -234,7 +243,19 @@ export function mountEditor(root, { state, kind, onChange }) {
         },
         {
             label: gettext("Embed"),
-            words: ["embed", "video", "youtube", "vimeo", "peertube", "tiktok"],
+            words: [
+                "embed",
+                "video",
+                "youtube",
+                "vimeo",
+                "peertube",
+                "tiktok",
+                "post",
+                "mastodon",
+                "bluesky",
+                "x",
+                "twitter",
+            ],
             icon: "square-play",
             run: (at) => $place(at, $embed()),
             after: inBlock("input"),

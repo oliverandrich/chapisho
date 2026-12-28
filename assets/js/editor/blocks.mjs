@@ -45,6 +45,8 @@ const ON_TILE =
 const ERROR = "block text-sm text-red-700 empty:hidden dark:text-red-300";
 
 const picture = objectValue({ image: numberValue() });
+const postPart = objectValue({ text: stringValue(), url: stringValue() });
+const postImage = objectValue({ image: numberValue(), kind: stringValue() });
 
 /** Uploads in progress and failed ones, by node key. They are no part of the stored document. */
 const uploads = new Map();
@@ -203,6 +205,12 @@ function field(editor, key, label, className, set, { placeholder = label, rows =
 
 function show(input, value) {
     if (input.value !== value) input.value = value;
+}
+
+/** Show an image, or hide it without an address. */
+function showImage(image, src) {
+    image.hidden = !src;
+    if (src && image.getAttribute("src") !== src) image.src = src;
 }
 
 /** Upload files for a block; done() stores the numbers of the finished images in the node. */
@@ -405,10 +413,10 @@ export class ImageNode extends Block {
             markSize(node.__size);
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
-            image.hidden = caption.hidden = own.hidden = !src;
+            showImage(image, src);
+            caption.hidden = own.hidden = !src;
             syncDetails(edit, node.__image);
             remove.disabled = Boolean(pending?.previews.length);
-            if (src && image.getAttribute("src") !== src) image.src = src;
             // The browser reserves the space before the image arrives.
             if (stored?.width && !pending)
                 Object.assign(image, { width: stored.width, height: stored.height });
@@ -629,9 +637,9 @@ async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TA
     refresh(editor, key);
 }
 
-/** Let the server read the page at the link of an embed. For a page without a video, a card takes
- * its place. If that fails, a link with `isVideo` stays with the error, and any other becomes an
- * empty card. */
+/** Let the server read the page at the link of an embed. A post of somebody else and a page without
+ * a video get a block of their own, which takes its place. If that fails, a link with `isVideo`
+ * stays with the error, and any other becomes an empty card. */
 function loadPreview(editor, key, url, isVideo) {
     const load = async (address) => {
         try {
@@ -642,30 +650,33 @@ function loadPreview(editor, key, url, isVideo) {
             return { type: "bookmark", error: error.message };
         }
     };
-    const store = (node, { type, error, url: target, image, title, platform, ...words }) => {
-        if (type === "embed") {
-            node.__url = target;
-            node.__platform = platform;
-            node.__image = image;
-            node.__title = title;
+    const store = (node, answer) => {
+        if (answer.type === "embed") {
+            node.__url = answer.url;
+            node.__platform = answer.platform;
+            node.__image = answer.image;
+            node.__title = answer.title;
             return;
         }
 
-        const card = $applyNodeReplacement(new BookmarkNode());
-        card.__url = node.__url;
-        card.__title = title ?? "";
-        card.__description = words.description ?? "";
-        card.__site = words.site ?? "";
-        card.__image = image ?? 0;
-        if (error) uploads.set(card.getKey(), { previews: [], error });
+        const other =
+            answer.type === "social-post"
+                ? $filled(SocialPostNode, answer)
+                : $filled(BookmarkNode, { ...answer, url: node.__url });
+        if (answer.error) uploads.set(other.getKey(), { previews: [], error: answer.error });
 
         const selection = $getSelection();
         const isSelected = $isNodeSelection(selection) && selection.has(key);
-        node.replace(card);
-        if (isSelected) $selectBlock(card);
+        node.replace(other);
+        if (isSelected) $selectBlock(other);
     };
     return loadDetails(editor, key, url, load, store);
 }
+
+/** A block with the fields of an answer. Each class lists its own in $config(). */
+const $filled = (Node, answer) => $applyNodeReplacement(new Node()).updateFromJSON(answer);
+
+const hostOf = (url) => (URL.canParse(url) ? new URL(url).host : "");
 
 /** Select one block and nothing else. */
 export function $selectBlock(node) {
@@ -786,7 +797,7 @@ export class EmbedNode extends Block {
         const [form, showForm] = linkForm(
             editor,
             key,
-            gettext("Paste the link to a video or a page"),
+            gettext("Paste the link to a video, a post or a page"),
             gettext("Link to embed"),
             (url) => loadPreview(editor, key, url, Boolean(provider(url))),
         );
@@ -806,8 +817,7 @@ export class EmbedNode extends Block {
             sizes.forEach((each) => (each.hidden = Boolean(known?.isPortrait)));
             showForm(node);
             card.hidden = !node.__url;
-            poster.hidden = !src;
-            if (src && poster.getAttribute("src") !== src) poster.src = src;
+            showImage(poster, src);
             name.textContent = node.__title || (known?.name ?? "");
             address.textContent = node.__url;
             const doing = isVideo ? gettext("Loading the preview image …") : gettext("Loading the page …");
@@ -939,7 +949,7 @@ export class BookmarkNode extends Block {
             showForm(node);
             card.hidden = reload.hidden = !node.__url;
             picture.hidden = !src;
-            if (src && image.getAttribute("src") !== src) image.src = src;
+            showImage(image, src);
             show(title, node.__title);
             show(description, node.__description);
             site.textContent = node.__site || node.__url;
@@ -949,6 +959,198 @@ export class BookmarkNode extends Block {
             // A disabled button would lose the focus, and loadDetails() ignores a second press.
             reload.setAttribute("aria-disabled", isLoading);
             remove.hidden = !node.__image;
+        };
+    }
+}
+
+/** The post of somebody else. Its words and images are copies, which only "Load again" changes. */
+export class SocialPostNode extends Block {
+    __url = "";
+    __provider = "";
+    __name = "";
+    __handle = "";
+    __published = "";
+    __warning = "";
+    __parts = [];
+    __avatar = 0;
+    __images = [];
+    // What the blog shows only on demand: "images" or nothing.
+    __hidden = "";
+    __link = "";
+    __linkTitle = "";
+    __linkImage = 0;
+
+    $config() {
+        return this.config("social-post", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                url: withField(stringValue(), { field: "__url" }),
+                provider: withField(stringValue(), { field: "__provider" }),
+                name: withField(stringValue(), { field: "__name" }),
+                handle: withField(stringValue(), { field: "__handle" }),
+                published: withField(stringValue(), { field: "__published" }),
+                warning: withField(stringValue(), { field: "__warning" }),
+                parts: withField(arrayValue(postPart), { field: "__parts" }),
+                avatar: withField(numberValue(), { field: "__avatar" }),
+                images: withField(arrayValue(postImage), { field: "__images" }),
+                hidden: withField(stringValue(), { field: "__hidden" }),
+                link: withField(stringValue(), { field: "__link" }),
+                linkTitle: withField(stringValue(), { field: "__linkTitle" }),
+                linkImage: withField(numberValue(), { field: "__linkImage" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        dom.classList.add("block-frame", "rounded-lg");
+        let shown = "";
+        let imageCount = 0;
+        const countImages = ({ avatar, images, linkImage }) =>
+            [avatar, linkImage, ...images.map(({ image }) => image)].filter(Boolean).length;
+        const load = async (url) => {
+            const answer = await loadEmbed(url);
+            // Such as a deleted one.
+            if (answer.type !== "social-post")
+                throw new Error(gettext("The post could not be loaded. The old text stays."));
+            // An image that is gone for good must not block every other change.
+            if (answer.isIncomplete && countImages(answer) < imageCount)
+                throw new Error(gettext("Some images could not be loaded. The old post stays."));
+            return answer;
+        };
+        const reload = button(
+            gettext("Load again"),
+            gettext("Load again"),
+            () =>
+                loadDetails(
+                    editor,
+                    key,
+                    shown,
+                    load,
+                    (node, answer) => node.updateFromJSON(answer),
+                    HISTORY_PUSH_TAG,
+                ),
+            { className: "tool-button" },
+        );
+
+        const remove = button(
+            gettext("Remove images"),
+            gettext("Remove images"),
+            () => {
+                // The button goes away, and the focus would go with it.
+                reload.focus();
+                change(editor, key, (node) => {
+                    node.__avatar = 0;
+                    node.__images = [];
+                    node.__linkImage = 0;
+                });
+            },
+            { className: "tool-button" },
+        );
+
+        const image = (className) => el("img", { className, draggable: false, alt: "" });
+        const avatar = image("size-10 flex-none rounded-full object-cover");
+        const name = el("strong");
+        const handle = el("span", { className: "text-muted" });
+        const warning = el("p", { className: "font-semibold empty:hidden" });
+        const text = el("p", { className: "whitespace-pre-line" });
+        const hidden = el("p", { className: "text-sm text-muted" }, gettext("Sensitive images"));
+        const images = el("div", { className: "group/images grid gap-2 has-[>:nth-child(2)]:grid-cols-2" });
+        const linkImage = image("aspect-square w-24 flex-none object-cover");
+        const linkTitle = el("strong", { className: "line-clamp-2" });
+        const linkHost = el("span", { className: "text-sm text-muted" });
+        const preview = el(
+            "div",
+            {
+                className:
+                    "flex overflow-hidden rounded-lg border border-zinc-200 dark:border-zinc-700",
+            },
+            linkImage,
+            el(
+                "div",
+                { className: "flex min-w-0 flex-col justify-center px-4 py-2 leading-snug" },
+                linkTitle,
+                linkHost,
+            ),
+        );
+        const source = el("a", {
+            className: "self-start text-sm text-muted underline",
+            target: "_blank",
+            rel: "noopener",
+        });
+        const state = el("span", { className: "block text-sm text-muted empty:hidden", role: "status" });
+        const problem = el("span", { className: ERROR, role: "alert" });
+        const card = el(
+            "div",
+            {
+                className:
+                    "flex flex-col gap-2 rounded-lg border border-zinc-200 px-5 py-4 text-base/relaxed wrap-anywhere dark:border-zinc-700",
+            },
+            el(
+                "div",
+                { className: "flex items-center gap-3" },
+                avatar,
+                el("p", { className: "flex min-w-0 flex-wrap gap-x-2 leading-snug" }, name, handle),
+            ),
+            warning,
+            text,
+            hidden,
+            images,
+            preview,
+            source,
+            state,
+            problem,
+        );
+        dom.append(bar(editor, key, reload, remove), card);
+
+        const showStored = (target, number) =>
+            showImage(target, details(editor, key, number)?.src ?? "");
+
+        return (node) => {
+            const pending = uploads.get(key);
+            const isLoading = Boolean(pending?.previews.length);
+            shown = node.__url;
+            name.textContent = node.__name;
+            handle.textContent = node.__handle;
+            warning.textContent = node.__warning;
+            text.replaceChildren(
+                ...node.__parts.map((part) =>
+                    part.url ? el("span", { className: "text-accent" }, part.text) : part.text,
+                ),
+            );
+            text.hidden = !node.__parts.length;
+            imageCount = countImages(node.exportJSON());
+            showStored(avatar, node.__avatar);
+            hidden.hidden = !(node.__hidden && node.__images.length);
+            images.hidden = !node.__images.length;
+            while (images.children.length > node.__images.length) images.lastChild.remove();
+            node.__images.forEach((each, index) => {
+                const tile =
+                    images.children[index] ??
+                    images.appendChild(
+                        el(
+                            "div",
+                            { className: "relative w-fit" },
+                            image(
+                                "max-h-136 max-w-full rounded-md group-has-[>:nth-child(2)]/images:aspect-4/3 group-has-[>:nth-child(2)]/images:w-full group-has-[>:nth-child(2)]/images:object-cover",
+                            ),
+                            el("span", { className: "absolute bottom-2 left-2 rounded-md bg-black/75 px-2 text-sm text-white" }, "Video"),
+                        ),
+                    );
+                showStored(tile.firstChild, each.image);
+                tile.lastChild.hidden = each.kind !== "video";
+            });
+            // As on the blog, images leave no room for it.
+            preview.hidden = !node.__linkTitle || Boolean(node.__images.length);
+            showStored(linkImage, node.__linkImage);
+            linkTitle.textContent = node.__linkTitle;
+            linkHost.textContent = hostOf(node.__link);
+            remove.hidden = !(node.__avatar || node.__images.length || node.__linkImage);
+            source.textContent = gettext("View on {site}").replace("{site}", hostOf(node.__url));
+            if (/^https?:/.test(node.__url)) source.href = node.__url;
+            state.textContent = isLoading ? gettext("Loading the page …") : "";
+            problem.textContent = pending?.error ?? "";
+            // A disabled button would lose the focus, and loadDetails() ignores a second press.
+            reload.setAttribute("aria-disabled", isLoading);
         };
     }
 }

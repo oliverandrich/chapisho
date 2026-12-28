@@ -295,6 +295,24 @@
   & :is(.bookmark, .video) a {
     @apply flex items-center gap-4 rounded-lg border border-zinc-200 p-4 text-inherit no-underline dark:border-zinc-800;
   }
+  & .social-post {
+    @apply rounded-lg border border-zinc-200 p-4 dark:border-zinc-800;
+  }
+  & .social-post > p img {
+    @apply mr-2 inline-block size-10 rounded-full object-cover;
+  }
+  & .social-post .images {
+    @apply mt-2 flex flex-wrap gap-2;
+  }
+  & .social-post :is(.images, .preview) img {
+    @apply h-32 w-auto object-cover;
+  }
+  & .social-post .preview {
+    @apply mt-2 flex items-center gap-4;
+  }
+  & .social-post blockquote {
+    @apply mt-2 border-0 pl-0 not-italic;
+  }
   & :is(.bookmark, .video) img {
     @apply h-20 w-32 flex-none object-cover;
   }

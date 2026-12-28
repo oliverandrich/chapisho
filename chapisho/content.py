@@ -16,9 +16,13 @@ from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from django.core.validators import URLValidator
-from django.utils.html import format_html, format_html_join, strip_tags
+from django.utils.dateparse import parse_date, parse_datetime
+from django.utils.formats import date_format
+from django.utils.html import escape, format_html, format_html_join, strip_tags
 from django.utils.safestring import SafeString, mark_safe
 from django.utils.text import Truncator
+from django.utils.timezone import is_aware, localtime
+from django.utils.translation import gettext as _
 
 from chapisho.diagrams import Diagrams
 from chapisho.highlighting import Highlighter
@@ -47,6 +51,9 @@ SIZES = {
 POSITIONS = {"regular": "infobox", "left": "infobox left", "right": "infobox right"}
 
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
+AVATAR_SIZES = "44px"
+# The keys that hold the number of an image. media.py searches the stored content for them.
+IMAGE_KEYS = ("image", "avatar", "linkImage")
 
 # An allow-list from the first character on: browsers skip blanks inside "java script:".
 SAFE_URL = re.compile(r"(?:https?://|mailto:|/|#)", re.IGNORECASE)
@@ -57,7 +64,7 @@ LANGUAGE = re.compile(r"[a-z0-9+#-]+")
 
 
 class Provider(NamedTuple):
-    """A site whose videos play in a post. `pattern` finds the number of one in its address."""
+    """A site with videos or posts. `pattern` finds the number of one in its address."""
 
     key: str
     name: str
@@ -107,6 +114,47 @@ PEERTUBE = Provider(
         re.ASCII | re.IGNORECASE,
     ),
 )
+
+
+# Any server may have such an address, as for PeerTube.
+MASTODON = Provider(
+    "mastodon",
+    "Mastodon",
+    re.compile(
+        r"https://(?P<host>[a-z0-9.-]+(?::\d+)?)/(?P<author>@[\w.-]+(?:@[\w.-]+)?)/(?P<post>\d+)"
+        r"(?:[/?#]\S*)?",
+        re.ASCII | re.IGNORECASE,
+    ),
+)
+POSTS = [
+    Provider(
+        "x",
+        "X",
+        re.compile(
+            r"https?://(?:www\.|mobile\.)?(?:x|twitter)\.com/(?:i/web|\w+)/status/(?P<post>\d+)"
+            r"(?:[/?#]\S*)?",
+            re.ASCII,
+        ),
+    ),
+    Provider(
+        "bluesky",
+        "Bluesky",
+        re.compile(
+            r"https://bsky\.app/profile/(?P<author>[\w.:%-]+)/post/(?P<post>\w+)(?:[/?#]\S*)?",
+            re.ASCII,
+        ),
+    ),
+    MASTODON,
+]
+
+
+def find_post(url: str) -> tuple[Provider, re.Match] | None:
+    """The provider of the post that `url` may lead to, or None for any other page."""
+
+    for provider in POSTS:
+        if match := provider.pattern.fullmatch(url):
+            return provider, match
+    return None
 
 
 def find_video(url: str, platform: str = "") -> tuple[Provider, re.Match] | None:
@@ -166,10 +214,10 @@ def fitting_line(text: str, length: int) -> str:
     return Truncator(one_line(UNSTORABLE.sub("", text))).chars(length)[:length]
 
 
-def image_id(node: dict) -> int:
+def image_id(node: dict, name: str = "image") -> int:
     """The number of the image `node` names, or 0 while nobody chose one."""
 
-    number = read(node, "image", int, 0)
+    number = read(node, name, int, 0)
     if not 0 <= number < 2**63:
         raise ContentError("No image can have this number.")
     return number
@@ -309,6 +357,7 @@ class Renderer:
             "embed": self.video,
             "diagram": self.diagram,
             "bookmark": self.bookmark,
+            "social-post": self.social_post,
             "infobox": self.infobox,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
@@ -437,14 +486,16 @@ class Renderer:
             return format_html('<ol start="{}">{}</ol>', str(start), html)
         return element(tag, html)
 
-    def picture(self, node: dict, sizes: str, *, is_described: bool = True) -> SafeString | None:
+    def picture(
+        self, node: dict, sizes: str, *, is_described: bool = True, name: str = "image"
+    ) -> SafeString | None:
         """The image `node` names, or None if the site has none with this number.
 
         `sizes` tells the browser how wide it will be. Without `is_described`, the words beside
         the image say enough.
         """
 
-        picture = self.pictures.get(image_id(node))
+        picture = self.pictures.get(image_id(node, name))
         if picture is None:
             return None
 
@@ -510,19 +561,11 @@ class Renderer:
         picture = self.picture(node, SIZES[size], is_described=False) or mark_safe("")
         if found := find_video(url, platform):
             provider, match = found
-            details = match.groupdict()
-            # Only values that the patterns admit.
-            attributes = format_html_join(
-                "",
-                ' data-{}="{}"',
-                ((name, details[name]) for name in ("video", "key", "host") if details.get(name)),
-            )
             # A link until the reader plays the video, so nothing loads from the provider.
             link = format_html(
-                '<a href="{}" data-provider="{}"{}>{}<span>{}: {}</span></a>',
+                '<a href="{}"{}>{}<span>{}: {}</span></a>',
                 url,
-                provider.key,
-                attributes,
+                provider_attributes(provider, match, "video", "key", "host"),
                 picture,
                 provider.name,
                 title or url,
@@ -568,6 +611,136 @@ class Renderer:
             '<a href="{}"><span><strong>{}</strong>{}</span>{}</a>', url, title, words, picture
         )
         return self.figure("bookmark", link, "")
+
+    def social_post(self, node: dict, depth: int) -> SafeString:
+        """The post of somebody else on Mastodon, Bluesky or X."""
+
+        url, key = read(node, "url", str, ""), read(node, "provider", str, "")
+        name, handle = read(node, "name", str, ""), read(node, "handle", str, "")
+        warning, date = read(node, "warning", str, ""), self.day(read(node, "published", str, ""))
+        words = self.post_words(node)
+        site = next((each.name for each in POSTS if each.key == key), "")
+        if not site:
+            raise ContentError("Unknown provider of a post.")
+        if not host_name(url):
+            return mark_safe("")
+
+        # Mastodon is no site. Its servers have names of their own.
+        site = host_name(url) if key == MASTODON.key else site
+        source = [part for part in (date, site) if part]
+        if not self.on_page:
+            # A feed reader may show what <details> hides.
+            words = element("p", warning) if warning else words + self.post_extras(node, url)
+            author = format_html('<a href="{}">{} ({})</a>', url, name, handle)
+            source = format_html_join(" · ", "{}", ((part,) for part in [author, *source]))
+            return self.figure("quote", element("blockquote", words), source)
+
+        words = (element("blockquote", words) if words else words) + self.post_extras(node, url)
+        if warning:
+            words = folded(warning, words)
+        author = format_html(
+            '<p>{}<a href="{}"><strong>{}</strong></a> <span>{}</span></p>',
+            self.picture(node, AVATAR_SIZES, is_described=False, name="avatar") or "",
+            url,
+            name,
+            handle,
+        )
+        source = [part for part in (date, _("View on {site}").replace("{site}", site)) if part]
+        source = format_html(
+            '<a href="{}"{}>{}</a>',
+            url,
+            self.original(url, key),
+            format_html_join(" · ", "{}", ((part,) for part in source)),
+        )
+        return self.figure("social-post", author + words, source)
+
+    def post_extras(self, node: dict, url: str) -> SafeString:
+        """The images of a post, or else the page that it recommends."""
+
+        is_hidden = bool(read(node, "hidden", str, ""))
+        shown = []
+        for item in gallery_items(node):
+            picture = self.picture(item, SIZES["regular"])
+            if picture and read(item, "kind", str, "") == "video":
+                # The script of the blog loads the original at a click on it.
+                picture = format_html(
+                    '<a class="play" href="{}">{}<span>Video</span></a>', url, picture
+                )
+            if picture:
+                shown.append(picture)
+        if shown and not self.on_page:
+            return mark_safe("") if is_hidden else join(element("p", each) for each in shown)
+        if shown:
+            images = format_html('<div class="images">{}</div>', join(iter(shown)))
+            return folded(_("Sensitive images"), images) if is_hidden else images
+
+        link, title = read(node, "link", str, ""), read(node, "linkTitle", str, "")
+        if not title or not host_name(link):
+            return mark_safe("")
+        if not self.on_page:
+            return format_html('<p><a href="{}">{}</a></p>', link, title)
+        return format_html(
+            '<a class="preview" href="{}">{}<span><strong>{}</strong> <span>{}</span></span></a>',
+            link,
+            self.picture(node, BOOKMARK_SIZES, is_described=False, name="linkImage") or "",
+            title,
+            host_name(link),
+        )
+
+    def post_words(self, node: dict) -> SafeString:
+        """The text of a post as paragraphs. A blank line separates them."""
+
+        parts = read(node, "parts", list, [])
+        if not all(isinstance(part, dict) for part in parts):
+            raise ContentError("A post holds something that is no text.")
+
+        html = "".join(
+            format_html('<a href="{}">{}</a>', url, text) if host_name(url) else escape(text)
+            for text, url in ((read(p, "text", str, ""), read(p, "url", str, "")) for p in parts)
+        )
+        paragraphs = (each.strip().replace("\n", "<br>") for each in html.split("\n\n"))
+        # Everything in it is escaped above.
+        return join(element("p", mark_safe(each)) for each in paragraphs if each)
+
+    def original(self, url: str, key: str) -> SafeString:
+        """What the script of the blog needs to show the original, from the address alone."""
+
+        found = find_post(url)
+        if found is None or found[0].key != key:
+            return mark_safe("")
+        return provider_attributes(*found, "host", "author", "post")
+
+    def day(self, published: str) -> SafeString:
+        """The date of a post in the language of the page. X tells no time."""
+
+        try:
+            moment = parse_datetime(published) or parse_date(published)
+            if isinstance(moment, datetime) and is_aware(moment):
+                moment = localtime(moment)
+        except ValueError, OverflowError:
+            # The last one comes from another time zone at the end of the year 9999.
+            moment = None
+        if moment is None:
+            return mark_safe("")
+
+        shown = date_format(moment, "DATE_FORMAT")
+        return format_html('<time datetime="{}">{}</time>', published, shown)
+
+
+def provider_attributes(provider: Provider, match: re.Match, *names: str) -> SafeString:
+    """What the script of the blog needs to build the address of a frame.
+
+    `names` are groups of the pattern, so the values are only what it admits. PLAYER in blog.py
+    reads the host.
+    """
+
+    details = match.groupdict()
+    rows = [("provider", provider.key), *((name, details.get(name)) for name in names)]
+    return format_html_join("", ' data-{}="{}"', (row for row in rows if row[1]))
+
+
+def folded(summary: str, content: SafeString) -> SafeString:
+    return format_html("<details><summary>{}</summary>{}</details>", summary, content)
 
 
 def gallery_items(node: dict) -> list[dict]:
@@ -652,16 +825,18 @@ def image_ids(content: Any) -> set[int]:
     for node in root_nodes(content):
         if node.get("type") in {"image", "embed", "bookmark"}:
             ids.add(image_id(node))
-        elif node.get("type") == "gallery":
+        elif node.get("type") in {"gallery", "social-post"}:
             ids.update(image_id(item) for item in gallery_items(node))
+        if node.get("type") == "social-post":
+            ids.update(image_id(node, name) for name in IMAGE_KEYS)
     return ids - {0}
 
 
 def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
     """The numbers of the images in a content, in order, each with the title of its video.
 
-    The title describes the preview image. That of a bookmark is left out, since it stands for
-    the other page.
+    The title describes the preview image. Those of a bookmark and of the post of somebody else are
+    left out, since they stand for another page.
     """
 
     for node in root_nodes(content):
@@ -707,7 +882,7 @@ def links(content: Any) -> Iterator[str]:
         url = node.get("url")
         if kind in {"link", "autolink"} and isinstance(url, str) and SAFE_URL.match(url):
             yield url
-        if kind == "bookmark" and isinstance(url, str) and host_name(url.strip()):
+        if kind in {"bookmark", "social-post"} and isinstance(url, str) and host_name(url.strip()):
             yield url.strip()
         inside = node.get("children")
         if isinstance(inside, list):
@@ -715,7 +890,19 @@ def links(content: Any) -> Iterator[str]:
 
 
 INLINE = {"text", "link", "autolink", "code-highlight"}
-WORDS = ("text", "title", "description", "site", "alt", "caption", "code")
+WORDS = (
+    "text",
+    "title",
+    "description",
+    "site",
+    "alt",
+    "caption",
+    "code",
+    "name",
+    "handle",
+    "warning",
+    "linkTitle",
+)
 
 
 def words(content: Any) -> str:
@@ -740,6 +927,11 @@ def words(content: Any) -> str:
             parts.append(" ")
             waiting.append(" ")
         texts = [node.get(name) for name in WORDS]
+        pieces = node.get("parts")
+        if isinstance(pieces, list):
+            # A link may end within a word.
+            found = (piece.get("text") for piece in pieces if isinstance(piece, dict))
+            texts.append("".join(text for text in found if isinstance(text, str)))
         parts.append(" ".join(text for text in texts if isinstance(text, str)))
         for name in ("images", "children"):
             inside = node.get(name)
@@ -768,9 +960,10 @@ EXCERPT_LENGTH = 100
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
-# A heading, a video, whose text is its title, a card for another page, or a box beside the text.
+# A heading, a video, whose text is its title, a card for another page, the post of somebody else,
+# or a box beside the text.
 NO_SENTENCE = re.compile(
-    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark)[^>]*>.*?</figure>"""
+    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark|social-post)[^>]*>.*?</figure>"""
     r"""|<aside .*?</aside>""",
     re.DOTALL,
 )
@@ -793,7 +986,8 @@ def plain_text(source: str) -> str:
 def teaser(source: str, length: int) -> str:
     """The first words of rendered content.
 
-    Headings, the titles of videos, bookmarks and boxes stand for a text without other words alone.
+    Headings, the titles of videos, bookmarks, posts of others and boxes stand for a text without
+    other words alone.
     """
 
     text = plain_text(NO_SENTENCE.sub(" ", source))

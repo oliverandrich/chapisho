@@ -106,7 +106,8 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
 
     shown = entry.public_shown_content
     title = format_html("<h1>{}</h1>", entry.public_title) if entry.public_title else ""
-    html = content.render(shown, images.pictures(site, shown))
+    with blog.localized(site):
+        html = content.render(shown, images.pictures(site, shown))
     text = "\n".join(["---", *lines, "---", "", markdown(title + html, url)])
     response = text_response(site, text, "text/markdown")
     # Search engines list the page itself.

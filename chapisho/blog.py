@@ -4,9 +4,10 @@
 import json
 import logging
 import re
-from collections.abc import Sequence
-from datetime import datetime
+from collections.abc import Generator, Sequence
+from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import datetime
 from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -54,8 +55,8 @@ DESCRIPTION_LENGTH = 200
 # The newest ones below an entry.
 MENTIONS_LENGTH = 200
 
-# The server of a video, as content.py writes it. Only the characters of a host may enter the
-# policy.
+# The server of a video or post, as content.py writes it. Only the characters of a host may enter
+# the policy.
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
@@ -217,7 +218,7 @@ def head(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
     sources = image_credits(request, data) if is_public else Markup("")
-    return Markup("").join([metas, *links, sources, diagram_styles(data), video_script(data)])
+    return Markup("").join([metas, *links, sources, diagram_styles(data), embed_script(data)])
 
 
 def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -263,13 +264,21 @@ def diagram_styles(data: dict[str, Any]) -> Markup:
     return Markup('<link rel="stylesheet" href="{}">').format(static("css/diagrams.css"))
 
 
-def video_script(data: dict[str, Any]) -> Markup:
+def embed_script(data: dict[str, Any]) -> Markup:
     if not is_shown(' data-provider="', data):
         return Markup("")
 
-    script = '<script type="module" src="{}" data-video-hint="{}" data-video-playing="{}"></script>'
-    hint, playing = _("A click loads the video from {name}."), _("The video is loaded from {name}.")
-    return Markup(script).format(static("js/videos.mjs"), hint, playing)
+    texts = {
+        "video-hint": _("A click loads the video from {name}."),
+        "video-playing": _("The video is loaded from {name}."),
+        "show-post": _("Load the original from {name}"),
+        "post-shown": _("The original is loaded from {name}."),
+    }
+    attributes = Markup("").join(
+        Markup(' data-{}="{}"').format(name, text) for name, text in texts.items()
+    )
+    script = Markup('<script type="module" src="{}"{}></script>')
+    return script.format(static("js/embeds.mjs"), attributes)
 
 
 def render(site: Site, template: str, data: dict[str, Any]) -> str:
@@ -291,6 +300,14 @@ def render(site: Site, template: str, data: dict[str, Any]) -> str:
     return theme.load(theme.DEFAULT).render(template, data)
 
 
+@contextmanager
+def localized(site: Site) -> Generator[None]:
+    """Write dates as the readers of the site expect them, whatever their browser asks for."""
+
+    with translation.override(site.language), timezone.override(site.time_zone):
+        yield
+
+
 def blog_page(
     request: SiteRequest,
     template: str,
@@ -307,7 +324,7 @@ def blog_page(
     """
 
     site = request.current_site
-    with translation.override(site.language), timezone.override(site.time_zone):
+    with localized(site):
         data = {"site": site_data(site)} | data
         data["content_for_head"] = head(request, template, data, feeds, card)
         html = render(site, template, data)
@@ -321,7 +338,7 @@ def blog_page(
 def with_players(
     request: SiteRequest, response: HttpResponse, data: dict[str, Any]
 ) -> HttpResponse:
-    """Allow the players of the PeerTube servers whose videos the page shows, and of no others."""
+    """Allow the frames of the PeerTube and Mastodon servers on the page, and of no others."""
 
     hosts = {host for each in shown_entries(data) for host in PLAYER.findall(each["content"])}
     if not hosts:
@@ -370,7 +387,8 @@ def entry_data(
         cover = entry.public_cover
     else:
         title, state, excerpt, cover = entry.title, entry.content, entry.excerpt, entry.cover
-    html = content.render(state, pictures, on_page=True)
+    with localized(entry.site):
+        html = content.render(state, pictures, on_page=True)
     text = content.plain_text(html)
     return {
         "kind": entry.kind if isinstance(entry, Post) else "page",

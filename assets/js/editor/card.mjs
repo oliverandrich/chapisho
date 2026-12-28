@@ -5,10 +5,12 @@ import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, sendImage } from "./images.mjs";
 import { pickImages } from "./picker.mjs";
 
-/** The numbers of the images in a cover and a text, also of those in galleries and behind videos.
- * The image of a bookmark stands for the other page. */
+// Their images stand for the other page.
+const FOREIGN = ["bookmark", "social-post"];
+
+/** The numbers of the images in a cover and a text, also of those in galleries and behind videos. */
 function* numbersIn(node) {
-    if (!node || typeof node !== "object" || node.type === "bookmark") return;
+    if (!node || typeof node !== "object" || FOREIGN.includes(node.type)) return;
 
     if (Number.isInteger(node.image) && node.image > 0) yield node.image;
     for (const child of Object.values(node)) yield* numbersIn(child);

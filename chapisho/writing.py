@@ -35,9 +35,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
-
 from lucide.templatetags.lucide import lucide
-
 from reversion.models import Version
 
 from chapisho import cards, content, diagrams, highlighting, images, outbound, sharing, versions
@@ -108,21 +106,25 @@ EDITOR_TEXTS = [
     gettext_noop("Normal"),
     gettext_noop("Not saved yet. The next attempt follows in a moment."),
     gettext_noop("Numbered list"),
-    gettext_noop("Paste the link to a video or a page"),
+    gettext_noop("Paste the link to a video, a post or a page"),
     gettext_noop("Paste or type a link"),
     gettext_noop("Paste the address of a page"),
     gettext_noop("Quote"),
     gettext_noop("Remove image"),
+    gettext_noop("Remove images"),
     gettext_noop("Remove link"),
     gettext_noop("Remove tag"),
     gettext_noop("Right"),
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
+    gettext_noop("Sensitive images"),
+    gettext_noop("Some images could not be loaded. The old post stays."),
     gettext_noop("Source"),
     gettext_noop("Start writing, or type / to insert a block"),
     gettext_noop("Strikethrough"),
     gettext_noop("Subheading"),
     gettext_noop("Suggestions"),
+    gettext_noop("The post could not be loaded. The old text stays."),
     gettext_noop("The server does not answer. Please try again in a moment."),
     gettext_noop("The upload failed. Please try again."),
     gettext_noop("This image is too small."),
@@ -139,6 +141,7 @@ EDITOR_TEXTS = [
     gettext_noop("no description yet"),
     gettext_noop("or drop an image here"),
     gettext_noop("or drop images here"),
+    gettext_noop("View on {site}"),
 ]
 
 # Every icon of assets/js/editor, by its name in Lucide.

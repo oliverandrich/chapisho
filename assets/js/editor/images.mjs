@@ -72,10 +72,13 @@ export const loadEmbed = (url) => load(data.urls.embeds, url);
 async function load(address, url) {
     const failure = gettext("The server does not answer. Please try again in a moment.");
     const { isOk, answer } = await ask(address, "url", url, failure);
-    if (!isOk || !("title" in answer)) throw new Error(answer.message ?? failure);
+    if (!isOk || !("image" in answer || "pictures" in answer))
+        throw new Error(answer.message ?? failure);
 
-    const { image, src, width, height, alt, ...details } = answer;
+    // A post of somebody else has several.
+    const { image, src, width, height, alt, pictures = {}, ...details } = answer;
     if (image) learn(image, { src, width, height, alt });
+    for (const [number, picture] of Object.entries(pictures)) learn(Number(number), picture);
     return { image, ...details };
 }
 

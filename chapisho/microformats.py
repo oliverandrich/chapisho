@@ -147,8 +147,8 @@ class Reader(HTMLParser):
             self.close_last()
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        if tag not in INLINE:
-            # Every block ends an open paragraph.
+        # Every block ends an open paragraph. A line break is none, though it separates words.
+        if tag not in INLINE and tag != "br":
             self.close_left_out({"p"}, stops=None)
         if tag in LEFT_OUT:
             self.close_left_out(*LEFT_OUT[tag])

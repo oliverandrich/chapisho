@@ -13,6 +13,7 @@ from collections.abc import Mapping
 from contextlib import suppress
 from dataclasses import dataclass
 from email.message import Message
+from http import HTTPStatus
 from http.client import HTTPConnection, HTTPException, HTTPResponse, HTTPSConnection
 from ipaddress import IPv4Address, IPv4Network, IPv6Address, IPv6Network, ip_address
 from queue import Empty, Queue
@@ -128,6 +129,19 @@ def remaining(deadline: float) -> float:
     if seconds <= 0:
         raise TimeoutError("The server is too slow.")
     return seconds
+
+
+class MissingError(OSError):
+    """The server answered, but without what was asked for."""
+
+
+def download(url: str, deadline: float, *, limit: int = MAX_BYTES) -> bytes:
+    """The body behind `url`. Raises one of FAILURES, also for a redirect or an error."""
+
+    answer = request(url, seconds=remaining(deadline), limit=limit, redirects=0)
+    if answer.status != HTTPStatus.OK:
+        raise MissingError(f"The server answered with {answer.status}.")
+    return answer.body
 
 
 def release_connection() -> None:
