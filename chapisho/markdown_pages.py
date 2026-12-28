@@ -159,7 +159,7 @@ def overview(request: SiteRequest) -> HttpResponse:
         return format_html("<h2>{}</h2><ul>{}</ul>", name, items)
 
     pages = Page.objects.filter(site=site).public().defer("content").order_by("slug")
-    latest = Post.objects.filter(site=site).public().listed().defer("content")
+    latest = Post.objects.filter(site=site).public().defer("content")
     posts = latest.order_by("-published_at", "-pk")[:LATEST]
     html = format_html("<h1>{}</h1>", site.name)
     if site.tagline:

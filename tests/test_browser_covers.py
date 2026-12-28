@@ -227,6 +227,8 @@ class CoverTest(EditorCase):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         post = self.new_post()
         self.page.get_by_label("Title").fill("Morning")
+        self.page.get_by_role("textbox", name="Content").click()
+        self.page.keyboard.type("Some words")
         self.choose("Upload", (1600, 900))
         self.section.get_by_label("Caption").fill("At six")
         self.cover(post)

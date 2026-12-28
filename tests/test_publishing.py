@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from datetime import UTC, datetime, timedelta
+from itertools import product
 from typing import cast
 
 from django.core.exceptions import ValidationError
@@ -102,9 +103,9 @@ class PublishTest(PublishingCase):
             written(" \u00a0"),
             {"root": {"type": "root", "children": [empty_heading, divider]}},
         ]
-        for content in contents:
-            with self.subTest(content):
-                post = self.entry(author=user, title="", content=content)
+        for content, title in product(contents, ("", "A title says too little")):
+            with self.subTest(content, title=title):
+                post = self.entry(author=user, title=title, content=content)
                 response = self.act(post, "publish")
                 self.assertContains(response, "nothing to publish")
                 post.refresh_from_db()
@@ -316,18 +317,14 @@ class ReferenceTest(PublishingCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertContains(response, 'id="id_reference_error"')
 
-    def test_a_like_and_a_share_need_no_words(self):
-        for kind, status in (("like", "published"), ("repost", "published"), ("reply", "draft")):
+    def test_a_reference_replaces_no_text(self):
+        for kind in Post.Reference:
             with self.subTest(kind):
                 post = self.entry(author=self.people[Role.AUTHOR], title="")
                 response = self.act(post, "publish", reference=self.URL, reference_kind=kind)
                 post.refresh_from_db()
-                self.assertEqual(post.status, status)
-                if status == "draft":
-                    self.assertContains(response, "nothing to publish")
-
-        response = self.act(post, "publish", reference_kind="like")
-        self.assertContains(response, "nothing to publish")
+                self.assertEqual(post.status, Status.DRAFT)
+                self.assertContains(response, "nothing to publish")
 
     def test_the_lists_name_what_a_wordless_post_refers_to(self):
         self.entry(

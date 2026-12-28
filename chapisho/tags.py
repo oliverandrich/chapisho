@@ -71,7 +71,7 @@ def edit_tag(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
         return back_to_tags(request, access)
 
     # The blog has no page for a tag without public posts.
-    is_public = Post.objects.filter(tags=tag).public().listed().exists()
+    is_public = Post.objects.filter(tags=tag).public().exists()
     context = {
         "title": title,
         "form": form,

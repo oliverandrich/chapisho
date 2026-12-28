@@ -557,7 +557,6 @@ class DetailsForm(forms.Form):
         label=_("Kind"),
         choices=Post.Reference.choices,
         required=False,
-        help_text=_("Likes and shares need no text. The start page and the feeds leave out likes."),
     )
 
     def __init__(

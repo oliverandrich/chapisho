@@ -60,7 +60,7 @@ def example_card(site: Site) -> Card:
     It shows where a photo would be, also if the author has none.
     """
 
-    posts = Post.objects.filter(site=site).public().listed().exclude(public_title="")
+    posts = Post.objects.filter(site=site).public().exclude(public_title="")
     if post := posts.order_by("-published_at", "-pk").first():
         title = post.share_title or post.public_title
         card = titled_card(site, title, post.code, post.author)

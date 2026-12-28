@@ -7,9 +7,10 @@ from typing import Any
 from unittest import mock
 
 import mf2py
+from model_bakery import baker
 
 from chapisho import outbound
-from chapisho.models import Post, Tag
+from chapisho.models import Image, Post, Tag
 from chapisho.outbound import Answer
 from tests.test_blog import DAY, BlogCase
 from tests.test_publishing import PublishingCase
@@ -126,40 +127,44 @@ class ShownTest(BlogCase):
         self.assertContains(self.get(f"/{post.address}/"), ">eve.example</a>")
 
     def test_a_post_without_a_reference_shows_none(self):
-        post = self.referring("like", reference="")
-        for path in ("/", f"/{post.address}/"):
-            self.assertNotContains(self.get(path), 'class="reference"')
+        post = self.referring("reply", reference="")
+        for theme in ("default", "plain"):
+            self.theme(theme)
+            for path in ("/", f"/{post.address}/"):
+                with self.subTest(theme, path=path):
+                    self.assertNotContains(self.get(path), "u-in-reply-to")
 
-    def test_likes_have_their_own_address_alone(self):
+    def test_every_kind_is_in_the_lists(self):
         self.site.ai_bots = "support"
         self.site.save()
         tag = Tag.objects.create(site=self.site, name="Sea", slug="sea")
-        for number, kind in enumerate(("reply", "like", "repost")):
+        for number, kind in enumerate(Post.Reference):
             post = self.referring(kind, text=f"By {kind}", date=DAY + timedelta(days=number))
             post.tags.add(tag)
+            self.assertContains(self.get(f"/{post.address}/"), "/tag/sea/")
+            self.assertContains(self.get("/sitemap.xml"), post.address)
 
-        lists = ("/", "/archive/", "/tag/sea/", "/feed.xml", "/feed.json", "/llms.txt")
-        for path in lists:
-            with self.subTest(path=path):
-                response = self.get(path)
-                self.assertContains(response, "By reply")
-                self.assertContains(response, "By repost")
-                self.assertNotContains(response, "By like")
+        for path in ("/", "/archive/", "/tag/sea/", "/feed.xml", "/feed.json", "/llms.txt"):
+            for kind in Post.Reference:
+                with self.subTest(path=path, kind=kind):
+                    self.assertContains(self.get(path), f"By {kind}")
 
-        like = Post.objects.get(reference_kind="like")
-        self.assertNotContains(self.get("/sitemap.xml"), like.address)
-        response = self.get(f"/{like.address}/")
-        self.assertContains(response, "By like")
-        # The page of a tag may have no other post.
-        self.assertNotContains(response, "/tag/sea/")
-
-        # The kind counts only next to an address.
-        Post.objects.update(reference="")
-        self.assertContains(self.get("/"), "By like")
+    def test_the_text_comes_first_in_a_list_and_last_on_its_own_page(self):
+        post = self.referring("reply", text="My words")
+        for theme in ("default", "plain"):
+            self.theme(theme)
+            for path, text_is_first in (("/", True), (f"/{post.address}/", False)):
+                with self.subTest(theme, path=path):
+                    html = self.get(path).content.decode()
+                    text, reference = html.index("<p>My words"), html.index("u-in-reply-to")
+                    self.assertEqual(text < reference, text_is_first)
 
     def test_the_timeline_and_the_feeds_name_the_reference(self):
+        # A post may consist of an image alone, which gives it no words.
+        image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
         post = self.referring("repost")
-        post.content = {}
+        block = {"type": "image", "image": image.pk}
+        post.content = {"root": {"type": "root", "children": [block]}}
         post.publish(post.published_at)
         link = f'<a class="u-repost-of" href="{URL}">A &lt;walk&gt;</a>'
         self.assertContains(self.get("/"), link)
@@ -167,8 +172,18 @@ class ShownTest(BlogCase):
         self.assertContains(self.get(f"/{post.address}/"), 'og:title" content="A &lt;walk&gt;"')
 
         (item,) = self.get("/feed.json").json()["items"]
-        self.assertEqual(item["content_html"], f'<p>Shared: <a href="{URL}">A &lt;walk&gt;</a></p>')
+        line = f'<p>Shared: <a href="{URL}">A &lt;walk&gt;</a></p>'
+        self.assertTrue(item["content_html"].startswith(f"{line}<figure"), item["content_html"])
         self.assertContains(self.get("/feed.xml"), "<title>Shared: A &lt;walk&gt;</title>")
+
+    def test_the_feeds_name_the_kind(self):
+        for kind, words in (("reply", "In reply to"), ("like", "Liked:"), ("repost", "Shared:")):
+            with self.subTest(kind):
+                post = self.referring(kind, text="My words")
+                (item,) = self.get("/feed.json").json()["items"]
+                line = f'<p>{words} <a href="{URL}">A &lt;walk&gt;</a></p>'
+                self.assertTrue(item["content_html"].startswith(line), item["content_html"])
+                post.delete()
 
     def test_an_answer_is_called_by_its_own_words(self):
         self.referring("reply", text="My words")

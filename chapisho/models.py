@@ -508,11 +508,6 @@ class EntryQuerySet(models.QuerySet):
             return self.filter(status=Entry.Status.PUBLISHED, published_at__gt=timezone.now())
         return self.public() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
 
-    def listed(self):
-        """Posts without likes, which would fill every list. They have their own address alone."""
-
-        return self.exclude(~models.Q(reference=""), reference_kind=Post.Reference.LIKE)
-
     def containing(self, query: str):
         """The entries with every word of the query, in any of their texts."""
 
@@ -872,21 +867,8 @@ class Post(Entry):
         super().save(*args, **kwargs)
 
     @property
-    def is_reaction(self) -> bool:
-        """Whether the post says enough without words of its own."""
-
-        kinds = {self.Reference.LIKE, self.Reference.REPOST}
-        return bool(self.reference) and self.reference_kind in kinds
-
-    @property
     def has_excerpt(self) -> bool:
         return self.kind == self.Kind.ARTICLE
-
-    @property
-    def is_listed(self) -> bool:
-        """Whether lists show the post, as EntryQuerySet.listed() finds it."""
-
-        return not self.reference or self.reference_kind != self.Reference.LIKE
 
     @property
     def reference_name(self) -> str:
@@ -894,7 +876,7 @@ class Post(Entry):
 
     @property
     def label(self) -> str:
-        if self.is_reaction and not self.title and is_empty(self.content):
+        if self.reference and not self.title and is_empty(self.content):
             kind = self.Reference(self.reference_kind).label
             return f"{kind}: {self.reference_name}"
         return super().label

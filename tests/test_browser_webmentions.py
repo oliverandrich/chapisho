@@ -47,13 +47,12 @@ class WebmentionTest(BrowserTestCase):
         page = self.page
         # The page of Ada tells its title to the server, which may reach itself for that.
         with override_settings(DEBUG=True):
-            for kind, text in (("Reply", "I was there too."), ("Like", "")):
+            for kind, text in (("Reply", "I was there too."), ("Like", "Lovely.")):
                 page.goto(self.url("/sites/bob/posts/"))
                 page.get_by_role("button", name="More kinds of posts").click()
                 page.get_by_role("button", name="New note").click()
-                if text:
-                    page.get_by_role("textbox", name="Content").click()
-                    page.keyboard.type(text)
+                page.get_by_role("textbox", name="Content").click()
+                page.keyboard.type(text)
                 page.get_by_role("button", name="Details").click()
                 panel = page.get_by_role("complementary", name="Details")
                 panel.get_by_text("Reaction to another site").click()
@@ -65,7 +64,7 @@ class WebmentionTest(BrowserTestCase):
 
         page.goto(f"http://bob.localhost:{urlsplit(self.live_server_url).port}/")
         expect(page.get_by_text("In reply to Beach")).to_be_visible()
-        expect(page.get_by_role("article")).to_have_count(1)
+        expect(page.get_by_text("Liked: Beach")).to_be_visible()
 
         self.assertEqual(set(Mention.objects.values_list("kind", flat=True)), {"reply", "like"})
         Mention.objects.update(status=Mention.Status.SHOWN)

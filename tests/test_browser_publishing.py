@@ -138,6 +138,8 @@ class PublishingTest(EditorCase):
         address = self.page.get_by_label("Address", exact=True)
         panel = self.page.get_by_role("complementary", name="Details")
 
+        self.page.get_by_role("textbox", name="Content").click()
+        self.page.keyboard.type("Some words")
         title.fill("Schöne Grüße")
         expect(address).to_have_value("schone-grusse")
         self.open_details()

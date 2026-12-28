@@ -14,7 +14,7 @@
             {% render 'caption', image: entry.cover %}
         </figure>
     {% endif %}
-    {% render 'reference', page: entry.reference %}
+    {% if entry.reference %}<p class="reference">{% render 'reference', page: entry.reference %}</p>{% endif %}
     <div class="e-content">{{ entry.content }}</div>
     {% if entry.tags.size > 0 %}
         <p class="tags">{% for tag in entry.tags %}<a href="{{ tag.url }}" class="p-category" rel="tag">{{ tag.name }}</a> {% endfor %}</p>

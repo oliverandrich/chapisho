@@ -64,11 +64,12 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         entry.reference = details["reference"]
         entry.reference_kind = details["reference_kind"] or Post.Reference.REPLY
 
-    says_nothing = not entry.title and content.is_empty(entry.content)
-    if isinstance(entry, Post) and entry.is_reaction:
-        says_nothing = False
-    if action in {"publish", "submit"} and says_nothing:
-        raise ValidationError(_("There is nothing to publish yet."))
+    if action in {"publish", "submit"} and content.is_empty(entry.content):
+        if isinstance(entry, Post):
+            text = _("There is nothing to publish yet. A post needs a text, an image or a video.")
+            raise ValidationError(text)
+        if not entry.title:
+            raise ValidationError(_("There is nothing to publish yet."))
 
     entry.restored_from = None
     entry.card_is_drawn = details["card_is_drawn"]

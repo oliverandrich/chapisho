@@ -363,10 +363,7 @@ def entry_data(
         or content.teaser(html, DESCRIPTION_LENGTH),
         "share_title": entry.share_title,
         "minutes": content.reading_minutes(text),
-        # No list shows a like, so the page of its tag may be missing.
-        "tags": [tag_data(tag) for tag in entry.tags.all()]
-        if isinstance(entry, Post) and entry.is_listed
-        else [],
+        "tags": [tag_data(tag) for tag in entry.tags.all()] if isinstance(entry, Post) else [],
     }
 
 
@@ -483,7 +480,7 @@ def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
 
 
 def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
-    posts = Post.objects.filter(site=request.current_site).public().listed()
+    posts = Post.objects.filter(site=request.current_site).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
     found, urls = list_page(posts, PER_PAGE, number, "home")
     archive_url = list_url("archive", 1) if found else None
@@ -496,7 +493,7 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
         return short_redirect(list_url("tag", 1, slug))
 
     found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
-    posts = Post.objects.filter(tags=found_tag).public().listed()
+    posts = Post.objects.filter(tags=found_tag).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
     found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
     if not found:
@@ -516,7 +513,7 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
         return short_redirect(list_url("archive", 1))
 
     site = request.current_site
-    posts = Post.objects.filter(site=site).public().listed()
+    posts = Post.objects.filter(site=site).public()
     found, urls = list_page(posts, PER_ARCHIVE_PAGE, number, "archive")
 
     def year(post: Post) -> int:
@@ -585,7 +582,7 @@ def site_card(request: SiteRequest, key: str) -> HttpResponse:
 @require_safe
 def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
     found = get_object_or_404(Tag, site=request.current_site, slug=slug)
-    if not Post.objects.filter(tags=found).public().listed().exists():
+    if not Post.objects.filter(tags=found).public().exists():
         raise Http404
 
     card = sharing.tag_card(request.current_site, found)
@@ -630,7 +627,7 @@ def sitemap(request: SiteRequest) -> HttpResponse:
     sections = {
         "home": HomeSitemap(),
         "pages": EntrySitemap(Page.objects.filter(site=site)),
-        "posts": EntrySitemap(Post.objects.filter(site=site).listed()),
+        "posts": EntrySitemap(Post.objects.filter(site=site)),
     }
     return sitemap_view(request, sections)
 

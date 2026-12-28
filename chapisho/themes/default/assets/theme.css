@@ -60,7 +60,9 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .date { margin: 0; color: var(--accent); font-size: 0.8125rem; font-weight: 600; line-height: 1.75rem; }
 .date a { color: inherit; text-decoration: none; }
 .date a:hover { text-decoration: underline; }
-.minutes { color: var(--quiet); font-size: 0.8125rem; font-weight: 400; }
+.below { color: var(--quiet); font-size: 0.8125rem; }
+.below a { color: inherit; }
+.below a:hover { color: var(--accent); }
 .pages { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1rem; width: var(--column); margin: 1rem auto; border-top: 1px solid var(--line); padding-top: 2rem; }
 .pages > :last-child { text-align: end; }
 
@@ -88,7 +90,7 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .entry > .wide, .e-content > .wide { grid-column: wide; }
 .entry > .full, .e-content > .full { grid-column: full; }
 .entry > .date { margin-bottom: 0.5rem; }
-.entry .minutes { font-size: inherit; }
+.entry .minutes { color: var(--quiet); font-weight: 400; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
 .entry h1 { margin-bottom: 2rem; font-size: clamp(1.625rem, 0.72rem + 3.7vw, 2.5rem); font-weight: 800; line-height: 1.15; letter-spacing: -0.035em; }
 .entry h1:has(+ .lead) { margin-bottom: 1rem; }

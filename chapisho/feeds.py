@@ -66,13 +66,15 @@ def clean(text: str) -> str:
 
 
 def reference_line(post: Post, language: str) -> str:
-    """The page that the post answers or shares, which its text may not mention."""
+    """The page that the post answers, likes or shares, which its text may not mention."""
 
     with translation.override(language):
-        if post.reference_kind == Post.Reference.REPLY:
-            text = pgettext("feed", "In reply to {page}")
-        else:
-            text = pgettext("feed", "Shared: {page}")
+        texts = {
+            Post.Reference.REPLY: pgettext("feed", "In reply to {page}"),
+            Post.Reference.LIKE: pgettext("feed", "Liked: {page}"),
+            Post.Reference.REPOST: pgettext("feed", "Shared: {page}"),
+        }
+        text = texts[Post.Reference(post.reference_kind)]
     link = format_html('<a href="{}">{}</a>', post.reference, post.reference_name)
     return format_html("<p>{}</p>", format_html(text, page=link))
 
@@ -187,7 +189,7 @@ def feed(
     request: SiteRequest, form: str, kind: str | None = None, slug: str | None = None
 ) -> HttpResponse:
     site = request.current_site
-    posts = Post.objects.filter(site=site).public().listed()
+    posts = Post.objects.filter(site=site).public()
     choice: FeedChoice = None
     home = list_url("home", 1)
     if kind:

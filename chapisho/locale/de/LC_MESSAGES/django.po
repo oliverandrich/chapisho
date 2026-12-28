@@ -792,6 +792,10 @@ msgid "There is nothing to publish yet."
 msgstr "Es gibt noch nichts zu veröffentlichen."
 
 #: chapisho/publishing.py
+msgid "There is nothing to publish yet. A post needs a text, an image or a video."
+msgstr "Es gibt noch nichts zu veröffentlichen. Ein Beitrag braucht einen Text, ein Bild oder ein Video."
+
+#: chapisho/publishing.py
 msgid "Published."
 msgstr "Veröffentlicht."
 
@@ -1403,15 +1407,17 @@ msgstr "Art"
 msgid "The other site learns about your post."
 msgstr "Die andere Website erfährt von deinem Beitrag."
 
-#: chapisho/models.py chapisho/forms.py
-msgid "Likes and shares need no text. The start page and the feeds leave out likes."
-msgstr "„Gefällt mir“ und „Teilen“ brauchen keinen Text. „Gefällt mir“ fehlt auf der Startseite und in den Feeds."
-
 #: chapisho/feeds.py
 #, python-brace-format
 msgctxt "feed"
 msgid "In reply to {page}"
 msgstr "Antwort auf {page}"
+
+#: chapisho/feeds.py
+#, python-brace-format
+msgctxt "feed"
+msgid "Liked: {page}"
+msgstr "Gefällt mir: {page}"
 
 #: chapisho/feeds.py
 #, python-brace-format
