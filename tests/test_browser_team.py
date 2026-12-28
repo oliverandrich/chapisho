@@ -28,6 +28,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         if User.USERNAME_FIELD == "email":
             self.skipTest("The link goes out by mail.")
 
+        page.get_by_text("Invite a person").click()
         page.get_by_label("Whom is the link for?").fill("Joan")
         page.get_by_label("Role", exact=True).select_option("author")
         page.get_by_role("button", name="Create an invitation").click()
@@ -100,6 +101,28 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.wait_for_url(self.url("/sites/ada/"))
 
         self.assert_author_of_ada(user)
+
+    def test_the_form_opens_from_a_link_and_forgets_the_role(self):
+        self.sign_in(self.admin)
+        page = self.page
+        page.goto(self.url("/sites/ada/team/"))
+        role = page.get_by_label("Role", exact=True)
+        expect(role).to_be_hidden()
+
+        page.get_by_text("Invite a person").click()
+        expect(role).to_have_value("author")
+        role.select_option("editor")
+        page.get_by_role("button", name="Create an invitation").click()
+        expect(page.get_by_text("This field is required.")).to_be_visible()
+        expect(role).to_have_value("editor")
+
+        # The next invitation must not start with more rights than usual.
+        page.get_by_role("button", name="Cancel").click()
+        expect(role).to_be_hidden()
+        page.get_by_text("Invite a person").click()
+        expect(role).to_have_value("author")
+        page.keyboard.press("Escape")
+        expect(role).to_be_hidden()
 
     def test_an_admin_changes_a_role_and_removes_a_member(self):
         author = baker.make(User)

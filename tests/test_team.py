@@ -132,6 +132,13 @@ class RoleTest(TeamCase):
 
 
 class InviteTest(TeamCase):
+    def test_the_form_describes_every_role(self):
+        response = self.client.get(self.url)
+        self.assertContains(response, 'aria-describedby="id_role_helptext"', count=1)
+        for role in Role:
+            with self.subTest(role):
+                self.assertContains(response, f"{role.label}</strong>", count=1)
+
     def test_the_link_is_shown_once_and_never_stored(self):
         response = self.client.post(self.url, {"note": "Joan", "role": "editor"})
 

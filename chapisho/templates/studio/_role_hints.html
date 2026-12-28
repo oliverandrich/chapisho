@@ -1,0 +1,4 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The help text of the role in InvitationForm. #}
+<ul class="mt-1.5 flex list-disc flex-col gap-1 pl-5 text-sm text-muted">
+    {% for role, hint in hints %}<li><strong class="font-medium">{{ role }}</strong>: {{ hint }}</li>{% endfor %}
+</ul>

@@ -359,6 +359,22 @@ msgstr "Aus dem Team entfernen"
 msgid "Change the role of %(name)s"
 msgstr "Rolle von %(name)s ändern"
 
+#: chapisho/forms.py
+msgid "Changes everything on the site, except its domains."
+msgstr "Ändert alles an der Site, außer ihren Domains."
+
+#: chapisho/forms.py
+msgid "Writes and publishes every post and page."
+msgstr "Schreibt und veröffentlicht alle Beiträge und Seiten."
+
+#: chapisho/forms.py
+msgid "Writes and publishes their own posts."
+msgstr "Schreibt und veröffentlicht eigene Beiträge."
+
+#: chapisho/forms.py
+msgid "Writes drafts of their own and submits them for review."
+msgstr "Schreibt eigene Entwürfe und reicht sie zur Prüfung ein."
+
 #: chapisho/templates/studio/team.html
 msgid "Invite a person"
 msgstr "Person einladen"

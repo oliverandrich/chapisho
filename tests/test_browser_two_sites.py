@@ -24,7 +24,9 @@ class TwoSitesTest(PasskeyBrowserTestCase):
         """The link of an invitation to the site the page shows."""
 
         self.page.get_by_role("link", name="Team").click()
+        self.page.get_by_text("Invite a person").click()
         self.page.get_by_label("Whom is the link for?").fill("Joan")
+        self.page.get_by_label("Role", exact=True).select_option("contributor")
         self.page.get_by_role("button", name="Create an invitation").click()
         return self.page.locator("[data-invitation-link]").inner_text()
 

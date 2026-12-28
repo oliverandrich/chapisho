@@ -4,7 +4,11 @@
 const PLACE = "[data-add-form]";
 const CONTROLS = "input:not([type=hidden]), select, textarea";
 
-const isEmpty = (place) => [...place.querySelectorAll(CONTROLS)].every(({ value }) => !value);
+/** The value of an unused control. A select starts with its first option, unless it names another. */
+const unused = (control) =>
+    control.matches("select") ? (control.dataset.default ?? control.options[0].value) : "";
+const isEmpty = (place) =>
+    [...place.querySelectorAll(CONTROLS)].every((control) => control.value === unused(control));
 
 function open(place) {
     place.open = true;
@@ -15,8 +19,7 @@ function close(place) {
     place.open = false;
     // A reset would bring back what the server refused.
     for (const control of place.querySelectorAll(CONTROLS)) {
-        if (control.matches("select")) control.selectedIndex = 0;
-        else control.value = "";
+        control.value = unused(control);
         control.removeAttribute("aria-invalid");
     }
     for (const error of place.querySelectorAll(".error-message")) error.remove();

@@ -69,6 +69,7 @@ class ScrollTest(BrowserTestCase):
             baker.make(Membership, user=user, site=self.site, role="author")
         self.open("team")
 
+        self.page.get_by_text("Invite a person").click()
         self.page.get_by_label("Whom is the link for?").fill("Bob")
         self.button("Create an invitation").click()
 

@@ -52,16 +52,10 @@
             {% endif %}
         </li>
     {% endfor %}</ul>
-
-    <section class="mt-12 max-w-xl" aria-labelledby="invite-heading">
-        <h2 id="invite-heading" class="text-lg font-semibold">{% translate "Invite a person" %}</h2>
-        <form method="post" action="{% url 'team' site.slug %}" class="mt-4 flex flex-col gap-5" novalidate>
-            {% csrf_token %}
-            {% for error in form.non_field_errors %}<p class="error-message">{{ error }}</p>{% endfor %}
-            {% for field in form %}{% include "studio/_field.html" %}{% endfor %}
-            <div><button class="button-main">{% translate "Create an invitation" %}</button></div>
-        </form>
-    </section>
+    {% url 'team' site.slug as add_url %}
+    {% translate "Invite a person" as title %}
+    {% translate "Create an invitation" as button %}
+    {% include "studio/_add_form.html" with closes=True %}
 
     {% if planned %}
         <section class="mt-12" aria-labelledby="open-heading">
@@ -82,4 +76,5 @@
             </ul>
         </section>
     {% endif %}
+    <script type="module" src="{% static 'js/add_form.mjs' %}"></script>
 {% endblock page %}

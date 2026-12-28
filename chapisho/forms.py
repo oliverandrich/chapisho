@@ -12,6 +12,7 @@ from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 from django.db.models import QuerySet
+from django.template.loader import render_to_string
 from django.utils import timezone
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
@@ -326,6 +327,15 @@ class DeleteSiteForm(forms.Form):
         return self.cleaned_data["name"]
 
 
+# What the rights of each role in rights.py mean for a person.
+ROLE_HINTS = {
+    Membership.Role.ADMIN: _("Changes everything on the site, except its domains."),
+    Membership.Role.EDITOR: _("Writes and publishes every post and page."),
+    Membership.Role.AUTHOR: _("Writes and publishes their own posts."),
+    Membership.Role.CONTRIBUTOR: _("Writes drafts of their own and submits them for review."),
+}
+
+
 class InvitationForm(forms.Form):
     """Invites a person to a site, by the address of addressed accounts or else by a note.
 
@@ -337,12 +347,20 @@ class InvitationForm(forms.Form):
     )
     note = forms.CharField(label=_("Whom is the link for?"), max_length=500)
     role = forms.ChoiceField(
-        label=_("Role"), choices=Membership.Role.choices, initial=Membership.Role.CONTRIBUTOR
+        label=_("Role"),
+        choices=Membership.Role.choices,
+        initial=Membership.Role.AUTHOR,
     )
 
     def __init__(self, *args, site: Site, **kwargs):
         super().__init__(*args, **kwargs)
         self.site = site
+
+        role = self.fields["role"]
+        # add_form.mjs goes back to it. The first choice is the admin.
+        role.widget.attrs["data-default"] = role.initial
+        hints = [(each.label, ROLE_HINTS[each]) for each in Membership.Role]
+        role.help_text = render_to_string("studio/_role_hints.html", {"hints": hints})
 
         if conf.identifier() == "email":
             del self.fields["note"]
