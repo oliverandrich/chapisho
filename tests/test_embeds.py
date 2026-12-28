@@ -11,7 +11,7 @@ from django.test import SimpleTestCase, TestCase, TransactionTestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho import embeds, outbound
+from chapisho import content, embeds, outbound
 from chapisho.content import ContentError, image_ids, render
 from chapisho.models import Image, Membership, Site, User
 from chapisho.embeds import Found
@@ -20,7 +20,6 @@ from tests.utils import image_file
 
 YOUTUBE = "https://youtu.be/dQw4w9WgXcQ?t=90"
 YOUTUBE_IMAGES = "https://i.ytimg.com/vi/dQw4w9WgXcQ/"
-VIMEO_IMAGE = "https://i.vimeocdn.com/video/1-d_1280?region=us"
 JPEG = image_file((1280, 720)).read()
 
 
@@ -93,18 +92,10 @@ class LoadTest(VideoCase):
         self.assertEqual(response.status_code, 201)
         self.assertEqual(response.json()["title"], "")
 
-    def test_an_unlisted_video_of_vimeo(self):
-        answers = {
-            "https://vimeo.com/api/oembed.json?": details(title="Film", thumbnail_url=VIMEO_IMAGE),
-            VIMEO_IMAGE: JPEG,
-        }
-        response = self.load("https://vimeo.com/12345/abc123", answers)
-        self.assertEqual((response.status_code, response.json()["title"]), (201, "Film"))
-        self.assertIn("vimeo.com%2F12345%2Fabc123", self.provider.asked[0])
-
 
 PEERTUBE = "https://tube.example/w/kkGMgK9ZtnKfYAgnEtQxbv"
 TIKTOK = "https://www.tiktok.com/@ada.sea/video/7106594312292453675"
+TIKTOK_PLAYER = "https://www.tiktok.com/player/v1/7106594312292453675"
 HTML = '<title>Boats</title><meta property="og:image" content="/a.jpg">'
 
 
@@ -153,19 +144,43 @@ class PageTest(VideoCase):
                 self.assertEqual(answer["title"], "Boats")
                 self.assertEqual(answer["site"], urlsplit(url).hostname)
 
-    def test_a_short_link_leads_to_the_video(self):
+    def test_a_short_link_leads_to_the_frame(self):
         link = "https://vm.tiktok.com/ZMabc/"
-        answer = self.ask(link, HTML, end=f"{TIKTOK}?_r=1&u=secret")
         # What follows the address would tell who shared the link.
-        self.assertEqual((answer["type"], answer["url"]), ("embed", TIKTOK))
-        self.assertEqual((answer["title"], answer["image"]), ("@ada.sea", 0))
+        answer = self.ask(link, HTML, end=f"{TIKTOK}?_r=1&u=secret")
+        self.assertEqual((answer["type"], answer["platform"]), ("embed", "frame"))
+        self.assertEqual(answer["url"], TIKTOK_PLAYER)
         # The image of the page is not needed.
         self.assertEqual(self.asked, [link])
 
-    def test_a_video_of_tiktok_needs_no_request(self):
-        response = self.load(TIKTOK, {})
-        self.assertEqual((response.status_code, response.json()["title"]), (200, "@ada.sea"))
-        self.assertEqual(self.provider.asked, [])
+    def test_a_link_becomes_a_frame_without_a_request(self):
+        vimeo = "https://player.vimeo.com/video/12345?dnt=1"
+        instagram = "https://www.instagram.com"
+        for url, name, address in (
+            (TIKTOK, "TikTok", TIKTOK_PLAYER),
+            ("https://vimeo.com/12345", "Vimeo", vimeo),
+            ("https://vimeo.com/channels/staffpicks/12345", "Vimeo", vimeo),
+            # An unlisted video needs its key.
+            ("https://vimeo.com/12345/abcdef", "Vimeo", f"{vimeo}&h=abcdef"),
+            ("https://vimeo.com/12345?h=abcdef#t=1m30s", "Vimeo", f"{vimeo}&h=abcdef#t=1m30s"),
+            (f"{instagram}/p/a-B_1/", "Instagram", f"{instagram}/p/a-B_1/embed/captioned/"),
+            (
+                f"{instagram}/ada/reel/a-B_1/?igsh=x",
+                "Instagram",
+                f"{instagram}/reel/a-B_1/embed/captioned/",
+            ),
+        ):
+            with self.subTest(url):
+                response = self.load(url, {})
+                answer = response.json()
+                self.assertEqual(response.status_code, 200)
+                found = (answer["url"], answer["platform"], answer["title"], answer["image"])
+                self.assertEqual(found, (address, "frame", name, 0))
+                self.assertEqual(self.provider.asked, [])
+                # A video of TikTok stands upright.
+                self.assertEqual(answer["heights"]["height"], 580 if name == "TikTok" else 0)
+                # The blog has to admit the address.
+                self.assertTrue(content.find_video(address, "frame"))
 
 
 class FailureTest(VideoCase):
@@ -173,8 +188,6 @@ class FailureTest(VideoCase):
         for name, url, answers in (
             ("unknown to the provider", YOUTUBE, {}),
             ("no image", YOUTUBE, {YOUTUBE_IMAGES: b"<html>"}),
-            ("no JSON", "https://vimeo.com/1", {"https://vimeo.com/api": b"<html>"}),
-            ("no object", "https://vimeo.com/1", {"https://vimeo.com/api": b"[]"}),
         ):
             with self.subTest(name):
                 response = self.load(url, answers)
@@ -182,19 +195,12 @@ class FailureTest(VideoCase):
                 self.assertIn("could not be loaded", response.json()["message"])
         self.assertFalse(Image.objects.exists())
 
-    def test_a_provider_may_name_only_its_own_image(self):
-        # Vimeo's answer names the address of the image.
-        for url in (
-            "http://i.vimeocdn.com/x",
-            "https://localhost/x",
-            "https://i.vimeocdn.com@localhost/x",
-            "https://i.vimeocdn.com:8000/x",
-            7,
-        ):
-            with self.subTest(url):
-                answers = {"https://vimeo.com/api": details(thumbnail_url=url)}
-                self.assertEqual(self.load("https://vimeo.com/1", answers).status_code, 400)
-                self.assertEqual(len(self.provider.asked), 1)
+    def test_an_unusable_title_leaves_the_image(self):
+        for body in (b"<html>", b"[]"):
+            with self.subTest(body):
+                answers = {"https://www.youtube.com/oembed?": body, YOUTUBE_IMAGES: JPEG}
+                response = self.load(YOUTUBE, answers)
+                self.assertEqual((response.status_code, response.json()["title"]), (201, ""))
 
     def test_a_slow_title_leaves_time_for_the_image(self):
         now = [0.0]

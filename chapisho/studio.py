@@ -33,6 +33,7 @@ from chapisho.forms import (
     CoversForm,
     DeleteSiteForm,
     DomainForm,
+    FramesForm,
     LinkForm,
     PictureForm,
     SiteForm,
@@ -172,6 +173,7 @@ def look_page(
     context = {
         "covers_form": CoversForm(instance=site),
         "authors_form": AuthorsForm(instance=site),
+        "frames_form": FramesForm(instance=site),
         "picture_form": picture_form or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
         "themes": [theme.describe(name) for name in theme.names()],
@@ -206,6 +208,12 @@ def change_covers(request: HttpRequest, access: Access) -> HttpResponse:
 @require_POST
 def change_authors(request: HttpRequest, access: Access) -> HttpResponse:
     return change_look(request, access, AuthorsForm)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_frames(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_look(request, access, FramesForm)
 
 
 def change_look(request: HttpRequest, access: Access, form_class: type[ModelForm]) -> HttpResponse:

@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a link shows in a post: a video that plays in place, the post of somebody else, or a card.
+"""What a link shows in a post: a video, the post of somebody else, a frame, or a card.
 
-The server asks the other site once, for the editor. Readers get the image from the blog, so the
-other site learns nothing about them before they ask for the original.
+The server asks the other site once, for the editor. Readers get the images from the blog, so the
+other site learns nothing about them before they ask for the original. A frame loads at once if
+`Site.frames_wait` is off.
 """
 
 import json
 import re
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import dataclass, field
-from typing import Any, Literal
-from urllib.parse import urlencode
+from typing import Literal, NamedTuple
+from urllib.parse import urlencode, urlsplit
 
 from django.http import HttpRequest, JsonResponse
 from django.utils.translation import gettext as _
@@ -29,17 +31,17 @@ TITLE_SECONDS = 3
 TITLE_LENGTH = 200
 # The largest one is missing for old videos.
 YOUTUBE_IMAGES = ("maxresdefault", "sddefault", "hqdefault")
-VIMEO_IMAGE = re.compile(r"https://i\.vimeocdn\.com/[\w./?=&%-]+", re.ASCII)
 
 
-def read_details(address: str, video: str, deadline: float) -> dict[str, Any]:
-    """What the provider tells about a video, in the format of https://oembed.com."""
+def youtube_title(video: str, deadline: float) -> str:
+    """The title that YouTube tells in the format of https://oembed.com, or nothing."""
 
-    query = urlencode({"format": "json", "width": 1280, "url": video})
-    details = json.loads(outbound.download(f"{address}?{query}", deadline))
-    if not isinstance(details, dict):
-        raise ValueError("The details are no object.")
-    return details
+    query = urlencode({"format": "json", "url": f"https://www.youtube.com/watch?v={video}"})
+    details = json.loads(outbound.download(f"https://www.youtube.com/oembed?{query}", deadline))
+    title = details.get("title") if isinstance(details, dict) else None
+    if not isinstance(title, str):
+        return ""
+    return " ".join(content.UNSTORABLE.sub("", title).split())[:TITLE_LENGTH]
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,9 @@ class Found:
     title: str = ""
     description: str = ""
     site: str = ""
+    # Those of a frame in the width of the text and of a phone, in pixels.
+    height: int = 0
+    narrow_height: int = 0
     # The preview image, if there is one.
     data: bytes = b""
     post: SocialPost | None = None
@@ -59,11 +64,85 @@ class Found:
     files: dict[str, bytes] = field(default_factory=dict)
 
 
+def vimeo_player(match: re.Match) -> str:
+    # Without tracking, see https://developer.vimeo.com/player/sdk/embed.
+    query = {"dnt": 1}
+    # An unlisted video needs it.
+    if match["key"]:
+        query["h"] = match["key"]
+
+    address = f"https://player.vimeo.com/video/{match['video']}?{urlencode(query)}"
+    start = urlsplit(match.string).fragment
+    return f"{address}#{start}" if re.fullmatch(r"t=[0-9hms]+", start) else address
+
+
+class FrameLink(NamedTuple):
+    """A site whose links become frames, since its address tells the one of the frame."""
+
+    name: str
+    pattern: re.Pattern
+    address: Callable[[re.Match], str]
+    # Without them, the frame has the shape of a video.
+    height: int = 0
+    narrow_height: int = 0
+
+
+# The editor gets the patterns, for links that somebody pastes into the text.
+FRAME_LINKS = [
+    FrameLink(
+        "Vimeo",
+        re.compile(
+            r"https?://(?:www\.)?vimeo\.com/(?:channels/[\w-]+/)?(?P<video>\d+)(?!\w)"
+            r"(?:(?:/|\?(?:\S*&)?h=)(?P<key>[0-9a-f]+))?(?!\w)\S*",
+            re.ASCII,
+        ),
+        vimeo_player,
+    ),
+    FrameLink(
+        "TikTok",
+        re.compile(
+            r"https?://(?:www\.|m\.)?tiktok\.com/@[\w.-]+/video/(?P<video>\d+)(?:[/?#]\S*)?",
+            re.ASCII,
+        ),
+        lambda match: f"https://www.tiktok.com/player/v1/{match['video']}",
+        # Its videos stand upright.
+        height=580,
+        narrow_height=600,
+    ),
+    # Its pages ask for a login, and their frames do not.
+    FrameLink(
+        "Instagram",
+        re.compile(
+            r"https?://(?:www\.)?instagram\.com/(?:[\w.]+/)?(?P<kind>p|reel|tv)/(?P<post>[\w-]+)"
+            r"(?:[/?#]\S*)?",
+            re.ASCII,
+        ),
+        lambda match: f"https://www.instagram.com/{match['kind']}/{match['post']}/embed/captioned/",
+    ),
+]
+
+
+def find_frame(url: str) -> Found | None:
+    for link in FRAME_LINKS:
+        if match := link.pattern.fullmatch(url):
+            return Found(
+                "embed",
+                link.address(match),
+                content.FRAME.key,
+                link.name,
+                height=link.height,
+                narrow_height=link.narrow_height,
+            )
+    return None
+
+
 def fetch(url: str) -> Found:
     """Tell what `url` leads to. Raises one of FAILURES if its page does not answer."""
 
     if video := content.find_video(url):
-        return fetch_video(url, *video)
+        return fetch_video(url, video[1])
+    if frame := find_frame(url):
+        return frame
     if post := social_posts.fetch(url):
         files = social_posts.read_images(post)
         if post.parts or any(files.get(image.address) for image in post.images):
@@ -73,7 +152,9 @@ def fetch(url: str) -> Found:
     preview = bookmarks.read_page(url, deadline)
     # Such as a short link, which leads to a video of a provider.
     if video := content.find_video(preview.url):
-        return fetch_video(preview.url, *video)
+        return fetch_video(preview.url, video[1])
+    if frame := find_frame(preview.url):
+        return frame
 
     data = bookmarks.read_image(preview.image, deadline)
     platform = preview.platform.lower()
@@ -90,58 +171,24 @@ def fetch(url: str) -> Found:
     )
 
 
-def fetch_video(url: str, provider: content.Provider, match: re.Match) -> Found:
-    """The title and the preview image of a video of one of `content.VIDEOS`.
+def fetch_video(url: str, match: re.Match) -> Found:
+    """The title and the preview image of a video on YouTube, the one of `content.VIDEOS`.
 
-    Requests go only to addresses made from the number of the video, and to Vimeo's server for
-    images. No redirect is followed.
+    Requests go only to addresses made from the number of the video. No redirect is followed.
     """
 
-    if provider.key == "tiktok":
-        # Its oEmbed names neither a title nor an image. The rest of the address tells who
-        # shared the link.
-        address = f"https://www.tiktok.com/{match['author']}/video/{match['video']}"
-        return Found("embed", address, title=match["author"])
-
     deadline = time.monotonic() + SECONDS
-    title, data = READERS[provider.key](match, deadline)
-    return Found("embed", url, title=title, data=data)
-
-
-def youtube(match: re.Match, deadline: float) -> tuple[str, bytes]:
     title = ""
     # The image alone is worth showing, such as for a video that may not be embedded.
     with suppress(*FAILURES):
-        video = f"https://www.youtube.com/watch?v={match['video']}"
-        limit = min(deadline, time.monotonic() + TITLE_SECONDS)
-        title = clean_title(read_details("https://www.youtube.com/oembed", video, limit))
+        title = youtube_title(match["video"], min(deadline, time.monotonic() + TITLE_SECONDS))
 
     for name in YOUTUBE_IMAGES:
         with suppress(outbound.MissingError):
             address = f"https://i.ytimg.com/vi/{match['video']}/{name}.jpg"
-            return title, outbound.download(address, deadline, limit=MAX_BYTES)
+            data = outbound.download(address, deadline, limit=MAX_BYTES)
+            return Found("embed", url, title=title, data=data)
     raise OSError("The video has no image.")
-
-
-def vimeo(match: re.Match, deadline: float) -> tuple[str, bytes]:
-    video = f"https://vimeo.com/{match['video']}"
-    if match["key"]:
-        video = f"{video}/{match['key']}"
-    details = read_details("https://vimeo.com/api/oembed.json", video, deadline)
-    address = str(details.get("thumbnail_url"))
-    if not VIMEO_IMAGE.fullmatch(address):
-        raise ValueError("The image is at an unknown address.")
-    return clean_title(details), outbound.download(address, deadline, limit=MAX_BYTES)
-
-
-READERS = {"youtube": youtube, "vimeo": vimeo}
-
-
-def clean_title(details: dict[str, Any]) -> str:
-    title = details.get("title")
-    if not isinstance(title, str):
-        return ""
-    return " ".join(content.UNSTORABLE.sub("", title).split())[:TITLE_LENGTH]
 
 
 @site_view(Right.WRITE)
@@ -168,6 +215,9 @@ def load_embed(request: HttpRequest, access: Access) -> JsonResponse:
     details = {"type": found.kind, "url": found.url, "title": found.title}
     if found.kind == "embed":
         details["platform"] = found.platform
+        if found.platform == content.FRAME.key:
+            # Apart, since the answer also holds the height of an image.
+            details["heights"] = {"height": found.height, "narrowHeight": found.narrow_height}
     else:
         details |= {"description": found.description, "site": found.site}
 

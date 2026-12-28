@@ -6,14 +6,18 @@ import { data } from "./data.mjs";
 import { pageUrl } from "./toolbar.mjs";
 
 // Python writes a named group as (?P<name>…), JavaScript as (?<name>…).
-const VIDEOS = data.videos.map(({ pattern, ...details }) => ({
-    ...details,
-    pattern: new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`),
-}));
+const whole = (pattern) => new RegExp(`^(?:${pattern.replaceAll("(?P<", "(?<")})$`);
+
+const VIDEOS = data.videos.map((video) => ({ ...video, pattern: whole(video.pattern) }));
 /** The provider of the video at `url`, if the address alone tells it. */
 export const provider = (url) => VIDEOS.find(({ pattern }) => pattern.test(url));
 
-// The frames of videos and posts, each with the address that the server knows.
+const FRAMES = data.frames.map(whole);
+/** Whether the address alone tells that a block shows more of `url` than a link. */
+export const isEmbeddable = (url) => Boolean(provider(url)) || FRAMES.some((each) => each.test(url));
+
+// The frames of videos and posts, each with the address that the server knows. For Vimeo it adds
+// the parameter against tracking, and the video gets its shape instead of the height in the code.
 const PLAYERS = [
     [/^https:\/\/www\.youtube-nocookie\.com\//, "https://www.youtube.com/"],
     [/^https:\/\/player\.vimeo\.com\/video\//, "https://vimeo.com/"],
@@ -23,16 +27,7 @@ const SERVERS = [
     [/^(https:\/\/[^/]+\/videos)\/embed\//, "$1/watch/"],
     [/^(https:\/\/[^/]+\/@[^/]+\/\d+)\/embed\b.*$/, "$1"],
 ];
-// Its pages ask for a login, and their frames do not.
-const INSTAGRAM = /^https?:\/\/(?:www\.)?instagram\.com\/(?:[\w.]+\/)?(p|reel|tv)\/([\w-]+)/;
-
 const frame = (url, height = 0, title = "") => ({ url, platform: "frame", height, title });
-
-function readLink(url) {
-    const [, kind, number] = INSTAGRAM.exec(url) ?? [];
-    if (!number) return { url };
-    return frame(`https://www.instagram.com/${kind}/${number}/embed/captioned/`, 0, "Instagram");
-}
 
 const replaced = (address, pairs) =>
     pairs.reduce((url, [pattern, page]) => url.replace(pattern, page), address);
@@ -56,7 +51,7 @@ function readFrame(element) {
 
     // A playlist is no video, so it stays a frame.
     const video = replaced(address, PLAYERS);
-    if (provider(video)) return { url: video };
+    if (isEmbeddable(video)) return { url: video };
 
     const page = replaced(address, SERVERS);
     if (page !== address) return { url: page };
@@ -73,7 +68,7 @@ function readFrame(element) {
 export function readEmbed(text) {
     if (!text.includes("<")) {
         const url = pageUrl(text);
-        return url ? readLink(url) : null;
+        return url ? { url } : null;
     }
 
     // No script runs in this document, and nothing loads. Safari applies the policy of the page to
@@ -83,7 +78,7 @@ export function readEmbed(text) {
     const quote = page.querySelector("blockquote");
     if (quote) {
         const url = pageUrl(quoted(quote));
-        return url ? readLink(replaced(url, SERVERS)) : null;
+        return url ? { url: replaced(url, SERVERS) } : null;
     }
 
     const element = page.querySelector("iframe");

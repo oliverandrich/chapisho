@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from model_bakery import baker
-from playwright.sync_api import Route, expect
+from playwright.sync_api import Locator, Route, expect
 
 from chapisho.models import Domain, Post, Site, User
 from tests.browser import BrowserTestCase
@@ -39,25 +39,19 @@ class VideoTest(BrowserTestCase):
         self.page.goto(f"{self.blog}/{post.address}/")
 
     def test_nothing_loads_from_the_provider_before_a_click(self):
-        self.open(YOUTUBE, "https://vimeo.com/12345/abcdef")
-        youtube, vimeo = self.page.locator(".video").all()
+        self.open(YOUTUBE)
+        youtube = self.page.locator(".video")
         expect(youtube).to_contain_text("A click loads the video from YouTube.")
-        expect(vimeo).to_contain_text("A click loads the video from Vimeo.")
         self.page.wait_for_load_state("networkidle")
         self.assertEqual(self.requests, [])
 
-        for figure, address in (
-            (youtube, "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1"),
-            (vimeo, "https://player.vimeo.com/video/12345?autoplay=1&dnt=1&h=abcdef"),
-        ):
-            with self.subTest(address=address):
-                self.requests.clear()
-                figure.get_by_role("link").click()
-                player = figure.locator("iframe")
-                expect(player.content_frame.get_by_text("The player")).to_be_visible()
-                expect(player).to_be_focused()
-                # YouTube refuses to play without the origin of the page.
-                self.assertEqual(self.requests, [(address, f"{self.blog}/")])
+        youtube.get_by_role("link").click()
+        player = youtube.locator("iframe")
+        expect(player.content_frame.get_by_text("The player")).to_be_visible()
+        expect(player).to_be_focused()
+        # YouTube refuses to play without the origin of the page.
+        address = "https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?autoplay=1"
+        self.assertEqual(self.requests, [(address, f"{self.blog}/")])
 
         box = youtube.locator("iframe").bounding_box()
         assert box
@@ -78,22 +72,97 @@ class VideoTest(BrowserTestCase):
         self.assertEqual(self.requests[0][0], address)
         self.assertNotIn("allow-top-navigation", player.get_attribute("sandbox") or "allow-top-")
 
-    def test_a_frame_of_another_site(self):
+    def show_frames(self, *frames: dict) -> list[Locator]:
         post = Post(site=self.site, title="Frames")
         frame = {"type": "embed", "platform": "frame", "url": "https://music.example/embed/1"}
-        # How Instagram, Datawrapper and Embedly name the height.
+        post.content = showing(*(frame | each for each in frames))
+        post.publish()
+        self.page.goto(f"{self.blog}/{post.address}/")
+        figures = self.page.locator(".video.frame")
+        expect(figures).to_have_count(len(frames))
+        return figures.all()
+
+    def test_a_frame_waits_below_an_overlay_of_its_size(self):
+        heights = {"height": 352, "narrowHeight": 410}
+        for theme in ("default", "plain"):
+            for width, height in ((1280, 352), (390, 410)):
+                with (
+                    self.subTest(theme=theme, width=width),
+                    self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY),
+                ):
+                    Site.objects.update(theme=theme)
+                    self.page.set_viewport_size({"width": width, "height": 800})
+                    self.requests.clear()
+                    fog, free = self.show_frames({"title": "Fog"} | heights, {})
+                    expect(fog).to_contain_text("This sends the IP address to music.example.")
+                    # The caption is there from the start, so nothing moves later.
+                    expect(fog.locator("figcaption")).to_have_text("Fog · music.example")
+                    link = fog.locator("figcaption").get_by_role("link", name="Fog", exact=True)
+                    expect(link).to_have_attribute("href", "https://music.example/embed/1")
+                    # Without a title, the name of the site is enough.
+                    expect(free.locator("figcaption")).to_have_text("music.example")
+                    expect(self.page.locator("iframe")).to_have_count(0)
+                    self.assertEqual(self.requests, [])
+
+                    size = """({ offsetTop, offsetHeight, clientWidth, firstElementChild }) =>
+                        [offsetTop, offsetHeight, clientWidth, firstElementChild.offsetWidth]"""
+                    before = [each.evaluate(size) for each in (fog, free)]
+                    for _top, _height, available, shown in before:
+                        self.assertEqual(shown, available)
+                    # The sign for a video.
+                    sign = "(each) => getComputedStyle(each, '::before').content"
+                    self.assertEqual(link.evaluate(sign), "none")
+                    for figure in (fog, free):
+                        figure.get_by_role("button", name="Load content").click()
+                    player = fog.locator("iframe")
+                    expect(player.content_frame.get_by_text("The player")).to_be_visible()
+                    expect(fog.get_by_role("button")).to_have_count(0)
+                    # Spotify's player shrinks for one pixel less.
+                    expect(player).to_have_js_property("clientHeight", height)
+                    self.assertEqual([each.evaluate(size) for each in (fog, free)], before)
+
+                    # It must neither send the reader away nor lose the session of its own site.
+                    sandbox = (player.get_attribute("sandbox") or "").split()
+                    self.assertIn("allow-same-origin", sandbox)
+                    self.assertNotIn("allow-top-navigation", sandbox)
+                    box = free.locator("iframe").bounding_box()
+                    assert box
+                    self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
+
+    def test_a_frame_shows_at_once_if_the_site_says_so(self):
+        Site.objects.update(frames_wait=False)
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            near, _tall, far = self.show_frames(
+                {"title": "Fog"},
+                {"height": 10**6, "url": "https://music.example/tall"},
+                {"url": "https://music.example/far"},
+            )
+            expect(near.locator("iframe").content_frame.get_by_text("The player")).to_be_visible()
+            expect(near.get_by_role("button")).to_have_count(0)
+            expect(near.locator("figcaption")).to_have_text("Fog · music.example")
+            # Nobody asked for it, so it takes no focus, and one far below waits.
+            expect(self.page.locator("body")).to_be_focused()
+            asked = {url for url, _referrer in self.requests}
+            self.assertNotIn("https://music.example/far", asked)
+
+            far.scroll_into_view_if_needed()
+            expect(far.locator("iframe").content_frame.get_by_text("The player")).to_be_visible()
+
+        # Videos wait all the same.
+        self.requests.clear()
+        self.open(YOUTUBE)
+        expect(self.page.locator(".video")).to_contain_text("A click loads the video from YouTube.")
+        self.assertEqual(self.requests, [])
+
+    def test_a_frame_reports_its_height(self):
+        # How Instagram, Datawrapper and Embedly name it.
         reports = {
             "www.instagram.com": 'JSON.stringify({ type: "MEASURE", details: { height: 796 } })',
             "chart.example": '{ sentinel: "amp", type: "embed-size", height: 640 }',
             "resize.example": 'JSON.stringify({ context: "iframe.resize", height: 480 })',
+            # Nobody can bury the rest of the page below it.
+            "tall.example": '{ type: "embed-size", height: 1e6 }',
         }
-        post.content = showing(
-            frame | {"title": "Fog", "height": 352},
-            frame,
-            frame | {"height": 10**6},
-            *(frame | {"url": f"https://{host}/1", "height": 300} for host in reports),
-        )
-        post.publish()
 
         def report(route: Route) -> None:
             message = reports[urlsplit(route.request.url).netloc]
@@ -101,66 +170,10 @@ class VideoTest(BrowserTestCase):
             route.fulfill(content_type="text/html", body=body)
 
         self.context.route(lambda url: urlsplit(url).netloc in reports, report)
-
-        for theme in ("default", "plain"):
-            with (
-                self.subTest(theme=theme),
-                self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY),
-            ):
-                Site.objects.update(theme=theme)
-                self.requests.clear()
-                self.page.goto(f"{self.blog}/{post.address}/")
-                figures = self.page.locator(".video")
-                expect(figures.first).to_contain_text("music.example: Fog")
-                expect(figures.first).to_contain_text(
-                    "A click loads the content from music.example."
-                )
-                self.assertEqual(self.requests, [])
-
-                for figure in figures.all():
-                    figure.get_by_role("link").click()
-                fixed, free, tall, *reported = (
-                    figure.locator("iframe") for figure in figures.all()
-                )
-                expect(fixed.content_frame.get_by_text("The player")).to_be_visible()
-                # Spotify's player shrinks for one pixel less.
-                expect(fixed).to_have_js_property("clientHeight", 352)
-                expect(fixed).to_have_css("border-top-width", "0px")
-                caption = figures.first.locator("figcaption")
-                expect(caption).to_have_text("Fog · loaded from music.example")
-                link = caption.get_by_role("link", name="Fog", exact=True)
-                expect(link).to_have_attribute("href", "https://music.example/embed/1")
-                for name, value in (("border-top-width", "0px"), ("padding-top", "0px")):
-                    expect(link).to_have_css(name, value)
-                # Without a title, the name of the site is enough.
-                expect(figures.nth(1).locator("figcaption")).to_have_text("music.example")
-                # It must neither send the reader away nor lose the session of its own site.
-                sandbox = (fixed.get_attribute("sandbox") or "").split()
-                self.assertIn("allow-same-origin", sandbox)
-                self.assertNotIn("allow-top-navigation", sandbox)
-
-                box = free.bounding_box()
-                assert box
-                self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
-                for shown, height in zip(reported, (796, 640, 480), strict=True):
-                    expect(shown).to_have_js_property("clientHeight", height)
-                # Nobody can bury the rest of the page below it.
-                expect(tall).to_have_js_property("clientHeight", 5000)
-
-    def test_a_video_of_tiktok_stands_upright(self):
-        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
-            self.open("https://www.tiktok.com/@ada/video/12345")
-            figure = self.page.locator(".video")
-            figure.get_by_role("link").click()
-            player = figure.locator("iframe")
-            expect(player.content_frame.get_by_text("The player")).to_be_visible()
-
-        address = "https://www.tiktok.com/player/v1/12345?autoplay=1"
-        self.assertEqual(self.requests[0][0], address)
-        box = player.bounding_box()
-        assert box
-        self.assertAlmostEqual(box["width"] / box["height"], 9 / 16, places=1)
-        self.assertLess(box["height"], 800)
+        frames = [{"url": f"https://{host}/1", "height": 300} for host in reports]
+        for figure, height in zip(self.show_frames(*frames), (796, 640, 480, 5000), strict=True):
+            figure.get_by_role("button", name="Load content").click()
+            expect(figure.locator("iframe")).to_have_js_property("clientHeight", height)
 
     def test_the_preview_image_comes_from_the_blog(self):
         image = stored_image(self.site, baker.make(User), image_file((640, 480)))
@@ -215,15 +228,11 @@ class VideoTest(BrowserTestCase):
                 self.requests.clear()
 
     def test_a_video_starts_where_its_link_says(self):
-        youtube, vimeo = (
-            "https://www.youtube-nocookie.com/embed/",
-            "https://player.vimeo.com/video/",
-        )
+        youtube = "https://www.youtube-nocookie.com/embed/"
         cases = {
             f"{YOUTUBE}&t=90": f"{youtube}dQw4w9WgXcQ?autoplay=1&start=90",
             "https://youtu.be/dQw4w9WgXcQ?t=1h2m3s": f"{youtube}dQw4w9WgXcQ?autoplay=1&start=3723",
             f"{YOUTUBE}&t=later": f"{youtube}dQw4w9WgXcQ?autoplay=1",
-            "https://vimeo.com/12345#t=1m30s": f"{vimeo}12345?autoplay=1&dnt=1#t=90s",
         }
         self.open(*cases)
         for number, address in enumerate(cases.values()):

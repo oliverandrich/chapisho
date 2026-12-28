@@ -324,6 +324,15 @@ class Site(models.Model):
             " A person without a name there is left out."
         ),
     )
+    frames_wait = models.BooleanField(
+        _("Load the content of other sites only after a click"),
+        default=True,
+        help_text=_(
+            "Such as music, charts and maps. Otherwise their provider learns the IP address of"
+            " everybody who reads the post, and your privacy policy should mention it."
+            " Videos from YouTube and PeerTube always wait for a click."
+        ),
+    )
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.

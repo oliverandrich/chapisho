@@ -69,8 +69,6 @@ class Provider(NamedTuple):
     key: str
     name: str
     pattern: re.Pattern
-    # Its videos stand upright, and it names no preview image.
-    is_portrait: bool = False
 
 
 VIDEOS = [
@@ -82,26 +80,6 @@ VIDEOS = [
             r"|youtu\.be/)(?!videoseries|live_stream)(?P<video>[\w-]{11})(?![\w-])\S*",
             re.ASCII,
         ),
-    ),
-    Provider(
-        "vimeo",
-        "Vimeo",
-        # An unlisted video needs a key.
-        re.compile(
-            r"https?://(?:www\.)?vimeo\.com/(?:channels/[\w-]+/)?(?P<video>\d+)(?!\w)"
-            r"(?:(?:/|\?(?:\S*&)?h=)(?P<key>[0-9a-f]+))?(?!\w)\S*",
-            re.ASCII,
-        ),
-    ),
-    Provider(
-        "tiktok",
-        "TikTok",
-        re.compile(
-            r"https?://(?:www\.|m\.)?tiktok\.com/(?P<author>@[\w.-]+)/video/(?P<video>\d+)"
-            r"(?:[/?#]\S*)?",
-            re.ASCII,
-        ),
-        is_portrait=True,
     ),
 ]
 # Its host goes into the policy of a page.
@@ -565,7 +543,7 @@ class Renderer:
     def video(self, node: dict, depth: int) -> SafeString:
         url, platform = read(node, "url", str, ""), read(node, "platform", str, "")
         title, size = read(node, "title", str, ""), read_size(node)
-        height = read(node, "height", int, 0)
+        height, narrow_height = read(node, "height", int, 0), read(node, "narrowHeight", int, 0)
         if platform and platform not in SERVERS:
             raise ContentError("Unknown platform.")
 
@@ -573,18 +551,22 @@ class Renderer:
         picture = self.picture(node, SIZES[size], is_described=False) or mark_safe("")
         if found := find_video(url, platform):
             provider, match = found
-            attributes = provider_attributes(provider, match, "video", "key", "host")
+            attributes = provider_attributes(provider, match, "video", "host")
             words = [provider.name, title or url]
             if provider is FRAME:
                 # The address of a frame is no help to anybody.
                 words = [host_name(url), title]
-                # For the caption below the loaded frame.
-                details = [("height", max(height, 0)), ("title", title)]
+                # For the overlay and the caption, which embeds.mjs puts in place of the link.
+                details = [
+                    ("height", max(height, 0)),
+                    ("narrow-height", max(narrow_height, 0)),
+                    ("title", title),
+                ]
                 attributes += format_html_join(
                     "", ' data-{}="{}"', (row for row in details if row[1])
                 )
 
-            # A link until the reader plays the video, so nothing loads from the provider.
+            # The script of the blog puts the video or the frame in place of this link.
             link = format_html(
                 '<a href="{}"{}>{}<span>{}</span></a>',
                 url,
@@ -592,9 +574,7 @@ class Renderer:
                 picture,
                 ": ".join(filter(None, words)),
             )
-            classes = "video portrait" if provider.is_portrait else sized("video", size)
-            if provider is FRAME:
-                classes = sized("video frame", size)
+            classes = sized("video frame" if provider is FRAME else "video", size)
             return self.figure(classes, link, "")
 
         if SAFE_URL.match(url):

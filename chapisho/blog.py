@@ -12,7 +12,6 @@ from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
-from django.conf import settings
 from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
@@ -23,7 +22,6 @@ from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
-from django.views.decorators.csp import csp_override, csp_report_only_override
 from django.views.decorators.http import require_safe
 from markupsafe import Markup
 
@@ -45,6 +43,7 @@ from chapisho.models import (
     Tag,
     User,
 )
+from chapisho.policy import allow_frames
 
 logger = logging.getLogger(__name__)
 
@@ -218,7 +217,7 @@ def head(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
     sources = image_credits(request, data) if is_public else Markup("")
-    return Markup("").join([metas, *links, sources, diagram_styles(data), embed_script(data)])
+    return Markup("").join([metas, *links, sources, diagram_styles(data), embed_script(site, data)])
 
 
 def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -264,23 +263,28 @@ def diagram_styles(data: dict[str, Any]) -> Markup:
     return Markup('<link rel="stylesheet" href="{}">').format(static("css/diagrams.css"))
 
 
-def embed_script(data: dict[str, Any]) -> Markup:
+def embed_script(site: Site, data: dict[str, Any]) -> Markup:
     if not is_shown(' data-provider="', data):
         return Markup("")
 
     texts = {
         "video-hint": _("A click loads the video from {name}."),
         "video-playing": _("The video is loaded from {name}."),
-        "frame-hint": _("A click loads the content from {name}."),
-        "frame-playing": _("loaded from {name}"),
+        "load-frame": _("Load content"),
+        "frame-hint": _("This sends the IP address to {name}."),
         "show-post": _("Load the original from {name}"),
         "post-shown": _("The original is loaded from {name}."),
     }
+    if site.frames_wait:
+        texts["frames-wait"] = "true"
     attributes = Markup("").join(
         Markup(' data-{}="{}"').format(name, text) for name, text in texts.items()
     )
-    script = Markup('<script type="module" src="{}"{}></script>')
-    return script.format(static("js/embeds.mjs"), attributes)
+    # Without the preload, the browser finds the import only after it has loaded the script.
+    script = Markup(
+        '<link rel="modulepreload" href="{}"><script type="module" src="{}"{}></script>'
+    )
+    return script.format(static("js/frames.mjs"), static("js/embeds.mjs"), attributes)
 
 
 def render(site: Site, template: str, data: dict[str, Any]) -> str:
@@ -346,17 +350,7 @@ def with_players(
     if not hosts:
         return response
 
-    frames = [f"https://{host}" for host in sorted(hosts)]
-    # DEBUG sets the second one, and production the first.
-    for override, policy in (
-        (csp_override, settings.SECURE_CSP),
-        (csp_report_only_override, settings.SECURE_CSP_REPORT_ONLY),
-    ):
-        if policy:
-            allowed = policy | {"frame-src": [*policy["frame-src"], *frames]}
-            response = override(allowed)(lambda _request, shown=response: shown)(request)
-
-    return response
+    return allow_frames(request, response, [f"https://{host}" for host in sorted(hosts)])
 
 
 def entry_path(entry: Entry) -> str:

@@ -1,15 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // Plays the videos of a blog in place, and shows the originals of posts and the frames of other
 // sites. Until a click, nothing loads from the provider, so it learns nothing about the readers of the page.
+// The settings of a blog may exempt the frames from the click.
 
-const NAMES = { youtube: "YouTube", vimeo: "Vimeo", tiktok: "TikTok", x: "X", bluesky: "Bluesky" };
+import { MAX_HEIGHT, onHeight, reportedHeight, SANDBOX } from "./frames.mjs";
+
+const NAMES = { youtube: "YouTube", x: "X", bluesky: "Bluesky" };
 /** Whom a click tells about the reader. A host stands for any other site or server. */
 const nameOf = ({ dataset: { host, provider } }) =>
     host?.replace(/^www\./, "") ?? NAMES[provider];
-// In pixels. A long post with several images needs less.
-const MAX_HEIGHT = 5000;
-// Any site or server may be behind a frame. It must not send the reader to another page.
-const SANDBOX = "allow-same-origin allow-scripts allow-popups allow-popups-to-escape-sandbox";
+// Between the widths that the editor measures: that of a phone and that of the text.
+const NARROW = 500;
 
 // A time such as 90, 90s or 1h2m3s.
 function seconds(time) {
@@ -26,21 +27,6 @@ const PLAYERS = {
         if (start) url.searchParams.set("start", start);
         return url;
     },
-    vimeo: ({ video, key }, link) => {
-        const url = new URL(video, "https://player.vimeo.com/video/");
-        url.searchParams.set("autoplay", 1);
-        url.searchParams.set("dnt", 1);
-        // An unlisted video needs it.
-        if (key) url.searchParams.set("h", key);
-        const start = seconds(new URLSearchParams(link.hash.slice(1)).get("t"));
-        if (start) url.hash = `t=${start}s`;
-        return url;
-    },
-    tiktok: ({ video }) => {
-        const url = new URL(video, "https://www.tiktok.com/player/v1/");
-        url.searchParams.set("autoplay", 1);
-        return url;
-    },
     peertube: ({ video, host }, link) => {
         const url = new URL(video, `https://${host}/videos/embed/`);
         url.searchParams.set("autoplay", 1);
@@ -50,44 +36,7 @@ const PLAYERS = {
         if (start) url.searchParams.set("start", start);
         return url;
     },
-    frame: (_details, link) => link,
 };
-
-/** The height that a frame reports in one of the usual forms, some of them in a string. */
-function reportedHeight(message) {
-    let data = message;
-    try {
-        if (typeof message === "string") data = JSON.parse(message);
-    } catch {
-        return 0;
-    }
-
-    // AMP, which Datawrapper follows, and Embedly.
-    if (data?.type === "embed-size" || data?.context === "iframe.resize") return Number(data.height);
-    // Instagram.
-    return data?.type === "MEASURE" ? Number(data.details?.height) : 0;
-}
-
-/** Call `apply` with each height in pixels that `read` finds in a message of the frame. */
-function onHeight(frame, read, apply) {
-    addEventListener("message", ({ source, data }) => {
-        if (source !== frame.contentWindow) return;
-
-        const pixels = Math.ceil(read(data));
-        if (pixels > 0) apply(Math.min(pixels, MAX_HEIGHT));
-    });
-}
-
-/** Give a frame its own height. The themes give it the shape of a video otherwise. */
-function fitHeight(frame, height) {
-    const apply = (pixels) => {
-        // A border of the theme is part of the height.
-        const border = frame.offsetHeight - frame.clientHeight;
-        frame.style.height = `${pixels + border}px`;
-    };
-    if (height > 0) apply(Math.min(height, MAX_HEIGHT));
-    onHeight(frame, reportedHeight, apply);
-}
 
 /** Put the player in place of the preview image. The title stays below it, as a link. */
 function play(link) {
@@ -105,18 +54,8 @@ function play(link) {
     link.querySelector("picture, img")?.remove();
     link.before(frame);
     link.closest(".video").classList.add("playing");
-    if (link.dataset.provider === "frame") fitHeight(frame, Number(link.dataset.height ?? 0));
     // It stands where somebody just clicked, so the page need not scroll there.
     frame.focus({ preventScroll: true });
-}
-
-/** Name the source of a loaded frame as a caption, since charts and maps have no room for a bar. */
-function addCaption(link, source) {
-    const { title } = link.dataset;
-    const caption = document.createElement("figcaption");
-    link.replaceWith(caption);
-    link.textContent = title ?? nameOf(link);
-    caption.append(link, title ? ` · ${source}` : "");
 }
 
 /** Whether a click opens a new tab or saves the link. */
@@ -125,11 +64,10 @@ const opensElsewhere = (event) =>
 
 const texts = document.querySelector("script[data-video-hint]").dataset;
 
-for (const link of document.querySelectorAll(".video a[data-provider]")) {
+for (const link of document.querySelectorAll(".video:not(.frame) a[data-provider]")) {
     const name = nameOf(link);
-    const isFrame = link.dataset.provider === "frame";
     const hint = document.createElement("small");
-    hint.textContent = (isFrame ? texts.frameHint : texts.videoHint).replace("{name}", name);
+    hint.textContent = texts.videoHint.replace("{name}", name);
     link.after(hint);
 
     const start = (event) => {
@@ -138,14 +76,76 @@ for (const link of document.querySelectorAll(".video a[data-provider]")) {
         event.preventDefault();
         link.removeEventListener("click", start);
         play(link);
-        if (isFrame) {
-            hint.remove();
-            addCaption(link, texts.framePlaying.replace("{name}", name));
-        } else {
-            hint.textContent = texts.videoPlaying.replace("{name}", name);
-        }
+        hint.textContent = texts.videoPlaying.replace("{name}", name);
     };
     link.addEventListener("click", start);
+}
+
+/** The frame of another site. */
+function siteFrame(link, height) {
+    const frame = document.createElement("iframe");
+    frame.title = link.textContent;
+    frame.allow = "encrypted-media; fullscreen; picture-in-picture";
+    frame.allowFullscreen = true;
+    frame.referrerPolicy = "strict-origin-when-cross-origin";
+    frame.sandbox = `${SANDBOX} allow-forms`;
+    frame.loading = "lazy";
+    frame.src = link.href;
+
+    const apply = (pixels) => {
+        // A border of the theme is part of the height.
+        const border = frame.offsetHeight - frame.clientHeight;
+        frame.style.height = `${pixels + border}px`;
+    };
+    // The themes give it the shape of a video otherwise.
+    if (height) frame.style.height = `${height}px`;
+    onHeight(frame, reportedHeight, apply);
+    return frame;
+}
+
+/** What stands in the place of a frame until somebody asks for it. */
+function overlay(name, title, height) {
+    const box = document.createElement("div");
+    box.className = "overlay";
+    // The shape of a video would count as its least height.
+    if (height) Object.assign(box.style, { height: `${height}px`, aspectRatio: "auto" });
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = texts.loadFrame;
+    const hint = document.createElement("small");
+    hint.textContent = texts.frameHint.replace("{name}", name);
+    if (title) {
+        const heading = document.createElement("strong");
+        heading.textContent = title;
+        box.append(heading);
+    }
+    box.append(button, hint);
+    return [box, button];
+}
+
+for (const link of document.querySelectorAll(".video.frame a[data-provider]")) {
+    const name = nameOf(link);
+    const { title, height, narrowHeight } = link.dataset;
+    const isNarrow = link.closest("figure").clientWidth < NARROW;
+    const pixels = Math.min(Number((isNarrow && narrowHeight) || height || 0), MAX_HEIGHT);
+
+    const caption = document.createElement("figcaption");
+    link.replaceWith(caption);
+    link.textContent = title ?? name;
+    caption.append(link, title ? ` · ${name}` : "");
+    if (!texts.framesWait) {
+        caption.before(siteFrame(link, pixels));
+        continue;
+    }
+
+    const [box, button] = overlay(name, title, pixels);
+    caption.before(box);
+    button.addEventListener("click", () => {
+        const frame = siteFrame(link, pixels);
+        box.replaceWith(frame);
+        // It stands where somebody just clicked, so the page need not scroll there.
+        frame.focus({ preventScroll: true });
+    });
 }
 
 // Addresses of the frames for posts, and how each one reports its height.

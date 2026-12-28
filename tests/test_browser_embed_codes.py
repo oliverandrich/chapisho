@@ -12,7 +12,6 @@ SPOTIFY = (
     'frameBorder="0" allowfullscreen="" allow="autoplay" loading="lazy" title="Fog"></iframe>'
 )
 SCRIPT = '<script async src="//sea.example/embed.js"></script>'
-INSTAGRAM = "https://www.instagram.com/p/a-B_1/embed/captioned/"
 
 
 def frame(url: str, height: int = 0, title: str = "") -> dict:
@@ -23,6 +22,17 @@ class EmbedCodeTest(EditorCase):
     def setUp(self):
         super().setUp()
         self.asked: list[str] = []
+
+    def frame(self, url: str) -> str:
+        if "spotify" in url:
+            return super().frame(url)
+        # Firefox gives a frame its width only shortly before it draws.
+        return """<script>
+            requestAnimationFrame(() => {
+                const height = 1000 + innerWidth;
+                parent.postMessage({ sentinel: "amp", type: "embed-size", height }, "*");
+            });
+        </script>"""
 
     def embed(self, url: str) -> Found:
         self.asked.append(url)
@@ -73,11 +83,9 @@ class EmbedCodeTest(EditorCase):
             },
             '<blockquote class="instagram-media" data-instgrm-permalink='
             '"https://www.instagram.com/p/a-B_1/?utm_source=ig_embed"><a href="https://x.example">x'
-            f"</a></blockquote>{SCRIPT}": frame(INSTAGRAM, title="Instagram"),
-            "https://www.instagram.com/p/a-B_1/": frame(INSTAGRAM, title="Instagram"),
-            "https://www.instagram.com/ada/reel/a-B_1/?igsh=x": frame(
-                "https://www.instagram.com/reel/a-B_1/embed/captioned/", title="Instagram"
-            ),
+            f"</a></blockquote>{SCRIPT}": {
+                "url": "https://www.instagram.com/p/a-B_1/?utm_source=ig_embed"
+            },
             # The post stands first there, before its author and the group.
             '<blockquote class="reddit-embed-bq"><a href="https://www.reddit.com/r/sea/comments/1/x/">'
             'Fog</a> by <a href="https://www.reddit.com/user/ada/">ada</a></blockquote>': {
@@ -127,18 +135,39 @@ class EmbedCodeTest(EditorCase):
         self.assertIn("<p>Below</p>", html)
         self.assertNotIn("iframe", str(post.content))
 
-    def test_the_server_asks_nobody_about_a_frame(self):
+    def test_the_server_asks_nobody_about_a_code(self):
         post = self.new_post()
         self.text.click()
-        for text in (SPOTIFY, "https://www.instagram.com/p/a-B_1/"):
+        self.insert("embed")
+        field = self.page.get_by_label("Link to embed")
+        field.fill(SPOTIFY)
+        field.press("Enter")
+        # The answer to a request would replace the block later.
+        self.page.wait_for_load_state("networkidle")
+        self.assertEqual(self.asked, [])
+        self.assertEqual(self.saved(post).count('data-provider="frame"'), 1)
+
+    def test_the_editor_measures_a_frame(self):
+        post = self.new_post()
+        self.text.click()
+        for text in (
+            # Its height depends on the width, and the code names only one.
+            '<iframe src="https://chart.example/1" height="300"></iframe>',
+            "https://www.instagram.com/p/a-B_1/",
+            # It reports nothing, so the height of the code stays.
+            SPOTIFY,
+        ):
             self.insert("embed")
             field = self.page.get_by_label("Link to embed").last
             field.fill(text)
             field.press("Enter")
-        # The answer to a request would replace the block later.
-        self.page.wait_for_load_state("networkidle")
-        self.assertEqual(self.asked, [])
-        self.assertEqual(self.saved(post).count('data-provider="frame"'), 2)
+            # One in the width of the text, and one in that of a phone.
+            expect(self.page.locator("iframe")).to_have_count(2)
+            expect(self.page.locator("iframe")).to_have_count(0)
+
+        html = self.saved(post)
+        self.assertEqual(html.count('data-height="1720" data-narrow-height="1342"'), 2)
+        self.assertIn('data-height="352" data-title="Fog"', html)
 
     def test_the_code_of_a_video_becomes_the_video(self):
         post = self.new_post()

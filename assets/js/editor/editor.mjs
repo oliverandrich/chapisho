@@ -62,7 +62,7 @@ import {
     redrawBlocks,
 } from "./blocks.mjs";
 import { registerAutolink } from "./autolink.mjs";
-import { provider } from "./embed_code.mjs";
+import { isEmbeddable } from "./embed_code.mjs";
 import { registerBlockBar } from "./blockbar.mjs";
 import { gettext } from "./dom.mjs";
 import {
@@ -522,7 +522,7 @@ export function mountEditor(root, { state, kind, onChange }) {
         (event) => {
             const text = event.clipboardData?.getData("text/plain").trim() ?? "";
             const selection = $getSelection();
-            if (!provider(text) || !$isRangeSelection(selection) || !selection.isCollapsed())
+            if (!isEmbeddable(text) || !$isRangeSelection(selection) || !selection.isCollapsed())
                 return false;
 
             const at = selection.anchor.getNode().getTopLevelElement();

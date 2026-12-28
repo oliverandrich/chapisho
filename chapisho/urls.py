@@ -50,6 +50,7 @@ urlpatterns = [
     path("sites/<slug:site>/settings/look/", studio.look_settings, name="look_settings"),
     path("sites/<slug:site>/settings/look/covers/", studio.change_covers, name="change_covers"),
     path("sites/<slug:site>/settings/look/authors/", studio.change_authors, name="change_authors"),
+    path("sites/<slug:site>/settings/look/frames/", studio.change_frames, name="change_frames"),
     path("sites/<slug:site>/settings/look/picture/", studio.change_picture, name="change_picture"),
     path(
         "sites/<slug:site>/settings/look/picture/remove/",

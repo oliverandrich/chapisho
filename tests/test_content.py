@@ -272,18 +272,15 @@ class VideoTest(RenderCase):
             "https://m.youtube.com/shorts/dQw4w9WgXcQ": ("youtube", "dQw4w9WgXcQ"),
             "https://www.youtube.com/live/dQw4w9WgXcQ": ("youtube", "dQw4w9WgXcQ"),
             "http://www.youtube.com/embed/dQw4w9WgXcQ": ("youtube", "dQw4w9WgXcQ"),
-            "https://vimeo.com/12345": ("vimeo", "12345"),
-            "https://vimeo.com/channels/staffpicks/12345": ("vimeo", "12345"),
         }
         for url, (provider, video) in videos.items():
             with self.subTest(url):
                 escaped = url.replace("&", "&amp;")
-                name = {"youtube": "YouTube", "vimeo": "Vimeo"}[provider]
                 self.assert_renders(
                     {"type": "embed", "url": url},
                     html=(
                         f'<figure class="video"><a href="{escaped}" data-provider="{provider}"'
-                        f' data-video="{video}"><span>{name}: {escaped}</span></a></figure>'
+                        f' data-video="{video}"><span>YouTube: {escaped}</span></a></figure>'
                     ),
                 )
 
@@ -338,8 +335,9 @@ class VideoTest(RenderCase):
             ' data-provider="frame" data-host="open.music.example:8443"'
         )
         self.assert_renders(
-            frame | {"title": "Fog", "height": 352, "size": "wide"},
-            html=f'<figure class="video frame wide">{link} data-height="352" data-title="Fog">'
+            frame | {"title": "Fog", "height": 352, "narrowHeight": 410, "size": "wide"},
+            html=f'<figure class="video frame wide">{link} data-height="352"'
+            ' data-narrow-height="410" data-title="Fog">'
             "<span>open.music.example: Fog</span></a></figure>",
         )
         # A frame without a height of its own gets the shape of a video.
@@ -362,22 +360,8 @@ class VideoTest(RenderCase):
             with self.subTest(url):
                 self.assertNotIn("data-video", render(document({"type": "embed", "url": url}), {}))
 
-    def test_a_video_of_tiktok_has_one_size(self):
-        url = "https://www.tiktok.com/@ada.sea/video/7106594312292453675?lang=de"
-        self.assert_renders(
-            {"type": "embed", "url": url, "title": "@ada.sea", "size": "wide"},
-            html=f'<figure class="video portrait"><a href="{url}" data-provider="tiktok"'
-            ' data-video="7106594312292453675"><span>TikTok: @ada.sea</span></a></figure>',
-        )
-
-    def test_an_unlisted_video_keeps_the_key_its_player_needs(self):
-        for url in ("https://vimeo.com/12345/abcdef1234", "https://vimeo.com/12345?h=abcdef1234"):
-            with self.subTest(url):
-                html = render(document({"type": "embed", "url": url}), {})
-                self.assertIn('data-video="12345" data-key="abcdef1234"', html)
-
     def test_other_addresses_stay_links(self):
-        for url in ("https://evil.example/watch?v=dQw4w9WgXcQ", "https://vimeo.com/about"):
+        for url in ("https://evil.example/watch?v=dQw4w9WgXcQ", "https://vimeo.com/12345"):
             with self.subTest(url):
                 self.assert_renders(
                     {"type": "embed", "url": url}, html=f'<p><a href="{url}">{url}</a></p>'

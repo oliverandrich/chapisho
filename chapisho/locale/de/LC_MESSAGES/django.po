@@ -619,14 +619,6 @@ msgstr "Titel des Inhalts"
 msgid "This code holds no address of a page. Please paste the link instead."
 msgstr "Dieser Code enthält keine Adresse einer Seite. Bitte füge stattdessen den Link ein."
 
-#: chapisho/blog.py
-msgid "A click loads the content from {name}."
-msgstr "Ein Klick lädt den Inhalt von {name}."
-
-#: chapisho/blog.py
-msgid "loaded from {name}"
-msgstr "geladen von {name}"
-
 #: chapisho/writing.py
 msgid "The post could not be loaded. The old text stays."
 msgstr "Der Post konnte nicht geladen werden. Der alte Text bleibt."
@@ -2500,3 +2492,23 @@ msgstr "Autor*innen"
 #: chapisho/templates/studio/domain_settings.html
 msgid "New domain"
 msgstr "Neue Domain"
+
+#: chapisho/blog.py
+msgid "Load content"
+msgstr "Inhalt laden"
+
+#: chapisho/blog.py
+msgid "This sends the IP address to {name}."
+msgstr "Dabei wird die IP-Adresse an {name} übertragen."
+
+#: chapisho/templates/studio/look_settings.html
+msgid "Embedded content"
+msgstr "Eingebettete Inhalte"
+
+#: chapisho/models.py
+msgid "Load the content of other sites only after a click"
+msgstr "Inhalte anderer Sites erst nach einem Klick laden"
+
+#: chapisho/models.py
+msgid "Such as music, charts and maps. Otherwise their provider learns the IP address of everybody who reads the post, and your privacy policy should mention it. Videos from YouTube and PeerTube always wait for a click."
+msgstr "Zum Beispiel Musik, Diagramme und Karten. Sonst erfährt ihr Anbieter die IP-Adresse von allen, die den Beitrag lesen, und das gehört in deine Datenschutzerklärung. Videos von YouTube und PeerTube warten immer auf einen Klick."

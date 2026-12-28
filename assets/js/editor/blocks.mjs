@@ -24,6 +24,7 @@ import {
 import { detailsButton, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
+import { measureFrame } from "./measure.mjs";
 import {
     drawDiagram,
     imageData,
@@ -635,7 +636,10 @@ async function loadDetails(editor, key, url, load, store, tag = HISTORY_MERGE_TA
 function loadPreview(editor, key, url, isVideo) {
     const load = async (address) => {
         try {
-            return await loadEmbed(address);
+            const answer = await loadEmbed(address);
+            // The server knows the heights of some sites.
+            if (answer.platform !== "frame" || answer.heights.height) return answer;
+            return { ...answer, heights: await measureFrame(answer.url) };
         } catch (error) {
             if (isVideo) throw error;
             // Somebody can still write the words of the card.
@@ -648,6 +652,8 @@ function loadPreview(editor, key, url, isVideo) {
             node.__platform = answer.platform;
             node.__image = answer.image;
             node.__title = answer.title;
+            node.__height = answer.heights?.height ?? 0;
+            node.__narrowHeight = answer.heights?.narrowHeight ?? 0;
             return;
         }
 
@@ -663,6 +669,15 @@ function loadPreview(editor, key, url, isVideo) {
         if (isSelected) $selectBlock(other);
     };
     return loadDetails(editor, key, url, load, store);
+}
+
+/** Store how high the frame of an embed code is, where it tells more than the code. */
+function loadHeights(editor, key, url) {
+    const store = (node, { height, narrowHeight }) => {
+        node.__height = height ?? node.__height;
+        node.__narrowHeight = narrowHeight ?? node.__narrowHeight;
+    };
+    return loadDetails(editor, key, url, measureFrame, store);
 }
 
 /** A block with the fields of an answer. Each class lists its own in $config(). */
@@ -740,8 +755,10 @@ export class EmbedNode extends Block {
     __platform = "";
     __image = 0;
     __title = "";
-    // Of a frame, in pixels. Without one it has the shape of a video.
+    // Of a frame, in pixels, in the width of the text and of a phone. Without one it has the shape
+    // of a video.
     __height = 0;
+    __narrowHeight = 0;
     __size = "regular";
 
     $config() {
@@ -753,6 +770,7 @@ export class EmbedNode extends Block {
                 image: withField(numberValue(), { field: "__image" }),
                 title: withField(stringValue(), { field: "__title" }),
                 height: withField(numberValue(), { field: "__height" }),
+                narrowHeight: withField(numberValue(), { field: "__narrowHeight" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
             }),
         });
@@ -815,7 +833,8 @@ export class EmbedNode extends Block {
             gettext("Paste a link or an embed code"),
             gettext("Link to embed"),
             ({ url, platform }) => {
-                if (platform !== "frame") loadPreview(editor, key, url, Boolean(provider(url)));
+                if (platform === "frame") loadHeights(editor, key, url);
+                else loadPreview(editor, key, url, Boolean(provider(url)));
             },
             readEmbed,
         );
@@ -831,9 +850,8 @@ export class EmbedNode extends Block {
             const known = provider(node.__url);
             shown = node.__url;
             const isFrame = node.__platform === "frame";
-            isVideo = Boolean(known || node.__platform);
-            markSize(known?.isPortrait ? "regular" : node.__size);
-            sizes.forEach((each) => (each.hidden = Boolean(known?.isPortrait)));
+            isVideo = !isFrame && Boolean(known || node.__platform);
+            markSize(node.__size);
             showForm(node);
             card.hidden = !node.__url;
             showImage(poster, src);
@@ -842,13 +860,15 @@ export class EmbedNode extends Block {
             title.hidden = !isFrame;
             show(title, node.__title);
             address.textContent = node.__url;
-            const doing = isVideo ? gettext("Loading the preview image …") : gettext("Loading the page …");
+            const doing = isVideo
+                ? gettext("Loading the preview image …")
+                : gettext("Loading the page …");
             state.textContent = isLoading ? doing : "";
             problem.textContent =
                 pending?.error || (image?.missing ? gettext("This image no longer exists.") : "");
             // An image can be missing, such as one deleted among the media.
             load.hidden =
-                isLoading || isFrame || known?.isPortrait || (node.__image > 0 && !image?.missing);
+                isLoading || isFrame || (node.__image > 0 && !image?.missing);
             remove.hidden = !node.__image;
         };
     }

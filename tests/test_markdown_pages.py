@@ -75,7 +75,7 @@ class EntryTest(MarkdownCase):
             node("code", text("if a:"), {"type": "linebreak"}, text("  b"), language="python"),
             {"type": "diagram", "code": "graph TD", "caption": "Flow"},
             {"type": "image", "image": image.pk, "caption": "Mia"},
-            {"type": "embed", "url": "https://vimeo.com/1", "title": "A film"},
+            {"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ", "title": "A film"},
             {"type": "bookmark", "url": "https://sea.example/", "title": "Boats", "site": "Sea"},
         ]
         post = Post(site=self.site, title="All", content=document(*blocks))
@@ -91,7 +91,7 @@ class EntryTest(MarkdownCase):
             "\n---\n\n```python\nif a:\n  b\n```\n",
             "\n```mermaid\ngraph TD\n```\n",
             f"\n![A \\[cat\\]](http://ada.example{image.file.url})\n\n*Mia · Jane*\n",
-            "[Vimeo: A film](https://vimeo.com/1)\n",
+            "[YouTube: A film](https://youtu.be/dQw4w9WgXcQ)\n",
             "[Boats](https://sea.example/)  \nSea\n",
         ):
             with self.subTest(expected):

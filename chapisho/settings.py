@@ -86,11 +86,9 @@ CONTENT_SECURITY_POLICY = {
     # The editor previews an image from memory while it uploads.
     "img-src": [CSP.SELF, "data:", "blob:"],
     # The players of videos on the blogs, which load after a click.
-    # with_players() adds the servers of PeerTube and Mastodon that a page needs.
+    # with_players() adds the servers and frames that a page needs.
     "frame-src": [
         "https://www.youtube-nocookie.com",
-        "https://player.vimeo.com",
-        "https://www.tiktok.com",
         "https://embed.bsky.app",
         "https://platform.twitter.com",
     ],

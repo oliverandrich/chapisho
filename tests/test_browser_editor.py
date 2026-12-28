@@ -8,7 +8,7 @@ from unittest import mock
 from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import FilePayload, Locator, expect
+from playwright.sync_api import FilePayload, Locator, Route, expect
 
 from chapisho import content, embeds, images
 from chapisho.embeds import Found
@@ -52,11 +52,21 @@ class EditorCase(BrowserTestCase):
         self.text = self.page.locator("#text")
         self.photos = 0
 
-        # No test asks a real site.
+        # No test asks a real site, neither from the server nor from the editor.
+        def answer(route: Route) -> None:
+            route.fulfill(content_type="text/html", body=self.frame(route.request.url))
+
+        # The live server has the host localhost, and each blog one below it.
+        self.context.route(re.compile(r"^https?://(?![^/:]*localhost[/:])"), answer)
         embed = mock.patch.object(embeds, "fetch", side_effect=self.embed)
         embed.start()
         self.addCleanup(embed.stop)
         self.has_preview = True
+
+    def frame(self, url: str) -> str:
+        """The page of a frame whose height the editor measures."""
+
+        return "<p>The player</p>"
 
     def embed(self, url: str) -> Found:
         """What the server finds at a link. A few hosts stand for the kinds of sites."""
@@ -68,8 +78,8 @@ class EditorCase(BrowserTestCase):
         host = content.host_name(url)
         if host == "tube.example":
             return replace(found, platform="peertube")
-        if host == "tiktok.com":
-            return replace(found, title="@ada", data=b"")
+        if frame := embeds.find_frame(url):
+            return frame
         if content.find_video(url):
             return found
         return replace(found, kind="bookmark", description="All about it.", site="The Sea")
@@ -708,17 +718,14 @@ class BlockTest(EditorCase):
         expect(block.locator("> img")).to_have_js_property("naturalWidth", 640)
         self.assertIn('data-video="abc" data-host="tube.example"', self.saved(post))
 
-    def test_a_video_of_tiktok_has_neither_image_nor_sizes(self):
+    def test_the_link_of_a_frame_becomes_the_frame(self):
         post = self.new_post()
         self.text.click()
         self.paste("https://www.tiktok.com/@ada/video/12345")
         block = self.page.locator("[data-block=embed]")
-        expect(block.locator("strong")).to_have_text("@ada")
-        block.locator("[data-card] strong").click()
-        expect(block.get_by_role("button", name="Move up")).to_be_visible()
-        for name in ("Load preview image", "Wide"):
-            expect(block.get_by_role("button", name=name)).to_be_hidden()
-        self.assertIn('<figure class="video portrait">', self.saved(post))
+        expect(block.get_by_label("Title of the content")).to_have_value("TikTok")
+        expect(block.get_by_role("button", name="Load preview image")).to_be_hidden()
+        self.assertIn('href="https://www.tiktok.com/player/v1/12345"', self.saved(post))
 
     def test_another_page_becomes_a_link_card(self):
         post = self.new_post()
@@ -929,7 +936,7 @@ class BlockTest(EditorCase):
         self.assertEqual([(n["url"], n["image"], n["title"]) for n in embed], [("", 0, "")])
 
     def test_a_missing_preview_image_can_be_removed_and_loaded(self):
-        node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345", "image": 999}
+        node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ", "image": 999}
         post = Post.objects.create(site=self.site, author=self.user, content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
@@ -941,13 +948,13 @@ class BlockTest(EditorCase):
         self.assertEqual(post.content["root"]["children"][0]["image"], 0)
 
     def test_a_video_from_before_the_preview_images(self):
-        node = {"type": "embed", "version": 1, "url": "https://vimeo.com/12345"}
+        node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ"}
         post = Post.objects.create(site=self.site, author=self.user, content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         block.get_by_role("button", name="Load preview image").click()
         expect(block).to_contain_text("Sea and sun")
-        self.assertIn('data-video="12345"', self.saved(post))
+        self.assertIn('data-video="dQw4w9WgXcQ"', self.saved(post))
 
 
 class SavingTest(EditorCase):

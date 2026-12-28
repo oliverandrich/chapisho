@@ -38,11 +38,22 @@ from django.views.decorators.http import require_POST
 from lucide.templatetags.lucide import lucide
 from reversion.models import Version
 
-from chapisho import cards, content, diagrams, highlighting, images, outbound, sharing, versions
+from chapisho import (
+    cards,
+    content,
+    diagrams,
+    embeds,
+    highlighting,
+    images,
+    outbound,
+    sharing,
+    versions,
+)
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
 from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
+from chapisho.policy import allow_frames
 from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, site_page
@@ -444,10 +455,10 @@ def editor_page(
             {
                 "name": each.name,
                 "pattern": each.pattern.pattern,
-                "isPortrait": each.is_portrait,
             }
             for each in content.VIDEOS
         ],
+        "frames": [each.pattern.pattern for each in embeds.FRAME_LINKS],
         "languages": {"names": highlighting.LANGUAGES, "aliases": highlighting.ALIASES},
         "card": {"width": cards.MIN_WIDTH, "height": cards.MIN_HEIGHT},
         "urls": {
@@ -485,7 +496,9 @@ def editor_page(
         "may_publish": may_publish,
         "data": data,
     }
-    return site_page(request, access, "studio/editor.html", context)
+    response = site_page(request, access, "studio/editor.html", context)
+    # The editor measures the height of a frame, which may come from any site.
+    return allow_frames(request, response, ["https:"])
 
 
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
