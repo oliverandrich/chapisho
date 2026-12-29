@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from chapisho import content, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected
-from chapisho.models import Entry, Post
+from chapisho.models import Entry, Image, Post
 from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import (
@@ -43,6 +43,28 @@ def possible_actions(access: Access, entry: Entry) -> set[str]:
     if access.may_publish(entry):
         actions.add("publish")
     return actions
+
+
+def check_alt_texts(access: Access, entry: Entry) -> None:
+    """Raises ValidationError if the site requires alt texts and an image of the entry has none."""
+
+    if not access.site.requires_alt_texts:
+        return
+
+    placed = content.placed_image_ids(entry.shown_content)
+    missing = Image.objects.filter(site=access.site, pk__in=placed, alt="")
+    count = missing.count()
+    if not count:
+        return
+
+    text = ngettext(
+        "%(number)s image has no alt text yet.", "%(number)s images have no alt text yet.", count
+    )
+    message = text % {"number": count}
+    # The editor shows no label on an image that this person may not edit.
+    if missing.exclude(pk__in=access.images().values("pk")).exists():
+        message += " " + _("You may not edit all of them. Please ask an editor.")
+    raise ValidationError(message)
 
 
 @transaction.atomic
@@ -75,6 +97,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
             raise ValidationError(text)
         if not entry.title:
             raise ValidationError(_("There is nothing to publish yet."))
+    if action in {"publish", "submit"}:
+        check_alt_texts(access, entry)
 
     entry.restored_from = None
     entry.card_is_drawn = details["card_is_drawn"]

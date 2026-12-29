@@ -18,7 +18,12 @@ from tests.test_writing import Role, written
 class VersionImagesTest(VersionCase):
     def image(self, name: str = "x") -> Image:
         return Image.objects.create(
-            site=self.site, name=name, file=f"images/{name}.jpg", width=1200, height=630
+            site=self.site,
+            name=name,
+            file=f"images/{name}.jpg",
+            width=1200,
+            height=630,
+            alt="Sea",
         )
 
     def delete(self, image: Image):

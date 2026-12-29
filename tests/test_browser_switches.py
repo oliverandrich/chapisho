@@ -40,6 +40,22 @@ class SwitchTest(BrowserTestCase):
         expect(self.switch).not_to_be_checked()
         self.assertFalse(self.is_on())
 
+    def test_the_only_switch_of_a_page_is_turned_off(self):
+        address = reverse("writing_settings", args=["ada"])
+        self.page.goto(self.url(address))
+        switch = self.page.get_by_role("checkbox", name="Images need an alt text")
+        expect(switch).to_be_checked()
+        for is_on in (False, True):
+            with self.subTest(is_on=is_on):
+                # Without a token in the form, the request of an empty box holds no field at all.
+                with self.page.expect_response(f"**{address}"):
+                    switch.click()
+                expect(self.page.get_by_role("status")).to_have_text("Saved.")
+                self.site.refresh_from_db()
+                self.assertEqual(self.site.requires_alt_texts, is_on)
+                self.page.reload()
+                expect(switch).to_be_checked(checked=is_on)
+
     def test_a_click_saves_after_another_tab_changed_the_token(self):
         self.page.goto(self.address)
 

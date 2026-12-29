@@ -34,6 +34,9 @@ class ReadingTest(EditorCase):
         self.upload("a.jpg")
         expect(self.page.locator("[data-block][aria-busy=true]")).to_have_count(0)
         self.type("Salt & wind")
+        # Without an alt text, the site refuses the publication.
+        self.text.get_by_role("button", name="Alt text missing").click()
+        self.save_description("Waves")
         self.press_publish("Publish")
         panel = self.page.get_by_role("complementary", name="Details")
         panel.get_by_label("Tags").fill("Travel")

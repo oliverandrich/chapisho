@@ -113,7 +113,7 @@ class PublishTest(PublishingCase):
 
     def test_a_video_or_an_image_is_enough(self):
         user = self.sign_in(Role.AUTHOR)
-        image = baker.make(Image, site=self.site, uploaded_by=user, file="images/x.jpg")
+        image = baker.make(Image, site=self.site, uploaded_by=user, file="images/x.jpg", alt="Sea")
         video = {"type": "embed", "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ"}
         for block in (video, {"type": "image", "image": image.pk}):
             with self.subTest(block["type"]):

@@ -238,6 +238,15 @@ class CoverTest(EditorCase):
         self.section.get_by_label("Caption").fill("At six")
         self.cover(post)
 
+        # Nobody has described it yet, which stops the publication.
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = self.page.get_by_role("complementary", name="Details")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(panel.get_by_text("1 image has no alt text yet.")).to_be_visible()
+        panel.get_by_role("button", name="Close").click()
+        self.section.get_by_role("button", name="Alt text missing").click()
+        self.save_description("Fog")
+
         # The panel offers the cover as the image for other sites.
         self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = self.page.get_by_role("complementary", name="Details")

@@ -199,7 +199,8 @@ class VersionPageTest(HistoryCase):
         self.assertRegex(response.text, r'href="https?://ada\.example(:\d+)?/about/"')
 
     def test_an_image_that_is_gone(self):
-        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+        values = {"file": "images/x.jpg", "width": 4, "height": 3, "alt": "Sea"}
+        image = Image.objects.create(site=self.site, **values)
         post = self.entry(author=self.sign_in(Role.AUTHOR), content=single(image))
         self.act(post, "publish")
         (version,) = versions(post)

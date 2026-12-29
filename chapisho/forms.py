@@ -45,6 +45,12 @@ class SiteForm(forms.ModelForm):
         fields = ("name", "tagline", "language", "time_zone")
 
 
+class WritingForm(forms.ModelForm):
+    class Meta:
+        model = Site
+        fields = ("requires_alt_texts",)
+
+
 class CoversForm(forms.ModelForm):
     class Meta:
         model = Site

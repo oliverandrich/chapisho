@@ -158,6 +158,11 @@ class BrowserTestCase(StaticLiveServerTestCase):
         """Describe an image of the editor in the dialog that a button in `part` opens."""
 
         part.get_by_role("button", name="Image details").click()
+        self.save_description(text)
+
+    def save_description(self, text: str) -> None:
+        """Fill the open dialog of an image, save it and wait for its end."""
+
         dialog = self.page.get_by_role("dialog", name="Image")
         dialog.get_by_label("Description").fill(text)
         dialog.get_by_role("button", name="Save changes").click()

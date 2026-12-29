@@ -62,7 +62,7 @@ class SaveCoverTest(CoverCase):
     def test_readers_get_the_cover_with_the_next_publication(self):
         user = self.sign_in(Role.AUTHOR)
         post = self.published(user)
-        cover = self.cover(self.image(user), "At six")
+        cover = self.cover(self.image(user, alt="Fog"), "At six")
         self.assertEqual(self.save(post, cover=cover).status_code, 200)
 
         post.refresh_from_db()

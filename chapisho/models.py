@@ -324,6 +324,13 @@ class Site(models.Model):
             " A person without a name there is left out."
         ),
     )
+    requires_alt_texts = models.BooleanField(
+        _("Images need an alt text"),
+        default=True,
+        help_text=_(
+            "Posts and pages can only be published once each of their images has a description."
+        ),
+    )
     frames_wait = models.BooleanField(
         _("Load the content of other sites only after a click"),
         default=True,

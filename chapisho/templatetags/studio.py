@@ -46,6 +46,7 @@ def navigation(access: Access, path: str) -> list[NavigationItem]:
         ],
         "site_settings": [
             (_("General"), "site_settings"),
+            (_("Writing"), "writing_settings"),
             (_("Look"), "look_settings"),
             (_("Preview images"), "card_settings"),
             (_("Menus"), "menu_settings"),

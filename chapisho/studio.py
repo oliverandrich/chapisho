@@ -38,6 +38,7 @@ from chapisho.forms import (
     PictureForm,
     SiteForm,
     SocialLinkForm,
+    WritingForm,
 )
 from chapisho.models import Domain, Link, Membership, ProfileLink, Site, User
 from chapisho.rights import Access, Right, site_view
@@ -149,7 +150,9 @@ def change_site(
     """A page of the settings that is one form about the site."""
 
     # A copy, since validation writes refused values into the instance the page shows.
-    form = form_class(request.POST or None, instance=copy(access.site))
+    # Without a token, the body of a form whose only box is empty holds nothing.
+    data = request.POST if request.method == "POST" else None
+    form = form_class(data, instance=copy(access.site))
     if form.is_valid():
         return saved(request, access, name, form)
     return settings_page(request, access, name, {"form": form} | context)
@@ -159,6 +162,11 @@ def change_site(
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
     may_delete = access.may(Right.DELETE_SITE)
     return change_site(request, access, "site_settings", SiteForm, may_delete=may_delete)
+
+
+@site_view(Right.CHANGE_SITE)
+def writing_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_site(request, access, "writing_settings", WritingForm)
 
 
 @site_view(Right.CHANGE_SITE)

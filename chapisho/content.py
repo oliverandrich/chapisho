@@ -841,6 +841,18 @@ def image_ids(content: Any) -> set[int]:
     return ids - {0}
 
 
+def placed_image_ids(content: Any) -> set[int]:
+    """The numbers of the images that somebody placed, without those that belong to a link."""
+
+    ids = set()
+    for node in root_nodes(content):
+        if node.get("type") == "image":
+            ids.add(image_id(node))
+        elif node.get("type") == "gallery":
+            ids.update(image_id(item) for item in gallery_items(node))
+    return ids - {0}
+
+
 def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:
     """The numbers of the images in a content, in order, each with the title of its video.
 

@@ -1,0 +1,12 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Writing" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Writing" %}</h1>
+    <section class="mt-8 max-w-xl" aria-labelledby="images-heading">
+        <h2 id="images-heading" class="text-lg font-semibold">{% translate "Images" %}</h2>
+        {% url 'writing_settings' site.slug as url %}
+        {% include "studio/_switch.html" with field=form.requires_alt_texts %}
+    </section>
+{% endblock page %}

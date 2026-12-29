@@ -22,7 +22,7 @@ class CardChoiceTest(PublishingCase):
         buffer = io.BytesIO()
         Pillow.new("RGB", size, color).save(buffer, "PNG")
         file = ContentFile(buffer.getvalue(), f"{color}.png")
-        return Image.objects.create(**{"site": self.site, "file": file} | fields)
+        return Image.objects.create(**{"site": self.site, "file": file, "alt": "Sea"} | fields)
 
     def chosen(self, entry: Post | Page) -> Image | None:
         entry.refresh_from_db()

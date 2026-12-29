@@ -193,6 +193,8 @@ Readers see the credit after the caption, through `Renderer.caption()` or, for a
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
 The label "Alt text missing" lies on each image of the editor without a description, and opens the same dialog.
+`Site.requires_alt_texts`, on by default, refuses to publish or submit an entry with such an image, through `check_alt_texts()` in `publishing.py`.
+Only images that somebody placed count, not those that belong to a link. The settings page "Writing" holds the switch.
 Code that adds an image to a content locks its row through `images.lock_for_use()`, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.

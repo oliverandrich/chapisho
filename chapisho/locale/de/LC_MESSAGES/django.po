@@ -828,6 +828,29 @@ msgid "More entries"
 msgstr "Weitere Einträge"
 
 #: chapisho/publishing.py
+#, python-format
+msgid "%(number)s image has no alt text yet."
+msgid_plural "%(number)s images have no alt text yet."
+msgstr[0] "%(number)s Bild hat noch keinen Alt-Text."
+msgstr[1] "%(number)s Bilder haben noch keinen Alt-Text."
+
+#: chapisho/publishing.py
+msgid "You may not edit all of them. Please ask an editor."
+msgstr "Nicht alle davon darfst du bearbeiten. Bitte die Redaktion um Hilfe."
+
+#: chapisho/models.py
+msgid "Images need an alt text"
+msgstr "Bilder brauchen einen Alt-Text"
+
+#: chapisho/models.py
+msgid "Posts and pages can only be published once each of their images has a description."
+msgstr "Beiträge und Seiten lassen sich erst veröffentlichen, wenn jedes ihrer Bilder eine Beschreibung hat."
+
+#: chapisho/templates/studio/writing_settings.html chapisho/templatetags/studio.py
+msgid "Writing"
+msgstr "Erstellen"
+
+#: chapisho/publishing.py
 msgid "There is nothing to publish yet."
 msgstr "Es gibt noch nichts zu veröffentlichen."
 
