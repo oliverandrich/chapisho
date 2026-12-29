@@ -21,24 +21,29 @@ from django.db import transaction
 from django.db.models import F
 from django.tasks import task
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from chapisho import encryption
 from chapisho.blog import entry_path
 from chapisho.mastodon import MastodonError, call, text_of
 from chapisho.models import Image, MastodonAccount, MastodonStatus, Post
 from chapisho.social_posts import safe_address
-from chapisho.status_text import Limits, StatusText, compose
+from chapisho.status_text import StatusText, compose
 from chapisho.studio import blog_url
 
 logger = structlog.get_logger(__name__)
 Problem = MastodonStatus.Problem
 
-# Before each repetition. The server knows the key of a status for an hour, so all of them
-# together have to be shorter. A later one could create a second status.
+# Before each repetition. Mastodon knows the key of a status for an hour, so all of them together
+# are shorter.
 WAITS = tuple(timedelta(minutes=minutes) for minutes in (1, 5, 15, 30))
 # In one run of the schedule.
 MAX_STATUSES = 50
 UPLOAD_SECONDS = 60
+# How many of the newest statuses may be the one whose answer got lost.
+MAX_ADOPTED = 40
+# How far the clock of the server may be behind.
+CLOCK_DIFFERENCE = timedelta(minutes=2)
 # How often a server may answer that it still works on an image.
 MAX_CHECKS = 10
 # The longest description that Mastodon takes.
@@ -48,10 +53,6 @@ BUSY = {HTTPStatus.REQUEST_TIMEOUT, HTTPStatus.TOO_MANY_REQUESTS}
 
 def account_of(post: Post) -> MastodonAccount | None:
     return MastodonAccount.objects.filter(site=post.site_id).first()
-
-
-def limits_of(account: MastodonAccount) -> Limits:
-    return Limits(account.max_characters, account.characters_per_address, account.max_images)
 
 
 def may_appear(post: Post) -> bool:
@@ -83,8 +84,6 @@ def plan(post: Post) -> None:
         if status.problem:
             # The server forgets images that no status shows for a day.
             status.media = {}
-        if status.problem == Problem.REFUSED:
-            status.text = ""
     status.due_at, status.tries, status.problem = timezone.now(), 0, ""
     status.save()
     transaction.on_commit(partial(send_status.enqueue, status.pk))
@@ -137,6 +136,8 @@ def send_status(pk: int) -> None:
         site=status.site_id, server=status.server, username=status.username
     ).first()
     try:
+        if account and status.sent_at and not status.status_id:
+            adopt(account, status)
         if status.post_id is None:
             if account and status.status_id:
                 delete(account, status)
@@ -172,7 +173,7 @@ def problem_of(error: MastodonError, status: MastodonStatus) -> str:
 
 def ask(
     account: MastodonAccount, path: str, data: dict[str, Any] | bytes | None = None, **options: Any
-) -> dict[str, Any]:
+) -> Any:
     token = encryption.decrypt(account.token)
     if token is None:
         raise MastodonError("The secret key has changed.", HTTPStatus.UNAUTHORIZED)
@@ -195,71 +196,96 @@ def bring_up_to_date(account: MastodonAccount, status: MastodonStatus) -> None:
             MastodonStatus.objects.filter(pk=status.pk).delete()
         return
 
-    learn_limits(account)
     found = {"id": "", "acct": None}
-    text = text_for(post, account)
+    text = text_for(post)
     if text.answers:
         found = find_status(account, text.answers)
-        text = text_for(post, account, mention=found["acct"] or "")
+        text = text_for(post, mention=found["acct"] or "")
 
-    # An earlier attempt may have reached the server with these.
-    attempt = (status.text, status.media)
     media = upload_images(account, status, post, text.images)
     if status.status_id and status.text == text.text and set(media) == set(status.media):
         return
 
-    data: dict[str, Any] = {"status": text.text, "language": post.site.language.split("-")[0]}
+    data: dict[str, Any] = {
+        "status": text.text,
+        "language": post.site.language.split("-")[0],
+        # GoToSocial reads Markdown if the account prefers it. Mastodon has no such field.
+        "content_type": "text/plain",
+    }
     if media:
         data["media_ids[]"] = list(media.values())
     same = MastodonStatus.objects.filter(pk=status.pk)
     if not status.status_id:
-        if not attempt[0]:
-            # Known before the request, since its answer may get lost.
-            same.update(text=text.text, media=media)
-        new = data | {"visibility": "public"}
-        if text.answers:
-            new["in_reply_to_id"] = found["id"]
-        headers = {"Idempotency-Key": str(status.key)}
-        answer = ask(account, "/api/v1/statuses", new, headers=headers)
-        status.status_id = text_of(answer, "id")
-        address = answer.get("url")
-        url = safe_address(address) if isinstance(address, str) else ""
-        same.update(status_id=status.status_id, url=url)
-        # The server answers a repetition with the status of the first attempt.
-        if not attempt[0] or attempt == (text.text, media):
-            return
+        # Another worker may have created it since.
+        status.refresh_from_db(fields=["status_id"])
+    if status.status_id:
+        ask(account, f"/api/v1/statuses/{status.status_id}", data, method="PUT")
+        same.update(text=text.text, media=media)
+        return
 
-    ask(account, f"/api/v1/statuses/{status.status_id}", data, method="PUT")
-    same.update(text=text.text, media=media)
+    data["visibility"] = "public"
+    if text.answers:
+        data["in_reply_to_id"] = found["id"]
+    # Known before the request, since adopt() needs it if the answer gets lost.
+    same.update(text=text.text, media=media, sent_at=timezone.now())
+    headers = {"Idempotency-Key": str(status.key)}
+    answer = ask(account, "/api/v1/statuses", data, headers=headers)
+    same.update(status_id=text_of(answer, "id"), url=address_of(answer))
 
 
-def text_for(post: Post, account: MastodonAccount, *, mention: str | None = None) -> StatusText:
+def adopt(account: MastodonAccount, status: MastodonStatus) -> None:
+    """Find the status that an attempt created, although its answer got lost.
+
+    Without it, a server that ignores the Idempotency-Key, such as GoToSocial, creates a second one.
+    """
+
+    number = text_of(ask(account, "/api/v1/accounts/verify_credentials"), "id")
+    query = urlencode({"limit": MAX_ADOPTED, "exclude_reblogs": "true"})
+    newest = ask(account, f"/api/v1/accounts/{number}/statuses?{query}", shape=list)
+    others = MastodonStatus.objects.filter(site=status.site_id).exclude(pk=status.pk)
+    known = set(others.values_list("status_id", flat=True))
+    earliest = (status.sent_at or timezone.now()) - CLOCK_DIFFERENCE
+    for found in newest:
+        try:
+            created_at = parse_datetime(found["created_at"])
+            is_new = created_at is not None and created_at >= earliest
+            images = [image["id"] for image in found["media_attachments"]]
+        except (LookupError, TypeError, ValueError) as error:
+            raise MastodonError("The list of statuses has another shape.") from error
+
+        found_id = text_of(found, "id")
+        if not is_new or found_id in known:
+            continue
+        # Only the source is the text as sent. The server changes it for its pages.
+        source = ask(account, f"/api/v1/statuses/{found_id}/source")
+        if source.get("text") != status.text:
+            continue
+
+        status.status_id, status.url = found_id, address_of(found)
+        # Those of a later attempt are not there yet.
+        status.media = {key: image for key, image in status.media.items() if image in images}
+        if len(status.media) != len(images):
+            # plan() has forgotten its images, so the server gets everything again.
+            status.text = ""
+        status.save(update_fields=["status_id", "url", "media", "text"])
+        return
+
+
+def address_of(answer: dict[str, Any]) -> str:
+    address = answer.get("url")
+    return safe_address(address) if isinstance(address, str) else ""
+
+
+def text_for(post: Post, *, mention: str | None = None) -> StatusText:
     """What the status of a public post says."""
 
     return compose(
         post,
-        limits_of(account),
         url=blog_url(post.site, entry_path(post)) or "",
         tags=[tag.name for tag in post.tags.all()],
         own=post.mastodon_text,
         mention=mention,
     )
-
-
-def learn_limits(account: MastodonAccount) -> None:
-    """Ask the server how long a status may be. The former answer counts if it does not tell."""
-
-    try:
-        found = ask(account, "/api/v2/instance")["configuration"]["statuses"]
-        names = ("max_characters", "characters_reserved_per_url", "max_media_attachments")
-        numbers = [found[name] for name in names]
-    except MastodonError, LookupError, TypeError:
-        return
-
-    # Longer texts would take the worker too much time.
-    if all(type(number) is int and 0 < number <= 10_000 for number in numbers):
-        account.max_characters, account.characters_per_address, account.max_images = numbers
-        account.save(update_fields=["max_characters", "characters_per_address", "max_images"])
 
 
 def find_status(account: MastodonAccount, url: str) -> dict[str, Any]:
@@ -292,8 +318,8 @@ def upload_images(
         # A new description needs a new file there.
         key = f"{number}-{sha256(image.alt.encode()).hexdigest()[:12]}"
         media[key] = status.media.get(key) or upload(account, image)
-        if not status.status_id and not status.text:
-            # Nothing was sent yet, so a repetition goes on from here.
+        if not status.status_id:
+            # A repetition goes on from here.
             status.media = status.media | media
             MastodonStatus.objects.filter(pk=status.pk).update(media=status.media)
     return media

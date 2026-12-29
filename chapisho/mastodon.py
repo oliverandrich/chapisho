@@ -51,9 +51,13 @@ def call(
     data: dict[str, Any] | bytes | None = None,
     *,
     token: str = "",
+    shape: type = dict,
     **options: Any,
-) -> dict[str, Any]:
-    """The answer of the API. Without `data` it is a GET. `options` go to outbound.request()."""
+) -> Any:
+    """The answer of the API, which has to be of the type `shape`.
+
+    Without `data` it is a GET. `options` go to outbound.request().
+    """
 
     outbound.release_connection()
     url = f"https://{server}{path}"
@@ -69,7 +73,7 @@ def call(
     except (*outbound.FAILURES, RecursionError) as error:
         raise MastodonError(str(error)) from error
 
-    if not isinstance(found, dict):
+    if not isinstance(found, shape):
         raise MastodonError(f"{path} answered with something else.")
     return found
 

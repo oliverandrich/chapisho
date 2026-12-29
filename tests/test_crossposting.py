@@ -15,6 +15,7 @@ from django.utils import timezone
 from chapisho import crossposting, encryption, mastodon, outbound, tasks
 from chapisho.models import Domain, MastodonAccount, MastodonStatus, Page, Post, Site
 from chapisho.outbound import Answer
+from chapisho.status_text import weight
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role, written
 from tests.utils import image_file, stored_image
@@ -35,6 +36,9 @@ class Server:
         self.failures: dict[str, int] = {}
         self.found: list[dict] = []
         self.is_lost = False
+        # GoToSocial ignores the key of a request.
+        self.knows_keys = True
+        self.created: dict[str, str] = {}
 
     def request(
         self, url: str, *, data: Any = None, method: str = "", headers=None, token="", **_options
@@ -60,13 +64,13 @@ class Server:
     def answer(self, method: str, parts: Any, data: Any, headers: Any) -> tuple[int, Any]:
         number = parts.path.rpartition("/")[2]
         match method, parts.path:
-            case "GET", "/api/v2/instance":
-                statuses = {
-                    "max_characters": 1000,
-                    "characters_reserved_per_url": 23,
-                    "max_media_attachments": 4,
-                }
-                return 200, {"configuration": {"statuses": statuses}}
+            case "GET", "/api/v1/accounts/verify_credentials":
+                return 200, {"id": "1"}
+            case "GET", "/api/v1/accounts/1/statuses":
+                return 200, [self.shown(number) for number in reversed(self.statuses)]
+            case "GET", path if path.endswith("/source"):
+                number = path.split("/")[-2]
+                return 200, {"id": number, "text": self.statuses[number]["status"]}
             case "GET", "/api/v2/search":
                 assert parse_qs(parts.query)["resolve"] == ["true"]
                 return 200, {"statuses": self.found}
@@ -75,19 +79,28 @@ class Server:
                 self.media[number] = data
                 return 200, {"id": number, "url": "https://x.example/"}
             case "POST", "/api/v1/statuses":
-                key = headers["Idempotency-Key"]
+                key = headers["Idempotency-Key"] if self.knows_keys else str(len(self.keys))
                 if key not in self.keys:
                     self.keys[key] = str(100 + len(self.keys))
                     self.statuses[self.keys[key]] = data
-                number = self.keys[key]
-                return 200, {"id": number, "url": f"https://{HOST}/@ada/{number}"}
+                    self.created[self.keys[key]] = timezone.now().isoformat()
+                return 200, self.shown(self.keys[key])
             case "PUT", _ if number in self.statuses:
                 self.statuses[number] = data
-                return 200, {"id": number, "url": f"https://{HOST}/@ada/{number}"}
+                return 200, self.shown(number)
             case "DELETE", _ if number in self.statuses:
                 del self.statuses[number]
                 return 200, {}
         return 404, {}
+
+    def shown(self, number: str) -> dict[str, Any]:
+        images = self.statuses[number].get("media_ids[]", [])
+        return {
+            "id": number,
+            "url": f"https://{HOST}/@ada/{number}",
+            "created_at": self.created[number],
+            "media_attachments": [{"id": image} for image in images],
+        }
 
     @property
     def texts(self) -> list[str]:
@@ -144,10 +157,14 @@ class PublishTest(SharingCase):
         self.run_schedule()
         self.assertEqual(self.server.calls.count("POST /api/v1/statuses"), 1)
 
-    def test_the_server_names_its_limits(self):
-        self.share()
-        self.account.refresh_from_db()
-        self.assertEqual(self.account.max_characters, 1000)
+    def test_the_rules_of_mastodon_hold_for_every_server(self):
+        post: Any = self.draft(kind="note", title="")
+        self.write(post, "One sentence. " * 60)
+        self.act(post, "publish", shares_on_mastodon="on")
+        self.assertLessEqual(weight(self.server.texts[0]), 500)
+        self.assertIn("https://ada.example/", self.server.texts[0])
+        # GoToSocial would read the text as Markdown in some accounts.
+        self.assertEqual(self.server.statuses["100"]["content_type"], "text/plain")
 
     def test_only_with_the_switch(self):
         self.act(self.draft(), "publish")
@@ -297,35 +314,98 @@ class FailureTest(SharingCase):
         self.run_schedule(later=timedelta(minutes=2))
         self.assertEqual(self.server.texts, ["Text"])
 
+    def lose_answers(self) -> Any:
+        """The server creates statuses, but its answers get lost."""
+
+        answer = self.server.answer
+
+        def lose(method: str, parts: Any, *others: Any) -> tuple[int, Any]:
+            found = answer(method, parts, *others)
+            if (method, parts.path) == ("POST", "/api/v1/statuses"):
+                raise TimeoutError
+            return found
+
+        return mock.patch.object(self.server, "answer", lose)
+
     def test_a_lost_answer_leads_to_no_second_status(self):
-        self.server.is_lost = True
-        with mock.patch.object(crossposting, "learn_limits"):
-            self.share()
-            self.server.is_lost = False
-            self.run_schedule(later=timedelta(minutes=2))
-        self.assertEqual(self.server.calls.count("POST /api/v1/statuses"), 2)
-        self.assertEqual(len(self.server.statuses), 1)
-        self.assertEqual(self.status().status_id, "100")
+        for knows_keys in (True, False):
+            with self.subTest(knows_keys=knows_keys):
+                self.server.__init__()
+                self.server.knows_keys = knows_keys
+                with self.lose_answers():
+                    self.share()
+                self.run_schedule(later=timedelta(minutes=2))
+                self.assertEqual(self.server.texts, ["Text"])
+                self.assertEqual(self.status().status_id, "100")
+                self.assertEqual(self.status().url, f"https://{HOST}/@ada/100")
+                MastodonStatus.objects.all().delete()
+                Post.objects.all().delete()
 
-    def test_a_change_after_a_lost_answer_arrives(self):
-        # The server answers the same key with the first status, whatever the new text.
-        self.server.is_lost = True
-        with mock.patch.object(crossposting, "learn_limits"):
-            post = self.share()
-            self.server.is_lost = False
-            self.write(post, "Better")
-            self.act(post, "publish", shares_on_mastodon="on")
-        self.assertEqual(self.server.texts, ["Better"])
-
-    def test_a_change_arrives_after_two_lost_answers(self):
-        self.server.is_lost = True
-        with mock.patch.object(crossposting, "learn_limits"):
+    def test_a_change_after_lost_answers_arrives(self):
+        self.server.knows_keys = False
+        with self.lose_answers():
             post = self.share()
             self.write(post, "Better")
             self.act(post, "publish", shares_on_mastodon="on")
-            self.server.is_lost = False
-            self.run_schedule(later=timedelta(minutes=2))
+        self.run_schedule(later=timedelta(minutes=2))
         self.assertEqual(self.server.texts, ["Better"])
+
+    def test_a_change_between_two_attempts(self):
+        # The first one never arrived, and the answer to the second one got lost.
+        self.server.knows_keys = False
+        self.server.failures = {"POST /api/v1/statuses": 0}
+        post = self.share()
+        self.server.failures = {}
+        self.write(post, "Better")
+        with self.lose_answers():
+            self.act(post, "publish", shares_on_mastodon="on")
+        self.run_schedule(later=timedelta(minutes=2))
+        self.assertEqual(self.server.texts, ["Better"])
+
+    def test_another_worker_finishes_meanwhile(self):
+        self.server.knows_keys = False
+        # The other one stores the number while this one reads the list, or right after it.
+        for path in ("/api/v1/accounts/verify_credentials", "/api/v2/media"):
+            with self.subTest(path=path):
+                self.server.__init__()
+                self.server.knows_keys = False
+                image = stored_image(self.site, self.people[Role.EDITOR], image_file())
+                state = written("At sea")
+                state["root"]["children"].append({"type": "image", "image": image.pk})
+                Site.objects.update(requires_alt_texts=False)
+                post: Any = self.entry(kind="note", title="", content=state)
+                self.server.failures = {"POST /api/v1/statuses": 0}
+                self.act(post, "publish", shares_on_mastodon="on")
+                self.server.failures = {}
+                is_upload = path == "/api/v2/media"
+                if is_upload:
+                    MastodonStatus.objects.update(media={})
+                answer = self.server.answer
+                sent = {"status": self.status().text, "media_ids[]": ["1"]}
+
+                def finish(
+                    method: str,
+                    parts: Any,
+                    *others: Any,
+                    path: str = path,
+                    answer: Any = answer,
+                    sent: Any = sent,
+                ) -> tuple[int, Any]:
+                    if parts.path == path and not self.server.statuses:
+                        self.server.statuses["100"] = sent
+                        self.server.created["100"] = timezone.now().isoformat()
+                        MastodonStatus.objects.update(status_id="100")
+                    return answer(method, parts, *others)
+
+                with mock.patch.object(self.server, "answer", finish):
+                    self.run_schedule(later=timedelta(minutes=2))
+                self.assertEqual(list(self.server.statuses), ["100"])
+                self.assertEqual(self.server.calls.count("POST /api/v1/statuses"), 1)
+                if not is_upload:
+                    # It has everything already, so readers see no edit.
+                    self.assertNotIn("PUT /api/v1/statuses/100", self.server.calls)
+                MastodonStatus.objects.all().delete()
+                Post.objects.all().delete()
 
     def test_other_images_after_a_lost_answer_arrive(self):
         image = stored_image(self.site, self.people[Role.EDITOR], image_file())
@@ -333,22 +413,32 @@ class FailureTest(SharingCase):
         state = written("At sea")
         state["root"]["children"].append({"type": "image", "image": image.pk})
         post: Any = self.entry(kind="note", title="", content=state)
-        with mock.patch.object(crossposting, "learn_limits"):
-            answer = self.server.answer
-
-            def lose(method: str, parts: Any, *others: Any) -> tuple[int, Any]:
-                found = answer(method, parts, *others)
-                if parts.path == "/api/v1/statuses":
-                    raise TimeoutError
-                return found
-
-            with mock.patch.object(self.server, "answer", lose):
-                self.act(post, "publish", shares_on_mastodon="on")
-            self.assertEqual(self.server.statuses["100"]["media_ids[]"], ["1"])
-
-            self.write(post, "At sea")
+        with self.lose_answers():
             self.act(post, "publish", shares_on_mastodon="on")
+        self.assertEqual(self.server.statuses["100"]["media_ids[]"], ["1"])
+
+        # It has given up meanwhile, which forgets the images.
+        MastodonStatus.objects.update(problem=Problem.UNREACHABLE, due_at=None)
+        self.write(post, "At sea")
+        self.act(post, "publish", shares_on_mastodon="on")
         self.assertNotIn("media_ids[]", self.server.statuses["100"])
+
+    def test_an_equal_status_of_somebody_is_left_alone(self):
+        # Written by hand, long before the post.
+        self.server.statuses["50"] = {"status": "Text"}
+        self.server.created["50"] = (timezone.now() - timedelta(days=1)).isoformat()
+        self.server.failures = {"POST /api/v1/statuses": 0}
+        self.share()
+        self.server.failures = {}
+        self.run_schedule(later=timedelta(minutes=2))
+        self.assertEqual(self.status().status_id, "100")
+
+    def test_a_post_deleted_after_a_lost_answer(self):
+        with self.lose_answers():
+            post = self.share()
+        post.delete()
+        self.run_schedule(later=timedelta(minutes=2))
+        self.assertEqual(self.server.statuses, {})
 
     def test_a_disconnected_account(self):
         self.server.failures = {"POST /api/v1/statuses": 503}
@@ -413,7 +503,7 @@ class FailureTest(SharingCase):
         self.assertFalse(MastodonStatus.objects.exists())
 
     def test_an_answer_of_another_shape(self):
-        with mock.patch.object(Server, "answer", return_value=(200, {"id": 5})):
+        with mock.patch.object(self.server, "answer", return_value=(200, {"id": 5})):
             self.share()
         self.assertEqual(self.status().status_id, "")
 

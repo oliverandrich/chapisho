@@ -5,7 +5,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from email.message import Message
-from typing import Any, NamedTuple
+from typing import Any
 
 from chapisho import content
 from chapisho.microformats import parse
@@ -24,19 +24,16 @@ CODE = re.compile(r"<pre.*?</pre>", re.DOTALL)
 QUOTE_SOURCE = re.compile(
     r"""(<figure class="quote">.*?)<figcaption>(.*?)</figcaption>""", re.DOTALL
 )
+# The rules of Mastodon, which hold for every server, also for one that admits more.
+MAX_CHARACTERS = 500
+MAX_IMAGES = 4
+# What an address counts, whatever its length.
+PER_ADDRESS = 23
 # A note of these alone says everything on Mastodon too.
 PLAIN = {
     *("paragraph", "heading", "list", "quote", "quote-container"),
     *("horizontalrule", "image", "gallery"),
 }
-
-
-class Limits(NamedTuple):
-    """Those of a server. An address counts `per_address` characters, whatever its length."""
-
-    characters: int = 500
-    per_address: int = 23
-    images: int = 4
 
 
 @dataclass(frozen=True)
@@ -50,7 +47,6 @@ class StatusText:
 
 def compose(
     post: Post,
-    limits: Limits,
     *,
     url: str,
     tags: Iterable[str],
@@ -97,18 +93,18 @@ def compose(
     elif post.kind == Post.Kind.NOTE and not own.strip():
         kinds = {node.get("type") for node in content.root_nodes(state)}
         others = [post.reference] if post.reference and not is_answer else []
-        is_whole = kinds <= PLAIN and len(images) <= limits.images
+        is_whole = kinds <= PLAIN and len(images) <= MAX_IMAGES
         links = others if is_whole else [*others, url]
 
     start = f"{mention} " if is_answer and mention not in words else ""
     names = [] if own.strip() else tags
-    text = fitted(start, words, links, names, limits)
+    text = fitted(start, words, links, names)
     if text is None:
         # Readers find the rest on the blog.
         if url not in links:
             links = [*links, url]
-        text = fitted(start, words, links, names, limits, may_cut=True) or ""
-    return StatusText(text, images[: limits.images], post.reference if is_answer else "")
+        text = fitted(start, words, links, names, may_cut=True) or ""
+    return StatusText(text, images[:MAX_IMAGES], post.reference if is_answer else "")
 
 
 def automatic_words(post: Post, title: str, state: Any, *, is_public: bool) -> str:
@@ -147,18 +143,17 @@ def fitted(
     words: str,
     links: list[str],
     tags: Iterable[str],
-    limits: Limits,
     *,
     may_cut: bool = False,
 ) -> str | None:
     """The whole status, or None if its words do not fit."""
 
-    ending = joined(["\n".join(links), fitting_tags(tags, limits)])
-    room = limits.characters - weight(joined([start + "x", ending]), limits) + 1
-    if weight(words, limits) > room:
+    ending = joined(["\n".join(links), fitting_tags(tags)])
+    room = MAX_CHARACTERS - weight(joined([start + "x", ending])) + 1
+    if weight(words) > room:
         if not may_cut:
             return None
-        words = cut(words, room, limits)
+        words = cut(words, room)
     return joined([(start + words).strip(), ending])
 
 
@@ -166,22 +161,22 @@ def joined(parts: Iterable[str]) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-def weight(text: str, limits: Limits) -> int:
+def weight(text: str) -> int:
     """How many characters the server counts."""
 
-    return len(ADDRESS.sub("x" * limits.per_address, text))
+    return len(ADDRESS.sub("x" * PER_ADDRESS, text))
 
 
-def cut(text: str, room: int, limits: Limits) -> str:
+def cut(text: str, room: int) -> str:
     """The first sentences that fit, or the first words if the sentences are long."""
 
-    if weight(text, limits) <= room:
+    if weight(text) <= room:
         return text
 
     size = max(room, 0)
     while size:
         found = shortened(text, size)
-        excess = weight(found, limits) - room
+        excess = weight(found) - room
         if excess <= 0:
             return found
         size = max(size - excess, 0)
@@ -209,11 +204,11 @@ def hashtag(name: str) -> str:
     return "" if not word or word.isdecimal() else f"#{word}"
 
 
-def fitting_tags(names: Iterable[str], limits: Limits) -> str:
+def fitting_tags(names: Iterable[str]) -> str:
     """The hashtags, which take a third of the room at most."""
 
     found = ""
     for tag in dict.fromkeys(filter(None, map(hashtag, names))):
-        if len(found) + len(tag) < limits.characters // 3:
+        if len(found) + len(tag) < MAX_CHARACTERS // 3:
             found = f"{found} {tag}".strip()
     return found

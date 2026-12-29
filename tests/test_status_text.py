@@ -4,7 +4,7 @@
 from typing import Any
 
 from chapisho.models import Post
-from chapisho.status_text import Limits, compose, cut, hashtag, weight
+from chapisho.status_text import compose, cut, hashtag, weight
 from tests.test_writing import WritingCase
 
 URL = "https://ada.example/fog-abcd/"
@@ -29,11 +29,9 @@ def state(*blocks: dict) -> dict:
 
 
 class ComposeCase(WritingCase):
-    def compose(
-        self, *blocks: dict, tags: tuple[str, ...] = (), own: str = "", limits=None, **fields: Any
-    ):
+    def compose(self, *blocks: dict, tags: tuple[str, ...] = (), own: str = "", **fields: Any):
         post = Post(site=self.site, content=state(*blocks), **fields)
-        return compose(post, limits or Limits(), url=URL, tags=tags, own=own, is_public=False)
+        return compose(post, url=URL, tags=tags, own=own, is_public=False)
 
 
 class KindTest(ComposeCase):
@@ -49,7 +47,7 @@ class KindTest(ComposeCase):
 
     def test_a_long_article_fits(self):
         found = self.compose(paragraph("One sentence. " * 60), title="T" * 250, tags=("a",) * 3)
-        self.assertLessEqual(weight(found.text, Limits()), 500)
+        self.assertLessEqual(weight(found.text), 500)
         self.assertIn(URL, found.text)
 
     def test_a_short_note_stands_alone(self):
@@ -59,7 +57,7 @@ class KindTest(ComposeCase):
     def test_a_long_note_is_cut_and_leads_to_the_blog(self):
         found = self.compose(paragraph("A sentence of mine. " * 40), kind="note")
         self.assertTrue(found.text.endswith(f"of mine.\n\n{URL}"), found.text)
-        self.assertLessEqual(weight(found.text, Limits()), 500)
+        self.assertLessEqual(weight(found.text), 500)
 
     def test_a_long_note_about_another_page_leads_to_both(self):
         found = self.compose(paragraph("A sentence. " * 60), kind="note", reference=PAGE)
@@ -154,17 +152,15 @@ class PartsTest(WritingCase):
                 self.assertEqual(hashtag(name), expected)
 
     def test_an_address_counts_the_same_whatever_its_length(self):
-        limits = Limits()
-        self.assertEqual(weight("https://a.example/" + "x" * 300, limits), 23)
-        self.assertEqual(weight("a https://a.io b", limits), 27)
+        self.assertEqual(weight("https://a.example/" + "x" * 300), 23)
+        self.assertEqual(weight("a https://a.io b"), 27)
 
     def test_a_text_is_cut_where_it_makes_sense(self):
-        limits = Limits()
-        self.assertEqual(cut("One. Two.", 20, limits), "One. Two.")
-        self.assertEqual(cut("One two. Three four", 14, limits), "One two.")
-        self.assertEqual(cut("One. Two three four five", 18, limits), "One. Two three…")
-        self.assertEqual(cut("x" * 50, 10, limits), "x" * 9 + "…")
-        self.assertEqual(cut("One two", 0, limits), "")
+        self.assertEqual(cut("One. Two.", 20), "One. Two.")
+        self.assertEqual(cut("One two. Three four", 14), "One two.")
+        self.assertEqual(cut("One. Two three four five", 18), "One. Two three…")
+        self.assertEqual(cut("x" * 50, 10), "x" * 9 + "…")
+        self.assertEqual(cut("One two", 0), "")
         # Short addresses count more than their letters.
         many = " ".join(["http://a.io"] * 20)
-        self.assertLessEqual(weight(cut(many, 100, limits), limits), 100)
+        self.assertLessEqual(weight(cut(many, 100)), 100)

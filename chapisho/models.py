@@ -449,10 +449,6 @@ class MastodonAccount(models.Model):
     connected_at = models.DateTimeField(auto_now_add=True)
     # What the form of a new post proposes.
     shares_by_default = models.BooleanField(_("Share new posts"), default=True)
-    # What the server admits in a status. crossposting.py asks for it before each one.
-    max_characters = models.PositiveIntegerField(default=500)
-    characters_per_address = models.PositiveIntegerField(default=23)
-    max_images = models.PositiveIntegerField(default=4)
 
     class Meta:
         verbose_name = _("Mastodon account")
@@ -1175,7 +1171,9 @@ class MastodonStatus(models.Model):
     text = models.TextField(blank=True)
     # The numbers that the server gave to the images, by image and description.
     media = models.JSONField(default=dict)
-    # The server creates one status for it, even if its answer got lost.
+    # When the last attempt to create it began, whose answer may have got lost.
+    sent_at = models.DateTimeField(null=True)
+    # Mastodon creates one status for it, however often the request arrives.
     key = models.UUIDField(default=uuid4, editable=False)
     # When the next request leaves. Empty while the server knows everything.
     due_at = models.DateTimeField(null=True, blank=True, db_index=True)

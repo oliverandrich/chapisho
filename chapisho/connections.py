@@ -12,12 +12,11 @@ from django.views.decorators.http import require_GET, require_POST
 from django_htmx.http import HttpResponseClientRedirect
 
 from chapisho.blog import entry_path
-from chapisho.crossposting import limits_of
 from chapisho.forms import MastodonDefaultForm, MastodonForm
 from chapisho.mastodon import SESSION_KEY, MastodonError, begin, complete, revoke
 from chapisho.models import MastodonAccount, MastodonStatus
 from chapisho.rights import Access, Right, site_view
-from chapisho.status_text import compose, weight
+from chapisho.status_text import MAX_CHARACTERS, compose, weight
 from chapisho.studio import blog_url, site_page
 
 
@@ -106,7 +105,7 @@ def mastodon_default(request: HttpRequest, access: Access) -> HttpResponse:
     account = get_object_or_404(MastodonAccount, site=access.site)
     form = MastodonDefaultForm(request.POST, instance=account)
     if form.is_valid():
-        # Only this, since the worker writes the limits of the server.
+        # Only this, since another connection may replace the rest.
         account.save(update_fields=["shares_by_default"])
         messages.success(request, _("Saved."))
     return redirect("mastodon_settings", site=access.site.slug)
@@ -120,14 +119,12 @@ def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpRespo
     post = get_object_or_404(access.posts().select_related("site"), pk=pk)
     if not access.may_publish(post):
         raise PermissionDenied
-    account = get_object_or_404(MastodonAccount, site=access.site)
+    get_object_or_404(MastodonAccount, site=access.site)
 
     # The field may hold anything while somebody types.
     post.slug = slugify(request.GET.get("slug", "")) or post.slug
-    limits = limits_of(account)
     status = compose(
         post,
-        limits,
         url=blog_url(access.site, entry_path(post)) or "",
         tags=request.GET.get("tags", "").split(","),
         own=request.GET.get("mastodon_text", ""),
@@ -135,7 +132,7 @@ def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpRespo
     )
     context = {
         "status": status,
-        "weight": weight(status.text, limits),
-        "limit": limits.characters,
+        "weight": weight(status.text),
+        "limit": MAX_CHARACTERS,
     }
     return render(request, "studio/_status_preview.html", context)
