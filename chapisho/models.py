@@ -882,8 +882,8 @@ class Post(Entry):
     is_unlisted = models.BooleanField(default=False, editable=False)
     # Stays once it exists, so the link leads on to a post that became public.
     secret = models.CharField(max_length=SECRET_LENGTH, blank=True, editable=False)
-    # As people type it and not as a hash, since the studio shows it to those who pass it on.
-    password = models.CharField(max_length=100, blank=True, editable=False)
+    # A hash from make_password(), or empty.
+    password = models.CharField(max_length=128, blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
     class Meta(Entry.Meta):
@@ -932,13 +932,14 @@ class Post(Entry):
             if not (posts.filter(code=code).exists() or pages.filter(slug=code).exists()):
                 return code
 
-    def set_unlisted(self, *, is_unlisted: bool, password: str = "") -> None:
+    def set_unlisted(self, *, is_unlisted: bool) -> None:
         """Take the post out of all lists or bring it back, without saving.
 
         Only an unlisted post has a password, since the lists and feeds show the text of the others.
         """
 
-        self.password = password if is_unlisted else ""
+        if not is_unlisted:
+            self.password = ""
         if is_unlisted and not self.secret:
             self.secret = make_code(SECRET_LENGTH)
         if self.is_unlisted and not is_unlisted:

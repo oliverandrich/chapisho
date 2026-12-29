@@ -569,13 +569,14 @@ class DetailsForm(forms.Form):
         label=_("Password"),
         max_length=100,
         required=False,
-        # In plain sight, since somebody passes it on. No browser should offer a password here.
-        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        # No browser should fill in that of an account. A refused form keeps the input.
+        widget=forms.PasswordInput(render_value=True, attrs={"autocomplete": "new-password"}),
         help_text=_(
-            "Optional. A shared link then shows no preview. Everyone who can publish the post"
-            " sees the password here, so do not use one of your own."
+            "Optional. A shared link then shows no preview. Nobody can look the password up"
+            " later, so note it down."
         ),
     )
+    removes_password = forms.BooleanField(label=_("Remove the password"), required=False)
 
     card_image = CardImageField(
         queryset=Image.objects.none(),
@@ -635,17 +636,17 @@ class DetailsForm(forms.Form):
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
             initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
-            initial["password"] = entry.password
         super().__init__(*args, initial=initial | (held or {}), **kwargs)
 
         self.entry = entry
+        access = ("visibility", "password", "removes_password")
         # media.delete_images() waits for the lock, and then finds the image in use.
         found = usable_images.select_for_update(of=("self",), no_key=True)
         cast(forms.ModelChoiceField, self.fields["card_image"]).queryset = found
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
         if not isinstance(entry, Post):
-            for name in ("tags", "reference", "reference_kind", "visibility", "password"):
+            for name in ("tags", "reference", "reference_kind", *access):
                 del self.fields[name]
         elif entry.kind == Post.Kind.LINK:
             self.fields["reference"].required = True
@@ -655,7 +656,7 @@ class DetailsForm(forms.Form):
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:
             del self.fields["published_at"]
-            for name in ("visibility", "password"):
+            for name in access:
                 self.fields.pop(name, None)
 
     def clean_tags(self) -> list[str]:

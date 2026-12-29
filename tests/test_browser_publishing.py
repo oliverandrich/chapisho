@@ -106,17 +106,26 @@ class PublishingTest(EditorCase):
         choice = panel.get_by_label("Who can read the post")
         expect(choice).to_be_hidden()
         panel.get_by_text("Visibility & password", exact=True).click()
-        password = panel.get_by_label("Password")
+        password = panel.get_by_label("Password", exact=True)
         expect(password).to_be_hidden()
         choice.select_option("Only with the link")
         password.fill("fog and sea")
+        expect(password).to_have_attribute("type", "password")
+        show = panel.get_by_role("button", name="Show the password")
+        show.click()
+        expect(password).to_have_attribute("type", "text")
+        expect(show).to_have_attribute("aria-pressed", "true")
+        show.click()
+        expect(password).to_have_attribute("type", "password")
         panel.get_by_role("button", name="Publish", exact=True).click()
         expect(page.locator("p[role=status]")).to_contain_text("link and the password")
         expect(page.get_by_role("banner")).to_contain_text("Only with a password")
 
         # Only Chromium lets a test read the clipboard.
         page.get_by_role("button", name="Details").click()
-        expect(password).to_have_value("fog and sea")
+        # The studio stores no password that it could show again.
+        expect(password).to_have_value("")
+        expect(panel).to_contain_text("A password is set.")
         link = panel.get_by_role("link", name="Open on the blog").get_attribute("href") or ""
         if page.context.browser and page.context.browser.browser_type.name == "chromium":
             page.context.grant_permissions(["clipboard-read", "clipboard-write"])

@@ -171,7 +171,9 @@ Versions do not hold this choice, so a restoration never makes a post public.
 `Post.password` puts a form in front of an unlisted post, the template `password` of the theme, which gets nothing about the post.
 `<package>/passwords.py` remembers a reader in a cookie, whose signature contains the password.
 It admits five wrong passwords per hour from one address for one post, and stores a hash of the address.
-The password is stored readable, since the studio shows it to those who may publish the post.
+The password is stored as a hash of `make_password()`, so the studio cannot show it.
+`studio/_password.html` is the field for a new one, with a box that removes the present one.
+`assets/js/reveal.js` shows the input.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
 A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.

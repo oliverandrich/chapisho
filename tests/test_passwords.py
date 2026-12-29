@@ -2,9 +2,12 @@
 """Posts that ask for a password."""
 
 from datetime import timedelta
+from importlib import import_module
 from unittest import mock
 
-from django.test import Client
+from django.apps import apps
+from django.contrib.auth.hashers import check_password, make_password
+from django.test import Client, TestCase
 from django.utils import timezone
 
 from chapisho import passwords
@@ -14,13 +17,19 @@ from tests.test_publishing import PublishingCase
 from tests.test_writing import Role
 
 
+PASSWORD = "fög & sea"
+
+
 class ReadingTest(BlogCase):
     def setUp(self):
         self.post = self.published(title="Fog", text="words for friends", excerpt="In short")
         self.post.set_unlisted(is_unlisted=True)
-        self.post.password = "fög & sea"
-        self.post.save()
+        self.set_password(self.post, PASSWORD)
         self.path = f"/{self.post.address}/"
+
+    def set_password(self, post: Post, password: str) -> None:
+        post.password = make_password(password)
+        post.save()
 
     def enter(self, password: str, client: Client | None = None):
         client = client or self.client
@@ -69,17 +78,15 @@ class ReadingTest(BlogCase):
         self.assertFalse(self.client.cookies)
 
     def test_a_new_password_closes_the_post_again(self):
-        self.enter(self.post.password)
-        self.post.password = "new"
-        self.post.save()
+        self.enter(PASSWORD)
+        self.set_password(self.post, "new")
         self.assertNotContains(self.get(self.path), "words for friends")
 
     def test_the_cookie_of_one_post_opens_no_other(self):
-        self.enter(self.post.password)
+        self.enter(PASSWORD)
         other = self.published(title="Rain", text="other words", slug="rain")
         other.set_unlisted(is_unlisted=True)
-        other.password = self.post.password
-        other.save()
+        self.set_password(other, PASSWORD)
         for post, name in ((self.post, "words for friends"), (other, "Password")):
             with self.subTest(name):
                 self.assertContains(self.get(f"/{post.address}/"), name)
@@ -93,13 +100,13 @@ class ReadingTest(BlogCase):
         for _ in range(5):
             self.assertEqual(self.enter("sea").status_code, 403)
         # Not even the right one, which would tell a program that it found it.
-        self.assertContains(self.enter(self.post.password), 'role="alert"', status_code=429)
+        self.assertContains(self.enter(PASSWORD), 'role="alert"', status_code=429)
 
         neighbour = Client(REMOTE_ADDR="192.0.2.7")
-        self.assertEqual(self.enter(self.post.password, neighbour).status_code, 302)
+        self.assertEqual(self.enter(PASSWORD, neighbour).status_code, 302)
 
         HourlyCount.objects.update(hour=timezone.now() - timedelta(hours=2))
-        self.assertEqual(self.enter(self.post.password).status_code, 302)
+        self.assertEqual(self.enter(PASSWORD).status_code, 302)
 
     def test_a_household_with_ipv6_counts_as_one_address(self):
         # It has a whole network, so a program could take a new address for each attempt.
@@ -121,7 +128,7 @@ class ReadingTest(BlogCase):
     def test_the_right_password_does_not_count(self):
         # Many people may share an address, such as in an office.
         for _ in range(6):
-            self.assertEqual(self.enter(self.post.password, Client()).status_code, 302)
+            self.assertEqual(self.enter(PASSWORD, Client()).status_code, 302)
         self.assertEqual(self.enter("sea").status_code, 403)
 
     def test_the_address_is_not_stored(self):
@@ -151,28 +158,71 @@ class StudioTest(PublishingCase):
     def stored(self, post: Post | Page) -> Post:
         return Post.objects.get(pk=post.pk)
 
-    def test_the_details_set_the_password_and_show_it(self):
+    def protected(self, role: Role = Role.AUTHOR) -> Post:
+        post = self.stored(self.draft(self.sign_in(role)))
+        post.set_unlisted(is_unlisted=True)
+        post.password = make_password("sea of fog")
+        post.save()
+        return post
+
+    def test_the_details_set_a_password_that_nobody_can_read(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
         self.act(post, "publish", visibility="unlisted", password=" fog ")
-        self.assertEqual(self.stored(post).password, "fog")
+        stored = self.stored(post).password
+        self.assertNotIn("fog", stored)
+        self.assertTrue(check_password("fog", stored))
+
         page = self.client.get(self.url("edit", post))
-        self.assertContains(page, 'value="fog"')
+        self.assertContains(page, "A password is set.")
         self.assertContains(page, "Only with a password")
         self.assertContains(page, "Only people with the link and the password can read it.")
+        self.assertNotContains(page, stored)
 
+    def test_an_empty_field_keeps_the_password(self):
+        post = self.protected()
         self.act(post, "publish", visibility="unlisted", password="")
+        self.assertEqual(self.stored(post).password, post.password)
+
+    def test_a_new_one_replaces_it(self):
+        post = self.protected()
+        # Somebody who types a password wants one, whatever the box says.
+        self.act(post, "publish", visibility="unlisted", password="new", removes_password="on")
+        self.assertTrue(check_password("new", self.stored(post).password))
+
+    def test_the_box_removes_it(self):
+        post = self.protected()
+        self.assertContains(self.client.get(self.url("edit", post)), 'name="removes_password"')
+        self.act(post, "publish", visibility="unlisted", removes_password="on")
         self.assertEqual(self.stored(post).password, "")
+        page = self.client.get(self.url("edit", post))
+        self.assertNotContains(page, 'name="removes_password"')
+        self.assertNotContains(page, "A password is set.")
 
     def test_a_public_post_has_none(self):
-        post = self.draft(self.sign_in(Role.AUTHOR))
-        self.act(post, "publish", visibility="unlisted", password="fog")
+        post = self.protected()
         self.act(post, "publish", slug="hello", visibility="public", password="fog")
         self.assertEqual(self.stored(post).password, "")
 
-    def test_only_those_who_may_publish_see_it(self):
-        user = self.sign_in(Role.CONTRIBUTOR)
-        post = self.stored(self.draft(user))
-        post.set_unlisted(is_unlisted=True)
-        post.password = "sea of fog"
-        post.save()
-        self.assertNotContains(self.client.get(self.url("edit", post)), "sea of fog")
+    def test_a_refused_form_keeps_what_somebody_typed(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        response = self.act(
+            post, "publish", visibility="unlisted", password="fog", slug="not a slug"
+        )
+        self.assertContains(response, 'value="fog"')
+
+    def test_only_those_who_may_publish_get_the_field(self):
+        post = self.protected(Role.CONTRIBUTOR)
+        self.assertNotContains(self.client.get(self.url("edit", post)), 'name="password"')
+
+
+class MigrationTest(TestCase):
+    def test_a_stored_password_becomes_a_hash(self):
+        site = Site.objects.create(name="ada", slug="ada")
+        post = Post.objects.create(site=site, password="sea of fog")
+        without = Post.objects.create(site=site)
+        migration = import_module("chapisho.migrations.0048_hash_post_passwords")
+        migration.hash_passwords(apps, None)
+        for each in (post, without):
+            each.refresh_from_db()
+        self.assertTrue(check_password("sea of fog", post.password))
+        self.assertEqual(without.password, "")

@@ -879,8 +879,20 @@ msgid "Password"
 msgstr "Passwort"
 
 #: chapisho/forms.py
-msgid "Optional. A shared link then shows no preview. Everyone who can publish the post sees the password here, so do not use one of your own."
-msgstr "Optional. Ein geteilter Link zeigt dann keine Vorschau. Alle, die den Beitrag veröffentlichen dürfen, sehen das Passwort hier. Nimm also keines, das du selbst benutzt."
+msgid "Optional. A shared link then shows no preview. Nobody can look the password up later, so note it down."
+msgstr "Optional. Ein geteilter Link zeigt dann keine Vorschau. Später kann niemand das Passwort nachsehen, also notiere es dir."
+
+#: chapisho/forms.py
+msgid "Remove the password"
+msgstr "Passwort entfernen"
+
+#: chapisho/templates/studio/_password.html
+msgid "Show the password"
+msgstr "Passwort anzeigen"
+
+#: chapisho/templates/studio/_password.html
+msgid "A password is set. Leave the field empty to keep it."
+msgstr "Ein Passwort ist gesetzt. Lass das Feld leer, um es zu behalten."
 
 #: chapisho/templates/studio/_state.html
 msgid "Only with a password"

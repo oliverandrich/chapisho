@@ -3,10 +3,12 @@
 
 from datetime import timedelta
 from ipaddress import IPv4Address, ip_address, ip_network
+from typing import Any
 
 from django.conf import settings
+from django.contrib.auth.hashers import check_password, make_password
 from django.http import HttpRequest, HttpResponse
-from django.utils.crypto import constant_time_compare, salted_hmac
+from django.utils.crypto import salted_hmac
 
 from chapisho.models import HourlyCount, Post
 
@@ -46,6 +48,17 @@ def remember(response: HttpResponse, post: Post) -> None:
     )
 
 
+def changed(present: str, details: dict[str, Any]) -> str:
+    """The hash to store after somebody sent the fields of studio/_password.html.
+
+    `present` is the stored one, which an empty field keeps.
+    """
+
+    if details["password"]:
+        return make_password(details["password"])
+    return "" if details["removes_password"] else present
+
+
 def network_of(request: HttpRequest) -> str:
     """The address of the reader. With IPv6 a household has a whole network of them."""
 
@@ -74,7 +87,7 @@ def problem_with(request: HttpRequest, post: Post) -> str:
         return "too_many_attempts"
 
     # The form of the studio removes these spaces too.
-    if not constant_time_compare(request.POST.get("password", "").strip(), post.password):
+    if not check_password(request.POST.get("password", "").strip(), post.password):
         return "wrong_password"
 
     # Many people may share an address, such as in an office.
