@@ -5,7 +5,6 @@
     "in_reply_to": "In reply to",
     "liked": "Liked:",
     "liked_by": "Liked by",
-    "social": "Social media",
     "menu": "Menu",
     "minutes": {
         "one": "{count} minute read",
@@ -16,12 +15,18 @@
     "not_found": "Page not found",
     "nothing_yet": "Nothing here yet.",
     "older": "Older posts",
+    "open": "Open",
+    "password": "Password",
     "photo": "Photo",
+    "protected": "This post needs a password",
     "reactions": "Reactions",
     "shared": "Shared:",
     "shared_by": "Shared by",
+    "social": "Social media",
     "theme_description": "Clear and calm, with much room for pictures.",
     "theme_name": "Default",
     "to_the_start": "Go to the start page",
-    "untitled": "Untitled"
+    "too_many_attempts": "Too many attempts. Please try again in an hour.",
+    "untitled": "Untitled",
+    "wrong_password": "This password is not right."
 }

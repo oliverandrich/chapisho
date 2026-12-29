@@ -438,7 +438,7 @@ def details_version(entry: Entry) -> str:
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
     of_post = (
-        (entry.reference, entry.reference_kind, entry.is_unlisted)
+        (entry.reference, entry.reference_kind, entry.is_unlisted, entry.password)
         if isinstance(entry, Post)
         else ()
     )
@@ -556,13 +556,24 @@ class DetailsForm(forms.Form):
     )
 
     visibility = forms.ChoiceField(
-        label=_("Visibility"),
-        choices=[("public", _("Public")), ("unlisted", _("Only with the link"))],
+        label=_("Who can read the post"),
+        choices=[("public", _("Everyone")), ("unlisted", _("Only with the link"))],
         # A page from before a deploy does not send it.
         required=False,
         help_text=_(
             "Only with the link means that the blog, its feeds and search engines do not list"
-            " the post. Everyone with the link can read it."
+            " the post. Without a password, everyone with the link can read it."
+        ),
+    )
+    password = forms.CharField(
+        label=_("Password"),
+        max_length=100,
+        required=False,
+        # In plain sight, since somebody passes it on. No browser should offer a password here.
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text=_(
+            "Optional. A shared link then shows no preview. Everyone who can publish the post"
+            " sees the password here, so do not use one of your own."
         ),
     )
 
@@ -624,6 +635,7 @@ class DetailsForm(forms.Form):
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
             initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
+            initial["password"] = entry.password
         super().__init__(*args, initial=initial | (held or {}), **kwargs)
 
         self.entry = entry
@@ -633,7 +645,7 @@ class DetailsForm(forms.Form):
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
         if not isinstance(entry, Post):
-            for name in ("tags", "reference", "reference_kind", "visibility"):
+            for name in ("tags", "reference", "reference_kind", "visibility", "password"):
                 del self.fields[name]
         elif entry.kind == Post.Kind.LINK:
             self.fields["reference"].required = True
@@ -643,7 +655,8 @@ class DetailsForm(forms.Form):
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:
             del self.fields["published_at"]
-            self.fields.pop("visibility", None)
+            for name in ("visibility", "password"):
+                self.fields.pop(name, None)
 
     def clean_tags(self) -> list[str]:
         names = [name.strip() for name in self.cleaned_data["tags"].split(",")]

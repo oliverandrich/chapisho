@@ -11,7 +11,8 @@ from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import SafeString
-from django.views.decorators.http import require_safe
+from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods, require_safe
 from html_to_markdown import ConversionOptions, HighlightStyle, convert
 
 from chapisho import blog, content, images
@@ -47,7 +48,10 @@ def wants_markdown(request: SiteRequest) -> bool:
     return request.get_preferred_type(["text/html", "text/markdown"]) == "text/markdown"
 
 
-@require_safe
+# The form for a password changes nothing but a cookie, and only for those who know the password.
+# A token would put a cookie on every blog page.
+@csrf_exempt
+@require_http_methods(["GET", "HEAD", "POST"])
 def entry(request: SiteRequest, address: str) -> HttpResponse:
     """A post or page, as HTML or as Markdown."""
 

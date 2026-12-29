@@ -168,6 +168,10 @@ The code finds the post, and any other slug in front of it redirects.
 `EntryQuerySet.public()` leaves such posts out. `reachable()` includes them, for the page and the card of the post and for the studio.
 `find_entry()` finds them only for a caller that passes `with_unlisted`. They have no Markdown version and neither send nor accept webmentions.
 Versions do not hold this choice, so a restoration never makes a post public.
+`Post.password` puts a form in front of an unlisted post, the template `password` of the theme, which gets nothing about the post.
+`<package>/passwords.py` remembers a reader in a cookie, whose signature contains the password.
+It admits five wrong passwords per hour from one address for one post, and stores a hash of the address.
+The password is stored readable, since the studio shows it to those who may publish the post.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
 A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.
@@ -569,6 +573,9 @@ Deployments run behind Caddy, which terminates TLS and compresses pages.
 Outside `DEBUG`, Django takes the scheme from the proxy's `X-Forwarded-Proto` header.
 The proxy must therefore be the only way to reach the app.
 A client that reaches the app directly could set the header itself.
+`asgi.py` takes the address of a reader from `X-Forwarded-For`, which Caddy sends by itself.
+It accepts the header only from the proxies in `TRUSTED_PROXIES`, by default those of private networks.
+Without the header, all readers share the address of the proxy, and with it the limit of `passwords.py`.
 Outside `DEBUG`, session and CSRF cookies are secure, and plain HTTP redirects to HTTPS.
 `SECURE_HSTS_SECONDS` turns on HSTS and defaults to 0.
 Browsers keep HSTS for its whole term, so the operator sets it.

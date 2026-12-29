@@ -882,6 +882,8 @@ class Post(Entry):
     is_unlisted = models.BooleanField(default=False, editable=False)
     # Stays once it exists, so the link leads on to a post that became public.
     secret = models.CharField(max_length=SECRET_LENGTH, blank=True, editable=False)
+    # As people type it and not as a hash, since the studio shows it to those who pass it on.
+    password = models.CharField(max_length=100, blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
     class Meta(Entry.Meta):
@@ -930,9 +932,13 @@ class Post(Entry):
             if not (posts.filter(code=code).exists() or pages.filter(slug=code).exists()):
                 return code
 
-    def set_unlisted(self, *, is_unlisted: bool) -> None:
-        """Take the post out of all lists or bring it back, without saving."""
+    def set_unlisted(self, *, is_unlisted: bool, password: str = "") -> None:
+        """Take the post out of all lists or bring it back, without saving.
 
+        Only an unlisted post has a password, since the lists and feeds show the text of the others.
+        """
+
+        self.password = password if is_unlisted else ""
         if is_unlisted and not self.secret:
             self.secret = make_code(SECRET_LENGTH)
         if self.is_unlisted and not is_unlisted:
@@ -1262,6 +1268,13 @@ class HourlyCount(models.Model):
         cls.objects.get_or_create(key=key, hour=hour)
         same = cls.objects.filter(key=key, hour=hour, number__lt=limit)
         return bool(same.update(number=models.F("number") + 1))
+
+    @classmethod
+    def take_back(cls, key: str) -> None:
+        """Count one less, after admits() counted something that turned out not to matter."""
+
+        last = cls.objects.filter(key=key, number__gt=0).order_by("-hour").values("pk")[:1]
+        cls.objects.filter(pk__in=last).update(number=models.F("number") - 1)
 
 
 class Link(models.Model):

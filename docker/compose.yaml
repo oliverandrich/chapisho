@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Runs the image as in production: docker compose -f docker/compose.yaml up --build --wait
-# A TLS proxy such as Caddy forwards to 127.0.0.1:8000 and sends X-Forwarded-Proto.
+# A TLS proxy such as Caddy forwards to 127.0.0.1:8000 and sends X-Forwarded-Proto
+# and X-Forwarded-For.
 # docker/.env holds the settings and secrets and is ignored by git. It needs at least:
 #   SECRET_KEY=<a long random value>
 #   SITE_URL=https://<the studio's host name>

@@ -102,13 +102,21 @@ class PublishingTest(EditorCase):
         self.write("For friends")
         page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = page.get_by_role("complementary", name="Details")
-        panel.get_by_label("Visibility").select_option("Only with the link")
+        # Most posts are public, so the choice waits behind a line that opens it.
+        choice = panel.get_by_label("Who can read the post")
+        expect(choice).to_be_hidden()
+        panel.get_by_text("Visibility & password", exact=True).click()
+        password = panel.get_by_label("Password")
+        expect(password).to_be_hidden()
+        choice.select_option("Only with the link")
+        password.fill("fog and sea")
         panel.get_by_role("button", name="Publish", exact=True).click()
-        expect(page.locator("p[role=status]")).to_contain_text("Only people with the link")
-        expect(page.get_by_role("banner")).to_contain_text("Only with the link")
+        expect(page.locator("p[role=status]")).to_contain_text("link and the password")
+        expect(page.get_by_role("banner")).to_contain_text("Only with a password")
 
         # Only Chromium lets a test read the clipboard.
         page.get_by_role("button", name="Details").click()
+        expect(password).to_have_value("fog and sea")
         link = panel.get_by_role("link", name="Open on the blog").get_attribute("href") or ""
         if page.context.browser and page.context.browser.browser_type.name == "chromium":
             page.context.grant_permissions(["clipboard-read", "clipboard-write"])
@@ -121,6 +129,15 @@ class PublishingTest(EditorCase):
         port = urlsplit(self.url("/")).port
         reader = self.new_page()
         reader.goto(f"http://ada.localhost:{port}/{post.address}/")
+        expect(reader.get_by_text("For friends")).to_have_count(0)
+        field = reader.get_by_label("Password")
+        field.fill("sea")
+        field.press("Enter")
+        expect(reader.get_by_role("alert")).to_be_visible()
+        field.fill("fog and sea")
+        reader.get_by_role("button", name="Open").click()
+        expect(reader.get_by_text("For friends")).to_be_visible()
+        reader.reload()
         expect(reader.get_by_text("For friends")).to_be_visible()
         reader.goto(f"http://ada.localhost:{port}/")
         expect(reader.get_by_text("Fog")).to_have_count(0)

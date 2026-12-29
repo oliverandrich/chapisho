@@ -7,6 +7,7 @@ from pathlib import Path
 
 from asgiref.testing import ApplicationCommunicator
 from django.core.management import call_command
+from django.core.signals import request_started
 from django.test import SimpleTestCase, override_settings
 
 from chapisho import asgi
@@ -20,7 +21,7 @@ def load_application():
     return importlib.reload(asgi).application
 
 
-async def request(application, path: str, headers=(), extensions=None) -> dict:
+async def request(application, path: str, headers=(), extensions=None, client=None) -> dict:
     scope = {
         "type": "http",
         "asgi": {"version": "3.0"},
@@ -32,6 +33,7 @@ async def request(application, path: str, headers=(), extensions=None) -> dict:
         "query_string": b"",
         "headers": [(name.encode(), value.encode()) for name, value in headers],
         "extensions": extensions or {},
+        "client": client,
     }
 
     communicator = ApplicationCommunicator(application, scope)
@@ -100,6 +102,38 @@ class StaticFilesTest(SimpleTestCase):
         for module in self.static_root.rglob("*.mjs"):
             for name in re.findall(r"""from\s*["'](\.{1,2}/[^"']+)["']""", module.read_text()):
                 self.assertTrue((module.parent / name).is_file(), f"{module.name}: {name}")
+
+
+class ClientAddressTest(SimpleTestCase):
+    async def address(self, client: str, forwarded: str) -> str:
+        """The address that Django takes for that of the reader."""
+
+        seen = []
+
+        def note(scope: dict, **_options: object) -> None:
+            seen.append(scope["client"][0])
+
+        request_started.connect(note)
+        self.addCleanup(request_started.disconnect, note)
+        headers = [("x-forwarded-for", forwarded)]
+        await request(load_application(), "/health", headers, client=(client, 1))
+        return seen[0]
+
+    async def test_the_proxy_names_the_reader(self):
+        reader = "203.0.113.9"
+        for proxy in ("127.0.0.1", "172.18.0.1", "::1"):
+            with self.subTest(proxy):
+                self.assertEqual(await self.address(proxy, reader), reader)
+                # A reader can send the header too. The proxy adds the true address at the end.
+                self.assertEqual(await self.address(proxy, f"198.51.100.1, {reader}"), reader)
+
+    async def test_nobody_else_may_name_one(self):
+        self.assertEqual(await self.address("203.0.113.9", "198.51.100.1"), "203.0.113.9")
+
+    async def test_a_proxy_with_a_public_address_needs_the_setting(self):
+        with override_settings(TRUSTED_PROXIES=["127.0.0.1", "198.51.100.0/24"]):
+            address = await self.address("127.0.0.1", "203.0.113.9, 198.51.100.1")
+        self.assertEqual(address, "203.0.113.9")
 
 
 class MediaTest(SimpleTestCase):

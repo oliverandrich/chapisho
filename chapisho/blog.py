@@ -8,6 +8,7 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime
+from http import HTTPStatus
 from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
@@ -16,16 +17,17 @@ from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone, translation
+from django.utils.cache import add_never_cache_headers
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_safe
+from django.views.decorators.http import require_http_methods, require_safe
 from markupsafe import Markup
 
-from chapisho import cards, content, images, sharing, social, theme
+from chapisho import cards, content, images, passwords, sharing, social, theme
 from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
@@ -208,8 +210,8 @@ def head(
         for choice in (None, *feeds)
         for form, kind in FEED_TYPES.items()
     ]
-    # Neither a missing page nor a preview is one to share.
-    is_public = template != "404" and "notice" not in data
+    # Neither a missing page nor a preview is one to share, nor the form in front of a post.
+    is_public = template not in ("404", "password") and "notice" not in data
     metas = sharing_tags(request, data, card) if is_public else Markup("")
     is_listed = is_public and "entry" in data and not data["entry"]["is_unlisted"]
     if is_listed:
@@ -617,8 +619,10 @@ def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entr
     return former.first() or post
 
 
-@require_safe
+@require_http_methods(["GET", "HEAD", "POST"])
 def entry(request: SiteRequest, address: str) -> HttpResponse:
+    """A post or page. Only the form for a password sends a POST."""
+
     found = find_entry(request.current_site, address, with_unlisted=True)
     if found is None:
         # Other sites delete a mention only if the address says that it is gone for good.
@@ -630,10 +634,39 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     if found.address != address:
         return short_redirect(entry_path(found))
 
+    is_protected = isinstance(found, Post) and found.password != ""
+    if is_protected and (request.method == "POST" or not passwords.is_known(request, found)):
+        return password_page(request, found)
+    if request.method == "POST":
+        # The form was still open when the post lost its password.
+        return redirect(entry_path(found))
+
     data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
-    card = sharing.entry_card(request.current_site, found)
+    # The image would show the title to everybody.
+    card = None if is_protected else sharing.entry_card(request.current_site, found)
     response = blog_page(request, "entry", data, card=card)
+    if is_protected:
+        add_never_cache_headers(response)
     return unlisted(response) if data["entry"]["is_unlisted"] else response
+
+
+def password_page(request: SiteRequest, post: Post) -> HttpResponse:
+    """The form in front of a post, which tells nothing about it, or the way in."""
+
+    problem, status = "", HTTPStatus.OK
+    if request.method == "POST":
+        problem = passwords.problem_with(request, post)
+        if not problem:
+            response = redirect(entry_path(post))
+            passwords.remember(response, post)
+            return response
+
+        is_limit = problem == "too_many_attempts"
+        status = HTTPStatus.TOO_MANY_REQUESTS if is_limit else HTTPStatus.FORBIDDEN
+
+    response = blog_page(request, "password", {"problem": problem}, status=status)
+    add_never_cache_headers(response)
+    return unlisted(response)
 
 
 def unlisted(response: HttpResponse) -> HttpResponse:
@@ -662,7 +695,7 @@ def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
 @require_safe
 def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
     found = find_entry(request.current_site, address, with_unlisted=True)
-    if found is None:
+    if found is None or (isinstance(found, Post) and found.password):
         raise Http404
 
     card = sharing.entry_card(request.current_site, found)

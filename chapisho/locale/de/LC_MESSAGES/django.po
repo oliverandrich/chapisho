@@ -862,21 +862,41 @@ msgstr "Es gibt noch nichts zu veröffentlichen. Ein Beitrag braucht einen Text,
 msgid "Published. Only people with the link can read it."
 msgstr "Veröffentlicht. Nur wer den Link hat, kann den Beitrag lesen."
 
-#: chapisho/forms.py
-msgid "Visibility"
-msgstr "Sichtbarkeit"
+#: chapisho/templates/studio/_details.html
+msgid "Visibility & password"
+msgstr "Sichtbarkeit & Passwort"
 
 #: chapisho/forms.py
-msgid "Public"
-msgstr "Öffentlich"
+msgid "Who can read the post"
+msgstr "Wer den Beitrag lesen kann"
+
+#: chapisho/forms.py
+msgid "Everyone"
+msgstr "Alle"
+
+#: chapisho/forms.py
+msgid "Password"
+msgstr "Passwort"
+
+#: chapisho/forms.py
+msgid "Optional. A shared link then shows no preview. Everyone who can publish the post sees the password here, so do not use one of your own."
+msgstr "Optional. Ein geteilter Link zeigt dann keine Vorschau. Alle, die den Beitrag veröffentlichen dürfen, sehen das Passwort hier. Nimm also keines, das du selbst benutzt."
+
+#: chapisho/templates/studio/_state.html
+msgid "Only with a password"
+msgstr "Nur mit Passwort"
+
+#: chapisho/publishing.py
+msgid "Published. Only people with the link and the password can read it."
+msgstr "Veröffentlicht. Nur wer den Link und das Passwort hat, kann den Beitrag lesen."
 
 #: chapisho/forms.py chapisho/templates/studio/_state.html
 msgid "Only with the link"
 msgstr "Nur mit Link"
 
 #: chapisho/forms.py
-msgid "Only with the link means that the blog, its feeds and search engines do not list the post. Everyone with the link can read it."
-msgstr "„Nur mit Link“ heißt: Das Blog, seine Feeds und Suchmaschinen führen den Beitrag nicht auf. Alle mit dem Link können ihn lesen."
+msgid "Only with the link means that the blog, its feeds and search engines do not list the post. Without a password, everyone with the link can read it."
+msgstr "„Nur mit Link“ heißt: Das Blog, seine Feeds und Suchmaschinen führen den Beitrag nicht auf. Ohne Passwort können ihn alle mit dem Link lesen."
 
 #: chapisho/templates/studio/_details.html
 msgid "Copy the link"

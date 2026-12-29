@@ -5,7 +5,6 @@
     "in_reply_to": "Antwort auf",
     "liked": "Gefällt mir:",
     "liked_by": "Gefällt",
-    "social": "Social Media",
     "menu": "Menü",
     "minutes": {
         "one": "{count} Minute Lesezeit",
@@ -16,12 +15,18 @@
     "not_found": "Seite nicht gefunden",
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere Beiträge",
+    "open": "Öffnen",
+    "password": "Passwort",
     "photo": "Foto",
+    "protected": "Dieser Beitrag braucht ein Passwort",
     "reactions": "Reaktionen",
     "shared": "Geteilt:",
     "shared_by": "Geteilt von",
+    "social": "Social Media",
     "theme_description": "Klar und ruhig, mit viel Platz für Bilder.",
     "theme_name": "Standard",
     "to_the_start": "Zur Startseite",
-    "untitled": "Ohne Titel"
+    "too_many_attempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
+    "untitled": "Ohne Titel",
+    "wrong_password": "Das Passwort stimmt nicht."
 }

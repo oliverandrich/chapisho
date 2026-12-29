@@ -72,6 +72,13 @@ ACCOUNT_IDENTITY = env.str(
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = CSRF_COOKIE_SECURE = SECURE_SSL_REDIRECT = not DEBUG
+# The proxies whose X-Forwarded-For names the reader, as addresses or networks.
+# By default those of the own machine and of private networks, such as Docker's.
+# passwords.py counts wrong passwords by this address.
+TRUSTED_PROXIES: list[str] = env.list(
+    "TRUSTED_PROXIES",
+    default=["127.0.0.0/8", "::1", "10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"],
+)
 # HSTS stays the operator's choice. Browsers keep it for its whole term.
 SECURE_HSTS_SECONDS = env.int("SECURE_HSTS_SECONDS", default=0)
 
