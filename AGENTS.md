@@ -189,6 +189,7 @@ Each connection registers an app of its own, since servers delete unused ones. T
 A `MastodonStatus` holds what the server got. It outlives its post, so that the worker can delete the status too.
 Its `key` keeps a repeated request from creating a second status. Mastodon knows it for an hour, GoToSocial ignores it.
 `adopt()` therefore looks for the status on the server before each repetition, by its source text.
+The status of a note or a link names the blog only if the blog holds more than the status.
 Every text follows the limits of Mastodon, also on a server that admits more.
 `status_text.py` composes the text, for the server and for the preview in the details panel.
 Tests of it never reach a real server: `Server` in `tests/test_crossposting.py` stands for one.

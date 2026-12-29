@@ -99,11 +99,26 @@ class KindTest(ComposeCase):
         # An article shows the card of its page.
         self.assertEqual(self.compose(*images, kind="article").images, [])
 
-    def test_a_link_leads_to_the_other_page_first(self):
-        found = self.compose(paragraph("Worth it."), kind="link", title="A page", reference=PAGE)
-        self.assertEqual(found.text, f"Worth it.\n\n{PAGE}\n{URL}")
-        found = self.compose(kind="link", title="A page", reference=PAGE)
-        self.assertEqual(found.text, f"A page\n\n{PAGE}\n{URL}")
+    def test_a_link_leads_to_the_other_page(self):
+        fields: Any = {"kind": "link", "title": "A page", "reference": PAGE}
+        found = self.compose(paragraph("Worth it."), **fields)
+        self.assertEqual(found.text, f"Worth it.\n\n{PAGE}")
+        self.assertEqual(self.compose(**fields).text, f"A page\n\n{PAGE}")
+
+    def test_a_link_with_more_on_the_blog_leads_there_too(self):
+        fields: Any = {"kind": "link", "title": "A page", "reference": PAGE}
+        both = f"\n\n{PAGE}\n{URL}"
+        found = self.compose(paragraph("Worth it. " * 60), **fields)
+        self.assertTrue(found.text.endswith(f"Worth it.{both}"), found.text)
+        self.assertLessEqual(weight(found.text), 500)
+        # The status of a link shows no images, so that the card of the other page appears.
+        for more in ({"type": "image", "image": 1}, block("code", text("a = 1"))):
+            with self.subTest(more["type"]):
+                found = self.compose(paragraph("Worth it."), more, **fields)
+                self.assertTrue(found.text.endswith(both), found.text)
+                self.assertEqual(found.images, [])
+        found = self.compose(paragraph("Worth it."), own="Look", **fields)
+        self.assertEqual(found.text, f"Look{both}")
 
     def test_an_answer(self):
         fields: Any = {"kind": "note", "reference_kind": "reply"}

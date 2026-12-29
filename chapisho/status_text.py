@@ -29,11 +29,10 @@ MAX_CHARACTERS = 500
 MAX_IMAGES = 4
 # What an address counts, whatever its length.
 PER_ADDRESS = 23
-# A note of these alone says everything on Mastodon too.
-PLAIN = {
-    *("paragraph", "heading", "list", "quote", "quote-container"),
-    *("horizontalrule", "image", "gallery"),
-}
+# A post of these alone says everything on Mastodon too.
+PLAIN = {"paragraph", "heading", "list", "quote", "quote-container", "horizontalrule"}
+# The status of a note brings its images as well.
+WITH_IMAGES = PLAIN | {"image", "gallery"}
 
 
 @dataclass(frozen=True)
@@ -87,14 +86,15 @@ def compose(
     elif url in words:
         links = []
 
-    if post.kind == Post.Kind.LINK:
-        # Mastodon shows a card for the first address alone.
-        links = [post.reference, *links]
-    elif post.kind == Post.Kind.NOTE and not own.strip():
+    if post.kind in {Post.Kind.NOTE, Post.Kind.LINK} and not own.strip():
         kinds = {node.get("type") for node in content.root_nodes(state)}
         others = [post.reference] if post.reference and not is_answer else []
-        is_whole = kinds <= PLAIN and len(images) <= MAX_IMAGES
+        shown = PLAIN if post.kind == Post.Kind.LINK else WITH_IMAGES
+        is_whole = kinds <= shown and len(images) <= MAX_IMAGES
+        # Mastodon shows a card for the first address alone.
         links = others if is_whole else [*others, url]
+    elif post.kind == Post.Kind.LINK:
+        links = [post.reference, *links]
 
     start = f"{mention} " if is_answer and mention not in words else ""
     names = [] if own.strip() else tags
