@@ -1733,8 +1733,8 @@ msgid "Preview images"
 msgstr "Vorschaubilder"
 
 #: chapisho/templates/studio/card_settings.html
-msgid "Other sites show an image with a link to your blog. It is the first image of the post, or else this one with its title. Every post has a pattern of its own."
-msgstr "Andere Seiten zeigen zu einem Link auf dein Blog ein Bild. Das ist das erste Bild des Beitrags oder sonst dieses hier mit seinem Titel. Jeder Beitrag hat sein eigenes Muster."
+msgid "When somebody shares a post, other sites show a preview image with it. If the post has a suitable image, they take that one. Otherwise Chapisho draws a card with the title. Here you choose how this card looks."
+msgstr "Wenn jemand einen Beitrag teilt, zeigen andere Seiten dazu ein Vorschaubild. Hat der Beitrag ein passendes Bild, nehmen sie das. Sonst zeichnet Chapisho eine Karte mit dem Titel. Hier stellst du ein, wie diese Karte aussieht."
 
 #: chapisho/templates/studio/card_settings.html
 msgid "Save the preview images"
