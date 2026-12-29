@@ -6,7 +6,20 @@
     <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Look" %}</h1>
     {# Each section swaps only itself, so the others keep what nobody saved yet. #}
     <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages">
-        <section id="theme" hx-target:inherited="#theme" hx-select:inherited="#theme" class="mt-8 max-w-xl" aria-labelledby="theme-heading">
+        <section id="start" hx-target:inherited="#start" hx-select:inherited="#start" class="mt-8 max-w-xl" aria-labelledby="start-heading">
+            {% with field=start_form.start_page %}
+                <h2 id="start-heading" class="text-lg font-semibold"><label for="{{ field.id_for_label }}">{% translate "Start page" %}</label></h2>
+                <p id="{{ field.id_for_label }}_helptext" class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{{ field.help_text }}</p>
+                <form method="post" action="{% url 'change_start_page' site.slug %}" autocomplete="off" hx-trigger="change, submit" hx-sync="this:drop" class="form-field mt-4 flex flex-col gap-1.5">
+                    {% csrf_token %}
+                    {{ field }}
+                    {% for error in field.errors %}<p id="{{ field.id_for_label }}_error" class="error-message">{{ error }}</p>{% endfor %}
+                    {% if hides_start_page %}<p class="error-message">{% translate "Readers cannot open this page now, so the blog shows the latest posts at its start." %}</p>{% endif %}
+                </form>
+            {% endwith %}
+        </section>
+
+        <section id="theme" hx-target:inherited="#theme" hx-select:inherited="#theme" class="mt-12 max-w-xl" aria-labelledby="theme-heading">
             <h2 id="theme-heading" class="text-lg font-semibold">{% translate "Theme" %}</h2>
             <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "It gives the blog its looks. Your texts and pictures stay as they are." %}</p>
             {% if site.theme_error %}

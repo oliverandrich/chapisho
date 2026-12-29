@@ -27,9 +27,8 @@ class StartPageTest(BrowserTestCase):
         Post(site=site, title="Fog", slug="fog", content=written("a")).publish(timezone.now())
 
         self.sign_in(admin)
-        self.page.goto(self.url(reverse("site_settings", args=["ada"])))
-        self.page.get_by_label("Start page").select_option("Start")
-        self.page.get_by_role("button", name="Save").click()
+        self.page.goto(self.url(reverse("look_settings", args=["ada"])))
+        self.page.get_by_role("combobox", name="Start page").select_option("Start")
         expect(self.page.get_by_role("status")).to_have_text("Saved.")
 
         self.page.get_by_role("link", name="Menus").click()

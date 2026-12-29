@@ -135,9 +135,8 @@ class BlogTest(StartPageCase):
 
 
 class StudioTest(StartPageCase):
-    def save_settings(self, **changes: Any):
-        details = {"name": "ada", "language": "en", "time_zone": "UTC"} | changes
-        return self.client.post(reverse("site_settings", args=["ada"]), details)
+    def choose_in_studio(self, page: Any):
+        return self.client.post(reverse("change_start_page", args=["ada"]), {"start_page": page})
 
     def start_page(self) -> Page | None:
         return Site.objects.get(pk=self.site.pk).start_page
@@ -148,35 +147,35 @@ class StudioTest(StartPageCase):
         foreign = self.published(Page, site=self.other_site, slug="c")
         for page in (draft, foreign):
             with self.subTest(page):
-                self.assertEqual(self.save_settings(start_page=page.pk).status_code, 200)
+                self.assertEqual(self.choose_in_studio(page.pk).status_code, 200)
                 self.assertIsNone(self.start_page())
 
-        self.assertEqual(self.save_settings(start_page=self.page.pk).status_code, 302)
+        self.assertEqual(self.choose_in_studio(self.page.pk).status_code, 302)
         self.assertEqual(self.start_page(), self.page)
         pages = self.client.get(reverse("pages", args=["ada"]))
         self.assertContains(pages, "Start page")
-        self.save_settings(start_page="")
+        self.choose_in_studio("")
         self.assertIsNone(self.start_page())
 
     def test_the_settings_tell_that_nobody_can_open_the_page(self):
         self.sign_in(Role.ADMIN)
         self.choose()
         hint = "shows the latest posts"
-        url = reverse("site_settings", args=["ada"])
+        url = reverse("look_settings", args=["ada"])
         self.assertNotContains(self.client.get(url), hint)
         for change in ({"status": "draft"}, {"trashed_at": timezone.now()}):
             with self.subTest(change):
                 Page.objects.filter(pk=self.page.pk).update(**change)
                 self.assertContains(self.client.get(url), hint)
-                # Another setting on the same form does not take the choice away.
-                self.save_settings(start_page=self.page.pk, tagline="Tea")
+                # It stays the choice.
+                self.choose_in_studio(self.page.pk)
                 self.assertEqual(Site.objects.get(pk=self.site.pk).start_page_id, self.page.pk)
 
     def test_a_page_named_blog_has_to_change_first(self):
         self.sign_in(Role.ADMIN)
         with mock.patch.object(Page, "RESERVED", ()):
             self.published(Page, title="Old", slug="blog")
-        response = self.save_settings(start_page=self.page.pk)
+        response = self.choose_in_studio(self.page.pk)
         self.assertContains(response, "/blog/")
         self.assertIsNone(self.start_page())
 

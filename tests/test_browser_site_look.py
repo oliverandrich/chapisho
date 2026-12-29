@@ -110,7 +110,7 @@ class SiteLookTest(BrowserTestCase):
         with page.expect_popup() as popup:
             themes.get_by_role("link", name="Preview of Plain").click()
         preview = popup.value
-        expect(preview.get_by_text("Preview of the start page.")).to_be_visible()
+        expect(preview.get_by_text("Preview of the theme.")).to_be_visible()
         expect(preview.locator("body")).to_have_css("font-family", "Georgia, serif")
         preview.close()
 

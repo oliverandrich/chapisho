@@ -82,7 +82,7 @@ def open_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpR
 
 @never_cache
 def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
-    """The start page of the blog in a theme that nobody has to choose first."""
+    """The latest posts of the blog in a theme that nobody has to choose first."""
 
     site = request.current_site
     try:
@@ -98,7 +98,7 @@ def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
     # Only for this request.
     site.theme, site.theme_error = name, ""
     with translation.override(site.language):
-        notice = _("Preview of the start page. Its links lead to the blog as it is now.")
+        notice = _("Preview of the theme. Its links lead to the blog as it is now.")
         failure = _("This theme does not work. The page shows the default theme instead.")
     data = home_data(request)
     response = blog_page(request, "timeline", data | {"notice": notice})

@@ -1222,8 +1222,8 @@ msgid "links"
 msgstr "Links"
 
 #: chapisho/forms.py
-msgid "Such as a photo of you or a logo. The start page shows it in a circle."
-msgstr "Zum Beispiel ein Foto von dir oder ein Logo. Die Startseite zeigt es rund."
+msgid "Such as a photo of you or a logo. It stands in a circle above the latest posts."
+msgstr "Zum Beispiel ein Foto von dir oder ein Logo. Es steht rund über den neuesten Beiträgen."
 
 #: chapisho/forms.py
 msgid "Another address"
@@ -1367,8 +1367,8 @@ msgid "Create the draft"
 msgstr "Entwurf anlegen"
 
 #: chapisho/preview.py
-msgid "Preview of the start page. Its links lead to the blog as it is now."
-msgstr "Vorschau der Startseite. Ihre Links führen zum Blog, wie er jetzt ist."
+msgid "Preview of the theme. Its links lead to the blog as it is now."
+msgstr "Vorschau des Themes. Ihre Links führen zum Blog, wie er jetzt ist."
 
 #: chapisho/preview.py
 msgid "This theme does not work. The page shows the default theme instead."
@@ -2692,6 +2692,6 @@ msgstr "Gib deiner Seite unter /blog/ bitte zuerst eine andere Adresse."
 msgid "Start page"
 msgstr "Startseite"
 
-#: chapisho/templates/studio/site_settings.html
+#: chapisho/templates/studio/look_settings.html
 msgid "Readers cannot open this page now, so the blog shows the latest posts at its start."
 msgstr "Diese Seite ist gerade nicht öffentlich. Deshalb zeigt das Blog am Anfang die neuesten Beiträge."

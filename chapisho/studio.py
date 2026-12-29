@@ -39,6 +39,7 @@ from chapisho.forms import (
     PictureForm,
     SiteForm,
     SocialLinkForm,
+    StartPageForm,
     WritingForm,
 )
 from chapisho.models import Domain, Link, Membership, ProfileLink, Site, User
@@ -162,15 +163,7 @@ def change_site(
 @site_view(Right.CHANGE_SITE)
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
     may_delete = access.may(Right.DELETE_SITE)
-    page = access.site.start_page
-    return change_site(
-        request,
-        access,
-        "site_settings",
-        SiteForm,
-        may_delete=may_delete,
-        hides_start_page=page is not None and not page.is_reachable,
-    )
+    return change_site(request, access, "site_settings", SiteForm, may_delete=may_delete)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -189,10 +182,16 @@ def ai_settings(request: HttpRequest, access: Access) -> HttpResponse:
 
 
 def look_page(
-    request: HttpRequest, access: Access, picture_form: PictureForm | None = None
+    request: HttpRequest,
+    access: Access,
+    picture_form: PictureForm | None = None,
+    start_form: StartPageForm | None = None,
 ) -> HttpResponse:
     site = access.site
+    page = site.start_page
     context = {
+        "start_form": start_form or StartPageForm(instance=site),
+        "hides_start_page": page is not None and not page.is_reachable,
         "covers_form": CoversForm(instance=site),
         "authors_form": AuthorsForm(instance=site),
         "frames_form": FramesForm(instance=site),
@@ -207,6 +206,15 @@ def look_page(
 @site_view(Right.CHANGE_SITE)
 def look_settings(request: HttpRequest, access: Access) -> HttpResponse:
     return look_page(request, access)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_start_page(request: HttpRequest, access: Access) -> HttpResponse:
+    form = StartPageForm(request.POST, instance=copy(access.site))
+    if form.is_valid():
+        return saved(request, access, "look_settings", form)
+    return look_page(request, access, start_form=form)
 
 
 @site_view(Right.CHANGE_SITE)

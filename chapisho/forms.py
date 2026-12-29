@@ -61,15 +61,18 @@ class PageField(forms.ModelChoiceField):
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "tagline", "start_page", "language", "time_zone")
+        fields = ("name", "tagline", "language", "time_zone")
+
+
+class StartPageForm(forms.ModelForm):
+    class Meta:
+        model = Site
+        fields = ("start_page",)
         field_classes = {"start_page": PageField}  # noqa: RUF012
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         site = self.instance
-        if site.pk is None:
-            del self.fields["start_page"]
-            return
 
         # The present one stays a choice, also while it is a draft or in the trash.
         pages = Page.everything.filter(site=site)
@@ -176,7 +179,9 @@ class DropAreaInput(forms.FileInput):
 class PictureForm(forms.Form):
     picture = forms.FileField(
         widget=DropAreaInput,
-        help_text=_("Such as a photo of you or a logo. The start page shows it in a circle."),
+        help_text=_(
+            "Such as a photo of you or a logo. It stands in a circle above the latest posts."
+        ),
     )
 
 
