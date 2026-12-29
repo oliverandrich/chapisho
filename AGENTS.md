@@ -187,6 +187,7 @@ Each connection registers an app of its own, since servers delete unused ones. T
 `Post.shares_on_mastodon` is empty until somebody who may publish saves the details. Posts without a choice are never shared.
 `plan()` there runs after each change in the details panel. The task `share_posts` finds planned posts and repetitions each minute.
 A `MastodonStatus` holds what the server got. It outlives its post, so that the worker can delete the status too.
+A post that becomes a draft, unlisted or planned again loses its status. One in the trash keeps it.
 Its `key` keeps a repeated request from creating a second status. Mastodon knows it for an hour, GoToSocial ignores it.
 `adopt()` therefore looks for the status on the server before each repetition, by its source text.
 The status of a note or a link names the blog only if the blog holds more than the status.

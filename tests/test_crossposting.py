@@ -277,6 +277,76 @@ class ChangeTest(SharingCase):
         self.assertEqual(self.server.statuses, {})
         self.assertFalse(MastodonStatus.objects.exists())
 
+    def test_a_withdrawn_post_takes_its_status_along(self):
+        tomorrow = timezone.localtime(timezone.now() + timedelta(days=1))
+        for action, fields in (
+            ("draft", {}),
+            ("publish", {"visibility": "unlisted"}),
+            ("publish", {"published_at": f"{tomorrow:%Y-%m-%dT%H:%M}"}),
+        ):
+            with self.subTest(action=action, fields=list(fields)):
+                self.server.__init__()
+                post = self.share()
+                self.act(post, action, **fields)
+                self.assertEqual(self.server.statuses, {})
+                self.assertFalse(MastodonStatus.objects.exists())
+                self.run_schedule()
+                self.assertEqual(self.server.statuses, {})
+                Post.objects.all().delete()
+
+    def test_a_new_publication_shares_the_post_again(self):
+        post = self.share()
+        self.act(post, "draft")
+        self.act(post, "publish", shares_on_mastodon="on")
+        self.assertEqual(self.server.texts, ["Text"])
+        self.assertNotEqual(self.status().status_id, "100")
+
+    def test_a_withdrawal_is_repeated(self):
+        post = self.share()
+        self.server.failures = {"DELETE": 503}
+        self.act(post, "draft")
+        self.assertEqual(self.server.texts, ["Text"])
+        self.server.failures = {}
+        self.run_schedule(later=timedelta(minutes=2))
+        self.assertEqual(self.server.statuses, {})
+        self.assertFalse(MastodonStatus.objects.exists())
+
+    def test_a_withdrawn_post_in_the_trash(self):
+        post = self.share()
+        self.server.failures = {"DELETE": 503}
+        self.act(post, "draft")
+        self.act(post, "trash")
+        self.server.failures = {}
+        self.run_schedule(later=timedelta(minutes=2))
+        self.assertEqual(self.server.statuses, {})
+
+    def test_a_withdrawal_while_another_worker_sends(self):
+        for is_deleted in (False, True):
+            with self.subTest(is_deleted=is_deleted):
+                self.server.__init__()
+                self.server.failures = {"POST /api/v1/statuses": 0}
+                post = self.share()
+                self.server.failures = {}
+                if is_deleted:
+                    post.delete()
+                    self.run_schedule()
+                else:
+                    self.act(post, "draft")
+
+                # The answer arrives only now.
+                self.server.statuses["100"] = {"status": "Text"}
+                self.server.created["100"] = timezone.now().isoformat()
+                MastodonStatus.objects.update(status_id="100")
+                self.run_schedule(later=timedelta(minutes=2))
+                self.assertEqual(self.server.statuses, {})
+                self.assertFalse(MastodonStatus.objects.exists())
+
+    def test_a_password_of_the_blog_leaves_the_statuses(self):
+        post = self.share()
+        Site.objects.filter(pk=self.site.pk).update(password="x")  # noqa: S106
+        self.act(post, "publish")
+        self.assertEqual(self.server.texts, ["Text"])
+
     def test_somebody_deleted_the_status_there(self):
         post = self.share()
         self.server.statuses.clear()

@@ -42,6 +42,8 @@ MAX_STATUSES = 50
 UPLOAD_SECONDS = 60
 # How many of the newest statuses may be the one whose answer got lost.
 MAX_ADOPTED = 40
+# How long the request for a new status may take.
+ON_ITS_WAY = timedelta(minutes=1)
 # How far the clock of the server may be behind.
 CLOCK_DIFFERENCE = timedelta(minutes=2)
 # How often a server may answer that it still works on an image.
@@ -66,17 +68,23 @@ def may_appear(post: Post) -> bool:
     )
 
 
+def is_withdrawn(post: Post) -> bool:
+    """Whether readers may not find the post any more, or not yet. The trash does not count."""
+
+    return post.status != Post.Status.PUBLISHED or post.is_scheduled or post.is_unlisted
+
+
 @transaction.atomic
 def plan(post: Post) -> None:
-    """Let the worker share the post, or bring its status up to date."""
+    """Let the worker share the post, bring its status up to date or delete it."""
 
     account = account_of(post)
-    if account is None or not may_appear(post):
+    if account is None or not (may_appear(post) or is_withdrawn(post)):
         return
 
     status = MastodonStatus.objects.select_for_update().filter(post=post).first()
     if status is None:
-        if not post.shares_on_mastodon:
+        if is_withdrawn(post) or not post.shares_on_mastodon:
             return
         status = MastodonStatus(site=post.site, post=post)
     if not status.status_id:
@@ -139,9 +147,7 @@ def send_status(pk: int) -> None:
         if account and status.sent_at and not status.status_id:
             adopt(account, status)
         if status.post_id is None:
-            if account and status.status_id:
-                delete(account, status)
-            same.delete()
+            remove(account, status)
             return
         if account is None:
             raise MastodonError("The account is disconnected.", HTTPStatus.UNAUTHORIZED)
@@ -180,20 +186,33 @@ def ask(
     return call(account.server, path, data, token=token, **options)
 
 
-def delete(account: MastodonAccount, status: MastodonStatus) -> None:
-    try:
-        ask(account, f"/api/v1/statuses/{status.status_id}", method="DELETE")
-    except MastodonError as error:
-        if error.status != HTTPStatus.NOT_FOUND:
-            raise
+def remove(account: MastodonAccount | None, status: MastodonStatus) -> None:
+    """Delete the status on the server, if it is there, and forget it."""
+
+    if account and status.status_id:
+        try:
+            ask(account, f"/api/v1/statuses/{status.status_id}", method="DELETE")
+        except MastodonError as error:
+            if error.status != HTTPStatus.NOT_FOUND:
+                raise
+    elif account and status.sent_at and timezone.now() < status.sent_at + ON_ITS_WAY:
+        # Another worker may still store the number, without which nobody could delete it.
+        raise MastodonError("The status may still appear.")
+    MastodonStatus.objects.filter(pk=status.pk).delete()
 
 
 def bring_up_to_date(account: MastodonAccount, status: MastodonStatus) -> None:
-    # Without those in the trash, whose status stays for a restoration.
-    post = Post.objects.select_related("site").filter(pk=status.post_id).first()
-    if post is None or not may_appear(post) or not (status.status_id or post.shares_on_mastodon):
+    post = Post.everything.select_related("site").filter(pk=status.post_id).first()
+    if post is None:
+        # Deleted a moment ago, so share_posts() finds the row.
+        return
+    if is_withdrawn(post) or not (status.status_id or post.shares_on_mastodon):
+        remove(account, status)
+        return
+    if not may_appear(post):
+        # A status that is there stays, such as for a restoration from the trash.
         if not status.status_id:
-            MastodonStatus.objects.filter(pk=status.pk).delete()
+            remove(account, status)
         return
 
     found = {"id": "", "acct": None}
