@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Keeps the finished pages of the blogs for a short time.
+
+What readers see drops as little as it can:
+- A mention drops the page of its post.
+- A post drops its own page, and all lists and feeds of the site through `Site.lists_version`.
+- Everything else drops the whole site through `Site.pages_version`, such as a page, whose title
+  may stand in each menu.
+
+Both versions change in the transaction of the change. The short time covers what changes without
+a request, such as a planned post.
+
+Django's own middleware does not fit. It stores a page for each language of a browser, and lets
+the browser show it again without asking.
+"""
+
+from collections.abc import Generator, Iterable
+from contextlib import contextmanager
+from functools import partial
+from hashlib import sha256
+from typing import Any, cast
+from uuid import uuid4
+
+from django.conf import settings
+from django.contrib.staticfiles.storage import staticfiles_storage
+from django.core.cache import cache
+from django.db import transaction
+from django.db.models import Model, QuerySet
+from django.http import HttpRequest, HttpResponse, HttpResponseBase
+from django.middleware.http import ConditionalGetMiddleware
+from django.utils.cache import has_vary_header, patch_cache_control, set_response_etag
+
+from chapisho import __version__, blog, bots
+from chapisho.markdown_pages import wants_markdown
+from chapisho.middleware import SiteRequest
+from chapisho.models import Entry, Image, Mention, Post, ProfileLink, Site, SiteQuerySet, User
+
+# The pages of a single post or page. All others show several.
+OF_ENTRY = {"entry", "entry_markdown"}
+# Fields of which readers see nothing. A save that names others drops the pages.
+UNSEEN: dict[type[Model], set[str]] = {
+    Entry: {
+        *("title", "excerpt", "cover", "content", "revision", "edited_by", "updated_at"),
+        *("restored_from", "announced_at", "search_text"),
+    },
+    Image: {"unused_since", "is_fetched", "name", "created_at", "folder", "fingerprint"},
+    User: {"last_login"},
+}
+
+
+class PageCacheMiddleware(ConditionalGetMiddleware):
+    """Stands right after HostMiddleware, so a kept page has the headers of all others."""
+
+    def process_request(self, request: HttpRequest) -> HttpResponse | None:
+        site = getattr(request, "current_site", None)
+        if site is None or request.method != "GET" or not settings.PAGE_CACHE_SECONDS:
+            return None
+        # AIBotMiddleware and SitePasswordMiddleware answer these.
+        if site.password or bots.is_refused(request, site):
+            return None
+
+        is_markdown = site.ai_bots == Site.AIBots.SUPPORT and wants_markdown(request)
+        key = page_key(site, request, is_markdown=is_markdown)
+        names = change_keys(site.pk, path_names(request.path))
+        found = cache.get_many([key, *names])
+        changes = [found.get(name) for name in names]
+        # Read before the page is built, so a change meanwhile drops it.
+        request.page_state = key, changes  # ty: ignore[missing-attribute]
+        if key not in found:
+            return None
+
+        response, lists_version, known_changes = found[key]
+        is_current = lists_version in (None, site.lists_version) and known_changes == changes
+        return response if is_current else None
+
+    def process_response(
+        self, request: HttpRequest, response: HttpResponseBase
+    ) -> HttpResponseBase:
+        if getattr(request, "current_site", None) is None:
+            return response
+
+        # What must not be kept, such as a preview, names its own rule. So does a kept page.
+        if response.status_code == 200 and not response.has_header("Cache-Control"):
+            # A browser asks each time, and gets a 304 while nothing has changed.
+            patch_cache_control(response, no_cache=True)
+            state = getattr(request, "page_state", None)
+            is_personal = response.cookies or has_vary_header(response, "Cookie")
+            if state and isinstance(response, HttpResponse) and not is_personal:
+                set_response_etag(response)
+                key, changes = state
+                match = request.resolver_match
+                is_of_entry = match is not None and match.url_name in OF_ENTRY
+                site = cast(SiteRequest, request).current_site
+                lists_version = None if is_of_entry else site.lists_version
+                cache.set(key, (response, lists_version, changes), settings.PAGE_CACHE_SECONDS)
+        return super().process_response(request, response)
+
+
+def page_key(site: Site, request: HttpRequest, *, is_markdown: bool) -> str:
+    """Names one page. The host is part of it, since the page contains it as the client sent it."""
+
+    address = (request.scheme, request.get_host(), request.path)
+    parts = (release(), site.pk, str(site.pages_version), *address, is_markdown)
+    return f"page.{sha256(repr(parts).encode()).hexdigest()}"
+
+
+def path_names(path: str) -> list[str]:
+    """What an entry at this path may be called, see entry_names()."""
+
+    address = path.strip("/").removesuffix(".md").lower()
+    match = blog.POST_ADDRESS.fullmatch(address)
+    return [address, match[1]] if match else [address]
+
+
+def entry_names(entry: Entry) -> list[str]:
+    """A post keeps its code under each address, also under a former one."""
+
+    if isinstance(entry, Post):
+        return [name for name in (entry.code, entry.secret) if name]
+    # The Markdown of the start page stays at its own address.
+    return [blog.entry_path(entry).strip("/"), entry.slug]
+
+
+def change_keys(site_id: int, names: Iterable[str]) -> list[str]:
+    digests = (sha256(name.encode()).hexdigest() for name in names)
+    return [f"page.change.{site_id}.{digest}" for digest in digests]
+
+
+def release() -> str:
+    """Changes with a deployment, whose static files have other names."""
+
+    return f"{__version__}.{getattr(staticfiles_storage, 'manifest_hash', '')}"
+
+
+def drop(entries: Iterable[Entry]) -> None:
+    """Drop the pages of these entries alone."""
+
+    keys = [key for entry in entries for key in change_keys(entry.site_id, entry_names(entry))]
+    # Longer than any page that was built before.
+    cache.set_many({key: uuid4().hex for key in keys}, 2 * settings.PAGE_CACHE_SECONDS)
+
+
+@contextmanager
+def dropping_pages(mentions: QuerySet[Mention]) -> Generator[None]:
+    """Changes the mentions in one transaction, and drops the pages that show them afterwards."""
+
+    with transaction.atomic():
+        found = mentions.select_related("post__site", "page__site")
+        entries = {entry for mention in found if (entry := mention.post or mention.page)}
+        transaction.on_commit(partial(drop, entries))
+        yield
+
+
+def renew_entries(entries: Iterable[Entry]) -> None:
+    """Drop what shows these posts and pages, after a change that sent no signal."""
+
+    found = list(entries)
+    posts = [entry for entry in found if isinstance(entry, Post)]
+    pages = [entry for entry in found if not isinstance(entry, Post)]
+    if posts:
+        Site.objects.filter(pk__in={post.site_id for post in posts}).renew_lists()
+        transaction.on_commit(partial(drop, posts))
+    if pages:
+        Site.objects.filter(pk__in={page.site_id for page in pages}).renew_pages()
+
+
+def sites_showing(instance: Any) -> SiteQuerySet:
+    if isinstance(instance, Site):
+        return Site.objects.filter(pk=instance.pk)
+    if isinstance(instance, User | ProfileLink):
+        person = instance.pk if isinstance(instance, User) else instance.user_id
+        posts = Post.objects.filter(author=person)
+        return Site.objects.filter(pk__in=posts.values("site"))
+    return Site.objects.filter(pk=instance.site_id)
+
+
+def renew(
+    sender: type[Model], instance: Any, update_fields: frozenset[str] | None = None, **_kwargs: Any
+) -> None:
+    """Receives the signals about everything that a blog shows."""
+
+    unseen = next((names for model, names in UNSEEN.items() if issubclass(sender, model)), set())
+    if update_fields is not None and not update_fields - unseen:
+        return
+    if isinstance(instance, Entry):
+        renew_entries([instance])
+    else:
+        sites_showing(instance).renew_pages()

@@ -35,15 +35,18 @@ def is_ai_bot(user_agent: str, *, admits_assistants: bool = False) -> bool:
     return any(name in refused_names(admits_assistants=admits_assistants) for name in names)
 
 
+def is_refused(request: HttpRequest, site: Site) -> bool:
+    if site.ai_bots != Site.AIBots.BLOCK or request.path_info == ROBOTS_PATH:
+        return False
+    return is_ai_bot(request.headers.get("User-Agent", ""), admits_assistants=site.ai_assistants)
+
+
 class AIBotMiddleware(MiddlewareMixin):
     """Follows the choice of the site. The studio has no site, so it is not affected."""
 
     def process_request(self, request: HttpRequest) -> HttpResponse | None:
         site = getattr(request, "current_site", None)
-        if site is None or site.ai_bots != Site.AIBots.BLOCK or request.path_info == ROBOTS_PATH:
-            return None
-
-        if is_ai_bot(request.headers.get("User-Agent", ""), admits_assistants=site.ai_assistants):
+        if site is not None and is_refused(request, site):
             return HttpResponse(
                 "This blog does not serve AI bots.\n", status=403, content_type="text/plain"
             )

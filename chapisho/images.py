@@ -346,7 +346,11 @@ def lock_for_use(site_id: int, numbers: set[int]) -> set[int]:
 def mark_processed(sender, file_name: str, new: list, **_kwargs) -> None:
     """Receives picture_processed of django-pictures, once every variant is written."""
 
-    if new and not Image.objects.filter(file=file_name).update(has_variants=True):
+    found = Image.objects.filter(file=file_name)
+    if new and found.update(has_variants=True):
+        # update() sends no signal.
+        Site.objects.filter(pk__in=found.values("site")).renew_pages()
+    elif new:
         # The image was deleted meanwhile, perhaps before the variants were written.
         for variant in new:
             reconstruct(*variant).delete()

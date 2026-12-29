@@ -157,6 +157,8 @@ MIDDLEWARE = [
     "chapisho.health.HealthMiddleware",
     # Takes the place of ALLOWED_HOSTS, so it precedes everything that uses the host.
     "chapisho.middleware.HostMiddleware",
+    # Before all others, since a finished page needs none of them.
+    "chapisho.page_cache.PageCacheMiddleware",
     "django.middleware.security.SecurityMiddleware",
     "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
@@ -373,6 +375,9 @@ CACHES = {
         "OPTIONS": {"MAX_ENTRIES": 10000},
     },
 }
+# How long page_cache.py keeps the finished pages of the blogs. 0 turns it off, as in development,
+# where a changed template or theme would show late.
+PAGE_CACHE_SECONDS = env.int("PAGE_CACHE_SECONDS", default=0 if DEBUG else 60)
 
 # Tasks
 # https://docs.djangoproject.com/en/6.1/topics/tasks/

@@ -13,7 +13,7 @@ from django.utils import translation
 from django.utils.feedgenerator import Atom1Feed
 from django.utils.html import escape, format_html
 from django.utils.translation import pgettext
-from django.views.decorators.http import conditional_page, require_safe
+from django.views.decorators.http import require_safe
 
 from chapisho import content, images
 from chapisho.blog import (
@@ -212,7 +212,6 @@ def json_feed(title: str, language: str, home: str, url: str, found: list[Item])
 
 
 @require_safe
-@conditional_page
 def feed(
     request: SiteRequest, form: str, kind: str | None = None, slug: str | None = None
 ) -> HttpResponse:

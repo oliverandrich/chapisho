@@ -41,6 +41,16 @@ A site's other domains redirect to the primary one with a 308.
 Every other host gets a 404.
 `ALLOWED_HOSTS` admits any host, because this middleware checks it against the database.
 Only `HealthMiddleware` may precede it.
+`<package>/page_cache.py` keeps finished pages, feeds and Markdown in the default cache for `PAGE_CACHE_SECONDS`, 60 by default.
+In `DEBUG` and in the tests it is off. `tests/test_page_cache.py` turns it on.
+A saved or deleted post drops its own page and all lists, through `Site.lists_version`. Everything else drops the site, through `Site.pages_version`.
+Signals do both. `update()` and `bulk_update()` send none, so call `renew_entries()` or `renew_pages()` after them.
+A theme must therefore show nothing about other posts on the page of a post.
+A new model that a blog shows belongs to the signals in `apps.py`. A field that readers never see belongs to `UNSEEN`.
+Change a mention inside `dropping_pages()`, which drops the page of its post alone.
+A page that must not be kept needs a `Cache-Control` header of its own, such as from `never_cache`.
+A page of a blog must not depend on the query, the language of the browser or a cookie, since the key names none of them.
+Browsers get `no-cache` and an `ETag`, so they ask each time and receive a 304 response.
 `HostField` in `<package>/hosts.py` stores and looks up host names in Punycode and lower case.
 In development, Chrome opens names such as `blog.localhost` without an entry in `/etc/hosts`.
 

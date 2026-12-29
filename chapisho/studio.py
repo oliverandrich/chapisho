@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import cards, images, sharing, theme
+from chapisho import cards, images, page_cache, sharing, theme
 from chapisho.forms import (
     AccessForm,
     AuthorsForm,
@@ -224,7 +224,9 @@ def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpRespons
         raise Http404
 
     # The same theme again gives it another chance after a failure.
-    Site.objects.filter(pk=access.site.pk).update(theme=name, theme_error="")
+    site = Site.objects.filter(pk=access.site.pk)
+    site.update(theme=name, theme_error="")
+    site.renew_pages()
     return redirect("look_settings", site=access.site.slug)
 
 
@@ -265,7 +267,9 @@ def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
         except ValidationError as error:
             form.add_error("picture", error)
         else:
-            Site.objects.filter(pk=access.site.pk).update(picture=picture)
+            site = Site.objects.filter(pk=access.site.pk)
+            site.update(picture=picture)
+            site.renew_pages()
             return redirect("look_settings", site=access.site.slug)
 
     return look_page(request, access, form)
@@ -274,7 +278,9 @@ def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.CHANGE_SITE)
 @require_POST
 def remove_picture(request: HttpRequest, access: Access) -> HttpResponse:
-    Site.objects.filter(pk=access.site.pk).update(picture=None)
+    site = Site.objects.filter(pk=access.site.pk)
+    site.update(picture=None)
+    site.renew_pages()
     return redirect("look_settings", site=access.site.slug)
 
 
@@ -371,6 +377,8 @@ def save_order[T: (Link, ProfileLink)](links: list[T]) -> None:
     for position, link in enumerate(links):
         link.position = position
     type(links[0]).objects.bulk_update(links, ["position"])
+    # bulk_update() sends no signal.
+    page_cache.sites_showing(links[0]).renew_pages()
 
 
 def save_moved[T: (Link, ProfileLink)](links: list[T], link: T, direction: str | None) -> None:

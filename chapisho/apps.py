@@ -20,6 +20,7 @@ class ProjectConfig(AppConfig):
             invitations,
             log_config,
             models,
+            page_cache,
             photo,
             schedules,
             versions,
@@ -50,6 +51,14 @@ class ProjectConfig(AppConfig):
         picture_processed.connect(images.mark_processed, sender=file)
         post_delete.connect(images.delete_files, sender=models.Image)
         post_delete.connect(photo.delete_with_account, sender=models.User)
+
+        shown = (models.Site, models.Domain, models.Link, models.Tag, models.ProfileLink)
+        for model in (*shown, models.Post, models.Page, models.Image, models.User):
+            post_save.connect(page_cache.renew, sender=model)
+        for model in (*shown, models.Post, models.Page):
+            post_delete.connect(page_cache.renew, sender=model)
+        # Before the deletion, which takes the author from the posts.
+        pre_delete.connect(page_cache.renew, sender=models.User)
 
         versions.register()
         for model in (models.Post, models.Page):

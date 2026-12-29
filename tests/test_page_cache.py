@@ -1,0 +1,344 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Finished pages of a blog, kept for a minute, and dropped with each change that readers see."""
+
+from datetime import timedelta
+from typing import Any
+from unittest import mock
+
+from django.core.cache import cache
+from django.db import connection
+from django.test import override_settings
+from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
+from django.utils import timezone
+
+from chapisho import images
+from chapisho.models import Domain, Link, Mention, Page, Post, ProfileLink, Site, Tag
+from tests.test_media import showing
+from tests.test_writing import Role, WritingCase, written
+from tests.utils import image_file, stored_image
+
+HOST = "ada.example"
+READER = "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0"
+
+
+@override_settings(PAGE_CACHE_SECONDS=60)
+class PageCacheCase(WritingCase):
+    def setUp(self):
+        cache.clear()
+        Domain.objects.create(site=self.site, host=HOST, is_primary=True)
+        self.post = self.published(slug="fog", author=self.people[Role.ADMIN])
+        self.sign_in(Role.ADMIN)
+
+    def published(self, model: Any = Post, **fields: Any) -> Any:
+        entry = self.entry(model, **{"content": written("Tea")} | fields)
+        entry.publish(timezone.now())
+        return entry
+
+    def get(self, path: str, **headers: str):
+        # A client of its own, since the studio's session does not exist on the blog.
+        headers = {"host": HOST, "user-agent": READER} | headers
+        return self.client_class().get(path, headers=headers)
+
+    def is_cached(self, path: str, **headers: str) -> bool:
+        """Whether nothing but the site and the page is read from the database."""
+
+        with CaptureQueriesContext(connection) as queries:
+            response = self.get(path, **headers)
+        return response.status_code == 200 and len(queries) == 2
+
+    def studio(self, view: str, *args: Any, **data: Any):
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(reverse(view, args=["ada", *args]), data)
+        self.assertEqual(response.status_code, 302, response.content.decode()[:2000])
+        return response
+
+
+class KeptTest(PageCacheCase):
+    def test_a_second_reader_gets_the_same_page(self):
+        Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.SUPPORT)
+        address = self.post.address
+        for path in (
+            "/",
+            f"/{address}/",
+            f"/{address}.md",
+            "/feed.json",
+            "/feed.xml",
+            "/sitemap.xml",
+        ):
+            with self.subTest(path=path):
+                first = self.get(path)
+                self.assertEqual(first.status_code, 200)
+                self.assertTrue(self.is_cached(path))
+                # Links often carry a query, which no page of a blog reads.
+                self.assertTrue(self.is_cached(f"{path}?utm_source=a"))
+                second = self.get(path)
+                self.assertEqual(second.content, first.content)
+                self.assertEqual(second.headers, first.headers)
+
+    def test_a_browser_asks_each_time_and_loads_nothing_twice(self):
+        for seconds in (60, 0):
+            with self.subTest(seconds), self.settings(PAGE_CACHE_SECONDS=seconds):
+                page = self.get("/")
+                self.assertEqual(page["Cache-Control"], "no-cache")
+                again = self.get("/", **{"if-none-match": page["ETag"]})
+                self.assertEqual((again.status_code, again.content), (304, b""))
+                self.assertEqual(self.get("/").status_code, 200)
+
+    def test_what_is_never_kept(self):
+        hidden = self.published(slug="hidden", is_unlisted=True, secret="k" * 16, password="x")
+        draft = self.entry(slug="draft", content=written("a"))
+        paths = {
+            f"/{hidden.address}/": 200,
+            "/nothing/": 404,
+            "/page/1/": 301,
+            self.client.get(self.url("preview", draft))["Location"].partition(HOST)[2]: 200,
+        }
+        for path, status in paths.items():
+            with self.subTest(path=path):
+                found = self.get(path)
+                self.assertEqual(found.status_code, status)
+                self.assertFalse(self.is_cached(path))
+
+        self.assertEqual(self.get("/").status_code, 200)
+        Site.objects.filter(pk=self.site.pk).update(password="x")
+        self.assertNotContains(self.get("/"), "Tea")
+
+    def test_no_reader_gets_the_page_of_another_address(self):
+        self.get("/", host=f"{HOST}:81")
+        self.assertNotContains(self.get("/"), ":81")
+
+        self.get("/")
+        with self.settings(SECURE_SSL_REDIRECT=True):
+            secure = self.client_class().get("/", headers={"host": HOST}, secure=True)
+            self.assertContains(secure, f"https://{HOST}/")
+
+    def test_ai_bots_get_what_the_site_chose(self):
+        path = f"/{self.post.address}/"
+        bot = {"user-agent": "GPTBot/1.2"}
+        for choice, status, kind in (
+            (Site.AIBots.IGNORE, 200, "text/html"),
+            (Site.AIBots.BLOCK, 403, "text/plain"),
+            (Site.AIBots.SUPPORT, 200, "text/markdown"),
+        ):
+            Site.objects.filter(pk=self.site.pk).update(ai_bots=choice)
+            cache.clear()
+            # Each of them may come first.
+            for _attempt in range(2):
+                with self.subTest(choice):
+                    self.assertTrue(self.get(path)["Content-Type"].startswith("text/html"))
+                    found = self.get(path, **bot)
+                    self.assertEqual(found.status_code, status)
+                    self.assertTrue(found["Content-Type"].startswith(kind))
+
+    def test_a_planned_post_appears_after_a_minute(self):
+        now = timezone.now()
+        planned = self.entry(title="Later", slug="later", content=written("a"))
+        planned.publish(now + timedelta(seconds=30))
+        self.assertNotContains(self.get("/"), "Later")
+        later = now + timedelta(seconds=61)
+        with (
+            mock.patch("django.utils.timezone.now", return_value=later),
+            mock.patch("django.core.cache.backends.db.tz_now", return_value=later),
+        ):
+            self.assertContains(self.get("/"), "Later")
+
+    def test_a_new_release_shows_its_own_pages(self):
+        self.get("/")
+        self.assertTrue(self.is_cached("/"))
+        with mock.patch("chapisho.page_cache.release", return_value="2"):
+            self.assertFalse(self.is_cached("/"))
+
+
+class DroppedTest(PageCacheCase):
+    def assert_dropped(self, *paths: str) -> None:
+        for path in paths:
+            self.assertFalse(self.is_cached(path), path)
+
+    def fill(self, *paths: str) -> None:
+        for path in paths:
+            self.get(path)
+            self.assertTrue(self.is_cached(path), path)
+
+    def test_a_post_drops_its_own_page_and_all_lists(self):
+        Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.SUPPORT)
+        other = self.published(title="Other", slug="other")
+        self.post.set_tags(["Sea"])
+        lists = ["/", "/archive/", "/tag/sea/", "/feed.json", "/sitemap.xml", "/llms.txt"]
+        own = [f"/{self.post.address}/", f"/{self.post.address}.md"]
+        kept = [f"/{other.address}/", f"/{other.address}.md"]
+        self.fill(*lists, *own, *kept)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post.title = "Rain"
+            self.post.publish()
+        for path in kept:
+            self.assertTrue(self.is_cached(path), path)
+        self.assert_dropped(*lists, *own)
+
+    def test_a_new_address_drops_the_page_at_the_old_one(self):
+        old = f"/{self.post.address}/"
+        self.fill(old)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post.take_address("rain")
+            self.post.save()
+        self.assertRedirects(
+            self.get(old), f"/{self.post.address}/", 301, fetch_redirect_response=False
+        )
+
+        new = f"/{self.post.address}/"
+        self.fill(new)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.post.set_unlisted(is_unlisted=True)
+            self.post.save()
+        self.assertEqual(self.get(new).status_code, 404)
+
+    def test_a_page_drops_the_whole_site(self):
+        # Its title may stand in the menu of every page.
+        url = f"/{self.post.address}/"
+        page = self.published(Page, title="About", slug="about")
+        self.fill("/", url)
+        page.save()
+        self.assert_dropped("/", url)
+
+    def test_a_mention_of_the_start_page(self):
+        page = self.published(Page, title="About", slug="about")
+        Site.objects.filter(pk=self.site.pk).update(start_page=page)
+        source = "https://eve.example/a/"
+        found = Mention.objects.create(
+            site=self.site,
+            page=page,
+            source=source,
+            url=source,
+            host="eve.example",
+            text="Ahoy",
+            status="waiting",
+        )
+        self.fill("/", "/blog/")
+        self.studio("change_mention", found.pk, action="show")
+        self.assertContains(self.get("/"), "Ahoy")
+        self.assertTrue(self.is_cached("/blog/"))
+
+    def test_the_buttons_of_the_editor(self):
+        url = f"/{self.post.address}/"
+        self.fill("/", url)
+        self.save(self.post, title="Rain", content=written("New"))
+        # Readers do not see the working copy.
+        self.assertTrue(self.is_cached("/"))
+
+        self.post.refresh_from_db()
+        details = {"slug": "fog", "revision": self.post.revision, "action": "publish"}
+        details |= {"version": self.version(), "tags": "Sea"}
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url("change", self.post), details)
+        self.assertEqual(response.status_code, 302, response.content.decode()[-3000:])
+        self.assertContains(self.get("/"), "Rain")
+        self.assertContains(self.get(url), "New")
+        self.assertContains(self.get("/"), "Sea")
+
+    def version(self) -> str:
+        page = self.client.get(self.url("edit", self.post)).content.decode()
+        return page.split('name="version" value="')[1].split('"')[0]
+
+    def test_the_trash(self):
+        for action, status in (("trash", 404), ("restore", 200)):
+            with self.subTest(action):
+                self.get("/")
+                self.studio("change_posts", action=action, selected=[self.post.pk])
+                self.assertEqual("Hello" in self.get("/").text, status == 200)
+                self.assertEqual(self.get(f"/{self.post.address}/").status_code, status)
+
+    def test_what_every_page_shows(self):
+        page = self.published(Page, title="About", slug="about")
+        settings_of_site = {"name": "Boats", "language": "en", "time_zone": "UTC"}
+        first, second = (
+            Link.objects.create(site=self.site, place="menu", title=t, url=f"/{t}", position=n)
+            for n, t in enumerate("ab")
+        )
+        steps = [
+            lambda: self.studio("site_settings", **settings_of_site),
+            lambda: self.studio("choose_theme", "plain"),
+            lambda: self.studio("change_authors", shows_authors="on"),
+            lambda: self.studio("change_start_page", start_page=page.pk),
+            lambda: self.studio("add_link", "menu", **{"menu-page": page.pk}),
+            lambda: self.studio("move_link", first.pk, direction="down"),
+            lambda: self.studio("delete_link", second.pk),
+            lambda: self.studio("change_picture", picture=image_file()),
+            lambda: self.studio("remove_picture"),
+        ]
+        for number, step in enumerate(steps):
+            with self.subTest(number):
+                self.fill("/")
+                step()
+                self.assert_dropped("/")
+
+    def test_people_tags_and_images(self):
+        author = self.people[Role.ADMIN]
+        tag = Tag.objects.create(site=self.site, name="Sea", slug="sea")
+        image = stored_image(self.site, author, image_file())
+        self.post.content = showing({"type": "image", "image": image.pk, "alt": ""})
+        self.post.publish()
+        steps: list[Any] = [
+            lambda: self.client.post("/profile/", {"name": "Ada L.", "bio": "Boats"}),
+            lambda: ProfileLink.objects.create(
+                user=author, url="https://a.example/", service="web"
+            ),
+            lambda: tag.delete(),
+            lambda: self.client.post(
+                reverse("edit_image", args=["ada", image.pk]), {"name": "a", "alt": "Fog"}
+            ),
+            lambda: images.mark_processed(None, file_name=str(image.file.name), new=[()]),
+        ]
+        for number, step in enumerate(steps):
+            with self.subTest(number):
+                self.fill("/")
+                step()
+                self.assert_dropped("/")
+
+    def test_a_webmention_drops_the_page_of_its_post_alone(self):
+        url = f"/{self.post.address}/"
+        source = "https://eve.example/a/"
+        for action, is_shown in (
+            ("show", True),
+            ("hide", False),
+            ("show", True),
+            ("delete", False),
+        ):
+            found, _created = Mention.objects.get_or_create(
+                site=self.site,
+                post=self.post,
+                source=source,
+                defaults={
+                    "url": source,
+                    "host": "eve.example",
+                    "text": "Ahoy",
+                    "status": "waiting",
+                },
+            )
+            for is_list in (False, True):
+                with self.subTest(action=action, is_list=is_list):
+                    self.fill("/", url)
+                    if is_list:
+                        self.studio("change_mentions", action=action, selected=[found.pk])
+                    elif action == "delete":
+                        continue
+                    else:
+                        self.studio("change_mention", found.pk, action=action)
+                    self.assertEqual("Ahoy" in self.get(url).text, is_shown)
+                    self.assertTrue(self.is_cached("/"))
+
+    def test_blocking_a_host_drops_the_pages_with_its_mentions(self):
+        url = f"/{self.post.address}/"
+        source = "https://eve.example/a/"
+        found = Mention.objects.create(
+            site=self.site, post=self.post, source=source, url=source, host="eve.example",
+            text="Ahoy", status="shown",
+        )  # fmt: skip
+        self.assertContains(self.get(url), "Ahoy")
+        self.studio("change_mention", found.pk, action="block")
+        self.assertNotContains(self.get(url), "Ahoy")
+
+    def test_another_blog_keeps_its_pages(self):
+        Domain.objects.create(site=self.other_site, host="bob.example", is_primary=True)
+        self.get("/", host="bob.example")
+        self.site.save()
+        self.assertTrue(self.is_cached("/", host="bob.example"))

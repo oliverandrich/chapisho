@@ -10,7 +10,6 @@ from typing import NamedTuple
 
 from django.contrib import messages
 from django.core.paginator import Paginator
-from django.db import transaction
 from django.db.models import Count
 from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
 from django.shortcuts import get_object_or_404, redirect
@@ -19,6 +18,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
+from chapisho import page_cache
 from chapisho.hosts import covering_hosts
 from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.mentions import is_shared
@@ -88,9 +88,10 @@ def counts_by_host(site: Site) -> Counter[str]:
 
 
 def block(site: Site, host: str) -> None:
-    with transaction.atomic():
+    found = Mention.objects.filter(site=site).from_host(host)
+    with page_cache.dropping_pages(found):
         BlockedHost.objects.get_or_create(site=site, host=host)
-        Mention.objects.filter(site=site).from_host(host).delete()
+        found.delete()
 
 
 @site_view(Right.EDIT_OTHERS)
@@ -157,26 +158,29 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
     # A check may run at the same time, so only the status is written.
     same = Mention.objects.filter(pk=pk)
 
-    match request.POST.get("action"):
-        # A hidden one without an address is empty, since its page no longer links here.
-        case "show" if mention.url:
-            same.update(status=Status.SHOWN)
-            message = _("Readers see it now. New mentions from %(host)s appear at once.")
-            if is_shared(mention.host):
-                message = _("Readers see it now.")
-            messages.success(request, message % {"host": mention.host})
-        case "hide":
-            same.update(status=Status.HIDDEN)
-            messages.success(request, _("Hidden. Readers do not see it any more."))
-        case "delete":
-            same.delete()
-            messages.success(request, _("Deleted."))
-        case "block" if host := blockable(mention.host):
-            block(access.site, host)
-            message = _("Blocked %(host)s. Its webmentions are deleted, and new ones are refused.")
-            messages.success(request, message % {"host": host})
-        case _other:
-            return HttpResponseBadRequest()
+    with page_cache.dropping_pages(same):
+        match request.POST.get("action"):
+            # A hidden one without an address is empty, since its page no longer links here.
+            case "show" if mention.url:
+                same.update(status=Status.SHOWN)
+                message = _("Readers see it now. New mentions from %(host)s appear at once.")
+                if is_shared(mention.host):
+                    message = _("Readers see it now.")
+                messages.success(request, message % {"host": mention.host})
+            case "hide":
+                same.update(status=Status.HIDDEN)
+                messages.success(request, _("Hidden. Readers do not see it any more."))
+            case "delete":
+                same.delete()
+                messages.success(request, _("Deleted."))
+            case "block" if host := blockable(mention.host):
+                block(access.site, host)
+                message = _(
+                    "Blocked %(host)s. Its webmentions are deleted, and new ones are refused."
+                )
+                messages.success(request, message % {"host": host})
+            case _other:
+                return HttpResponseBadRequest()
 
     return back_to_list(request, access)
 
@@ -187,34 +191,38 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
     """Decides on the selected mentions at once."""
 
     found = Mention.objects.filter(site=access.site, pk__in=selected(request)).checked()
-    match request.POST.get("action"):
-        case "show":
-            # One without an address is empty, since its page no longer links here.
-            number = found.exclude(url="").update(status=Status.SHOWN)
-            text = ngettext(
-                "Readers see %(number)s webmention now.",
-                "Readers see %(number)s webmentions now.",
-                number,
-            )
-            if empty := found.filter(url="").count():
-                stays = ngettext(
-                    "%(number)s webmention stays hidden, since its page no longer links here.",
-                    "%(number)s webmentions stay hidden, since their pages no longer link here.",
-                    empty,
+    with page_cache.dropping_pages(found):
+        match request.POST.get("action"):
+            case "show":
+                # One without an address is empty, since its page no longer links here.
+                number = found.exclude(url="").update(status=Status.SHOWN)
+                text = ngettext(
+                    "Readers see %(number)s webmention now.",
+                    "Readers see %(number)s webmentions now.",
+                    number,
                 )
-                messages.error(request, stays % {"number": empty})
-        case "hide":
-            number = found.update(status=Status.HIDDEN)
-            text = ngettext(
-                "%(number)s webmention is hidden.", "%(number)s webmentions are hidden.", number
-            )
-        case "delete":
-            number, _models = found.delete()
-            text = ngettext(
-                "%(number)s webmention is deleted.", "%(number)s webmentions are deleted.", number
-            )
-        case _other:
-            return HttpResponseBadRequest()
+                if empty := found.filter(url="").count():
+                    stays = ngettext(
+                        "%(number)s webmention stays hidden, since its page no longer links here.",
+                        "%(number)s webmentions stay hidden, since their pages no longer link"
+                        " here.",
+                        empty,
+                    )
+                    messages.error(request, stays % {"number": empty})
+            case "hide":
+                number = found.update(status=Status.HIDDEN)
+                text = ngettext(
+                    "%(number)s webmention is hidden.", "%(number)s webmentions are hidden.", number
+                )
+            case "delete":
+                number, _models = found.delete()
+                text = ngettext(
+                    "%(number)s webmention is deleted.",
+                    "%(number)s webmentions are deleted.",
+                    number,
+                )
+            case _other:
+                return HttpResponseBadRequest()
 
     if number:
         messages.success(request, text % {"number": number})

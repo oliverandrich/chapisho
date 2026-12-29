@@ -8,6 +8,7 @@ from operator import or_
 from pathlib import Path
 from typing import Any, cast
 from urllib.parse import urlsplit
+from uuid import uuid4
 from zoneinfo import available_timezones
 
 from django.conf import global_settings, settings
@@ -214,6 +215,16 @@ def time_zones() -> list[tuple[str, str]]:
 
 
 class SiteQuerySet(models.QuerySet):
+    def renew_pages(self) -> None:
+        """Drop the finished pages that page_cache.py keeps of these sites."""
+
+        self.update(pages_version=uuid4())
+
+    def renew_lists(self) -> None:
+        """Drop the lists and feeds alone, and keep the pages of the posts."""
+
+        self.update(lists_version=uuid4())
+
     def visible_to(self, user):
         """The sites `user` has a role on; every site for a superadmin."""
 
@@ -358,6 +369,10 @@ class Site(models.Model):
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.
     theme_error = models.CharField(max_length=500, blank=True, editable=False)
+    # They name the state of all pages, and that of the lists and feeds. Random ones, since save()
+    # may write an older number back.
+    pages_version = models.UUIDField(default=uuid4, editable=False)
+    lists_version = models.UUIDField(default=uuid4, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
 
     objects = SiteQuerySet.as_manager()

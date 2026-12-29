@@ -8,7 +8,7 @@ from http import HTTPStatus
 
 from django.tasks import task
 
-from chapisho import outbound
+from chapisho import outbound, page_cache
 from chapisho.mentions import PAGE_TYPES
 from chapisho.microformats import title_of
 from chapisho.models import Post
@@ -33,4 +33,7 @@ def load_title(pk: int, url: str) -> None:
 
     if title := title_at(url):
         # The post may refer to another page by now.
-        Post.objects.filter(pk=pk, reference=url).update(reference_title=title)
+        found = Post.objects.filter(pk=pk, reference=url)
+        found.update(reference_title=title)
+        # update() sends no signal.
+        page_cache.renew_entries(found)

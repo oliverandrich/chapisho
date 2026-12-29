@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content, passwords, versions
+from chapisho import content, page_cache, passwords, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected
 from chapisho.models import Entry, Image, Post
@@ -185,6 +185,7 @@ def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> 
     match action:
         case "trash":
             same.trash()
+            page_cache.renew_entries(chosen)
             message = trash_message(len(chosen))
         case "restore":
             for entry in chosen:
@@ -227,6 +228,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
 
     if action == "trash":
         model.objects.filter(pk=pk).trash()
+        page_cache.renew_entries([entry])
         messages.success(request, trash_message(1))
         return redirect(list_url(access.site, model, query=request.GET))
 

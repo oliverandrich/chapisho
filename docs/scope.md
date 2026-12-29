@@ -131,6 +131,14 @@ One account can hold a different role on each site.
 - The picture of the site never stands for a post.
 - *Open*: ActivityPub and Bluesky. The proposal is cross-posting first, native ActivityPub later.
 
+## Delivery
+
+- Finished pages of a blog stay in the cache for a minute. Every change that readers see drops them at once.
+- A changed post drops its own page and the lists. The pages of other posts stay.
+- A planned post appears up to a minute after its time.
+- A webmention drops the page of its post alone.
+- Pages with a password are never kept.
+
 ## AI bots
 
 - Each site ignores AI bots, blocks them, or supports them with Markdown. A new site ignores them.

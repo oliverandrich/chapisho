@@ -7,7 +7,7 @@ from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from django.http import Http404, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.utils import timezone
 from django.utils.cache import patch_vary_headers
 from django.utils.html import format_html, format_html_join
@@ -42,7 +42,7 @@ def markdown(html: str, base: str | None = None) -> str:
     return (convert(clean(html), options).content or "").strip()
 
 
-def wants_markdown(request: SiteRequest) -> bool:
+def wants_markdown(request: HttpRequest) -> bool:
     if is_ai_bot(request.headers.get("User-Agent", "")):
         return True
     # A client that takes everything gets HTML, which stands first.

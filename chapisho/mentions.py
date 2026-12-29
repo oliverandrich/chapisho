@@ -9,7 +9,6 @@ from functools import cache
 from http import HTTPStatus
 from urllib.parse import unquote, urldefrag, urlsplit
 
-from django.db import transaction
 from django.db.models import Q, QuerySet
 from django.http import HttpResponse
 from django.tasks import task
@@ -17,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from chapisho import blog, content, outbound
+from chapisho import blog, content, outbound, page_cache
 from chapisho.hosts import covering_hosts, normalize_host
 from chapisho.microformats import MAX_URL, Description, describe
 from chapisho.middleware import SiteRequest, find_domain
@@ -148,12 +147,14 @@ def check_mention(pk: int) -> None:
     host = host_of(answer.url)
     # Somebody may have blocked the source after its message came.
     if is_blocked(mention.site, host_of(mention.source), host):
-        same.delete()
+        with page_cache.dropping_pages(same):
+            same.delete()
         return
 
     found = None if is_gone else read(answer, mention)
     if found is None:
-        remove(same)
+        with page_cache.dropping_pages(same):
+            remove(same)
         return
 
     if mention.status == Mention.Status.NEW and is_copy(mention, found, host):
@@ -161,7 +162,7 @@ def check_mention(pk: int) -> None:
         return
 
     values = {name: getattr(found, name) for name in Description.__dataclass_fields__}
-    with transaction.atomic():
+    with page_cache.dropping_pages(same):
         if trusts(mention.site, host):
             same.filter(status=Mention.Status.NEW).update(status=Mention.Status.SHOWN)
         else:

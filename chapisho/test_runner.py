@@ -30,6 +30,8 @@ def suite_settings() -> override_settings:
         STORAGES={**settings.STORAGES, "staticfiles": staticfiles},
         TASKS={**settings.TASKS, "default": immediate},
         SECURE_SSL_REDIRECT=False,
+        # Tests write to the database directly, which drops no page.
+        PAGE_CACHE_SECONDS=0,
         BAKER_CUSTOM_CLASS="chapisho.test_runner.Baker",
         # The test client's host is the studio.
         SITE_URL="https://testserver",
