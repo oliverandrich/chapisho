@@ -96,7 +96,7 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .entry > .e-content > * { margin-inline: var(--text); }
 .entry > .e-content > .wide { margin-inline: var(--wide); }
 .entry > .e-content > .full { margin-inline: 0; }
-.entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox) { clear: both; }
+.entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .custom-html) { clear: both; }
 .entry > .date { margin-bottom: 0.5rem; }
 .entry .minutes { color: var(--quiet); font-weight: 400; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }

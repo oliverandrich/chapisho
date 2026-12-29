@@ -64,7 +64,8 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
     }
 
     async function answerOf(state, keepalive) {
-        const body = JSON.stringify({ ...JSON.parse(state), revision, shown: data.shown });
+        const { shown, shownCode } = data;
+        const body = JSON.stringify({ ...JSON.parse(state), revision, shown, shownCode });
         const headers = { "Content-Type": "application/json", "X-CSRFToken": csrfToken() };
         const fits = new Blob([body]).size < KEEPALIVE_BYTES;
         // The login page would answer a followed redirect.

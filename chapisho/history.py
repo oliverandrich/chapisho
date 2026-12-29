@@ -101,7 +101,7 @@ def timeline(
 def text_html(entry: Entry, version: Version) -> SafeString:
     held = version.field_dict
     state = content.with_cover(held["content"], held["cover"])
-    html = content.render(state, images.pictures(entry.site, state), on_page=True)
+    html = content.render(state, images.pictures(entry.site, state), on_page=True, in_studio=True)
     return lead_to_blog(html, blog_url(entry.site, "/"))
 
 

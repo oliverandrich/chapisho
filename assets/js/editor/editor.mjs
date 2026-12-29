@@ -47,6 +47,7 @@ import {
     $diagram,
     $embed,
     $gallery,
+    $html,
     $image,
     $selectBlock,
     addPictures,
@@ -54,6 +55,7 @@ import {
     DiagramNode,
     EmbedNode,
     GalleryNode,
+    HtmlNode,
     ImageNode,
     isBlock,
     setPicture,
@@ -64,6 +66,7 @@ import {
 import { registerAutolink } from "./autolink.mjs";
 import { isEmbeddable } from "./embed_code.mjs";
 import { registerBlockBar } from "./blockbar.mjs";
+import { data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import {
     $containerAround,
@@ -85,6 +88,7 @@ const BLOCKS = [
     GalleryNode,
     EmbedNode,
     DiagramNode,
+    HtmlNode,
     BookmarkNode,
     SocialPostNode,
     InfoboxNode,
@@ -331,6 +335,18 @@ export function mountEditor(root, { state, kind, onChange }) {
             run: (at) => $place(at, $diagram()),
             after: inBlock("textarea"),
         },
+        // The server refuses the block from others.
+        ...(data.mayCode
+            ? [
+                  {
+                      label: "HTML",
+                      words: ["html", "css", "code"],
+                      icon: "code-xml",
+                      run: (at) => $place(at, $html()),
+                      after: inBlock("textarea"),
+                  },
+              ]
+            : []),
         {
             label: gettext("Divider"),
             words: ["divider", "line", "hr"],

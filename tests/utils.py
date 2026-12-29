@@ -58,6 +58,8 @@ OPEN_TO_CONTRIBUTORS = {
     "load_embed",
     "load_bookmark",
     "draw_diagram",
+    "check_code",
+    "code_frame",
     "image",
     "media",
     "choose_images",

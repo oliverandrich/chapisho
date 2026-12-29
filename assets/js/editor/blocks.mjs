@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Images, galleries, videos, diagrams and cards for other pages in the text.
+// Images, galleries, videos, diagrams, HTML and cards for other pages in the text.
 import {
     $applyNodeReplacement,
     $createNodeSelection,
@@ -21,14 +21,18 @@ import {
     stringValue,
     withField,
 } from "../../vendor/lexical/lexical.mjs";
-import { onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
+import { MAX_HEIGHT, onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
+import { data } from "./data.mjs";
 import { detailsButtons, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
+import { splitCode } from "./html_code.mjs";
 import { measureFrame } from "./measure.mjs";
 import {
+    checkCode,
     drawDiagram,
     imageData,
+    imagesIn,
     loadBookmark,
     loadEmbed,
     lookUp,
@@ -209,6 +213,39 @@ function field(editor, key, label, className, set, { placeholder = label, rows =
     });
     input.addEventListener("input", () => change(editor, key, (node) => set(node, input.value)));
     return input;
+}
+
+// A block shows its code while it is selected, or as long as nothing else can stand for it.
+const WHILE_OPEN =
+    "hidden group-focus-within/block:block group-[.selected]/block:block group-data-[open=true]/block:block";
+
+/** A field for code of several lines. set() stores its text in the node. */
+function codeField(editor, key, label, placeholder, set) {
+    const code = el("textarea", {
+        className:
+            "block w-full resize-none overflow-x-auto rounded-lg px-4.5 py-4 font-mono text-[15px]/relaxed " +
+            `whitespace-pre outline-none select-text pointer-coarse:text-base ${SOFT}`,
+        placeholder,
+        "aria-label": label,
+        spellcheck: false,
+        autocapitalize: "off",
+    });
+    isolate(code);
+    code.addEventListener("input", () => change(editor, key, (node) => set(node, code.value)));
+    code.addEventListener("keydown", (event) => {
+        const isAtEnd = code.selectionStart === code.value.length;
+        if (event.key !== "ArrowDown" || event.shiftKey || event.isComposing || !isAtEnd) return;
+
+        event.preventDefault();
+        continueBelow(editor, key);
+    });
+    return code;
+}
+
+function showCode(field, text, minRows = 3) {
+    show(field, text);
+    // One more than the text has, which leaves room for a message in the corner.
+    field.rows = Math.max(minRows, text.split("\n").length + 1);
 }
 
 function show(input, value) {
@@ -1313,14 +1350,8 @@ export class DiagramNode extends Block {
 
     build(dom, editor, key) {
         const [sizes, markSize] = sizeButtons(dom, editor, key);
-        const code = el("textarea", {
-            className:
-                "block w-full resize-none overflow-x-auto rounded-lg px-4.5 py-4 font-mono text-[15px]/relaxed " +
-                `whitespace-pre outline-none select-text pointer-coarse:text-base ${SOFT}`,
-            placeholder: EXAMPLE,
-            "aria-label": gettext("Diagram as Mermaid text"),
-            spellcheck: false,
-            autocapitalize: "off",
+        const code = codeField(editor, key, gettext("Diagram as Mermaid text"), EXAMPLE, (node, text) => {
+            node.__code = text;
         });
         // It covers a corner of the text, so nothing moves when it comes and goes.
         const error = el("span", {
@@ -1330,9 +1361,7 @@ export class DiagramNode extends Block {
         const source = el(
             "div",
             {
-                className:
-                    "relative hidden group-focus-within/block:block group-[.selected]/block:block " +
-                    "group-data-[open=true]/block:block",
+                className: `relative ${WHILE_OPEN}`,
             },
             code,
             error,
@@ -1363,20 +1392,6 @@ export class DiagramNode extends Block {
             },
         );
 
-        isolate(code);
-        code.addEventListener("input", () =>
-            change(editor, key, (node) => {
-                node.__code = code.value;
-            }),
-        );
-        code.addEventListener("keydown", (event) => {
-            const isAtEnd = code.selectionStart === code.value.length;
-            if (event.key !== "ArrowDown" || event.shiftKey || event.isComposing || !isAtEnd)
-                return;
-
-            event.preventDefault();
-            continueBelow(editor, key);
-        });
         dom.append(bar(editor, key, sizes), frame, caption, alt);
 
         let shown = "";
@@ -1402,9 +1417,7 @@ export class DiagramNode extends Block {
         return (node) => {
             const text = node.__code.trimEnd();
             markSize(node.__size);
-            show(code, node.__code);
-            // One more than the text has, which leaves room for the message.
-            code.rows = Math.max(3, code.value.split("\n").length + 1);
+            showCode(code, node.__code);
             show(caption, node.__caption);
             show(alt, node.__alt);
             caption.hidden = alt.hidden = !text;
@@ -1425,6 +1438,217 @@ export class DiagramNode extends Block {
     }
 }
 
+// The kinds of code in a block for HTML, with the names of their tabs.
+const CODES = { html: "HTML", css: "CSS" };
+
+export class HtmlNode extends Block {
+    __html = "";
+    __css = "";
+    // The images of the media page in the HTML, so nobody deletes them as unused.
+    __images = [];
+    __size = "regular";
+
+    $config() {
+        return this.config("html", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                html: withField(stringValue(), { field: "__html" }),
+                css: withField(stringValue(), { field: "__css" }),
+                images: withField(arrayValue(picture), { field: "__images" }),
+                size: withField(enumValue(SIZES), { field: "__size" }),
+            }),
+        });
+    }
+
+    build(dom, editor, key) {
+        const [sizes, markSize] = sizeButtons(dom, editor, key);
+        const kinds = Object.keys(CODES);
+        const fields = {},
+            tabs = {};
+        const choose = (chosen) => {
+            for (const kind of kinds) {
+                fields[kind].hidden = kind !== chosen;
+                tabs[kind].setAttribute("aria-selected", kind === chosen);
+                tabs[kind].tabIndex = kind === chosen ? 0 : -1;
+            }
+        };
+        for (const [kind, name] of Object.entries(CODES)) {
+            fields[kind] = codeField(editor, key, name, "", (node, text) => {
+                node[`__${kind}`] = text;
+                if (kind === "html") $noteImages(node);
+            });
+            // The server refuses a change of the code from others.
+            fields[kind].readOnly = !data.mayCode;
+            tabs[kind] = el(
+                "button",
+                {
+                    type: "button",
+                    role: "tab",
+                    className:
+                        "cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-muted aria-selected:bg-white aria-selected:text-accent focus-visible:outline-2 focus-visible:outline-accent dark:aria-selected:bg-zinc-950",
+                    onclick: () => {
+                        choose(kind);
+                        fields[kind].focus({ preventScroll: true });
+                    },
+                },
+                name,
+            );
+        }
+        const tablist = el(
+            "div",
+            {
+                role: "tablist",
+                "aria-label": gettext("Kind of code"),
+                className: "flex gap-1 p-1.5",
+                onkeydown: (event) => {
+                    event.stopPropagation();
+                    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
+                    if (!step) return;
+
+                    const at = kinds.findIndex((kind) => tabs[kind] === event.target);
+                    const next = kinds.at((at + step) % kinds.length);
+                    choose(next);
+                    tabs[next].focus();
+                },
+            },
+            ...Object.values(tabs),
+        );
+        choose("html");
+
+        // Pasted code often holds its CSS in the same text.
+        fields.html.addEventListener("input", ({ inputType }) => {
+            if (inputType !== "insertFromPaste" || !/<(style|body)\b/i.test(fields.html.value)) return;
+
+            const { html, css } = splitCode(fields.html.value);
+            change(editor, key, (node) => {
+                node.__html = html;
+                node.__css = [node.__css, css].filter(Boolean).join("\n\n");
+                $noteImages(node);
+            });
+        });
+        const insertImage = button(
+            gettext("Insert image"),
+            icon("image"),
+            () => {
+                // The dialog takes the focus, and with it the place of the cursor in some browsers.
+                const { selectionStart: start, selectionEnd: end } = fields.html;
+                pickImages(([number]) => {
+                    const { src, width, height, alt } = imageData(number);
+                    const image = el("img", { src, alt, width, height });
+                    // As in the content: the address without the host, for the blog has another one.
+                    image.setAttribute("src", src);
+                    change(editor, key, (node) => {
+                        const text = node.__html;
+                        node.__html = text.slice(0, start) + image.outerHTML + text.slice(end);
+                        $noteImages(node);
+                    });
+                    choose("html");
+                });
+            },
+            { className: TOOL },
+        );
+
+        const problems = el("ul", {
+            className: "px-4.5 pb-3 text-sm text-red-700 empty:hidden dark:text-red-300",
+            role: "alert",
+        });
+        const source = el(
+            "div",
+            { className: `${WHILE_OPEN} rounded-lg ${SOFT}` },
+            tablist,
+            ...Object.values(fields),
+            problems,
+        );
+        // It would swallow the click that selects the block.
+        const preview = el("iframe", {
+            className:
+                "pointer-events-none block h-0 w-full group-[.selected]/block:pointer-events-auto",
+            title: gettext("Preview"),
+            // The answer has the same policy, also for somebody who opens it alone.
+            sandbox: "allow-scripts",
+            tabIndex: -1,
+            src: data.urls.codeFrame,
+        });
+        const frame = el(
+            "div",
+            { className: "block-frame rounded-lg" },
+            source,
+            el(
+                "div",
+                { className: "py-3 group-data-[open=true]/block:hidden" },
+                el(
+                    "p",
+                    {
+                        className:
+                            "mb-2 hidden text-sm font-medium text-muted group-focus-within/block:block group-[.selected]/block:block",
+                    },
+                    gettext("Preview"),
+                ),
+                preview,
+            ),
+        );
+        dom.append(
+            bar(editor, key, sizes, ...(data.mayCode ? [toolGroup(insertImage)] : [])),
+            frame,
+        );
+
+        let shown = "",
+            timer = 0,
+            answer = null,
+            port = null;
+        const draw = () => {
+            if (answer) port?.postMessage(answer);
+        };
+        // Moving the block loads the frame again, which then needs the code again. A channel ends
+        // with its block, unlike a listener of the window.
+        preview.addEventListener("load", () => {
+            const channel = new MessageChannel();
+            port = channel.port1;
+            port.onmessage = ({ data: pixels }) => {
+                if (pixels >= 0) setHeight(preview, Math.min(pixels, MAX_HEIGHT));
+            };
+            preview.contentWindow.postMessage("", "*", [channel.port2]);
+            draw();
+        });
+
+        const check = async (text) => {
+            const found = await checkCode(JSON.parse(text));
+            // Somebody went on writing, and a newer answer follows.
+            if (text !== shown) return;
+
+            problems.replaceChildren(...found.problems.map((problem) => el("li", {}, problem)));
+            if ("html" in found) {
+                answer = { html: found.html, css: found.css };
+                draw();
+            }
+            dom.setAttribute("aria-busy", false);
+            if (found.isLost && dom.isConnected) timer = setTimeout(() => check(text), RETRY_PAUSE);
+        };
+
+        return (node) => {
+            const code = { html: node.__html, css: node.__css };
+            markSize(node.__size);
+            for (const kind of kinds) showCode(fields[kind], code[kind], 9);
+            dom.dataset.open = !code.html.trim();
+            const text = JSON.stringify(code);
+            if (text === shown) return;
+
+            const isFirst = !shown;
+            shown = text;
+            clearTimeout(timer);
+            dom.setAttribute("aria-busy", true);
+            timer = setTimeout(() => check(text), isFirst ? 0 : DRAWING_PAUSE);
+        };
+    }
+}
+
+/** Note the images whose address is in the HTML, also after an undo or a paste. */
+function $noteImages(node) {
+    // Nobody can tell whether an unknown one is still there.
+    const unknown = node.__images.filter(({ image }) => !imageData(image));
+    node.__images = [...unknown, ...imagesIn(node.__html).map((image) => ({ image }))];
+}
+
 /** The SVG of the server, which admits known elements only. */
 const parseSvg = (svg) =>
     document.importNode(new DOMParser().parseFromString(svg, "image/svg+xml").documentElement, true);
@@ -1438,6 +1662,7 @@ function $withLink(block, url) {
 
 export const $bookmark = (url = "") => $withLink(new BookmarkNode(), url);
 export const $diagram = () => $applyNodeReplacement(new DiagramNode());
+export const $html = () => $applyNodeReplacement(new HtmlNode());
 export const $image = () => $applyNodeReplacement(new ImageNode());
 export const $gallery = () => $applyNodeReplacement(new GalleryNode());
 export const $embed = (url = "") => $withLink(new EmbedNode(), url);

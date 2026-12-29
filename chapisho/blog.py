@@ -4,10 +4,12 @@
 import json
 import logging
 import re
+from base64 import b64encode
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime
+from hashlib import sha256
 from http import HTTPStatus
 from itertools import groupby
 from typing import Any, cast
@@ -22,6 +24,7 @@ from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone, translation
 from django.utils.cache import add_never_cache_headers
+from django.utils.csp import CSP
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
@@ -46,7 +49,7 @@ from chapisho.models import (
     Tag,
     User,
 )
-from chapisho.policy import allow_frames
+from chapisho.policy import extend
 
 logger = logging.getLogger(__name__)
 
@@ -59,6 +62,9 @@ MENTIONS_LENGTH = 200
 
 # The server of a video or post, as content.py writes it. Only the characters of a host may enter
 # the policy.
+# No text holds them, since it is escaped, and custom_html.py removes a <style> in the HTML.
+CUSTOM_HTML = '<div class="custom-html'
+STYLE = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
@@ -359,19 +365,33 @@ def blog_page(
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
-    return with_players(request, response, data)
+    return with_sources(request, response, data)
 
 
-def with_players(
+def with_sources(
     request: SiteRequest, response: HttpResponse, data: dict[str, Any]
 ) -> HttpResponse:
-    """Allow the frames of the servers on the page, such as for PeerTube, and of no others."""
+    """Allow what the entries on the page need, and nothing else.
 
-    hosts = {host for each in shown_entries(data) for host in PLAYER.findall(each["content"])}
-    if not hosts:
-        return response
+    These are the frames of servers, such as for PeerTube, and the CSS of blocks for HTML.
+    """
 
-    return allow_frames(request, response, [f"https://{host}" for host in sorted(hosts)])
+    shown = [each["content"] for each in shown_entries(data)]
+    additions = {}
+    if hosts := {host for html in shown for host in PLAYER.findall(html)}:
+        additions["frame-src"] = [f"https://{host}" for host in sorted(hosts)]
+    if any(CUSTOM_HTML in html for html in shown):
+        styles = {css for html in shown for css in STYLE.findall(html)}
+        additions["style-src"] = sorted(map(source_hash, styles))
+        # A hash does not work for attributes. They reach no more than the element they are on.
+        additions["style-src-attr"] = [CSP.UNSAFE_INLINE]
+    return extend(request, response, additions) if additions else response
+
+
+def source_hash(code: str) -> str:
+    """What admits exactly this code in a policy."""
+
+    return f"'sha256-{b64encode(sha256(code.encode()).digest()).decode()}'"
 
 
 def entry_path(entry: Entry) -> str:

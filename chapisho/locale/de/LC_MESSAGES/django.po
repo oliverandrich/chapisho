@@ -2627,3 +2627,38 @@ msgstr "Inhalte anderer Sites erst nach einem Klick laden"
 #: chapisho/models.py
 msgid "Such as music, charts and maps. Otherwise their provider learns the IP address of everybody who reads the post, and your privacy policy should mention it. Videos from YouTube and PeerTube always wait for a click."
 msgstr "Zum Beispiel Musik, Diagramme und Karten. Sonst erfährt ihr Anbieter die IP-Adresse von allen, die den Beitrag lesen, und das gehört in deine Datenschutzerklärung. Videos von YouTube und PeerTube warten immer auf einen Klick."
+
+#: chapisho/custom_html.py
+#, python-brace-format
+msgid "The page leaves out these elements: {names}."
+msgstr "Diese Elemente lässt die Seite weg: {names}."
+
+#: chapisho/custom_html.py
+#, python-brace-format
+msgid "The page leaves out these attributes: {names}."
+msgstr "Diese Attribute lässt die Seite weg: {names}."
+
+#: chapisho/custom_html.py
+#, python-brace-format
+msgid "Files from other servers do not load: {names}. Please use the media."
+msgstr "Dateien von anderen Servern werden nicht geladen: {names}. Nimm dafür die Medien."
+
+#: chapisho/writing.py
+msgid "This code cannot be shown."
+msgstr "Dieser Code lässt sich nicht anzeigen."
+
+#: chapisho/writing.py
+msgid "Only editors and admins may add or change a block with HTML."
+msgstr "Einen Block mit HTML dürfen nur Redakteur*innen und Admins hinzufügen oder ändern."
+
+#: chapisho/writing.py
+msgid "Insert image"
+msgstr "Bild einfügen"
+
+#: chapisho/writing.py
+msgid "Kind of code"
+msgstr "Art des Codes"
+
+#: chapisho/custom_html.py
+msgid "The CSS closes more braces } than it opens."
+msgstr "Das CSS schließt mehr Klammern } als es öffnet."

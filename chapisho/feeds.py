@@ -32,8 +32,22 @@ LENGTH = 20
 
 # Characters that no XML document may hold.
 FORBIDDEN = re.compile("[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]")
-# A path or a fragment in an attribute that content.py wrote. The quotes of a text are escaped.
-LOCAL_URL = re.compile(r'((?:src|href)=")(/(?!/)|#)')
+# Attributes hold no bare ">". The text of a block for HTML may hold quotes, so only tags count.
+TAG = re.compile(r"<[a-z][^>]*>", re.IGNORECASE)
+# A path or a fragment at the start of an attribute, or a path after a comma in a srcset.
+LOCAL_URL = re.compile(r'(\s(?:src|href|poster|action|srcset)=")(/(?!/)|#)')
+SRCSET = re.compile(r'\ssrcset="[^"]*"')
+CANDIDATE = re.compile(r"(,\s*)(/(?!/))")
+
+
+def with_full_urls(tag: str, starts: dict[str, str]) -> str:
+    """The tag with complete addresses. `starts` holds what stands for a leading / and #."""
+
+    def complete(match: re.Match[str]) -> str:
+        return match[1] + starts[match[2]]
+
+    tag = SRCSET.sub(lambda match: CANDIDATE.sub(complete, match[0]), tag)
+    return LOCAL_URL.sub(complete, tag)
 
 
 @dataclass(frozen=True)
@@ -102,7 +116,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
         with localized(request.current_site):
             html = content.render(shown, pictures)
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
-        html = LOCAL_URL.sub(lambda match, starts=starts: match[1] + starts[match[2]], html)
+        html = TAG.sub(lambda tag, starts=starts: with_full_urls(tag[0], starts), html)
         name = post.public_title or content.excerpt_of(content.plain_text(html), 80)
         if post.reference:
             html = reference_line(post, request.current_site.language) + html

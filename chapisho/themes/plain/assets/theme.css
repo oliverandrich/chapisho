@@ -58,7 +58,7 @@ blockquote > :last-child { margin-bottom: 0; }
 }
 /* No flow-root, which would keep the margins of the first and last block inside. */
 .e-content::after { display: block; clear: both; content: ""; }
-.e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox) { clear: both; }
+.e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .custom-html) { clear: both; }
 pre { overflow-x: auto; font-size: 0.9rem; }
 .diagram { --pele-font: Georgia, serif; }
 .code-keyword { font-weight: bold; }

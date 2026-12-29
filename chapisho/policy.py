@@ -1,17 +1,17 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Exceptions from the Content Security Policy of the settings, for single pages."""
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 
 from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from django.views.decorators.csp import csp_override, csp_report_only_override
 
 
-def allow_frames(
-    request: HttpRequest, response: HttpResponse, sources: Iterable[str]
+def extend(
+    request: HttpRequest, response: HttpResponse, additions: Mapping[str, Iterable[str]]
 ) -> HttpResponse:
-    """Let the page load frames from `sources` as well."""
+    """Let the page load from more sources, by the directive that admits them."""
 
     # DEBUG sets the second one, and production the first.
     for override, policy in (
@@ -19,7 +19,15 @@ def allow_frames(
         (csp_report_only_override, settings.SECURE_CSP_REPORT_ONLY),
     ):
         if policy:
-            allowed = policy | {"frame-src": [*policy["frame-src"], *sources]}
-            response = override(allowed)(lambda _request, shown=response: shown)(request)
+            added = {name: [*policy.get(name, ()), *more] for name, more in additions.items()}
+            response = override(policy | added)(lambda _request, shown=response: shown)(request)
 
     return response
+
+
+def allow_frames(
+    request: HttpRequest, response: HttpResponse, sources: Iterable[str]
+) -> HttpResponse:
+    """Let the page load frames from `sources` as well."""
+
+    return extend(request, response, {"frame-src": sources})

@@ -11,6 +11,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
 from datetime import date, datetime
 from functools import wraps
+from hashlib import sha256
 from http import HTTPStatus
 from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
@@ -29,11 +30,14 @@ from django.http import (
     JsonResponse,
     QueryDict,
 )
-from django.shortcuts import get_object_or_404, redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
+from django.utils.csp import CSP
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
+from django.views.decorators.clickjacking import xframe_options_sameorigin
+from django.views.decorators.csp import csp_override, csp_report_only_override
 from django.views.decorators.http import require_POST
 from lucide.templatetags.lucide import lucide
 from reversion.models import Version
@@ -41,6 +45,7 @@ from reversion.models import Version
 from chapisho import (
     cards,
     content,
+    custom_html,
     diagrams,
     embeds,
     highlighting,
@@ -52,7 +57,7 @@ from chapisho import (
 from chapisho.blog import entry_data, entry_path, link_title
 from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
-from chapisho.models import Entry, EntryQuerySet, Image, Page, Post, Site, Tag
+from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, Site, Tag
 from chapisho.policy import allow_frames
 from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
@@ -96,7 +101,9 @@ EDITOR_TEXTS = [
     gettext_noop("Info box"),
     gettext_noop("Insert"),
     gettext_noop("Insert a block"),
+    gettext_noop("Insert image"),
     gettext_noop("Italic"),
+    gettext_noop("Kind of code"),
     gettext_noop("Language"),
     gettext_noop("Left"),
     gettext_noop("Link"),
@@ -120,6 +127,7 @@ EDITOR_TEXTS = [
     gettext_noop("Paste a link or an embed code"),
     gettext_noop("Paste or type a link"),
     gettext_noop("Paste the address of a page"),
+    gettext_noop("Preview"),
     gettext_noop("Quote"),
     gettext_noop("Remove image"),
     gettext_noop("Remove images"),
@@ -166,6 +174,7 @@ EDITOR_ICONS = [
     "check",
     "chevron-down",
     "code",
+    "code-xml",
     "heading",
     "heading-2",
     "heading-3",
@@ -459,6 +468,8 @@ def editor_page(
         "cover": entry.cover if entry.may_have_cover else None,
         "slug": entry.free_slug(),
         "shown": sign_images(entry),
+        "mayCode": access.may(Right.WRITE_CODE),
+        "shownCode": sign_code(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
         "images": {
             number: images.block_data(picture) | {"isFixed": number not in own}
@@ -485,6 +496,8 @@ def editor_page(
             "embeds": reverse("load_embed", args=[access.site.slug]),
             "bookmarks": reverse("load_bookmark", args=[access.site.slug]),
             "diagrams": reverse("draw_diagram", args=[access.site.slug]),
+            "code": reverse("check_code", args=[access.site.slug]),
+            "codeFrame": reverse("code_frame", args=[access.site.slug]),
         },
         "texts": {text: _(text) for text in EDITOR_TEXTS},
         "icons": {name: lucide(name) for name in EDITOR_ICONS},
@@ -510,8 +523,9 @@ def editor_page(
         "data": data,
     }
     response = site_page(request, access, "studio/editor.html", context)
-    # The editor measures the height of a frame, which may come from any site.
-    return allow_frames(request, response, ["https:"])
+    # The editor measures the height of a frame, which may come from any site. The preview of a
+    # block for HTML comes from the studio.
+    return allow_frames(request, response, [CSP.SELF, "https:"])
 
 
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
@@ -600,6 +614,47 @@ def draw_diagram(request: HttpRequest, access: Access) -> JsonResponse:
     return JsonResponse({"svg": drawing.svg, "error": diagrams.explain(drawing.error, blank_lines)})
 
 
+@site_view(Right.WRITE)
+@require_POST
+def check_code(request: HttpRequest, access: Access) -> JsonResponse:
+    """The code of a block for HTML as the blog shows it, and what the blog leaves out."""
+
+    try:
+        code = content.read_code(json.loads(request.POST.get("code", "")))
+    except AttributeError, ValueError:
+        return refused(_("This code cannot be shown."), HTTPStatus.BAD_REQUEST)
+
+    hosts = set(Domain.objects.filter(site=access.site).values_list("host", flat=True))
+    return JsonResponse(
+        {
+            "html": custom_html.clean(code.html),
+            "css": custom_html.scoped(code.css),
+            "problems": custom_html.problems(code, hosts),
+        }
+    )
+
+
+@site_view(Right.WRITE)
+@xframe_options_sameorigin
+@csp_report_only_override({})
+@csp_override(
+    {
+        # The code must not act with the rights of the account, so it belongs to no origin.
+        "sandbox": ["allow-scripts"],
+        "default-src": [CSP.NONE],
+        "script-src": [CSP.SELF],
+        "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+        "img-src": [CSP.SELF, "data:"],
+        "media-src": [CSP.SELF],
+        "frame-ancestors": [CSP.SELF],
+    }
+)
+def code_frame(request: HttpRequest, access: Access) -> HttpResponse:
+    """An empty page, into which the editor puts the code of a block."""
+
+    return render(request, "studio/code_frame.html")
+
+
 def entry_key(entry: Entry) -> str:
     return f"{entry._meta.model_name}-{entry.pk}"
 
@@ -613,6 +668,23 @@ def sign_images(entry: Entry) -> str:
 def signed_images(entry: Entry, signature: object) -> set[int]:
     try:
         return set(signing.loads(str(signature), salt=f"images-{entry_key(entry)}"))
+    except signing.BadSignature:
+        return set()
+
+
+def code_digests(state: dict) -> set[str]:
+    return {sha256(json.dumps(code).encode()).hexdigest() for code in content.codes(state)}
+
+
+def sign_code(entry: Entry) -> str:
+    """The code the page showed. An author may cut a block of an editor, and put it back."""
+
+    return signing.dumps(sorted(code_digests(entry.content)), salt=f"code-{entry_key(entry)}")
+
+
+def signed_code(entry: Entry, signature: object) -> set[str]:
+    try:
+        return set(signing.loads(str(signature), salt=f"code-{entry_key(entry)}"))
     except signing.BadSignature:
         return set()
 
@@ -633,7 +705,7 @@ class State:
     """What the editor sends.
 
     `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
-    `shown` are the signed images of its page.
+    `shown` are the signed images of its page, and `shown_code` the signed code.
     """
 
     title: str
@@ -642,6 +714,7 @@ class State:
     content: dict
     revision: int
     shown: object
+    shown_code: object
 
 
 def read_state(body: bytes) -> State:
@@ -674,7 +747,15 @@ def read_state(body: bytes) -> State:
     # Refuses everything that no page could show later.
     if len(content.render(state.get("content"), {})) > content.MAX_HTML:
         raise content.TooLongError("The content is too long.")
-    return State(title, excerpt, cover, state["content"], revision, state.get("shown"))
+    return State(
+        title,
+        excerpt,
+        cover,
+        state["content"],
+        revision,
+        state.get("shown"),
+        state.get("shownCode"),
+    )
 
 
 @entry_view
@@ -706,6 +787,12 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
+
+    if not access.may(Right.WRITE_CODE):
+        known_code = code_digests(entry.content) | signed_code(entry, state.shown_code)
+        if code_digests(state.content) - known_code:
+            message = _("Only editors and admins may add or change a block with HTML.")
+            return refused(message, HTTPStatus.BAD_REQUEST)
 
     versions.record_before_change(entry)
 

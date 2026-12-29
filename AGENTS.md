@@ -120,7 +120,7 @@ It stands without a border, and a `<figcaption>` names its title and its site.
 It keeps an https address, its heights and a title that somebody can write.
 `embeds.py` reads the page at the link of an embed. A page without a video becomes a bookmark.
 A PeerTube server names itself in `og:platform`. The editor stores that as the `platform` of the node, since any site may have such an address.
-`with_players()` in `blog.py` adds the PeerTube and Mastodon servers and the frames of a page to its `frame-src`.
+`with_sources()` in `blog.py` adds the PeerTube and Mastodon servers and the frames of a page to its `frame-src`.
 `social_posts.py` reads a post on Mastodon, Bluesky or X. The node `social-post` stores its words as text with links, never HTML of the other site.
 Its avatar, up to four images and the image of a recommended page become images of the site, with the descriptions of the post.
 The card is a copy. "Load again" in the editor replaces it, and a deleted post keeps its words. "Remove images" takes the images out.
@@ -143,6 +143,12 @@ Pele, vendored in `chapisho/vendor/pele`, draws it in QuickJS; `mise run update-
 `assets/css/diagrams.css` holds its styles, and a theme sets the variables `--pele-*`.
 Feeds and the Markdown version get the text as code. Excerpts leave diagrams out.
 The editor sends the text to `draw_diagram()` in `writing.py` and shows the same SVG. No browser loads Pele.
+`custom_html.py` holds the block for HTML and CSS of one's own, the node `html`. nh3 closes its elements and removes scripts and handlers.
+Its CSS holds for the block alone, through `@scope`. `with_sources()` in `blog.py` adds the hash of that CSS to the policy of the page.
+Only accounts with `Right.WRITE_CODE` add or change such code; `save()` in `writing.py` compares it. A signature lets an author undo a cut.
+Never put this HTML into a page of the studio, since htmx would follow its attributes. `content.render()` with `in_studio` shows the code.
+The editor shows the result in a sandboxed frame without an origin, `code_frame()` in `writing.py`. `assets/js/code_frame.js` runs there.
+Its `images` name the images of the media page in the HTML, so that they count as used.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.
 `assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.

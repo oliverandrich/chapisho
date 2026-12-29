@@ -18,8 +18,10 @@ class RoleTest(SimpleTestCase):
         expected = {
             Role.CONTRIBUTOR: {"write"},
             Role.AUTHOR: {"write", "publish"},
-            Role.EDITOR: {"write", "publish", "edit_others"},
-            Role.ADMIN: {"write", "publish", "edit_others", "change_site", "manage_team"},
+            Role.EDITOR: {"write", "publish", "edit_others", "write_code"},
+            Role.ADMIN: {
+                *("write", "publish", "edit_others", "write_code", "change_site", "manage_team"),
+            },
         }
 
         self.assertEqual(set(expected), set(Role))

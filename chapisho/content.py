@@ -24,6 +24,7 @@ from django.utils.text import Truncator
 from django.utils.timezone import is_aware, localtime
 from django.utils.translation import gettext as _
 
+from chapisho import custom_html
 from chapisho.diagrams import Diagrams
 from chapisho.highlighting import Highlighter
 
@@ -323,8 +324,11 @@ def element(tag: str, content: str) -> SafeString:
 
 
 class Renderer:
-    def __init__(self, pictures: Mapping[int, Picture], *, on_page: bool = False):
+    def __init__(
+        self, pictures: Mapping[int, Picture], *, on_page: bool = False, in_studio: bool = False
+    ):
         self.pictures = pictures
+        self.in_studio = in_studio
         self.on_page = on_page
         self.highlighter = Highlighter() if on_page else None
         self.diagrams = Diagrams() if on_page else None
@@ -345,6 +349,7 @@ class Renderer:
             "gallery": self.gallery,
             "embed": self.video,
             "diagram": self.diagram,
+            "html": self.custom_html,
             "bookmark": self.bookmark,
             "social-post": self.social_post,
             "infobox": self.infobox,
@@ -594,6 +599,31 @@ class Renderer:
             shown = format_html('<div role="img" aria-label="{}">{}</div>', alt, shown)
         return self.figure(sized("diagram", size), shown, caption)
 
+    def custom_html(self, node: dict, depth: int) -> SafeString:
+        code, size = read_code(node), read_size(node)
+        # Checked in any case, since the images count as used.
+        for item in gallery_items(node):
+            image_id(item)
+        if self.in_studio:
+            parts = zip(custom_html.Code._fields, code, strict=True)
+            blocks = [
+                {"language": language, "children": [{"type": "text", "text": text}]}
+                for language, text in parts
+                if text.strip()
+            ]
+            return join(self.code(block, depth) for block in blocks)
+
+        html = mark_safe(custom_html.clean(code.html))
+        if not html.strip():
+            return mark_safe("")
+        if not self.on_page:
+            return element("div", html)
+
+        style = ""
+        if code.css.strip():
+            style = element("style", mark_safe(custom_html.scoped(code.css)))
+        return format_html('<div class="{}">{}{}</div>', sized("custom-html", size), style, html)
+
     def bookmark(self, node: dict, depth: int) -> SafeString:
         found = read_bookmark(node)
         if found is None:
@@ -759,6 +789,21 @@ def gallery_items(node: dict) -> list[dict]:
     return items
 
 
+def read_code(node: dict) -> custom_html.Code:
+    """What somebody wrote into a block for HTML."""
+
+    code = custom_html.Code(*(read(node, name, str, "") for name in custom_html.Code._fields))
+    if any(len(text) > custom_html.MAX_LENGTH for text in code):
+        raise TooLongError("The code of a block is too long.")
+    return code
+
+
+def codes(content: Any) -> set[custom_html.Code]:
+    """The code of each block for HTML."""
+
+    return {read_code(node) for node in root_nodes(content) if node.get("type") == "html"}
+
+
 COVER_TEXT_LENGTH = 1000
 
 
@@ -787,14 +832,21 @@ def with_cover(content: Any, cover: dict) -> dict:
     return {"root": {"type": "root", "children": [image, *root_nodes(content)]}}
 
 
-def render(content: Any, pictures: Mapping[int, Picture], *, on_page: bool = False) -> SafeString:
+def render(
+    content: Any,
+    pictures: Mapping[int, Picture],
+    *,
+    on_page: bool = False,
+    in_studio: bool = False,
+) -> SafeString:
     """The HTML of an editor state. Raises ContentError for anything else.
 
     `on_page` adds what only the CSS of a theme can show: the classes for colors in code, and the
     drawings of diagrams. Elsewhere, such as in feeds, the text of a diagram stands as code.
+    `in_studio` shows the code of a block for HTML instead of its result, which htmx would read.
     """
 
-    renderer = Renderer(pictures, on_page=on_page)
+    renderer = Renderer(pictures, on_page=on_page, in_studio=in_studio)
     return renderer.render(root_nodes(content), renderer.blocks, 0)
 
 
@@ -809,9 +861,9 @@ class RenderedBlock:
 
 
 def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[RenderedBlock]:
-    """Each block of a page. One whose images are gone may have no HTML."""
+    """Each block of a page, for the studio. One whose images are gone may have no HTML."""
 
-    renderer = Renderer(pictures, on_page=True)
+    renderer = Renderer(pictures, on_page=True, in_studio=True)
     for node in root_nodes(content):
         html = renderer.render([node], renderer.blocks, 0)
         lost = image_ids({"root": {"type": "root", "children": [node]}}) - pictures.keys()
@@ -822,6 +874,9 @@ def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[R
         key = f"{html}{sorted(lost)}"
         if kind == "diagram":
             key = repr([node.get(name) or "" for name in ("code", "caption", "alt", "size")])
+        elif kind == "html":
+            # The studio shows the code, which does not tell the width.
+            key += read_size(node)
         is_text = kind == "infobox" or (kind in renderer.text_blocks and kind != "code")
         yield RenderedBlock(html, is_text, key, bool(lost))
 
@@ -834,7 +889,7 @@ def image_ids(content: Any) -> set[int]:
     for node in root_nodes(content):
         if node.get("type") in {"image", "embed", "bookmark"}:
             ids.add(image_id(node))
-        elif node.get("type") in {"gallery", "social-post"}:
+        elif node.get("type") in {"gallery", "social-post", "html"}:
             ids.update(image_id(item) for item in gallery_items(node))
         if node.get("type") == "social-post":
             ids.update(image_id(node, name) for name in IMAGE_KEYS)
@@ -953,6 +1008,8 @@ def words(content: Any) -> str:
             # A link may end within a word.
             found = (piece.get("text") for piece in pieces if isinstance(piece, dict))
             texts.append("".join(text for text in found if isinstance(text, str)))
+        if node.get("type") == "html" and isinstance(source := node.get("html"), str):
+            texts.append(plain_text(custom_html.clean(source)))
         parts.append(" ".join(text for text in texts if isinstance(text, str)))
         for name in ("images", "children"):
             inside = node.get(name)
@@ -972,8 +1029,11 @@ def search_text(title: str, excerpt: str, content: Any, cover: dict) -> str:
 def is_empty(content: Any) -> bool:
     """Whether the content shows neither words nor images nor videos, but at most a divider."""
 
+    # A block for HTML may hold a drawing alone.
+    if image_ids(content) or any(custom_html.clean(code.html).strip() for code in codes(content)):
+        return False
     # The HTML of a video contains its link.
-    return not image_ids(content) and not strip_tags(render(content, {})).strip()
+    return not strip_tags(render(content, {})).strip()
 
 
 EXCERPT_LENGTH = 100
@@ -988,7 +1048,12 @@ NO_SENTENCE = re.compile(
     r"""|<aside .*?</aside>""",
     re.DOTALL,
 )
-BLOCK_END = re.compile(r"</(?:p|h[2-6]|li|blockquote|pre|figure)>|<br>")
+STYLE = re.compile(r"<style>.*?</style>", re.DOTALL)
+# The later ones come from a block for HTML.
+BLOCK_END = re.compile(
+    r"</(?:p|h[1-6]|li|blockquote|pre|figure|div|section|article|header|footer|td|th|dt|dd|a"
+    r"|button|label|summary)>|<br>"
+)
 
 
 def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
@@ -1000,7 +1065,7 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
 def plain_text(source: str) -> str:
     """The words of rendered content, without diagrams, captions and the sources of quotes."""
 
-    source = CAPTION.sub("", DIAGRAM.sub(" ", source))
+    source = CAPTION.sub("", DIAGRAM.sub(" ", STYLE.sub("", source)))
     return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
 
 

@@ -10,6 +10,10 @@ const pending = new Map();
 
 export const imageData = (number) => known.get(number);
 
+/** The numbers of the known images whose address is in the text. */
+export const imagesIn = (text) =>
+    [...known].filter(([, { src }]) => src && text.includes(src)).map(([number]) => number);
+
 /** Note the address, the size and the description of an image. */
 export const learn = (number, details) => known.set(number, details);
 
@@ -93,6 +97,20 @@ export async function drawDiagram(code) {
         // The same message as for an answer that is none.
     }
     return { svg: "", error: failure, isLost: true };
+}
+
+/** Let the server clean the code of a block for HTML. Returns it as the blog shows it, with the
+ * `problems` that somebody should know. `isLost` tells that no answer came. */
+export async function checkCode(code) {
+    const failure = gettext("The server does not answer. Please try again in a moment.");
+    try {
+        const { isOk, answer } = await ask(data.urls.code, "code", JSON.stringify(code), failure);
+        if (isOk && "html" in answer) return answer;
+        if (answer.message) return { problems: [answer.message] };
+    } catch {
+        // The same message as for an answer that is none.
+    }
+    return { problems: [failure], isLost: true };
 }
 
 /** Send a value. The message of an error is for people. */

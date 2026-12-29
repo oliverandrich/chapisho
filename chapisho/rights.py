@@ -24,6 +24,8 @@ class Right(StrEnum):
     PUBLISH = "publish"
     # Edit and publish the posts of others, and all pages.
     EDIT_OTHERS = "edit_others"
+    # The blocks for HTML, which can change a whole page of the blog.
+    WRITE_CODE = "write_code"
     CHANGE_SITE = "change_site"
     MANAGE_TEAM = "manage_team"
     CHANGE_DOMAINS = "change_domains"
@@ -32,7 +34,7 @@ class Right(StrEnum):
 
 CONTRIBUTOR = frozenset({Right.WRITE})
 AUTHOR = CONTRIBUTOR | {Right.PUBLISH}
-EDITOR = AUTHOR | {Right.EDIT_OTHERS}
+EDITOR = AUTHOR | {Right.EDIT_OTHERS, Right.WRITE_CODE}
 ADMIN = EDITOR | {Right.CHANGE_SITE, Right.MANAGE_TEAM}
 
 RIGHTS = {
