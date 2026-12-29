@@ -31,6 +31,7 @@ from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
 from chapisho.models import (
     CODE_LENGTH,
+    SECRET_LENGTH,
     Entry,
     EntryQuerySet,
     Link,
@@ -59,7 +60,9 @@ MENTIONS_LENGTH = 200
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
-POST_ADDRESS = re.compile(rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}})", re.IGNORECASE)
+POST_ADDRESS = re.compile(
+    rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}}|[a-z0-9]{{{SECRET_LENGTH}}})", re.IGNORECASE
+)
 
 
 def icon_link_data(link: Link | ProfileLink) -> dict[str, Any]:
@@ -91,7 +94,7 @@ def site_data(site: Site) -> dict[str, Any]:
             links[link.place].append(icon_link_data(link))
         elif link.page is None:
             links[link.place].append({"title": link.title, "url": link.url})
-        elif link.page.is_public:
+        elif link.page.is_reachable:
             title = link.title or link.page.public_title or link.page.address
             links[link.place].append({"title": title, "url": entry_path(link.page)})
 
@@ -208,10 +211,11 @@ def head(
     # Neither a missing page nor a preview is one to share.
     is_public = template != "404" and "notice" not in data
     metas = sharing_tags(request, data, card) if is_public else Markup("")
-    if is_public and "entry" in data:
+    is_listed = is_public and "entry" in data and not data["entry"]["is_unlisted"]
+    if is_listed:
         endpoint = reverse("webmention", urlconf=BLOG_URLCONF)
         links.append(Markup('<link rel="webmention" href="{}">').format(endpoint))
-    if is_public and "entry" in data and site.ai_bots == Site.AIBots.SUPPORT:
+    if is_listed and site.ai_bots == Site.AIBots.SUPPORT:
         markdown = f"{data['entry']['url'].removesuffix('/')}.md"
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
@@ -386,7 +390,11 @@ def entry_data(
     with localized(entry.site):
         html = content.render(state, pictures, on_page=True)
     text = content.plain_text(html)
+    is_unlisted = isinstance(entry, Post) and entry.is_unlisted
+    # The page of a tag does not show an unlisted post, and may not exist without it.
+    tags = entry.tags.all() if isinstance(entry, Post) and not is_unlisted else []
     return {
+        "is_unlisted": is_unlisted,
         "kind": entry.kind if isinstance(entry, Post) else "page",
         "title": title,
         "url": entry_path(entry),
@@ -406,7 +414,7 @@ def entry_data(
         or content.teaser(html, DESCRIPTION_LENGTH),
         "share_title": entry.share_title,
         "minutes": content.reading_minutes(text),
-        "tags": [tag_data(tag) for tag in entry.tags.all()] if isinstance(entry, Post) else [],
+        "tags": [tag_data(tag) for tag in tags],
     }
 
 
@@ -581,8 +589,11 @@ def archive_data(post: Post) -> dict[str, Any]:
     }
 
 
-def find_entry(site: Site, address: str) -> Entry | None:
-    """The public post or page at `address`, or the one that a former address belongs to."""
+def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entry | None:
+    """The public post or page at `address`, or the one that a former address belongs to.
+
+    Only a caller for readers who have the link asks for unlisted posts as well.
+    """
 
     pages = Page.objects.filter(site=site).public().defer("content").select_related("site")
     if page := pages.filter(slug=address).first():
@@ -590,7 +601,13 @@ def find_entry(site: Site, address: str) -> Entry | None:
 
     post = None
     if match := POST_ADDRESS.fullmatch(address):
-        posts = Post.objects.filter(site=site, code=match[1].lower()).public()
+        ending = match[1].lower()
+        posts = Post.objects.filter(site=site)
+        if len(ending) == SECRET_LENGTH:
+            posts = posts.filter(secret=ending)
+            posts = posts.reachable() if with_unlisted else posts.public()
+        else:
+            posts = posts.filter(code=ending).public()
         post = posts.defer("content").select_related("site").first()
     if post and post.address == address:
         return post
@@ -602,7 +619,7 @@ def find_entry(site: Site, address: str) -> Entry | None:
 
 @require_safe
 def entry(request: SiteRequest, address: str) -> HttpResponse:
-    found = find_entry(request.current_site, address)
+    found = find_entry(request.current_site, address, with_unlisted=True)
     if found is None:
         # Other sites delete a mention only if the address says that it is gone for good.
         gone = SentMention.objects.filter(site=request.current_site, is_withdrawn=True)
@@ -614,7 +631,16 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
         return short_redirect(entry_path(found))
 
     data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
-    return blog_page(request, "entry", data, card=sharing.entry_card(request.current_site, found))
+    card = sharing.entry_card(request.current_site, found)
+    response = blog_page(request, "entry", data, card=card)
+    return unlisted(response) if data["entry"]["is_unlisted"] else response
+
+
+def unlisted(response: HttpResponse) -> HttpResponse:
+    """Keep the page out of search engines."""
+
+    response["X-Robots-Tag"] = "noindex, nofollow"
+    return response
 
 
 @require_safe
@@ -635,7 +661,7 @@ def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
 
 @require_safe
 def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
-    found = find_entry(request.current_site, address)
+    found = find_entry(request.current_site, address, with_unlisted=True)
     if found is None:
         raise Http404
 

@@ -2,7 +2,7 @@
 <li class="flex items-center gap-4 px-4 py-2">
     <div class="min-w-0 flex-1 wrap-anywhere">
         <p class="flex items-center gap-2 font-medium">{{ link.icon }}{{ link }}</p>
-        <p class="text-sm text-zinc-600 dark:text-zinc-400">{% if link.page %}{% translate "Page" %}{% if not link.page.is_public %} · {% translate "Not published, so the blog leaves it out" %}{% endif %}{% else %}{{ link.url }}{% endif %}</p>
+        <p class="text-sm text-zinc-600 dark:text-zinc-400">{% if link.page %}{% translate "Page" %}{% if not link.page.is_reachable %} · {% translate "Not published, so the blog leaves it out" %}{% endif %}{% else %}{{ link.url }}{% endif %}</p>
     </div>
     <div class="-mr-2 flex flex-none">
         {# The first and the last row keep the room, so that the arrows form columns. #}

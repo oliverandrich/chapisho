@@ -95,6 +95,36 @@ class PublishingTest(EditorCase):
         expect(reader.get_by_text("We left in the morning")).to_be_visible()
         expect(reader.get_by_text("and got lost")).to_have_count(0)
 
+    def test_a_post_for_people_with_the_link(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        page, post = self.page, self.new_post()
+        page.get_by_label("Title").fill("Fog")
+        self.write("For friends")
+        page.get_by_role("banner").get_by_role("button", name="Publish").click()
+        panel = page.get_by_role("complementary", name="Details")
+        panel.get_by_label("Visibility").select_option("Only with the link")
+        panel.get_by_role("button", name="Publish", exact=True).click()
+        expect(page.locator("p[role=status]")).to_contain_text("Only people with the link")
+        expect(page.get_by_role("banner")).to_contain_text("Only with the link")
+
+        # Only Chromium lets a test read the clipboard.
+        page.get_by_role("button", name="Details").click()
+        link = panel.get_by_role("link", name="Open on the blog").get_attribute("href") or ""
+        if page.context.browser and page.context.browser.browser_type.name == "chromium":
+            page.context.grant_permissions(["clipboard-read", "clipboard-write"])
+            panel.get_by_role("button", name="Copy the link").click()
+            expect(panel.get_by_role("button", name="Link copied")).to_be_visible()
+            self.assertEqual(page.evaluate("navigator.clipboard.readText()"), link)
+
+        post.refresh_from_db()
+        self.assertIn(post.secret, link)
+        port = urlsplit(self.url("/")).port
+        reader = self.new_page()
+        reader.goto(f"http://ada.localhost:{port}/{post.address}/")
+        expect(reader.get_by_text("For friends")).to_be_visible()
+        reader.goto(f"http://ada.localhost:{port}/")
+        expect(reader.get_by_text("Fog")).to_have_count(0)
+
     def test_an_unsaved_text_is_not_published(self):
         post = self.new_post()
         self.page.route("**/save/", lambda route: route.abort())
@@ -237,7 +267,7 @@ class PublishingTest(EditorCase):
         self.write("Text")
         self.open_details()
         tags = self.page.get_by_label("Tags", exact=True)
-        options = self.page.get_by_role("option")
+        options = self.page.get_by_role("listbox", name="Suggestions").get_by_role("option")
         keys = self.page.keyboard
 
         # The most used one comes first, and a part of a word counts too.

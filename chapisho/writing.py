@@ -267,7 +267,9 @@ def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> 
         may_edit = access.may_edit(entry)
         is_open = may_edit and entry.trashed_at is None
         url = entry_url("edit", entry, query=request.GET) if is_open else ""
-        public_url = blog + entry_path(entry).removeprefix("/") if blog and entry.is_public else ""
+        public_url = (
+            blog + entry_path(entry).removeprefix("/") if blog and entry.is_reachable else ""
+        )
         thumbnail = thumbnails.get(entry.pk)
         rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit))
     return rows
@@ -500,7 +502,7 @@ def editor_page(
         "cover_picture": shown.get(entry.cover.get("image", 0)),
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
-        "public_url": public_url if entry.is_public else "",
+        "public_url": public_url if entry.is_reachable else "",
         "versions_url": entry_url("versions", entry, query=request.GET),
         "details_version": details_version(entry),
         "restoration_notice": restoration_notice(access, entry),

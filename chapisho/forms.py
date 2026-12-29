@@ -437,11 +437,15 @@ def details_version(entry: Entry) -> str:
 
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
-    reference = (entry.reference, entry.reference_kind) if isinstance(entry, Post) else ()
+    of_post = (
+        (entry.reference, entry.reference_kind, entry.is_unlisted)
+        if isinstance(entry, Post)
+        else ()
+    )
     details = json.dumps(
         [
             *(entry.status, entry.slug, str(entry.published_at)),
-            *(tags, reference, entry.card_image_id, entry.card_is_drawn),
+            *(tags, of_post, entry.card_image_id, entry.card_is_drawn),
             *(entry.share_title, entry.share_description),
             # A tab from before a restoration does not show the details that wait.
             entry.restored_from_id,
@@ -551,6 +555,17 @@ class DetailsForm(forms.Form):
         help_text=_("Empty means at once. A later date plans the publication."),
     )
 
+    visibility = forms.ChoiceField(
+        label=_("Visibility"),
+        choices=[("public", _("Public")), ("unlisted", _("Only with the link"))],
+        # A page from before a deploy does not send it.
+        required=False,
+        help_text=_(
+            "Only with the link means that the blog, its feeds and search engines do not list"
+            " the post. Everyone with the link can read it."
+        ),
+    )
+
     card_image = CardImageField(
         queryset=Image.objects.none(),
         required=False,
@@ -608,6 +623,7 @@ class DetailsForm(forms.Form):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
+            initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
         super().__init__(*args, initial=initial | (held or {}), **kwargs)
 
         self.entry = entry
@@ -617,7 +633,7 @@ class DetailsForm(forms.Form):
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
         if not isinstance(entry, Post):
-            for name in ("tags", "reference", "reference_kind"):
+            for name in ("tags", "reference", "reference_kind", "visibility"):
                 del self.fields[name]
         elif entry.kind == Post.Kind.LINK:
             self.fields["reference"].required = True
@@ -627,6 +643,7 @@ class DetailsForm(forms.Form):
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:
             del self.fields["published_at"]
+            self.fields.pop("visibility", None)
 
     def clean_tags(self) -> list[str]:
         names = [name.strip() for name in self.cleaned_data["tags"].split(",")]

@@ -87,6 +87,9 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         # Missing for a link, which keeps its own.
         kind = details.get("reference_kind", entry.reference_kind)
         entry.reference_kind = kind or Post.Reference.REPLY
+        # Missing for those who may not publish.
+        if visibility := details.get("visibility"):
+            entry.set_unlisted(is_unlisted=visibility == "unlisted")
         if entry.kind == Post.Kind.LINK and action == "publish" and not entry.title:
             # Readers need something to click.
             entry.title = entry.reference_name
@@ -132,6 +135,8 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
                 transaction.on_commit(partial(load_title.enqueue, entry.pk, entry.reference))
             if entry.is_scheduled:
                 return _("The publication is planned.")
+            if is_first and isinstance(entry, Post) and entry.is_unlisted:
+                return _("Published. Only people with the link can read it.")
             return _("Published.") if is_first else _("Updated. Readers see the new text.")
         case "submit":
             entry.status = Status.REVIEW

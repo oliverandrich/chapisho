@@ -164,6 +164,10 @@ Every page has a budget of steps in `theme.py`, which loops, templates and filte
 A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.
 The code finds the post, and any other slug in front of it redirects.
+`Post.is_unlisted` takes a post out of every list, feed and the sitemap. Its address ends with the longer `Post.secret` then.
+`EntryQuerySet.public()` leaves such posts out. `reachable()` includes them, for the page and the card of the post and for the studio.
+`find_entry()` finds them only for a caller that passes `with_unlisted`. They have no Markdown version and neither send nor accept webmentions.
+Versions do not hold this choice, so a restoration never makes a post public.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
 A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.

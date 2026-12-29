@@ -71,13 +71,15 @@ def number_until_free(base: str, is_taken: Callable[[str], bool]) -> str:
 # Without 0, 1, l and o, which look like others.
 CODE_CHARACTERS = "abcdefghijkmnpqrstuvwxyz23456789"
 CODE_LENGTH = 4
+# For the address of an unlisted post, which nobody may find by trying.
+SECRET_LENGTH = 16
 
 
-def make_code() -> str:
+def make_code(length: int = CODE_LENGTH) -> str:
     """A random code. It holds a digit, so it is never a word, such as the address of a page."""
 
     while True:
-        code = "".join(secrets.choice(CODE_CHARACTERS) for _ in range(CODE_LENGTH))
+        code = "".join(secrets.choice(CODE_CHARACTERS) for _ in range(length))
         if any(character.isdigit() for character in code):
             return code
 
@@ -513,17 +515,23 @@ def called[T: models.Model](found: models.QuerySet[T], name: str) -> models.Quer
 
 
 class EntryQuerySet(models.QuerySet):
-    def public(self):
-        """What readers see now. A published entry with a later date is scheduled."""
+    def reachable(self):
+        """What readers can open now. A published entry with a later date is scheduled."""
 
         return self.filter(status=Entry.Status.PUBLISHED, published_at__lte=timezone.now())
+
+    def public(self):
+        """The same without the posts that only their link reaches. Lists and feeds show these."""
+
+        found = self.reachable()
+        return found.filter(is_unlisted=False) if self.model is Post else found
 
     def at_stage(self, stage: str):
         """The entries whose `stage` is this one."""
 
         if stage == Entry.SCHEDULED:
             return self.filter(status=Entry.Status.PUBLISHED, published_at__gt=timezone.now())
-        return self.public() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
+        return self.reachable() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
 
     def containing(self, query: str):
         """The entries with every word of the query, in any of their texts."""
@@ -737,8 +745,8 @@ class Entry(models.Model):
         )
 
     @property
-    def is_public(self) -> bool:
-        """Whether readers see the entry now, as public() finds it among the `objects`."""
+    def is_reachable(self) -> bool:
+        """Whether readers can open the entry now, as reachable() finds it among the `objects`."""
 
         is_published = self.status == self.Status.PUBLISHED and not self.is_scheduled
         return is_published and self.trashed_at is None
@@ -870,6 +878,10 @@ class Post(Entry):
         max_length=10, choices=Reference.choices, default=Reference.REPLY
     )
     code = models.CharField(_("code"), max_length=CODE_LENGTH, blank=True, editable=False)
+    # Only the link reaches the post, which ends with `secret` then instead of `code`.
+    is_unlisted = models.BooleanField(default=False, editable=False)
+    # Stays once it exists, so the link leads on to a post that became public.
+    secret = models.CharField(max_length=SECRET_LENGTH, blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
     class Meta(Entry.Meta):
@@ -878,6 +890,11 @@ class Post(Entry):
         constraints = [
             *Entry.Meta.constraints,
             models.UniqueConstraint(fields=["site", "code"], name="one_post_per_code"),
+            models.UniqueConstraint(
+                fields=["site", "secret"],
+                condition=~models.Q(secret=""),
+                name="one_post_per_secret",
+            ),
         ]
 
     def save(self, *args, **kwargs):
@@ -913,7 +930,28 @@ class Post(Entry):
             if not (posts.filter(code=code).exists() or pages.filter(slug=code).exists()):
                 return code
 
+    def set_unlisted(self, *, is_unlisted: bool) -> None:
+        """Take the post out of all lists or bring it back, without saving."""
+
+        if is_unlisted and not self.secret:
+            self.secret = make_code(SECRET_LENGTH)
+        if self.is_unlisted and not is_unlisted:
+            # The other sites learned that the post is gone, so announcing.py tells them again.
+            self.announced_at = None
+        self.is_unlisted = is_unlisted
+
+    @property
+    def ending(self) -> str:
+        """The end of the address, which finds the post."""
+
+        return self.secret if self.is_unlisted else self.code
+
     def address_with(self, slug: str) -> str:
+        return f"{slug}-{self.ending}" if slug else self.ending
+
+    def public_address(self, slug: str) -> str:
+        """The address in the lists, which stays reserved while only the link reaches the post."""
+
         return f"{slug}-{self.code}" if slug else self.code
 
     @property
@@ -921,7 +959,7 @@ class Post(Entry):
         return self.address_with(self.slug)
 
     def is_taken(self, slug: str) -> bool:
-        return Page.objects.filter(site=self.site_id, slug=self.address_with(slug)).exists()
+        return Page.objects.filter(site=self.site_id, slug=self.public_address(slug)).exists()
 
     def free_slug(self) -> str:
         return make_slug(self.title, "", self.site.language)
@@ -996,7 +1034,7 @@ class Page(Entry):
 
         posts = Post.objects.filter(site=self.site_id, code=slug[-CODE_LENGTH:])
         post = posts.only("slug", "code").first()
-        return post is not None and post.address == slug
+        return post is not None and post.public_address(post.slug) == slug
 
     def free_slug(self) -> str:
         base = make_slug(self.title, "page", self.site.language)

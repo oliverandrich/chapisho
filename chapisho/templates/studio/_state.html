@@ -1,1 +1,2 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<span class="badge" data-stage="{{ entry.stage }}">{{ entry.state }}</span>
+{% if entry.is_unlisted %}<span class="badge" data-stage="hidden">{% translate "Only with the link" %}</span>{% endif %}

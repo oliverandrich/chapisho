@@ -127,7 +127,7 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         "address": address,
         # The blog redirects an older address, unless only a draft had it.
         "public_url": blog_url(entry.site, f"/{address}/")
-        if address and find_entry(entry.site, address) == entry
+        if address and find_entry(entry.site, address, with_unlisted=True) == entry
         else "",
         "card": pictures.get(card),
         "tag_names": about(version).tag_names,

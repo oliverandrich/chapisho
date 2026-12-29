@@ -35,6 +35,14 @@ address.addEventListener("focusout", () => {
 });
 showAddress();
 
+// Neither HTML nor htmx writes to the clipboard.
+const copy = details.querySelector("[data-copy]");
+copy?.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(copy.dataset.copy);
+    const text = copy.querySelector("[data-copied]");
+    text.textContent = text.dataset.copied;
+});
+
 if (form.elements.tags) mountTags(form.elements.tags, data.tags);
 
 let card, cover;

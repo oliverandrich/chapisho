@@ -26,7 +26,7 @@
                             <time datetime="{{ entry.updated_at|date:'c' }}">{{ entry.updated_at|date:"SHORT_DATETIME_FORMAT" }}</time>
                             {% if entry.is_scheduled %}
                                 <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Appears on {{ date }}{% endblocktranslate %}</span>
-                            {% elif entry.is_public %}
+                            {% elif entry.is_reachable %}
                                 <span>{% blocktranslate with date=entry.published_at|date:"SHORT_DATETIME_FORMAT" %}Published on {{ date }}{% endblocktranslate %}</span>
                             {% endif %}
                         {% endif %}

@@ -60,7 +60,7 @@ def sections_of(access: Access) -> list[Section]:
         )
 
     planned = posts.at_stage(Entry.SCHEDULED).order_by("published_at", "pk")
-    published = posts.public().order_by("-published_at", "-pk")
+    published = posts.reachable().order_by("-published_at", "-pk")
     sections += [
         Section(_("Appearing next"), first_of(planned), Entry.SCHEDULED),
         Section(_("Published last"), first_of(published), Status.PUBLISHED),

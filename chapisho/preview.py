@@ -17,7 +17,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
 from chapisho import images, theme
-from chapisho.blog import blog_page, entry_data, home_data
+from chapisho.blog import blog_page, entry_data, home_data, unlisted
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, User
 from chapisho.rights import Access, Right, find_access, site_view
@@ -68,11 +68,6 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     with translation.override(site.language):
         notice = _("Preview. Everyone with this link can read the text for a week.")
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))
-
-
-def unlisted(response: HttpResponse) -> HttpResponse:
-    response["X-Robots-Tag"] = "noindex, nofollow"
-    return response
 
 
 @site_view(Right.CHANGE_SITE)
