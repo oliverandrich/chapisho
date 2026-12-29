@@ -1508,8 +1508,8 @@ msgid "about “%(entry)s”"
 msgstr "zu „%(entry)s“"
 
 #: chapisho/templates/studio/_mentions.html
-msgid "Once you approve a mention, later ones from the same site appear at once."
-msgstr "Gibst du eine Erwähnung frei, erscheinen weitere von dieser Website sofort."
+msgid "Once you approve a mention, later ones from the same site appear at once. On Mastodon this holds for the person alone."
+msgstr "Gibst du eine Erwähnung frei, erscheinen weitere von dieser Website sofort. Bei Mastodon gilt das nur für die Person."
 
 #: chapisho/templates/studio/_mentions.html
 msgid "Show more"
@@ -2798,3 +2798,29 @@ msgid "With %(number)s image"
 msgid_plural "With %(number)s images"
 msgstr[0] "Mit %(number)s Bild"
 msgstr[1] "Mit %(number)s Bildern"
+
+msgid "Block the person"
+msgstr "Person blockieren"
+
+msgid "Block the person. Nothing from them appears here any more."
+msgstr "Person blockieren. Von ihr erscheint hier nichts mehr."
+
+msgid "Delete. It does not come back."
+msgstr "Löschen. Es kommt nicht zurück."
+
+#, python-format
+msgid "Content warning: %(warning)s"
+msgstr "Inhaltswarnung: %(warning)s"
+
+#, python-format
+msgid "Blocked %(host)s. Their mentions are deleted, and no new ones appear."
+msgstr "%(host)s ist blockiert. Die Erwähnungen sind gelöscht, und neue erscheinen nicht."
+
+#, python-format
+msgid "This deletes %(number)s mention from %(person)s and refuses new ones."
+msgid_plural "This deletes %(number)s mentions from %(person)s and refuses new ones."
+msgstr[0] "Das löscht %(number)s Erwähnung von %(person)s und lehnt neue ab."
+msgstr[1] "Das löscht %(number)s Erwähnungen von %(person)s und lehnt neue ab."
+
+msgid "Deleted"
+msgstr "Gelöscht"

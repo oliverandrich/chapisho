@@ -192,6 +192,11 @@ Its `key` keeps a repeated request from creating a second status. Mastodon knows
 `adopt()` therefore looks for the status on the server before each repetition, by its source text.
 The status of a note or a link names the blog only if the blog holds more than the status.
 Every text follows the limits of Mastodon, also on a server that admits more.
+`reactions.py` collects replies, favourites and boosts as rows of `Mention` with a `person`. Only Mastodon itself counts, no other software.
+`collect_reactions` reads the notifications of each account every five minutes, and looks at each status itself by the age of its post.
+Replies wait for an approval, which holds for the person alone. A `BlockedHost` with an "@" in front is a person.
+`Mention.source` holds numbers of the server only. `discard()` empties the row and keeps it, or the next look would bring the reply back.
+Change a mention that readers see inside `dropping_entries()`, if its row may be new.
 `status_text.py` composes the text, for the server and for the preview in the details panel.
 Tests of it never reach a real server: `Server` in `tests/test_crossposting.py` stands for one.
 `encryption.py` encrypts secrets that the app needs again, with a key from `SECRET_KEY`. After a change of it, `SECRET_KEY_FALLBACKS` or a new connection helps.

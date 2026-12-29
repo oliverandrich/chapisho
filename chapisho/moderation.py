@@ -54,7 +54,7 @@ def mention_rows(
     rows = []
     for mention in mentions:
         change_url = reverse("change_mention", args=[site.slug, mention.pk], query=query)
-        host = blockable(mention.host)
+        host = mention.person or blockable(mention.host)
         rows.append(
             Row(
                 mention,
@@ -77,18 +77,23 @@ def blockable(host: str) -> str:
 
 
 def counts_by_host(site: Site) -> Counter[str]:
-    """The number of checked mentions from each host and all hosts below it."""
+    """The number of checked mentions from each host and all hosts below it, and of each person."""
 
     found = Mention.objects.filter(site=site).checked().order_by()
     counts = Counter()
     for host, number in found.values_list("host").annotate(Count("pk")):
         for covering in covering_hosts(host):
             counts[covering] += number
+    people = found.exclude(person="").values_list("person").annotate(Count("pk"))
+    counts.update(dict(people))
     return counts
 
 
 def block(site: Site, host: str) -> None:
-    found = Mention.objects.filter(site=site).from_host(host)
+    """Refuse a site, or a person on Mastodon."""
+
+    found = Mention.objects.filter(site=site)
+    found = found.filter(person=host) if host.startswith("@") else found.from_host(host)
     with page_cache.dropping_pages(found):
         BlockedHost.objects.get_or_create(site=site, host=host)
         found.delete()
@@ -164,20 +169,26 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
             case "show" if mention.url:
                 same.update(status=Status.SHOWN)
                 message = _("Readers see it now. New mentions from %(host)s appear at once.")
-                if is_shared(mention.host):
+                # An approval says nothing about other people there. One of a favourite neither.
+                is_reply = mention.kind == Mention.Kind.REPLY
+                if not is_reply if mention.person else is_shared(mention.host):
                     message = _("Readers see it now.")
-                messages.success(request, message % {"host": mention.host})
+                messages.success(request, message % {"host": mention.person or mention.host})
             case "hide":
                 same.update(status=Status.HIDDEN)
                 messages.success(request, _("Hidden. Readers do not see it any more."))
             case "delete":
-                same.delete()
+                same.discard()
                 messages.success(request, _("Deleted."))
-            case "block" if host := blockable(mention.host):
+            case "block" if host := mention.person or blockable(mention.host):
                 block(access.site, host)
                 message = _(
                     "Blocked %(host)s. Its webmentions are deleted, and new ones are refused."
                 )
+                if mention.person:
+                    message = _(
+                        "Blocked %(host)s. Their mentions are deleted, and no new ones appear."
+                    )
                 messages.success(request, message % {"host": host})
             case _other:
                 return HttpResponseBadRequest()
@@ -215,7 +226,7 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
                     "%(number)s webmention is hidden.", "%(number)s webmentions are hidden.", number
                 )
             case "delete":
-                number, _models = found.delete()
+                number = found.discard()
                 text = ngettext(
                     "%(number)s webmention is deleted.",
                     "%(number)s webmentions are deleted.",

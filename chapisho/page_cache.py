@@ -14,7 +14,7 @@ Django's own middleware does not fit. It stores a page for each language of a br
 the browser show it again without asking.
 """
 
-from collections.abc import Generator, Iterable
+from collections.abc import Collection, Generator, Iterable
 from contextlib import contextmanager
 from functools import cache as cache_result
 from functools import partial
@@ -166,9 +166,19 @@ def drop(entries: Iterable[Entry]) -> None:
 def dropping_pages(mentions: QuerySet[Mention]) -> Generator[None]:
     """Changes the mentions in one transaction, and drops the pages that show them afterwards."""
 
+    found = mentions.select_related("post__site", "page__site")
+    with (
+        transaction.atomic(),
+        dropping_entries({entry for each in found if (entry := each.post or each.page)}),
+    ):
+        yield
+
+
+@contextmanager
+def dropping_entries(entries: Collection[Entry]) -> Generator[None]:
+    """As dropping_pages(), for entries whose mention may be new."""
+
     with transaction.atomic():
-        found = mentions.select_related("post__site", "page__site")
-        entries = {entry for mention in found if (entry := mention.post or mention.page)}
         transaction.on_commit(partial(drop, entries))
         renew_versions(entries)
         Site.objects.filter(pk__in={entry.site_id for entry in entries}).report()

@@ -46,7 +46,7 @@ def mastodon_settings(request: HttpRequest, access: Access) -> HttpResponse:
         "account": account,
         "form": form,
         "default_form": MastodonDefaultForm(instance=account),
-        "is_refused": refused.exists(),
+        "is_refused": bool(account and account.is_refused) or refused.exists(),
     }
     return site_page(request, access, "studio/mastodon_settings.html", context)
 

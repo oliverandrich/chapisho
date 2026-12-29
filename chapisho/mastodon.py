@@ -22,7 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from chapisho import content, encryption, outbound
-from chapisho.models import MastodonAccount, MastodonStatus
+from chapisho.models import MastodonAccount, MastodonStatus, Site
 from chapisho.rights import Access
 from chapisho.social_posts import safe_address
 
@@ -157,12 +157,22 @@ def complete(access: Access, begun: dict[str, str], code: str) -> None:
         end_access(MastodonAccount(**fields))
         raise
 
-    # Another tab may have connected one since.
-    former = MastodonAccount.objects.filter(site=access.site).first()
-    MastodonAccount.objects.update_or_create(site=access.site, defaults=fields)
+    replace_account(access.site, fields)
+
+
+def replace_account(site: Site, fields: dict[str, str]) -> None:
+    """Store the account. Another tab may have connected one since."""
+
+    former = MastodonAccount.objects.filter(site=site).first()
+    values: dict[str, Any] = fields | {"is_refused": False}
+    names = ("server", "username")
+    if former and any(getattr(former, name) != fields[name] for name in names):
+        # The numbers of notifications belong to the account.
+        values["notified_id"] = ""
+    account, _is_new = MastodonAccount.objects.update_or_create(site=site, defaults=values)
     if former:
         end_access(former)
-    resume(MastodonAccount.objects.get(site=access.site))
+    resume(account)
 
 
 def resume(account: MastodonAccount) -> None:

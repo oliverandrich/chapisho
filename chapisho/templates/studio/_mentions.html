@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if is_waiting %}
-    <p class="{% if is_selectable %}mt-4{% else %}mt-2{% endif %} text-sm text-muted">{% translate "Once you approve a mention, later ones from the same site appear at once." %}</p>
+    <p class="{% if is_selectable %}mt-4{% else %}mt-2{% endif %} text-sm text-muted">{% translate "Once you approve a mention, later ones from the same site appear at once. On Mastodon this holds for the person alone." %}</p>
 {% endif %}
 <ul class="{% if is_selectable and not is_waiting %}mt-4{% else %}mt-2{% endif %} divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
     {% for mention, entry_url, change_url, block_host, block_count in rows %}
@@ -25,9 +25,10 @@
                     <p id="mention-{{ mention.pk }}" class="flex min-w-0 flex-wrap items-baseline gap-x-2">
                         <span class="sr-only">{{ mention.get_kind_display }}:</span>
                         {% if mention.author_name %}<span class="font-medium wrap-anywhere">{{ mention.author_name }}</span>{% endif %}
-                        <a href="{{ mention.url|default:mention.source }}" class="button-link wrap-anywhere" target="_blank" rel="nofollow ugc noopener noreferrer">{{ mention.host }}</a>
+                        <a href="{{ mention.url|default:mention.source }}" class="button-link wrap-anywhere" target="_blank" rel="nofollow ugc noopener noreferrer">{{ mention.person|default:mention.host }}</a>
                     </p>
                     {% if mention.title %}<p class="mt-1 font-medium wrap-anywhere">{{ mention.title }}</p>{% endif %}
+                    {% if mention.warning %}<p class="mt-1 text-sm text-muted wrap-anywhere">{% blocktranslate with warning=mention.warning %}Content warning: {{ warning }}{% endblocktranslate %}</p>{% endif %}
                     {% if mention.text|length > 160 %}
                         <details class="group mt-1">
                             <summary class="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
@@ -60,15 +61,22 @@
                         </button>
                     {% endif %}
                     {% if block_host %}
-                        <button type="button" popovertarget="block-{{ mention.pk }}" title="{% translate 'Block the site. The blog then refuses its webmentions.' %}" aria-label="{% translate 'Block the site' %}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
+                        {% if mention.person %}
+                            {% translate "Block the person" as block %}
+                            {% translate "Block the person. Nothing from them appears here any more." as block_title %}
+                        {% else %}
+                            {% translate "Block the site" as block %}
+                            {% translate "Block the site. The blog then refuses its webmentions." as block_title %}
+                        {% endif %}
+                        <button type="button" popovertarget="block-{{ mention.pk }}" title="{{ block_title }}" aria-label="{{ block }}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
                             {% lucide "ban" size=18 aria_hidden="true" %}
                         </button>
                         <div id="block-{{ mention.pk }}" popover class="popup-panel text-sm">
-                            <p class="wrap-anywhere">{% blocktranslate count number=block_count with host=block_host %}This deletes {{ number }} webmention from {{ host }} and refuses new ones.{% plural %}This deletes {{ number }} webmentions from {{ host }} and refuses new ones.{% endblocktranslate %}</p>
-                            <button name="action" value="block" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Block the site" %}</button>
+                            <p class="wrap-anywhere">{% if mention.person %}{% blocktranslate count number=block_count with person=block_host %}This deletes {{ number }} mention from {{ person }} and refuses new ones.{% plural %}This deletes {{ number }} mentions from {{ person }} and refuses new ones.{% endblocktranslate %}{% else %}{% blocktranslate count number=block_count with host=block_host %}This deletes {{ number }} webmention from {{ host }} and refuses new ones.{% plural %}This deletes {{ number }} webmentions from {{ host }} and refuses new ones.{% endblocktranslate %}{% endif %}</p>
+                            <button name="action" value="block" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{{ block }}</button>
                         </div>
                     {% endif %}
-                    <button type="button" popovertarget="delete-{{ mention.pk }}" title="{% translate 'Delete. The other site may send it again; to keep it away, hide it.' %}" aria-label="{% translate 'Delete' %}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
+                    <button type="button" popovertarget="delete-{{ mention.pk }}" title="{% if mention.person %}{% translate 'Delete. It does not come back.' %}{% else %}{% translate 'Delete. The other site may send it again; to keep it away, hide it.' %}{% endif %}" aria-label="{% translate 'Delete' %}" aria-describedby="mention-{{ mention.pk }}" data-removes class="row-button">
                         {% lucide "trash-2" size=18 aria_hidden="true" %}
                     </button>
                     <div id="delete-{{ mention.pk }}" popover class="popup-panel text-sm">

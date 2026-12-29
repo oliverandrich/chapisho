@@ -108,6 +108,9 @@ class Server:
 
 
 class SharingCase(PublishingCase):
+    # Of a class derived from Server in some tests.
+    server: Any
+
     def setUp(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         self.account = MastodonAccount.objects.create(

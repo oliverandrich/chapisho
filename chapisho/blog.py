@@ -11,7 +11,7 @@ from dataclasses import asdict
 from datetime import datetime
 from hashlib import sha256
 from http import HTTPStatus
-from itertools import groupby
+from itertools import chain, groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
@@ -527,12 +527,16 @@ def mention_data(entry: Entry) -> dict[str, list[dict[str, Any]]]:
     shown = Mention.objects.filter(**{field: entry}, status=Mention.Status.SHOWN)
     data: dict[str, list[dict[str, Any]]] = {"replies": [], "likes": [], "reposts": []}
     names = {Mention.Kind.LIKE: "likes", Mention.Kind.REPOST: "reposts"}
-    for mention in shown[:MENTIONS_LENGTH]:
+    # Each has a limit of its own, so that many favourites leave room for the replies.
+    likes, reposts = (shown.filter(kind=kind)[:MENTIONS_LENGTH] for kind in names)
+    replies = shown.exclude(kind__in=names)[:MENTIONS_LENGTH]
+    for mention in chain(replies, likes, reposts):
         data[names.get(Mention.Kind(mention.kind), "replies")].append(
             {
-                "name": mention.author_name or mention.host,
+                "name": mention.author_name or mention.person or mention.host,
                 "url": mention.url,
                 "title": mention.title,
+                "warning": mention.warning,
                 "text": mention.text,
                 "date": mention.published_at or mention.received_at,
             }

@@ -12,7 +12,9 @@
             <article>
                 <p class="who"><a href="{{ reply.url }}" rel="nofollow ugc">{{ reply.name }}</a> <time datetime="{{ reply.date | date: 'iso' }}">{{ reply.date | date }}</time></p>
                 {% if reply.title != blank %}<h3>{{ reply.title }}</h3>{% endif %}
+                {% if reply.warning != blank %}<details><summary>{{ reply.warning }}</summary>{% endif %}
                 {% if reply.text != blank %}<p>{{ reply.text }}</p>{% endif %}
+                {% if reply.warning != blank %}</details>{% endif %}
             </article>
         {% endfor %}
     </section>

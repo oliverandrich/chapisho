@@ -449,6 +449,10 @@ class MastodonAccount(models.Model):
     connected_at = models.DateTimeField(auto_now_add=True)
     # What the form of a new post proposes.
     shares_by_default = models.BooleanField(_("Share new posts"), default=True)
+    # The number of the last notification that reactions.py has read.
+    notified_id = models.TextField(blank=True)
+    # Whether the server refused the last question for them.
+    is_refused = models.BooleanField(default=False)
 
     class Meta:
         verbose_name = _("Mastodon account")
@@ -1179,6 +1183,8 @@ class MastodonStatus(models.Model):
     due_at = models.DateTimeField(null=True, blank=True, db_index=True)
     tries = models.PositiveSmallIntegerField(default=0)
     problem = models.CharField(max_length=20, choices=Problem.choices, blank=True)
+    # When reactions.py compares the reactions again. Empty means at once.
+    look_at = models.DateTimeField(null=True)
 
     def __str__(self) -> str:
         return self.url or str(self.key)
@@ -1214,12 +1220,12 @@ class EntryVersion(models.Model):
 
 class MentionQuerySet(models.QuerySet):
     def containing(self, query: str):
-        return containing_words(self, query, ["author_name", "host", "title", "text"])
+        return containing_words(self, query, ["author_name", "person", "host", "title", "text"])
 
     def checked(self):
         """Those that a check has passed. The studio shows no others."""
 
-        return self.exclude(status=Mention.Status.NEW)
+        return self.exclude(status__in=[Mention.Status.NEW, Mention.Status.DELETED])
 
     def waiting(self):
         return self.outside_trash().filter(status=Mention.Status.WAITING)
@@ -1235,6 +1241,21 @@ class MentionQuerySet(models.QuerySet):
         same = [host, host.removeprefix("www.")]
         return self.filter(models.Q(host__in=same) | models.Q(host__endswith=f".{host}"))
 
+    def discard(self) -> int:
+        """Delete them for good, and return their number.
+
+        Of one from Mastodon the number of the status stays, or the next look would bring it back.
+        """
+
+        # Both conditions change with the update.
+        people = list(self.exclude(person="").values_list("pk", flat=True))
+        number, _models = self.filter(person="").delete()
+        names = ("person", "url", "author_name", "author_url", "title", "text", "warning", "host")
+        number += Mention.objects.filter(pk__in=people).update(
+            **dict.fromkeys(names, ""), published_at=None, status=Mention.Status.DELETED
+        )
+        return number
+
     def with_entries(self):
         """Loads what names an entry and leads to it. A title may come from the content."""
 
@@ -1247,6 +1268,7 @@ class MentionQuerySet(models.QuerySet):
 class Mention(models.Model):
     """A page of another site that links to a post or page. mentions.py receives and checks them.
 
+    reactions.py adds what people do with its status on Mastodon, which has a `person`.
     It names a stranger, so deleting one removes everything about it.
     """
 
@@ -1262,6 +1284,10 @@ class Mention(models.Model):
         WAITING = "waiting", _("Waiting")
         SHOWN = "shown", _("Shown")
         HIDDEN = "hidden", _("Hidden")
+        # Only for one from Mastodon, which discard() empties.
+        DELETED = "deleted", _("Deleted")
+
+    TEXT_LENGTH = 500
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="mentions")
     post = models.ForeignKey(
@@ -1289,8 +1315,15 @@ class Mention(models.Model):
     author_name = models.CharField(_("name"), max_length=100, blank=True)
     author_url = models.CharField(max_length=1000, blank=True)
     title = models.CharField(_("title"), max_length=200, blank=True)
-    text = models.CharField(_("text"), max_length=500, blank=True)
+    text = models.CharField(_("text"), max_length=TEXT_LENGTH, blank=True)
+    # Covers the text until somebody wants to read it.
+    warning = models.CharField(max_length=TEXT_LENGTH, blank=True)
     published_at = models.DateTimeField(null=True, blank=True)
+
+    # On Mastodon, such as "@eve@mastodon.social". Empty for a webmention.
+    person = models.CharField(max_length=253, blank=True, db_index=True)
+    # The `source` of the reply that this one answers. Empty if it answers the post.
+    answers = models.CharField(max_length=1000, blank=True)
 
     objects = MentionQuerySet.as_manager()
 
@@ -1316,7 +1349,10 @@ class Mention(models.Model):
 
 
 class BlockedHost(models.Model):
-    """A site whose webmentions the blog refuses, with all hosts below `host`."""
+    """A site whose webmentions the blog refuses, with all hosts below `host`.
+
+    With an "@" in front, `host` is a person on Mastodon instead. The two never look the same.
+    """
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="blocked_hosts")
     host = models.CharField(max_length=253)
