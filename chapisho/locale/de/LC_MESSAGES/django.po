@@ -2757,3 +2757,44 @@ msgstr "Verbinden"
 #: chapisho/templates/studio/mastodon_settings.html
 msgid "Connect the blog to an account on Mastodon. Your server asks you whether Chapisho may read and write posts there."
 msgstr "Verbinde das Blog mit einem Konto auf Mastodon. Dein Server fragt dich, ob Chapisho dort Beiträge lesen und schreiben darf."
+
+msgid "Share new posts"
+msgstr "Neue Beiträge teilen"
+
+msgid "The details of each post still offer the choice."
+msgstr "In den Details jedes Beitrags hast du trotzdem die Wahl."
+
+msgid "Share on Mastodon"
+msgstr "Auf Mastodon teilen"
+
+msgid "Text of your own"
+msgstr "Eigener Text"
+
+msgid "Stands there instead of the words of the post. The link follows by itself."
+msgstr "Steht dort statt des Textes aus dem Beitrag. Der Link kommt von selbst dazu."
+
+msgid "The server no longer accepts the connection."
+msgstr "Der Server nimmt die Verbindung nicht mehr an."
+
+msgid "The server refused the post."
+msgstr "Der Server hat den Beitrag abgelehnt."
+
+msgid "The server did not answer."
+msgstr "Der Server hat nicht geantwortet."
+
+msgid "Somebody deleted the post on Mastodon."
+msgstr "Jemand hat den Beitrag auf Mastodon gelöscht."
+
+msgid "The server no longer accepts the connection. Disconnect the account and connect it again."
+msgstr "Der Server nimmt die Verbindung nicht mehr an. Trenne das Konto und verbinde es neu."
+
+msgid "Open on Mastodon"
+msgstr "Auf Mastodon öffnen"
+
+msgid "Change the text"
+msgstr "Text ändern"
+
+msgid "With %(number)s image"
+msgid_plural "With %(number)s images"
+msgstr[0] "Mit %(number)s Bild"
+msgstr[1] "Mit %(number)s Bildern"

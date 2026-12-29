@@ -157,7 +157,9 @@ def release_connection() -> None:
 def request(
     url: str,
     *,
-    data: Mapping[str, str] | None = None,
+    data: Mapping[str, Any] | bytes | None = None,
+    method: str = "",
+    headers: Mapping[str, str] | None = None,
     token: str = "",
     accept: str = "*/*",
     seconds: float = SECONDS,
@@ -165,17 +167,21 @@ def request(
     redirects: int = REDIRECTS,
     is_cut: bool = False,
 ) -> Answer:
-    """GET `url`, or POST `data` to it. Raises one of FAILURES.
+    """GET `url`, or POST `data` to it, or use another `method`. Raises one of FAILURES.
+
+    `data` holds the fields of a form, or bytes whose type stands in the `headers`.
 
     An answer longer than `limit` raises OSError, or is cut off there with `is_cut`.
     A `token` proves who asks. It never follows a redirect, which may lead to another server.
     """
 
+    headers = {"Accept": accept, **(headers or {})}
     if token:
         redirects = 0
+        headers["Authorization"] = f"Bearer {token}"
     deadline = time.monotonic() + seconds
     for _attempt in range(redirects + 1):
-        answer = visit(url, data, token, accept, deadline, limit, is_cut=is_cut)
+        answer = visit(url, data, method, headers, deadline, limit, is_cut=is_cut)
         target = answer.headers.get("Location")
         # 303 asks for a GET, which would deliver no data.
         moved = {301, 302, 307, 308} if data is not None else {301, 302, 303, 307, 308}
@@ -199,9 +205,9 @@ def as_utf8(header: str) -> str:
 
 def visit(
     url: str,
-    data: Mapping[str, str] | None,
-    token: str,
-    accept: str,
+    data: Mapping[str, Any] | bytes | None,
+    method: str,
+    headers: Mapping[str, str],
     deadline: float,
     limit: int,
     *,
@@ -235,14 +241,15 @@ def visit(
         connection = kind(host, port)
         connection.sock = sock
 
-        headers = {"User-Agent": USER_AGENT, "Accept": accept, "Connection": "close"}
-        if token:
-            headers["Authorization"] = f"Bearer {token}"
+        headers = {"User-Agent": USER_AGENT, "Connection": "close", **headers}
         if data is None:
-            connection.request("GET", path, headers=headers)
+            connection.request(method or "GET", path, headers=headers)
         else:
-            headers["Content-Type"] = "application/x-www-form-urlencoded"
-            connection.request("POST", path, urlencode(data), headers)
+            if not isinstance(data, bytes):
+                headers["Content-Type"] = "application/x-www-form-urlencoded"
+                # A list stands for a field that occurs several times.
+                data = urlencode(data, doseq=True).encode()
+            connection.request(method or "POST", path, data, headers)
 
         with connection.getresponse() as response:
             body = read(response, limit, is_cut=is_cut)

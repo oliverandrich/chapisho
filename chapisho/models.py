@@ -447,6 +447,12 @@ class MastodonAccount(models.Model):
     client_secret = models.TextField()
     token = models.TextField()
     connected_at = models.DateTimeField(auto_now_add=True)
+    # What the form of a new post proposes.
+    shares_by_default = models.BooleanField(_("Share new posts"), default=True)
+    # What the server admits in a status. crossposting.py asks for it before each one.
+    max_characters = models.PositiveIntegerField(default=500)
+    characters_per_address = models.PositiveIntegerField(default=23)
+    max_images = models.PositiveIntegerField(default=4)
 
     class Meta:
         verbose_name = _("Mastodon account")
@@ -951,6 +957,10 @@ class Post(Entry):
     secret = models.CharField(max_length=SECRET_LENGTH, blank=True, editable=False)
     # A hash from make_password(), or empty.
     password = models.CharField(max_length=128, blank=True, editable=False)
+    # Whether Mastodon gets the post. Empty until somebody who may publish has chosen.
+    shares_on_mastodon = models.BooleanField(null=True, editable=False)
+    # Stands there instead of the words of the post.
+    mastodon_text = models.TextField(blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
 
     class Meta(Entry.Meta):
@@ -1137,6 +1147,43 @@ class PageAddress(models.Model):
 
     def __str__(self) -> str:
         return self.slug
+
+
+class MastodonStatus(models.Model):
+    """The status on Mastodon that shares a post. crossposting.py keeps it.
+
+    It outlives the post until the worker has deleted it on the server.
+    """
+
+    class Problem(models.TextChoices):
+        ACCESS = "access", _("The server no longer accepts the connection.")
+        REFUSED = "refused", _("The server refused the post.")
+        UNREACHABLE = "unreachable", _("The server did not answer.")
+        GONE = "gone", _("Somebody deleted the post on Mastodon.")
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="statuses")
+    post = models.OneToOneField(
+        Post, on_delete=models.SET_NULL, null=True, related_name="mastodon_status"
+    )
+    # Another account of the blog may not change it.
+    server = HostField()
+    username = models.TextField()
+    # Empty until the server has it.
+    status_id = models.TextField(blank=True)
+    url = models.TextField(blank=True)
+    # What the server got last.
+    text = models.TextField(blank=True)
+    # The numbers that the server gave to the images, by image and description.
+    media = models.JSONField(default=dict)
+    # The server creates one status for it, even if its answer got lost.
+    key = models.UUIDField(default=uuid4, editable=False)
+    # When the next request leaves. Empty while the server knows everything.
+    due_at = models.DateTimeField(null=True, blank=True, db_index=True)
+    tries = models.PositiveSmallIntegerField(default=0)
+    problem = models.CharField(max_length=20, choices=Problem.choices, blank=True)
+
+    def __str__(self) -> str:
+        return self.url or str(self.key)
 
 
 class EntryVersion(models.Model):

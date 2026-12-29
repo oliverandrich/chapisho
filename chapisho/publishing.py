@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content, page_cache, passwords, versions
+from chapisho import content, crossposting, page_cache, passwords, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected
 from chapisho.models import Entry, Image, Post
@@ -92,6 +92,9 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
             entry.set_unlisted(is_unlisted=visibility == "unlisted")
             if entry.is_unlisted:
                 entry.password = passwords.changed(entry.password, details)
+        # Both are missing where they have no meaning.
+        entry.mastodon_text = details.get("mastodon_text", entry.mastodon_text)
+        entry.shares_on_mastodon = details.get("shares_on_mastodon", entry.shares_on_mastodon)
         if entry.kind == Post.Kind.LINK and action == "publish" and not entry.title:
             # Readers need something to click.
             entry.title = entry.reference_name
@@ -247,6 +250,8 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
             except ValidationError as error:
                 form.add_error(None, error)
             else:
+                if isinstance(entry, Post):
+                    crossposting.plan(entry)
                 messages.success(request, message)
                 return redirect(edit_url)
 

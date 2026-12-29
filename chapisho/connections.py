@@ -2,18 +2,23 @@
 """The pages of the studio that connect a blog to an account on Mastodon."""
 
 from django.contrib import messages
+from django.core.exceptions import PermissionDenied
 from django.http import HttpRequest, HttpResponse
-from django.shortcuts import redirect
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.crypto import constant_time_compare
+from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_GET, require_POST
 from django_htmx.http import HttpResponseClientRedirect
 
-from chapisho.forms import MastodonForm
+from chapisho.blog import entry_path
+from chapisho.crossposting import limits_of
+from chapisho.forms import MastodonDefaultForm, MastodonForm
 from chapisho.mastodon import SESSION_KEY, MastodonError, begin, complete, revoke
-from chapisho.models import MastodonAccount
+from chapisho.models import MastodonAccount, MastodonStatus
 from chapisho.rights import Access, Right, site_view
-from chapisho.studio import site_page
+from chapisho.status_text import compose, weight
+from chapisho.studio import blog_url, site_page
 
 
 @site_view(Right.CHANGE_SITE)
@@ -29,7 +34,21 @@ def mastodon_settings(request: HttpRequest, access: Access) -> HttpResponse:
             # The policy of the studio lets no form lead to another site.
             return HttpResponseClientRedirect(address)
 
-    context = {"account": account, "form": form}
+    refused = MastodonStatus.objects.none()
+    if account:
+        # Those of a former account do not concern this one.
+        refused = MastodonStatus.objects.filter(
+            site=access.site,
+            server=account.server,
+            username=account.username,
+            problem=MastodonStatus.Problem.ACCESS,
+        )
+    context = {
+        "account": account,
+        "form": form,
+        "default_form": MastodonDefaultForm(instance=account),
+        "is_refused": refused.exists(),
+    }
     return site_page(request, access, "studio/mastodon_settings.html", context)
 
 
@@ -79,3 +98,44 @@ def disconnect_mastodon(request: HttpRequest, access: Access) -> HttpResponse:
         else:
             messages.success(request, _("The account is disconnected."))
     return redirect("mastodon_settings", site=access.site.slug)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def mastodon_default(request: HttpRequest, access: Access) -> HttpResponse:
+    account = get_object_or_404(MastodonAccount, site=access.site)
+    form = MastodonDefaultForm(request.POST, instance=account)
+    if form.is_valid():
+        # Only this, since the worker writes the limits of the server.
+        account.save(update_fields=["shares_by_default"])
+        messages.success(request, _("Saved."))
+    return redirect("mastodon_settings", site=access.site.slug)
+
+
+@site_view(Right.PUBLISH)
+@require_GET
+def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    """What Mastodon would show about the working copy, for details that nobody saved."""
+
+    post = get_object_or_404(access.posts().select_related("site"), pk=pk)
+    if not access.may_publish(post):
+        raise PermissionDenied
+    account = get_object_or_404(MastodonAccount, site=access.site)
+
+    # The field may hold anything while somebody types.
+    post.slug = slugify(request.GET.get("slug", "")) or post.slug
+    limits = limits_of(account)
+    status = compose(
+        post,
+        limits,
+        url=blog_url(access.site, entry_path(post)) or "",
+        tags=request.GET.get("tags", "").split(","),
+        own=request.GET.get("mastodon_text", ""),
+        is_public=False,
+    )
+    context = {
+        "status": status,
+        "weight": weight(status.text, limits),
+        "limit": limits.characters,
+    }
+    return render(request, "studio/_status_preview.html", context)

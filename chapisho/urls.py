@@ -101,6 +101,16 @@ urlpatterns = [
         connections.disconnect_mastodon,
         name="disconnect_mastodon",
     ),
+    path(
+        "sites/<slug:site>/settings/mastodon/default/",
+        connections.mastodon_default,
+        name="mastodon_default",
+    ),
+    path(
+        "sites/<slug:site>/posts/<int:pk>/mastodon/",
+        connections.mastodon_preview,
+        name="mastodon_preview",
+    ),
     path("sites/<slug:site>/settings/domains/", studio.domain_settings, name="domain_settings"),
     path("sites/<slug:site>/settings/domains/add/", studio.add_domain, name="add_domain"),
     path(

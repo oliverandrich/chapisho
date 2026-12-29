@@ -168,11 +168,18 @@ card = mountCard(document.querySelector("#card"), {
     save: () => saving.flush(),
     uploadEnded,
 });
+const mastodon = document.querySelector("#mastodon");
+/** Show what other sites will show of the text. htmx loads the status for Mastodon. */
+const showExamples = async () => {
+    card.show();
+    await saving.flush();
+    mastodon?.dispatchEvent(new Event("saved"));
+};
 details.addEventListener("toggle", (event) => {
-    if (event.newState === "open") card.show();
+    if (event.newState === "open") showExamples();
 });
 // Somebody opened the panel before this script was there.
-if (details.matches(":popover-open")) card.show();
+if (details.matches(":popover-open")) showExamples();
 
 if (details.hasAttribute("data-open")) details.showPopover();
 

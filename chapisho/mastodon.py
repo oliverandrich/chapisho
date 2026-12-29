@@ -19,9 +19,10 @@ from urllib.parse import urlencode
 from django.conf import settings
 from django.http import HttpRequest
 from django.urls import reverse
+from django.utils import timezone
 
 from chapisho import content, encryption, outbound
-from chapisho.models import MastodonAccount
+from chapisho.models import MastodonAccount, MastodonStatus
 from chapisho.rights import Access
 from chapisho.social_posts import safe_address
 
@@ -31,27 +32,38 @@ SCOPES = (
     "read:accounts read:notifications read:search read:statuses write:media write:statuses push"
 )
 SESSION_KEY = "mastodon"
+# The last two concern an image that the server still works on.
+DONE = {HTTPStatus.OK, HTTPStatus.ACCEPTED, HTTPStatus.PARTIAL_CONTENT}
 USERNAME = re.compile(r"\w(?:[\w.-]{0,253}\w)?", re.ASCII)
 
 
 class MastodonError(Exception):
-    """The server did not answer, or not as Mastodon does."""
+    """The server did not answer, or not as Mastodon does. `status` is 0 without an answer."""
+
+    def __init__(self, message: str, status: int = 0) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 def call(
-    server: str, path: str, data: dict[str, str] | None = None, *, token: str = ""
+    server: str,
+    path: str,
+    data: dict[str, Any] | bytes | None = None,
+    *,
+    token: str = "",
+    **options: Any,
 ) -> dict[str, Any]:
-    """The answer of the API. Without `data` it is a GET."""
+    """The answer of the API. Without `data` it is a GET. `options` go to outbound.request()."""
 
     outbound.release_connection()
     url = f"https://{server}{path}"
     try:
         # A redirect could take the secrets to another server.
         answer = outbound.request(
-            url, data=data, token=token, accept="application/json", redirects=0
+            url, data=data, token=token, accept="application/json", redirects=0, **options
         )
-        if answer.status != HTTPStatus.OK:
-            raise MastodonError(f"{path} answered {answer.status}.")
+        if answer.status not in DONE:
+            raise MastodonError(f"{path} answered {answer.status}.", answer.status)
         found = json.loads(answer.body)
     # Python raises the last one for arrays inside arrays without end.
     except (*outbound.FAILURES, RecursionError) as error:
@@ -146,6 +158,21 @@ def complete(access: Access, begun: dict[str, str], code: str) -> None:
     MastodonAccount.objects.update_or_create(site=access.site, defaults=fields)
     if former:
         end_access(former)
+    resume(MastodonAccount.objects.get(site=access.site))
+
+
+def resume(account: MastodonAccount) -> None:
+    """Send again what the former access of the same account did not admit."""
+
+    lost = MastodonStatus.objects.filter(
+        site=account.site_id,
+        server=account.server,
+        username=account.username,
+        problem=MastodonStatus.Problem.ACCESS,
+    )
+    # The server forgets images that no status shows for a day.
+    lost.filter(status_id="").update(media={})
+    lost.update(problem="", due_at=timezone.now(), tries=0)
 
 
 def read_account(server: str, token: str) -> dict[str, str]:

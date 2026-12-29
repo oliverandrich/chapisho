@@ -29,6 +29,7 @@ from chapisho.models import (
     Image,
     Link,
     MastodonAccount,
+    MastodonStatus,
     Membership,
     Page,
     Post,
@@ -161,6 +162,15 @@ class MastodonForm(forms.ModelForm):
         field_classes = {"server": ServerField}  # noqa: RUF012
         labels = {"server": _("Your server")}  # noqa: RUF012
         help_texts = {"server": _("Such as mastodon.social, or your whole address there.")}  # noqa: RUF012
+
+
+class MastodonDefaultForm(forms.ModelForm):
+    class Meta:
+        model = MastodonAccount
+        fields = ("shares_by_default",)
+        help_texts = {  # noqa: RUF012
+            "shares_by_default": _("The details of each post still offer the choice.")
+        }
 
 
 class AIBotsForm(forms.ModelForm):
@@ -549,7 +559,10 @@ def details_version(entry: Entry) -> str:
     # With their names, since the form sends names and a tag may be renamed.
     tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
     of_post = (
-        (entry.reference, entry.reference_kind, entry.is_unlisted, entry.password)
+        (
+            *(entry.reference, entry.reference_kind, entry.is_unlisted, entry.password),
+            *(entry.shares_on_mastodon, entry.mastodon_text),
+        )
         if isinstance(entry, Post)
         else ()
     )
@@ -689,6 +702,15 @@ class DetailsForm(forms.Form):
     )
     removes_password = forms.BooleanField(label=_("Remove the password"), required=False)
 
+    shares_on_mastodon = forms.BooleanField(label=_("Share on Mastodon"), required=False)
+    mastodon_text = forms.CharField(
+        label=_("Text of your own"),
+        max_length=5000,
+        required=False,
+        widget=forms.Textarea(attrs={"rows": 4}),
+        help_text=_("Stands there instead of the words of the post. The link follows by itself."),
+    )
+
     card_image = CardImageField(
         queryset=Image.objects.none(),
         required=False,
@@ -747,6 +769,8 @@ class DetailsForm(forms.Form):
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
             initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
+            initial["mastodon_text"] = entry.mastodon_text
+            initial["shares_on_mastodon"] = entry.shares_on_mastodon
         super().__init__(*args, initial=initial | (held or {}), **kwargs)
 
         self.entry = entry
@@ -763,12 +787,33 @@ class DetailsForm(forms.Form):
             self.fields["reference"].required = True
             # A link always shares its page.
             del self.fields["reference_kind"]
+        self.leave_out_mastodon(may_publish=may_publish)
         if may_publish:
             cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
         else:
             del self.fields["published_at"]
             for name in access:
                 self.fields.pop(name, None)
+
+    def leave_out_mastodon(self, *, may_publish: bool) -> None:
+        """Keep only the fields that have a meaning for the post."""
+
+        self.status = None
+        account = None
+        if isinstance(self.entry, Post) and may_publish and not self.entry.site.password:
+            account = MastodonAccount.objects.filter(site=self.entry.site_id).first()
+        if account is None:
+            del self.fields["shares_on_mastodon"], self.fields["mastodon_text"]
+            return
+
+        # What Mastodon has already. The template shows it.
+        self.status = MastodonStatus.objects.filter(post=self.entry.pk).first()
+        if self.status and self.status.status_id:
+            del self.fields["shares_on_mastodon"]
+        elif self.initial["shares_on_mastodon"] is None:
+            # Nobody expects an old post there because of a small correction.
+            is_new = not self.entry.is_reachable
+            self.initial["shares_on_mastodon"] = account.shares_by_default and is_new
 
     def clean_tags(self) -> list[str]:
         names = [name.strip() for name in self.cleaned_data["tags"].split(",")]

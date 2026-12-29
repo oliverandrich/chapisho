@@ -18,7 +18,7 @@
         </div>
     {% endif %}
     {# The editor saves the text first, and then sends the form with its revision. #}
-    <form id="details-form" method="post" action="{{ change_url }}" class="mt-5 flex grow flex-col" novalidate>
+    <form id="details-form" method="post" action="{{ change_url }}" class="group/form mt-5 flex grow flex-col" novalidate>
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ entry.revision }}">
         <input type="hidden" name="version" value="{{ details_version }}">
@@ -56,6 +56,31 @@
                     </div>
                 </details>
             </section>
+            {% if form.mastodon_text %}
+                {# page.mjs sends "saved" once the server has the text that the editor shows. #}
+                <section id="mastodon" class="group border-t border-zinc-200 pt-5 group-has-[option[value=unlisted]:checked]/form:hidden dark:border-zinc-800" aria-labelledby="mastodon-heading" hx-get="{% url 'mastodon_preview' site.slug entry.pk %}" hx-trigger="saved, input delay:400ms, change from:closest form delay:400ms" hx-include="#mastodon textarea, [name=tags], [name=slug]" hx-target="find [data-preview]" hx-swap="innerHTML" hx-sync="this:replace">
+                    <h3 id="mastodon-heading" class="text-sm font-medium">Mastodon</h3>
+                    {% if form.shares_on_mastodon %}
+                        <label class="mt-2 flex cursor-pointer items-center gap-3 text-sm">
+                            <input type="checkbox" id="{{ form.shares_on_mastodon.id_for_label }}" name="shares_on_mastodon"{% if form.shares_on_mastodon.value %} checked{% endif %} class="size-4 shrink-0 accent-accent">
+                            {{ form.shares_on_mastodon.label }}
+                        </label>
+                    {% elif form.status.url %}
+                        <a href="{{ form.status.url }}" target="_blank" class="button-link mt-2 inline-flex items-center gap-1.5">
+                            {% lucide "external-link" size=16 aria_hidden="true" %}
+                            {% translate "Open on Mastodon" %}
+                        </a>
+                    {% endif %}
+                    {% if form.status.problem %}<p class="error-message mt-2">{{ form.status.get_problem_display }}</p>{% endif %}
+                    <div class="{% if form.shares_on_mastodon %}hidden group-has-checked:block{% endif %}">
+                        <div data-preview class="mt-3" aria-live="polite"></div>
+                        <details class="mt-4" {% if form.mastodon_text.value or form.mastodon_text.errors %}open{% endif %}>
+                            <summary class="cursor-pointer text-sm font-medium">{% translate "Change the text" %}</summary>
+                            <div class="mt-4">{% include "studio/_field.html" with field=form.mastodon_text %}</div>
+                        </details>
+                    </div>
+                </section>
+            {% endif %}
             {% if form.visibility %}
                 <details class="border-t border-zinc-200 pt-4 dark:border-zinc-800" {% if form.visibility.value == "unlisted" or form.visibility.errors or form.password.errors %}open{% endif %}>
                     <summary class="cursor-pointer text-sm font-medium">{% translate "Visibility & password" %}</summary>

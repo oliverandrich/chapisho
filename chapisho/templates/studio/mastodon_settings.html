@@ -15,6 +15,11 @@
                 <button class="button-plain px-3 py-1.5">{% translate "Disconnect" %}</button>
             </form>
         </div>
+        {% if is_refused %}<p class="error-message mt-3 max-w-xl">{% translate "The server no longer accepts the connection. Disconnect the account and connect it again." %}</p>{% endif %}
+        <div class="mt-4 max-w-xl">
+            {% url 'mastodon_default' site.slug as url %}
+            {% include "studio/_switch.html" with field=default_form.shares_by_default %}
+        </div>
     {% else %}
         <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Connect the blog to an account on Mastodon. Your server asks you whether Chapisho may read and write posts there." %}</p>
         <form method="post" action="{% url 'mastodon_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col items-start gap-5 *:w-full" novalidate>

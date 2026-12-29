@@ -160,16 +160,25 @@ class Handler(BaseHTTPRequestHandler):
         else:
             body = b"x" * 2000 if self.path == "/long" else self.path.encode()
             self.send_response(404 if self.path == "/missing" else 200)
+            self.send_header("X-Method", self.command)
             self.send_header("X-Agent", self.headers["User-Agent"])
             self.send_header("X-Host", self.headers["Host"])
             self.send_header("X-Authorization", self.headers["Authorization"] or "")
             self.end_headers()
             self.wfile.write(body)
 
+    def do_PUT(self) -> None:
+        self.do_POST()
+
+    def do_DELETE(self) -> None:
+        self.do_GET()
+
     def do_POST(self) -> None:
         body = self.rfile.read(int(self.headers["Content-Length"]))
         self.send_response({"/moved": 308, "/done": 303}.get(self.path, 202))
         self.send_header("Location", "/elsewhere")
+        self.send_header("X-Method", self.command)
+        self.send_header("X-Key", self.headers["Idempotency-Key"] or "")
         self.end_headers()
         self.wfile.write(self.headers["Content-Type"].encode() + b" " + body)
 
@@ -224,6 +233,23 @@ class RequestTest(SimpleTestCase):
         # A link behind the end would seem to be missing.
         with self.assertRaises(outbound.FAILURES):
             outbound.request(self.url("/broken"))
+
+    def test_other_methods_and_bodies(self):
+        self.assertEqual(
+            outbound.request(self.url("/a"), method="DELETE").headers["X-Method"], "DELETE"
+        )
+        answer = outbound.request(
+            self.url("/a"),
+            data={"ids[]": ["1", "2"]},
+            method="PUT",
+            headers={"Idempotency-Key": "abc"},
+        )
+        self.assertEqual((answer.headers["X-Method"], answer.headers["X-Key"]), ("PUT", "abc"))
+        self.assertTrue(answer.body.endswith(b" ids%5B%5D=1&ids%5B%5D=2"))
+        answer = outbound.request(
+            self.url("/a"), data=b"\x00\xff", headers={"Content-Type": "image/png"}
+        )
+        self.assertEqual(answer.body, b"image/png \x00\xff")
 
     def test_a_token_goes_to_no_other_address(self):
         answer = outbound.request(self.url("/page"), token="abc")  # noqa: S106

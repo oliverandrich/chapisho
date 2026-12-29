@@ -1,0 +1,2 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<p class="rounded-lg border border-zinc-200 px-3 py-2.5 text-sm whitespace-pre-line wrap-anywhere dark:border-zinc-700">{{ status.text }}</p>
+<p class="mt-1.5 text-xs text-muted">{% if status.images %}{% blocktranslate count number=status.images|length %}With {{ number }} image{% plural %}With {{ number }} images{% endblocktranslate %} · {% endif %}{{ weight }} / {{ limit }}</p>
