@@ -86,10 +86,25 @@ def picture_data(picture: content.Picture) -> dict[str, Any]:
     return data
 
 
-def site_data(site: Site) -> dict[str, Any]:
-    """What a theme gets about the site: its name, its picture and its links."""
+def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
+    """What a theme gets about the site: its name, its picture and its links.
+
+    A reader who does not know the password of the site gets its name alone.
+    """
 
     links: dict[str, list[dict[str, Any]]] = {place.value: [] for place in Link.Place}
+    data = {
+        "name": site.name,
+        "tagline": "",
+        "language": site.language,
+        "picture": None,
+        # A blog with a password has no feeds.
+        "feed_url": "" if site.password else feed_url("atom"),
+        **links,
+    }
+    if is_locked:
+        return data
+
     found = Link.objects.filter(site=site).select_related("page")
     for link in found.defer("page__content", "page__public_content", "page__search_text"):
         if link.service:
@@ -100,14 +115,8 @@ def site_data(site: Site) -> dict[str, Any]:
             title = link.title or link.page.public_title or link.page.address
             links[link.place].append({"title": title, "url": entry_path(link.page)})
 
-    return {
-        "name": site.name,
-        "tagline": site.tagline,
-        "language": site.language,
-        "picture": picture_data(images.picture(site.picture)) if site.picture else None,
-        "feed_url": feed_url("atom"),
-        **links,
-    }
+    picture = picture_data(images.picture(site.picture)) if site.picture else None
+    return data | links | {"tagline": site.tagline, "picture": picture}
 
 
 # Every post, those of one kind or those of one tag.
@@ -207,13 +216,14 @@ def head(
     link = '<link rel="alternate" type="{}" title="{}" href="{}">'
     links = [
         Markup(link).format(kind, feed_title(site, choice), feed_url(form, choice))
-        for choice in (None, *feeds)
+        for choice in (() if site.password else (None, *feeds))
         for form, kind in FEED_TYPES.items()
     ]
     # Neither a missing page nor a preview is one to share, nor the form in front of a post.
     is_public = template not in ("404", "password") and "notice" not in data
     metas = sharing_tags(request, data, card) if is_public else Markup("")
     is_listed = is_public and "entry" in data and not data["entry"]["is_unlisted"]
+    is_listed = is_listed and not site.password
     if is_listed:
         endpoint = reverse("webmention", urlconf=BLOG_URLCONF)
         links.append(Markup('<link rel="webmention" href="{}">').format(endpoint))
@@ -337,7 +347,12 @@ def blog_page(
 
     site = request.current_site
     with localized(site):
-        data = {"site": site_data(site)} | data
+        # The link of a preview comes from the studio and shows the whole page.
+        is_locked = passwords.is_locked(request, site) and "notice" not in data
+        data = {"site": site_data(site, is_locked=is_locked)} | data
+        if site.password and not ("entry" in data and data["entry"]["is_unlisted"]):
+            # Other sites cannot load the image.
+            card = None
         data["content_for_head"] = head(request, template, data, feeds, card)
         html = render(site, template, data)
 
@@ -619,15 +634,23 @@ def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entr
     return former.first() or post
 
 
+def is_withdrawn(site: Site, address: str) -> bool:
+    """Whether other sites learned that the entry is gone.
+
+    They delete a mention only if the address says that it is gone for good.
+    """
+
+    gone = SentMention.objects.filter(site=site, is_withdrawn=True)
+    return gone.filter(source__endswith=f"/{address}/").exists()
+
+
 @require_http_methods(["GET", "HEAD", "POST"])
 def entry(request: SiteRequest, address: str) -> HttpResponse:
     """A post or page. Only the form for a password sends a POST."""
 
     found = find_entry(request.current_site, address, with_unlisted=True)
     if found is None:
-        # Other sites delete a mention only if the address says that it is gone for good.
-        gone = SentMention.objects.filter(site=request.current_site, is_withdrawn=True)
-        if gone.filter(source__endswith=f"/{address}/").exists():
+        if is_withdrawn(request.current_site, address):
             return blog_page(request, "404", {}, status=410)
         raise Http404
 
@@ -650,21 +673,32 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     return unlisted(response) if data["entry"]["is_unlisted"] else response
 
 
-def password_page(request: SiteRequest, post: Post) -> HttpResponse:
-    """The form in front of a post, which tells nothing about it, or the way in."""
+def password_page(
+    request: SiteRequest,
+    protected: passwords.Protected,
+    *,
+    status: HTTPStatus = HTTPStatus.OK,
+    action: str = "",
+) -> HttpResponse:
+    """The form in front of a post or the blog, which tells nothing about it, or the way in.
 
-    problem, status = "", HTTPStatus.OK
+    It leads back to its own address, or to `action`.
+    """
+
+    problem = ""
     if request.method == "POST":
-        problem = passwords.problem_with(request, post)
+        problem = passwords.problem_with(request, protected)
         if not problem:
-            response = redirect(entry_path(post))
-            passwords.remember(response, post)
+            response = redirect(action or request.path)
+            passwords.remember(response, protected)
             return response
 
         is_limit = problem == "too_many_attempts"
         status = HTTPStatus.TOO_MANY_REQUESTS if is_limit else HTTPStatus.FORBIDDEN
 
-    response = blog_page(request, "password", {"problem": problem}, status=status)
+    heading = "protected" if isinstance(protected, Post) else "protected_blog"
+    data = {"heading": heading, "problem": problem, "action": action}
+    response = blog_page(request, "password", data, status=status)
     add_never_cache_headers(response)
     return unlisted(response)
 
@@ -739,16 +773,21 @@ def sitemap(request: SiteRequest) -> HttpResponse:
 def robots(request: SiteRequest) -> HttpResponse:
     # Previews are not named here: a robot has to open one to learn that it must not list it.
     sitemap_url = request.build_absolute_uri(reverse("sitemap", urlconf=BLOG_URLCONF))
-    groups = ["User-agent: *\nDisallow:", f"Sitemap: {sitemap_url}\n"]
     site = request.current_site
+    groups = ["User-agent: *\nDisallow:", *([] if site.password else [f"Sitemap: {sitemap_url}"])]
     if site.ai_bots == Site.AIBots.BLOCK:
         refused = refused_names(admits_assistants=site.ai_assistants)
         names = "\n".join(f"User-agent: {name}" for name in refused if name not in AMBIGUOUS)
         groups.insert(0, f"{names}\nDisallow: /")
-    return HttpResponse("\n\n".join(groups), content_type="text/plain")
+    return HttpResponse("\n\n".join(groups) + "\n", content_type="text/plain")
 
 
 def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:
     """The handler404 of the blogs. DEBUG shows Django's own page instead."""
 
-    return blog_page(cast(SiteRequest, request), "404", {}, status=404)
+    request = cast(SiteRequest, request)
+    if passwords.is_locked(request, request.current_site):
+        # The middleware sees no request that fits no route.
+        status = HTTPStatus.NOT_FOUND
+        return password_page(request, request.current_site, status=status, action="/")
+    return blog_page(request, "404", {}, status=404)

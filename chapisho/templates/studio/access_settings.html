@@ -1,0 +1,21 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Access" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Access" %}</h1>
+    <form method="post" action="{% url 'access_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col items-start gap-5 *:w-full" novalidate>
+        {% csrf_token %}
+        {% include "studio/_password.html" with field=form.password is_set=site.password remover=form.removes_password %}
+        <div class="text-sm text-zinc-600 dark:text-zinc-400">
+            <p>{% translate "With a password:" %}</p>
+            <ul class="mt-1 list-disc pl-5">
+                <li>{% translate "The blog has no feeds, and shared links show no preview." %}</li>
+                <li>{% translate "Search engines are asked not to list it." %}</li>
+                <li>{% translate "It neither sends nor accepts webmentions." %}</li>
+                <li>{% translate "Posts that are readable only with the link stay open for everyone with their link." %}</li>
+            </ul>
+        </div>
+        <div><button class="button-main">{% translate "Save" %}</button></div>
+    </form>
+{% endblock page %}

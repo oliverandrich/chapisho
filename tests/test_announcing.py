@@ -70,6 +70,18 @@ class AnnouncingCase(BlogCase):
 
 
 class AnnounceTest(AnnouncingCase):
+    def test_a_page_restored_at_another_address_before_the_next_run(self):
+        page = self.post(EVE, model=Page, slug="walk")
+        self.run_schedule()
+
+        page.refresh_from_db()
+        page.trashed_at = timezone.now()
+        page.save()
+        self.published(Page, slug="walk")
+        self.assertTrue(page.restore())
+        self.assertEqual(self.run_schedule(), [EVE])
+        self.assertIn(page.slug, self.sent[0][1])
+
     def test_a_link_is_announced_once(self):
         post = self.post(EVE, EVE)
         self.assertEqual(self.run_schedule(), [EVE])

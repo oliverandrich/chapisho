@@ -4,7 +4,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ 'protected' | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
         <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
         {{ content_for_head }}
     </head>
@@ -21,7 +21,7 @@
             <nav aria-label="{{ 'menu' | t }}">
                 {% for item in site.menu %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
                 {% for item in site.footer %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
-                <a href="{{ site.feed_url }}">{{ 'feed' | t }}</a>
+                {% if site.feed_url != blank %}<a href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}
             </nav>
             {% if site.social.size > 0 %}
                 <nav class="social" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>

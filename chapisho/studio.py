@@ -26,6 +26,7 @@ from ithibati.confirmation import confirmation_required
 
 from chapisho import cards, images, sharing, theme
 from chapisho.forms import (
+    AccessForm,
     AuthorsForm,
     MenuLinkForm,
     AIBotsForm,
@@ -167,6 +168,11 @@ def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.CHANGE_SITE)
 def writing_settings(request: HttpRequest, access: Access) -> HttpResponse:
     return change_site(request, access, "writing_settings", WritingForm)
+
+
+@site_view(Right.CHANGE_SITE)
+def access_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_site(request, access, "access_settings", AccessForm)
 
 
 @site_view(Right.CHANGE_SITE)

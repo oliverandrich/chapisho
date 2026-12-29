@@ -168,6 +168,8 @@ MIDDLEWARE = [
     # After RequestMiddleware, so the log shows a refusal.
     "chapisho.bots.AIBotMiddleware",
     "django.middleware.common.CommonMiddleware",
+    # After CommonMiddleware, whose redirect adds a missing slash. Before CsrfViewMiddleware.
+    "chapisho.site_password.SitePasswordMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",

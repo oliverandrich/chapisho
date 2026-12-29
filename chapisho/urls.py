@@ -47,6 +47,7 @@ urlpatterns = [
     path("sites/<slug:site>/", overview.overview, name="site"),
     path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),
     path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),
+    path("sites/<slug:site>/settings/access/", studio.access_settings, name="access_settings"),
     path("sites/<slug:site>/settings/writing/", studio.writing_settings, name="writing_settings"),
     path("sites/<slug:site>/settings/look/", studio.look_settings, name="look_settings"),
     path("sites/<slug:site>/settings/look/covers/", studio.change_covers, name="change_covers"),

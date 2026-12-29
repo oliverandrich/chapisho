@@ -14,6 +14,7 @@
     "open": "Open",
     "password": "Password",
     "protected": "This post needs a password",
+    "protected_blog": "This blog needs a password",
     "reactions": "Reactions",
     "shared": "Shared:",
     "shared_by": "Shared by",

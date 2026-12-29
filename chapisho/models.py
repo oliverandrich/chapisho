@@ -342,6 +342,8 @@ class Site(models.Model):
             " Videos from YouTube and PeerTube always wait for a click."
         ),
     )
+    # A hash from make_password(), or empty.
+    password = models.CharField(max_length=128, blank=True, editable=False)
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The first failure of the theme since somebody chose it.
@@ -808,7 +810,8 @@ class Entry(models.Model):
         if old:
             self.slug = number_until_free(old, self.is_taken)
 
-        # The other sites learned that the entry is gone, so announcing.py tells them again.
+        # Its address may be new, or the other sites learned that the entry is gone.
+        # So announcing.py tells them again.
         self.trashed_at = self.announced_at = None
         self.save(update_fields=["slug", "trashed_at", "announced_at"])
         return self.slug != old

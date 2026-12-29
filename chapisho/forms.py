@@ -19,7 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import cards, content, images, social
+from chapisho import cards, content, images, passwords, social
 from chapisho.invitations import open_invitations
 from chapisho.models import (
     Domain,
@@ -49,6 +49,32 @@ class WritingForm(forms.ModelForm):
     class Meta:
         model = Site
         fields = ("requires_alt_texts",)
+
+
+class AccessForm(forms.ModelForm):
+    """The password in front of the blog. The form never holds the stored hash."""
+
+    password = forms.CharField(
+        label=_("Password"),
+        max_length=100,
+        required=False,
+        widget=forms.PasswordInput(render_value=True, attrs={"autocomplete": "new-password"}),
+        help_text=_(
+            "Without one, everybody can read the blog. Nobody can look the password up later,"
+            " so note it down."
+        ),
+    )
+    removes_password = forms.BooleanField(label=_("Remove the password"), required=False)
+
+    class Meta:
+        model = Site
+        fields = ()
+
+    def clean(self) -> dict[str, Any]:
+        details = super().clean() or self.cleaned_data
+        if not self.errors:
+            self.instance.password = passwords.changed(self.instance.password, details)
+        return details
 
 
 class CoversForm(forms.ModelForm):

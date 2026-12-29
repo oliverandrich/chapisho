@@ -50,6 +50,7 @@ def navigation(access: Access, path: str) -> list[NavigationItem]:
             (_("Look"), "look_settings"),
             (_("Preview images"), "card_settings"),
             (_("Menus"), "menu_settings"),
+            (_("Access"), "access_settings"),
             (_("AI bots"), "ai_settings"),
             (_("Domains"), "domain_settings"),
         ],

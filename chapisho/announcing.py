@@ -20,7 +20,7 @@ from django.utils import timezone
 from chapisho import blog, content, outbound
 from chapisho.mentions import PAGE_TYPES, find_target, host_of, is_usable
 from chapisho.microformats import Element, base_of, join, parse
-from chapisho.models import Domain, Entry, Page, Post, SentMention
+from chapisho.models import Domain, Entry, EntryQuerySet, Page, Post, SentMention
 from chapisho.studio import blog_url
 
 # Of one entry.
@@ -40,7 +40,7 @@ def announce_links() -> None:
     """Find what changed for readers since the last run, and send what is due."""
 
     for model in (Post, Page):
-        changed = model.objects.all().public().filter(site__domains__is_primary=True)
+        changed = open_entries(model).filter(site__domains__is_primary=True)
         changed = changed.exclude(announced_at=F("public_updated_at"))
         for pk in changed.order_by("public_updated_at").values_list("pk", flat=True)[:MAX_ENTRIES]:
             note_links(model, pk)
@@ -55,11 +55,17 @@ def announce_links() -> None:
         send_mention.enqueue(pk)
 
 
+def open_entries(model: type[Post] | type[Page]) -> EntryQuerySet:
+    """What everybody can read. Other sites cannot open those of a blog with a password."""
+
+    return model.objects.all().public().filter(site__password="")
+
+
 @transaction.atomic
 def note_links(model: type[Post] | type[Page], pk: int) -> None:
     """Plan a message to each page that the entry links to or linked to before."""
 
-    found = model.objects.all().public().select_for_update(of=("self",), skip_locked=True)
+    found = open_entries(model).select_for_update(of=("self",), skip_locked=True)
     entry = found.select_related("site").filter(pk=pk).first()
     source = blog_url(entry.site, blog.entry_path(entry)) if entry else None
     if entry is None or source is None:
@@ -95,8 +101,12 @@ def note_links(model: type[Post] | type[Page], pk: int) -> None:
 def note_withdrawals() -> None:
     """Plan a message about each entry that readers saw and no longer see."""
 
-    visible = Q(post__in=Post.objects.all().public()) | Q(page__in=Page.objects.all().public())
+    visible = Q(post__in=open_entries(Post)) | Q(page__in=open_entries(Page))
     sent = SentMention.objects.filter(is_withdrawn=False).exclude(visible)
+    # Once the blog loses its password, note_links() tells the other sites again.
+    for model in (Post, Page):
+        numbers = sent.values(str(model._meta.model_name))
+        model.everything.filter(pk__in=numbers).update(announced_at=None)
     sent.update(is_withdrawn=True, due_at=timezone.now(), tries=0)
 
 

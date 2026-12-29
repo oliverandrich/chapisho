@@ -866,6 +866,38 @@ msgstr "Veröffentlicht. Nur wer den Link hat, kann den Beitrag lesen."
 msgid "Visibility & password"
 msgstr "Sichtbarkeit & Passwort"
 
+#: chapisho/templates/studio/overview.html
+msgid "Only people with the password can read this blog."
+msgstr "Nur wer das Passwort hat, kann dieses Blog lesen."
+
+#: chapisho/templates/studio/access_settings.html chapisho/templatetags/studio.py
+msgid "Access"
+msgstr "Zugriff"
+
+#: chapisho/forms.py
+msgid "Without one, everybody can read the blog. Nobody can look the password up later, so note it down."
+msgstr "Ohne Passwort können alle das Blog lesen. Später kann niemand das Passwort nachsehen, also notiere es dir."
+
+#: chapisho/templates/studio/access_settings.html
+msgid "With a password:"
+msgstr "Mit Passwort:"
+
+#: chapisho/templates/studio/access_settings.html
+msgid "The blog has no feeds, and shared links show no preview."
+msgstr "Das Blog hat keine Feeds, und geteilte Links zeigen keine Vorschau."
+
+#: chapisho/templates/studio/access_settings.html
+msgid "Search engines are asked not to list it."
+msgstr "Suchmaschinen werden gebeten, es nicht aufzunehmen."
+
+#: chapisho/templates/studio/access_settings.html
+msgid "It neither sends nor accepts webmentions."
+msgstr "Es verschickt keine Webmentions und nimmt keine an."
+
+#: chapisho/templates/studio/access_settings.html
+msgid "Posts that are readable only with the link stay open for everyone with their link."
+msgstr "Beiträge „Nur mit Link“ bleiben für alle offen, die ihren Link haben."
+
 #: chapisho/forms.py
 msgid "Who can read the post"
 msgstr "Wer den Beitrag lesen kann"
