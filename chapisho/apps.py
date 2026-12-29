@@ -21,6 +21,7 @@ class ProjectConfig(AppConfig):
             log_config,
             models,
             page_cache,
+            page_files,
             photo,
             schedules,
             versions,
@@ -59,6 +60,8 @@ class ProjectConfig(AppConfig):
             post_delete.connect(page_cache.renew, sender=model)
         # Before the deletion, which takes the author from the posts.
         pre_delete.connect(page_cache.renew, sender=models.User)
+        models.pages_outdated.connect(page_files.renew)
+        post_delete.connect(page_files.forget, sender=models.Site)
 
         versions.register()
         for model in (models.Post, models.Page):

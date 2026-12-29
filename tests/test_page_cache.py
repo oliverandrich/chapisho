@@ -2,17 +2,19 @@
 """Finished pages of a blog, kept for a minute, and dropped with each change that readers see."""
 
 from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import mock
 
 from django.core.cache import cache
 from django.db import connection
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
 
-from chapisho import images
+from chapisho import images, page_cache
 from chapisho.models import Domain, Link, Mention, Page, Post, ProfileLink, Site, Tag
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
@@ -342,3 +344,33 @@ class DroppedTest(PageCacheCase):
         self.get("/", host="bob.example")
         self.site.save()
         self.assertTrue(self.is_cached("/", host="bob.example"))
+
+
+class ReleaseTest(SimpleTestCase):
+    def setUp(self):
+        # A process computes it once.
+        plain = page_cache.fingerprint.__wrapped__
+        self.enterContext(mock.patch.object(page_cache, "fingerprint", plain))
+
+    def test_a_changed_template(self):
+        with TemporaryDirectory() as folder:
+            template = Path(folder) / "themes/default/entry.liquid"
+            template.parent.mkdir(parents=True)
+            template.write_text("one")
+            before = page_cache.fingerprint(Path(folder))
+            self.assertEqual(page_cache.fingerprint(Path(folder)), before)
+
+            # Python writes it while the app runs.
+            (Path(folder) / "__pycache__").mkdir()
+            (Path(folder) / "__pycache__/blog.pyc").write_text("compiled")
+            self.assertEqual(page_cache.fingerprint(Path(folder)), before)
+
+            template.write_text("two")
+            self.assertNotEqual(page_cache.fingerprint(Path(folder)), before)
+
+    def test_an_update_of_a_package(self):
+        with TemporaryDirectory() as folder:
+            before = page_cache.fingerprint(Path(folder))
+            packages = [mock.Mock(version="2.0", **{"metadata": {"Name": "django-bots"}})]
+            with mock.patch.object(page_cache, "distributions", return_value=packages):
+                self.assertNotEqual(page_cache.fingerprint(Path(folder)), before)

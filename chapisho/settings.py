@@ -335,6 +335,9 @@ MEDIA_URL = "/media/"
 # An empty value counts as unset; it would name BASE_DIR and publish the project directory.
 MEDIA_ROOT = BASE_DIR / (env.str("MEDIA_ROOT", default="") or "media")
 
+# Where page_files.py writes the finished pages of the blogs for Caddy. Empty turns it off.
+PAGES_ROOT = Path(env.str("PAGES_ROOT")) if env.str("PAGES_ROOT", default="") else None
+
 # django-pictures writes smaller variants of uploaded images, in a task
 # https://github.com/codingjoe/django-pictures#settings
 PICTURES = {

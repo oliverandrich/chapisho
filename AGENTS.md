@@ -46,6 +46,16 @@ In `DEBUG` and in the tests it is off. `tests/test_page_cache.py` turns it on.
 A saved or deleted post drops its own page and all lists, through `Site.lists_version`. Everything else drops the site, through `Site.pages_version`.
 Signals do both. `update()` and `bulk_update()` send none, so call `renew_entries()` or `renew_pages()` after them.
 A theme must therefore show nothing about other posts on the page of a post.
+`<package>/page_files.py` writes the same pages as files below `PAGES_ROOT`, which Caddy serves. Without that setting it does nothing.
+Only the worker writes them, after each change and once a minute. It compares `wanted_pages()` with the manifest of the present version.
+A key there changes with everything that its page shows. A new list or feed belongs into `list_paths()`, and its address into the labels of `docker/caddy.yaml`.
+A build links unchanged pages to the former version. Then the symlink with the name of the host leads to the new folder.
+`release()` in `page_cache.py` is part of each key: a hash of the code, the templates and the installed packages.
+`draw_cards()` then adds the images for shared links, some seconds at a time, so the pages do not wait for them.
+`withdraw()` deletes at once what nobody may see any more, such as a post in the trash.
+A file has no headers of its own. `with_policy()` puts the policy of the page inside, and the labels send the other headers.
+The labels name the AI bots. After an update of django-bots, `tests/test_page_files.py` prints the new lines.
+Bots of a blog that blocks them get no file. Caddy asks Django then, which decides.
 A new model that a blog shows belongs to the signals in `apps.py`. A field that readers never see belongs to `UNSEEN`.
 Change a mention inside `dropping_pages()`, which drops the page of its post alone.
 A page that must not be kept needs a `Cache-Control` header of its own, such as from `never_cache`.
@@ -258,6 +268,10 @@ https:// {
     reverse_proxy web:8000
 }
 ```
+
+`docker/caddy.yaml` holds the labels for [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy), which replace this Caddyfile and serve the pages from files.
+Its header names what the Caddy container needs. `/data/pages/.static` keeps the static files of the last releases for them.
+The plugin sorts blocks by their content, so each `handle` has a number in front.
 
 ## Commands
 

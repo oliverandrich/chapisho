@@ -1,4 +1,5 @@
 .*
+docker/caddy.yaml
 docker/compose.yaml
 docker/smoke-test.sh
 # Compose reads docker/.env; .* above covers the context root only.

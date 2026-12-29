@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Puts the app behind caddy-docker-proxy, which serves the finished pages from files:
+#   docker compose -f docker/compose.yaml -f docker/caddy.yaml up --build --wait
+# The Caddy container needs, besides the network `caddy`:
+#   - the volume `chapisho_app-data` at /chapisho, read-only
+#   - CADDY_DOCKER_SCAN_STOPPED_CONTAINERS=true, so the blogs stay while the app is stopped
+# If Caddy itself starts while the app is stopped, HTTPS waits for the app, which knows the hosts.
+# https://github.com/lucaslorentz/caddy-docker-proxy
+x-pages: &pages
+  PAGES_ROOT: /data/pages
+
+services:
+  web:
+    environment: *pages
+    networks:
+      default:
+      caddy:
+        # A name, not `upstreams`, which has no address for a stopped container.
+        aliases: [chapisho-web]
+    labels:
+      caddy_0.on_demand_tls.ask: http://chapisho-web:8000/tls/ask
+      caddy_1: https://
+      caddy_1.tls.on_demand: ""
+      caddy_1.encode: zstd gzip
+      caddy_1.request_body.max_size: 30MB
+      # As Django sends it. 0 means none.
+      caddy_1.header: "?Strict-Transport-Security max-age=${SECURE_HSTS_SECONDS:-0}"
+      caddy_1.root: "* /chapisho/pages/{host}"
+      # The AI bots by their names. tests/test_page_files.py compares them with django-bots.
+      # An agent acts for a person, so it counts as a reader.
+      caddy_1.@bot.header_regexp: 'User-Agent `(?i)\b(?:cloudflarebrowserrenderingcrawler|cohere-training-data-crawler|laion-huggingface-processor|apifywebsitecontentcrawler|netestate imprint crawler|poseidon research crawler|ai2bot-deepresearcheval|googleagent-urlcontext|geisthaus-pagefetcher|google-cloudvertexbot|google-gemininotebook|mycentralaiscraperbot|sidetrade indexer bot|velenpublicwebcrawler|gemini-deep-research|meta-externalfetcher|__usage_ai-training|generalretrievalbot|isscyberriskcrawler|yandexadditionalbot|cloudflare-autorag|meta-externalagent|mistralai-training|mistralai-user/1\.0|applebot-extended|azureai-searchbot|datenbank crawler|elevenlabscrawler|factset_spyderbot|google-notebooklm|googleother-image|googleother-video|amazon-qbusiness|aranet-searchbot|claude-searchbot|mozilla-tabstack|poggio-citations|querit-searchbot|yandexadditional|friendlycrawler|google-extended|google-firebase|haiku-searchbot|laiondownloader|meta-webindexer|mistralai-index|perplexity-user|sbintuitionsbot|semrushbot-ocob|webzio-extended|amzn-searchbot|chatglm-spider|cloudvertexbot|firecrawlagent|iaskspider/2\.0|kimi-searchbot|mistralai-user|semrushbot-swa|amazon-kendra|atlassian-bot|brightbot 1\.0|duckassistbot|elevenlabsbot|freeserpaibot|kunatocrawler|oai-searchbot|panscient\.com|perplexitybot|reflectionbot|addsearchbot|agentdatabot|ai2bot-dolma|anthropic-ai|chatgpt-user|diffbot-user|exasearchbot|imagesiftbot|kagi-fetcher|kangaroo bot|klaviyoaibot|qualifiedbot|quillbot\.com|tiktokspider|channel3bot|claude-user|cragcrawler|deepseekbot|echobot bot|facebookbot|googleother|icc-crawler|imagespider|img2dataset|keenablebot|linguee bot|moonshotbot|terra cotta|agenttimes|aiwebindex|bedrockbot|bytespider|claude-web|crawlspace|echoboxbot|iaskspider|lightpanda|liner-user|notebooklm|oai-adsbot|sofya-user|terracotta|zanistabot|amazonbot|amzn-user|bigsur\.ai|brightbot|claudebot|cohere-ai|doubaobot|hatchfeed|kimi-user|linkupbot|omgilibot|panscient|queritbot|shap-user|tavilybot|tongyibot|aihitbot|apifybot|bixelbot|bravebot|buddybot|cotoyogi|crawl4ai|erniebot|linerbot|nagetbot|pangubot|petalbot|phindbot|quillbot|sofyabot|thinkbot|timpibot|xai-grok|yiyanbot|andibot|anomura|diffbot|exauser|grokbot|henkbot|hunyuan|iaskbot|kimibot|qwenbot|scrybot|shapbot|wardbot|wrtnbot|ai2bot|awario|exabot|gptbot|newsai|omgili|openai|scrapy|youbot|ccbot|useai|wpbot|yibot|nbot|lcc|yak)\b`'
+      caddy_1.@bot.not.header_regexp: 'User-Agent `(?i)\b(?:payhawk invoice fetching agent|cartai agentic commerce|googleagent-mariner|google-gemini-cli|amazonbuyforme|chatgpt agent|claude-agent|google-agent|minimaxagent|claude-code|cledarabot|kimi-agent|manus-user|agi agent|twinagent|grok bot|instinct|opencode|operator|qodercli|harkbot|novaact|cursor|codex|devin|code|muse|trae|dot)\b`'
+      caddy_1.vars_0: bot no
+      caddy_1.vars_1: "@bot bot yes"
+      caddy_1.@refused.vars: bot yes
+      caddy_1.@refused.file: /.refuses-bots
+      # The Markdown exists on blogs that support bots.
+      caddy_1.@for_bots.method: GET HEAD
+      caddy_1.@for_bots.path: "*/"
+      caddy_1.@for_bots.file: "{path}index.md"
+      caddy_1.@for_bots.expression: '`{vars.bot} == "yes" || {header.Accept}.startsWith("text/markdown")`'
+      # What a request must be, so that a file may answer it.
+      caddy_1.@page.method: GET HEAD
+      caddy_1.@page.path: "*/"
+      caddy_1.@page.file: "{path}index.html"
+      caddy_1.@markdown.method: GET HEAD
+      caddy_1.@markdown.path_regexp: markdown ^/([a-z0-9-]+)\.md$$
+      caddy_1.@markdown.file: "/{re.markdown.1}/index.md"
+      caddy_1.@feed.method: GET HEAD
+      caddy_1.@feed.path_regexp: feed ^/(tag/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$$
+      caddy_1.@feed.file: "{path}"
+      caddy_1.@card.method: GET HEAD
+      caddy_1.@card.path: /card/*.jpg /card/*/*.jpg
+      caddy_1.@card.file: "{path}"
+      caddy_1.@media.method: GET HEAD
+      caddy_1.@media.path: /media/*
+      caddy_1.@media.file.root: /chapisho
+      caddy_1.@media.file.try_files: "{path}"
+      caddy_1.@static.method: GET HEAD
+      caddy_1.@static.path_regexp: static ^/static/(.+)$$
+      caddy_1.@static.file.root: /chapisho/pages/.static
+      caddy_1.@static.file.try_files: "/{re.static.1}"
+      caddy_1.@text.method: GET HEAD
+      caddy_1.@text.path: /robots.txt /sitemap.xml /llms.txt
+      caddy_1.@text.file: "{path}"
+      # The numbers keep the order. Without them, the blocks are sorted by their content.
+      caddy_1.0_handle: "@refused"
+      caddy_1.0_handle.reverse_proxy: chapisho-web:8000
+      caddy_1.1_handle: "@for_bots"
+      caddy_1.1_handle.rewrite: "{file_match.relative}"
+      caddy_1.1_handle.header.Cache-Control: no-cache
+      caddy_1.1_handle.header.Content-Type: '"text/markdown; charset=utf-8"'
+      caddy_1.1_handle.header.Link: '"<https://{host}{http.request.orig_uri.path}>; rel=\"canonical\""'
+      caddy_1.1_handle.header.Vary: '"Accept, User-Agent"'
+      caddy_1.1_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.1_handle.file_server: ""
+      caddy_1.2_handle: "@page"
+      caddy_1.2_handle.rewrite: "{file_match.relative}"
+      caddy_1.2_handle.header.Cache-Control: no-cache
+      # The rest of the policy is inside the page.
+      caddy_1.2_handle.header.Content-Security-Policy: "\"frame-ancestors 'none'\""
+      caddy_1.2_handle.header.Cross-Origin-Opener-Policy: same-origin
+      caddy_1.2_handle.header.Referrer-Policy: same-origin
+      caddy_1.2_handle.header.Vary: '"Accept, User-Agent"'
+      caddy_1.2_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.2_handle.header.X-Frame-Options: DENY
+      caddy_1.2_handle.file_server: ""
+      caddy_1.3_handle: "@markdown"
+      caddy_1.3_handle.rewrite: "{file_match.relative}"
+      caddy_1.3_handle.header.Cache-Control: no-cache
+      caddy_1.3_handle.header.Content-Type: '"text/markdown; charset=utf-8"'
+      caddy_1.3_handle.header.Link: '"<https://{host}/{re.markdown.1}/>; rel=\"canonical\""'
+      caddy_1.3_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.3_handle.file_server: ""
+      caddy_1.4_handle: "@feed"
+      caddy_1.4_handle.@json.path: "*.json"
+      caddy_1.4_handle.@xml.path: "*.xml"
+      caddy_1.4_handle.header_0: Cache-Control no-cache
+      caddy_1.4_handle.header_1: "@json Content-Type application/feed+json"
+      caddy_1.4_handle.header_2: '@xml Content-Type "application/atom+xml; charset=utf-8"'
+      caddy_1.4_handle.header_3: X-Content-Type-Options nosniff
+      caddy_1.4_handle.file_server: ""
+      caddy_1.5_handle: "@text"
+      caddy_1.5_handle.header.Cache-Control: no-cache
+      caddy_1.5_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.5_handle.file_server: ""
+      # The name of the image changes with its content.
+      caddy_1.8_handle: "@card"
+      caddy_1.8_handle.header.Cache-Control: '"public, max-age=31536000, immutable"'
+      caddy_1.8_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.8_handle.file_server: ""
+      # The headers of django-static-bundle, which serves both without Caddy.
+      caddy_1.6_handle: "@media"
+      caddy_1.6_handle.root: "* /chapisho"
+      caddy_1.6_handle.header.Cache-Control: no-cache
+      caddy_1.6_handle.header.Content-Security-Policy: "\"default-src 'none'; sandbox\""
+      caddy_1.6_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.6_handle.file_server: ""
+      caddy_1.7_handle: "@static"
+      caddy_1.7_handle.root: "* /chapisho/pages/.static"
+      caddy_1.7_handle.rewrite: "/{re.static.1}"
+      caddy_1.7_handle.header.Access-Control-Allow-Origin: '"*"'
+      caddy_1.7_handle.header.Cache-Control: '"max-age=315360000, public, immutable"'
+      caddy_1.7_handle.file_server.precompressed: br gzip
+      caddy_1.9_handle.reverse_proxy: chapisho-web:8000
+      # Requests wait for an app that restarts.
+      caddy_1.9_handle.reverse_proxy.lb_try_duration: 30s
+
+  worker:
+    environment: *pages
+
+networks:
+  caddy:
+    external: true

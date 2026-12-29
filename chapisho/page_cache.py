@@ -16,8 +16,11 @@ the browser show it again without asking.
 
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager
+from functools import cache as cache_result
 from functools import partial
 from hashlib import sha256
+from importlib.metadata import distributions
+from pathlib import Path
 from typing import Any, cast
 from uuid import uuid4
 
@@ -30,7 +33,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.middleware.http import ConditionalGetMiddleware
 from django.utils.cache import has_vary_header, patch_cache_control, set_response_etag
 
-from chapisho import __version__, blog, bots
+from chapisho import blog, bots
 from chapisho.markdown_pages import wants_markdown
 from chapisho.middleware import SiteRequest
 from chapisho.models import Entry, Image, Mention, Post, ProfileLink, Site, SiteQuerySet, User
@@ -54,6 +57,8 @@ class PageCacheMiddleware(ConditionalGetMiddleware):
     def process_request(self, request: HttpRequest) -> HttpResponse | None:
         site = getattr(request, "current_site", None)
         if site is None or request.method != "GET" or not settings.PAGE_CACHE_SECONDS:
+            return None
+        if getattr(request, "is_for_file", False):
             return None
         # AIBotMiddleware and SitePasswordMiddleware answer these.
         if site.password or bots.is_refused(request, site):
@@ -127,9 +132,25 @@ def change_keys(site_id: int, names: Iterable[str]) -> list[str]:
 
 
 def release() -> str:
-    """Changes with a deployment, whose static files have other names."""
+    """Changes with a deployment, also one with other static files alone."""
 
-    return f"{__version__}.{getattr(staticfiles_storage, 'manifest_hash', '')}"
+    return f"{fingerprint()}.{getattr(staticfiles_storage, 'manifest_hash', '')}"
+
+
+@cache_result
+def fingerprint(folder: Path = Path(__file__).parent) -> str:
+    """Names the code, the templates and the installed packages.
+
+    `__version__` does not suffice. An image that somebody builds from the source has none.
+    """
+
+    packages = sorted(f"{each.metadata['Name']} {each.version}" for each in distributions())
+    found = sha256(repr(packages).encode())
+    for file in sorted(folder.rglob("*")):
+        if file.is_file() and "__pycache__" not in file.parts:
+            found.update(str(file.relative_to(folder)).encode())
+            found.update(sha256(file.read_bytes()).digest())
+    return found.hexdigest()[:20]
 
 
 def drop(entries: Iterable[Entry]) -> None:
@@ -148,7 +169,16 @@ def dropping_pages(mentions: QuerySet[Mention]) -> Generator[None]:
         found = mentions.select_related("post__site", "page__site")
         entries = {entry for mention in found if (entry := mention.post or mention.page)}
         transaction.on_commit(partial(drop, entries))
+        renew_versions(entries)
+        Site.objects.filter(pk__in={entry.site_id for entry in entries}).report()
         yield
+
+
+def renew_versions(entries: Iterable[Entry]) -> None:
+    """Name a new state of these pages, which page_files.py compares."""
+
+    for entry in entries:
+        type(entry).objects.filter(pk=entry.pk).update(page_version=uuid4())
 
 
 def renew_entries(entries: Iterable[Entry]) -> None:
@@ -158,6 +188,7 @@ def renew_entries(entries: Iterable[Entry]) -> None:
     posts = [entry for entry in found if isinstance(entry, Post)]
     pages = [entry for entry in found if not isinstance(entry, Post)]
     if posts:
+        renew_versions(posts)
         Site.objects.filter(pk__in={post.site_id for post in posts}).renew_lists()
         transaction.on_commit(partial(drop, posts))
     if pages:

@@ -18,6 +18,7 @@ from django.core.management.base import CommandError
 from django.core.validators import RegexValidator
 from django.db import models, transaction
 from django.db.models.functions import Coalesce, Lower
+from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.text import slugify
 from django.utils.translation import gettext
@@ -214,16 +215,25 @@ def time_zones() -> list[tuple[str, str]]:
     return [(name, name) for name in sorted(available_timezones())]
 
 
+# Sent with the keys of the `sites` whose readers should see something else.
+pages_outdated = Signal()
+
+
 class SiteQuerySet(models.QuerySet):
     def renew_pages(self) -> None:
         """Drop the finished pages that page_cache.py keeps of these sites."""
 
         self.update(pages_version=uuid4())
+        self.report()
 
     def renew_lists(self) -> None:
         """Drop the lists and feeds alone, and keep the pages of the posts."""
 
         self.update(lists_version=uuid4())
+        self.report()
+
+    def report(self) -> None:
+        pages_outdated.send(sender=self.model, sites=list(self.values_list("pk", flat=True)))
 
     def visible_to(self, user):
         """The sites `user` has a role on; every site for a superadmin."""
@@ -688,6 +698,8 @@ class Entry(models.Model):
     # The last change that readers saw. updated_at would tell them about work on a draft.
     public_updated_at = models.DateTimeField(null=True, editable=False)
 
+    # Names the state of the page that readers see, like Site.pages_version.
+    page_version = models.UUIDField(default=uuid4, editable=False)
     # The public_updated_at whose links announcing.py has read.
     announced_at = models.DateTimeField(null=True, editable=False)
 

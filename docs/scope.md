@@ -135,6 +135,8 @@ One account can hold a different role on each site.
 
 - Finished pages of a blog stay in the cache for a minute. Every change that readers see drops them at once.
 - A changed post drops its own page and the lists. The pages of other posts stay.
+- Behind caddy-docker-proxy, Caddy serves the finished pages from files, without the app.
+- The blogs stay online while the app is stopped, such as during an update.
 - A planned post appears up to a minute after its time.
 - A webmention drops the page of its post alone.
 - Pages with a password are never kept.

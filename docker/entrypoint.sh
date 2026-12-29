@@ -13,6 +13,9 @@ web)
     echo "Migrating database..."
     python manage.py migrate
 
+    # For Caddy, before a page names them. Does nothing without PAGES_ROOT.
+    python manage.py copy_static
+
     echo "Starting granian..."
     exec python manage.py runprodserver
     ;;

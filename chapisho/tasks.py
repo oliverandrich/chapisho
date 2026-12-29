@@ -14,7 +14,7 @@ from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 from reversion.models import Revision
 
-from chapisho import cards, images, media
+from chapisho import cards, images, media, page_files
 from chapisho.mentions import check_mention
 from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post, Site
 
@@ -66,6 +66,22 @@ def fail_stale_tasks() -> None:
 
     for row in rows:
         logger.warning("stale_task_failed", task_id=str(row.id), task_path=row.task_path)
+
+
+@task
+def update_pages() -> None:
+    """Bring the files of the finished pages up to date, such as for a post that is due."""
+
+    if settings.PAGES_ROOT:
+        page_files.update_all()
+
+
+@task
+def prune_static_files() -> None:
+    """Delete the static files of former releases, which no page names any more."""
+
+    if settings.PAGES_ROOT:
+        page_files.prune_static()
 
 
 @task

@@ -20,6 +20,7 @@ from chapisho import announcing, tasks
 DEFAULT_SCHEDULES = [
     (tasks.prune_task_results, "0 3 * * *"),
     (tasks.fail_stale_tasks, "*/15 * * * *"),
+    (tasks.update_pages, "* * * * *"),
     (tasks.prune_stream_events, "17 * * * *"),
     (tasks.prune_account_links, "41 * * * *"),
     (tasks.prune_unwritten_entries, "0 4 * * *"),
@@ -29,6 +30,7 @@ DEFAULT_SCHEDULES = [
     (tasks.prune_unchecked_mentions, "20 4 * * *"),
     (tasks.prune_cards, "40 4 * * *"),
     (tasks.prune_fetched_images, "45 4 * * *"),
+    (tasks.prune_static_files, "50 4 * * *"),
     (tasks.fingerprint_images, "29 * * * *"),
 ]
 
