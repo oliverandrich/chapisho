@@ -179,6 +179,11 @@ A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` find
 `mentions.py` receives webmentions, and its task checks them. It refuses the hosts of `BlockedHost` and all below them. `microformats.py` reads the foreign page.
 `announcing.py` sends webmentions. Its schedule compares what readers see with `SentMention`.
 Requests to addresses from strangers go through `outbound.request()`, which refuses private networks.
+`mastodon.py` connects a blog to its `MastodonAccount`, with OAuth and PKCE. Its requests go through `outbound.request()` too, and a token follows no redirect.
+`connections.py` holds the pages of the studio for it.
+Each connection registers an app of its own, since servers delete unused ones. The session holds the state until the server leads back.
+`HttpResponseClientRedirect` leads there, since `form-action` lets no form lead to another site.
+`encryption.py` encrypts secrets that the app needs again, with a key from `SECRET_KEY`. After a change of it, `SECRET_KEY_FALLBACKS` or a new connection helps.
 Foreign HTML may be built to take long to parse. `microformats.py` stays linear, which mf2py, Beautiful Soup and html5lib do not.
 In a theme, no argument of `render` may have the name of the rendered file, since Liquid drops it.
 `entry.author` holds the person of a post: `name`, `bio`, `photo` and `links`, or nothing. `Site.shows_authors` turns it on.

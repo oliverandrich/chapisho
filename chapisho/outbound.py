@@ -158,6 +158,7 @@ def request(
     url: str,
     *,
     data: Mapping[str, str] | None = None,
+    token: str = "",
     accept: str = "*/*",
     seconds: float = SECONDS,
     limit: int = MAX_BYTES,
@@ -167,11 +168,14 @@ def request(
     """GET `url`, or POST `data` to it. Raises one of FAILURES.
 
     An answer longer than `limit` raises OSError, or is cut off there with `is_cut`.
+    A `token` proves who asks. It never follows a redirect, which may lead to another server.
     """
 
+    if token:
+        redirects = 0
     deadline = time.monotonic() + seconds
     for _attempt in range(redirects + 1):
-        answer = visit(url, data, accept, deadline, limit, is_cut=is_cut)
+        answer = visit(url, data, token, accept, deadline, limit, is_cut=is_cut)
         target = answer.headers.get("Location")
         # 303 asks for a GET, which would deliver no data.
         moved = {301, 302, 307, 308} if data is not None else {301, 302, 303, 307, 308}
@@ -196,6 +200,7 @@ def as_utf8(header: str) -> str:
 def visit(
     url: str,
     data: Mapping[str, str] | None,
+    token: str,
     accept: str,
     deadline: float,
     limit: int,
@@ -231,6 +236,8 @@ def visit(
         connection.sock = sock
 
         headers = {"User-Agent": USER_AGENT, "Accept": accept, "Connection": "close"}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         if data is None:
             connection.request("GET", path, headers=headers)
         else:

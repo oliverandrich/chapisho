@@ -162,6 +162,7 @@ class Handler(BaseHTTPRequestHandler):
             self.send_response(404 if self.path == "/missing" else 200)
             self.send_header("X-Agent", self.headers["User-Agent"])
             self.send_header("X-Host", self.headers["Host"])
+            self.send_header("X-Authorization", self.headers["Authorization"] or "")
             self.end_headers()
             self.wfile.write(body)
 
@@ -223,6 +224,14 @@ class RequestTest(SimpleTestCase):
         # A link behind the end would seem to be missing.
         with self.assertRaises(outbound.FAILURES):
             outbound.request(self.url("/broken"))
+
+    def test_a_token_goes_to_no_other_address(self):
+        answer = outbound.request(self.url("/page"), token="abc")  # noqa: S106
+        self.assertEqual(answer.headers["X-Authorization"], "Bearer abc")
+        self.assertEqual(outbound.request(self.url("/page")).headers["X-Authorization"], "")
+
+        answer = outbound.request(self.url("/to?/end"), token="abc")  # noqa: S106
+        self.assertEqual((answer.status, answer.url), (302, self.url("/to?/end")))
 
     def test_no_redirect_reaches_the_own_network(self):
         for target in (f"http://127.0.0.1:{self.port}/", "file:///etc/passwd"):

@@ -24,7 +24,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import cards, images, page_cache, sharing, theme
+from chapisho import cards, images, mastodon, page_cache, sharing, theme
 from chapisho.forms import (
     AccessForm,
     AuthorsForm,
@@ -42,7 +42,7 @@ from chapisho.forms import (
     StartPageForm,
     WritingForm,
 )
-from chapisho.models import Domain, Link, Membership, ProfileLink, Site, User
+from chapisho.models import Domain, Link, MastodonAccount, Membership, ProfileLink, Site, User
 from chapisho.rights import Access, Right, site_view
 
 LAST_SITE_KEY = "studio.last_site"
@@ -490,7 +490,10 @@ def delete_domain(request: HttpRequest, access: Access, pk: int) -> HttpResponse
 def delete_site(request: HttpRequest, access: Access) -> HttpResponse:
     form = DeleteSiteForm(request.POST or None, site=access.site)
     if form.is_valid():
+        account = MastodonAccount.objects.filter(site=access.site).first()
         access.site.delete()
+        if account:
+            mastodon.end_access(account)
         messages.success(request, _("The site “%(name)s” is deleted.") % {"name": access.site.name})
         return redirect("home")
     return site_page(request, access, "studio/delete_site.html", {"form": form})

@@ -2695,3 +2695,65 @@ msgstr "Startseite"
 #: chapisho/templates/studio/look_settings.html
 msgid "Readers cannot open this page now, so the blog shows the latest posts at its start."
 msgstr "Diese Seite ist gerade nicht öffentlich. Deshalb zeigt das Blog am Anfang die neuesten Beiträge."
+
+#: chapisho/models.py
+msgid "Mastodon account"
+msgstr "Mastodon-Konto"
+
+#: chapisho/models.py
+msgid "Mastodon accounts"
+msgstr "Mastodon-Konten"
+
+#: chapisho/forms.py
+msgid "Your server"
+msgstr "Dein Server"
+
+#: chapisho/forms.py
+msgid "Such as mastodon.social, or your whole address there."
+msgstr "Zum Beispiel mastodon.social oder deine ganze Adresse dort."
+
+#: chapisho/connections.py
+msgid "No Mastodon server answers at this address."
+msgstr "Unter dieser Adresse antwortet kein Mastodon-Server."
+
+#: chapisho/connections.py
+msgid "The connection was interrupted. Please connect the account again."
+msgstr "Die Verbindung wurde unterbrochen. Bitte verbinde das Konto noch einmal."
+
+#: chapisho/connections.py
+msgid "You did not allow the access."
+msgstr "Du hast den Zugriff nicht erlaubt."
+
+#: chapisho/connections.py
+msgid "The server did not complete the connection. Please try again."
+msgstr "Der Server hat die Verbindung nicht abgeschlossen. Bitte versuche es noch einmal."
+
+#: chapisho/connections.py
+msgid "The account is connected."
+msgstr "Das Konto ist verbunden."
+
+#: chapisho/connections.py
+msgid "The account is disconnected."
+msgstr "Das Konto ist getrennt."
+
+#: chapisho/connections.py
+#, python-format
+msgid "The account is disconnected here, but %(server)s did not confirm it. Please remove Chapisho there, in the settings of your account under the authorized apps."
+msgstr "Das Konto ist hier getrennt, aber %(server)s hat es nicht bestätigt. Bitte entferne Chapisho dort in den Einstellungen deines Kontos unter den autorisierten Anwendungen."
+
+#: chapisho/templates/studio/mastodon_settings.html
+#, python-format
+msgid "Connected on %(date)s"
+msgstr "Verbunden am %(date)s"
+
+#: chapisho/templates/studio/mastodon_settings.html
+msgid "Disconnect"
+msgstr "Trennen"
+
+#: chapisho/templates/studio/mastodon_settings.html
+msgid "Connect"
+msgstr "Verbinden"
+
+#: chapisho/templates/studio/mastodon_settings.html
+msgid "Connect the blog to an account on Mastodon. Your server asks you whether Chapisho may read and write posts there."
+msgstr "Verbinde das Blog mit einem Konto auf Mastodon. Dein Server fragt dich, ob Chapisho dort Beiträge lesen und schreiben darf."

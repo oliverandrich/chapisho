@@ -16,6 +16,7 @@ from chapisho import (
     embeds,
     folders,
     history,
+    connections,
     images,
     media,
     moderation,
@@ -85,6 +86,21 @@ urlpatterns = [
         "sites/<slug:site>/settings/menus/<int:pk>/delete/", studio.delete_link, name="delete_link"
     ),
     path("sites/<slug:site>/settings/ai-bots/", studio.ai_settings, name="ai_settings"),
+    path(
+        "sites/<slug:site>/settings/mastodon/",
+        connections.mastodon_settings,
+        name="mastodon_settings",
+    ),
+    path(
+        "sites/<slug:site>/settings/mastodon/callback/",
+        connections.mastodon_callback,
+        name="mastodon_callback",
+    ),
+    path(
+        "sites/<slug:site>/settings/mastodon/disconnect/",
+        connections.disconnect_mastodon,
+        name="disconnect_mastodon",
+    ),
     path("sites/<slug:site>/settings/domains/", studio.domain_settings, name="domain_settings"),
     path("sites/<slug:site>/settings/domains/add/", studio.add_domain, name="add_domain"),
     path(

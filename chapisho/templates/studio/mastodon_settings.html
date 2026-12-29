@@ -1,0 +1,26 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}Mastodon{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">Mastodon</h1>
+    {% if account %}
+        <div class="mt-8 flex max-w-xl flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-xl border border-zinc-200 px-4 py-3 dark:border-zinc-800">
+            <div class="min-w-0">
+                <p class="font-medium wrap-anywhere"><a href="{{ account.url }}" class="hover:underline">{{ account }}</a></p>
+                <p class="text-sm text-muted">{% blocktranslate with date=account.connected_at|date:"SHORT_DATE_FORMAT" %}Connected on {{ date }}{% endblocktranslate %}</p>
+            </div>
+            <form method="post" action="{% url 'disconnect_mastodon' site.slug %}" class="text-sm">
+                {% csrf_token %}
+                <button class="button-plain px-3 py-1.5">{% translate "Disconnect" %}</button>
+            </form>
+        </div>
+    {% else %}
+        <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Connect the blog to an account on Mastodon. Your server asks you whether Chapisho may read and write posts there." %}</p>
+        <form method="post" action="{% url 'mastodon_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col items-start gap-5 *:w-full" novalidate>
+            {% csrf_token %}
+            {% include "studio/_field.html" with field=form.server %}
+            <div><button class="button-main">{% translate "Connect" %}</button></div>
+        </form>
+    {% endif %}
+{% endblock page %}

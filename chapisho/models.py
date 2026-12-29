@@ -435,6 +435,27 @@ class Domain(models.Model):
             raise ValidationError({"host": _("This is the domain of the studio.")})
 
 
+class MastodonAccount(models.Model):
+    """The account on Mastodon that belongs to a blog. mastodon.py connects it."""
+
+    site = models.OneToOneField(Site, on_delete=models.CASCADE, related_name="mastodon")
+    server = HostField()
+    username = models.TextField()
+    url = models.TextField()
+    # encryption.py reads the last two.
+    client_id = models.TextField()
+    client_secret = models.TextField()
+    token = models.TextField()
+    connected_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = _("Mastodon account")
+        verbose_name_plural = _("Mastodon accounts")
+
+    def __str__(self) -> str:
+        return f"@{self.username}@{self.server}"
+
+
 class Membership(models.Model):
     """The role of an account on one site. Superusers need none."""
 

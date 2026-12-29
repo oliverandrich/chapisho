@@ -36,6 +36,8 @@ if DEBUG:
     SECRET_KEY = env.str("SECRET_KEY", default="A_NOT_SO_SAVE_DEFAULT_KEY")
 else:
     SECRET_KEY = env.str("SECRET_KEY", "")
+# Former keys, which still open sessions and what encryption.py has encrypted.
+SECRET_KEY_FALLBACKS = env.list("SECRET_KEY_FALLBACKS", default=[])
 
 # A list of strings representing the host/domain names that this Django site can serve.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#allowed-hosts

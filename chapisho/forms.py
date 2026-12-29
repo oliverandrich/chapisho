@@ -28,6 +28,7 @@ from chapisho.models import (
     Folder,
     Image,
     Link,
+    MastodonAccount,
     Membership,
     Page,
     Post,
@@ -138,6 +139,28 @@ class FramesForm(forms.ModelForm):
     class Meta:
         model = Site
         fields = ("frames_wait",)
+
+
+class ServerField(forms.CharField):
+    def to_python(self, value: Any) -> str:
+        text = super().to_python(value) or ""
+        if "://" not in text:
+            text = f"https://{text.removeprefix('@').partition('/')[0].rpartition('@')[2]}"
+        try:
+            return str(urlsplit(text).hostname or "")
+        except ValueError:
+            return ""
+
+
+class MastodonForm(forms.ModelForm):
+    """The server of an account. People also write the address of a page or of the account."""
+
+    class Meta:
+        model = MastodonAccount
+        fields = ("server",)
+        field_classes = {"server": ServerField}  # noqa: RUF012
+        labels = {"server": _("Your server")}  # noqa: RUF012
+        help_texts = {"server": _("Such as mastodon.social, or your whole address there.")}  # noqa: RUF012
 
 
 class AIBotsForm(forms.ModelForm):
