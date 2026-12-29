@@ -560,8 +560,8 @@ msgid "Image details"
 msgstr "Bilddetails"
 
 #: chapisho/writing.py
-msgid "no description yet"
-msgstr "noch keine Beschreibung"
+msgid "Alt text missing"
+msgstr "Alt-Text fehlt"
 
 #: chapisho/writing.py
 msgid "Caption (optional)"

@@ -191,14 +191,20 @@
   @apply cursor-pointer rounded-md py-1.5 text-center hover:popup-active disabled:cursor-default disabled:text-zinc-300 disabled:hover:bg-transparent aria-pressed:bg-accent aria-pressed:font-medium aria-pressed:text-on-accent dark:disabled:text-zinc-600;
 }
 
-/* The bar above a selected block or the cover. Its place and display come from the element. */
-@utility block-bar {
-  @apply popup absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1;
+/* The surface of a bar that belongs to something selected. It has the colour of the frame around
+   a selected block, and a gray one would not stand out from the text. */
+@utility tool-bar {
+  @apply popup ring-[1.5px]! ring-accent!;
 }
 
-/* Opens the details of an image. A dot tells that nobody has described it. */
-@utility details-button {
-  @apply relative data-undescribed:after:absolute data-undescribed:after:top-1 data-undescribed:after:right-1 data-undescribed:after:size-1.5 data-undescribed:after:rounded-full data-undescribed:after:bg-accent;
+/* The bar above a selected block or the cover. Its place and display come from the element. */
+@utility block-bar {
+  @apply tool-bar absolute z-5 w-max max-w-[calc(100vw-16px)] -translate-x-1/2 gap-0.5 p-1 pointer-coarse:gap-0;
+}
+
+/* Lies on an image that nobody has described, and opens its details. */
+@utility missing-label {
+  @apply absolute bottom-2 left-2 rounded-md bg-zinc-900/85 px-2 py-1 text-xs font-medium text-white hover:bg-zinc-900 focus-visible:outline-2 focus-visible:outline-accent pointer-coarse:py-2;
 }
 
 /* The frame around a selected block of the editor. It is always there and transparent, since
@@ -223,6 +229,12 @@
 /* A button of a toolbar. Fingers need a larger one than the mouse. */
 @utility tool-button {
   @apply grid h-9 min-w-9 place-items-center rounded-md px-2 text-sm font-semibold hover:popup-active focus-visible:outline-2 focus-visible:outline-accent aria-pressed:text-accent pointer-coarse:h-11 pointer-coarse:min-w-10;
+}
+
+/* Buttons of a toolbar that belong together, with a line behind them. Without a visible button,
+   the group and its line are away. */
+@utility tool-group {
+  @apply flex gap-0.5 border-zinc-200 not-last:border-r not-last:pr-0.5 not-has-[>:not([hidden])]:hidden pointer-coarse:gap-0 dark:border-zinc-600;
 }
 
 /* An icon alone, such as at the end of a row. */

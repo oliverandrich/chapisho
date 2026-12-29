@@ -15,11 +15,12 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
     const image = section.querySelector("img");
     const caption = section.querySelector("[data-caption]");
     const problem = section.querySelector("[data-problem]");
-    const [add, library, picture, edit, remove] = [
+    const [add, library, picture, edit, label, remove] = [
         "add",
         "library",
         "picture",
         "details",
+        "undescribed",
         "remove",
     ].map((name) => section.querySelector(`[data-${name}]`));
     let number = cover.image ?? 0;
@@ -45,7 +46,7 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         }
         caption.hidden = isMissing;
         image.alt = (!preview && stored?.alt) || "";
-        syncDetails(edit, preview ? 0 : number);
+        syncDetails([edit, label], preview ? 0 : number);
         if (isMissing) problem.textContent = gettext("This image no longer exists.");
     }
 
@@ -118,7 +119,7 @@ export function mountCover(section, { cover, changed, uploadEnded }) {
         changed();
     });
     caption.addEventListener("input", changed);
-    mountDetails(edit);
+    mountDetails([edit, label]);
     draw();
 
     return {

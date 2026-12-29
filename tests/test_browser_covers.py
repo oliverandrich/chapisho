@@ -38,8 +38,11 @@ class CoverTest(EditorCase):
         self.choose("Upload")
         expect(self.picture).to_have_js_property("naturalWidth", 1200)
         self.section.get_by_label("Caption").fill("At six")
+        label = self.section.get_by_role("button", name="Alt text missing")
+        expect(label).to_be_visible()
         self.picture.click()
         self.describe_image(self.section, "Fog")
+        expect(label).to_be_hidden()
         cover = self.cover(post)
         first = Image.objects.get()
         self.assertEqual(cover, {"image": first.pk, "caption": "At six"})
@@ -88,6 +91,8 @@ class CoverTest(EditorCase):
             box, header = bar.bounding_box(), self.page.get_by_role("banner").bounding_box()
             assert box and header
             self.assertGreaterEqual(box["y"], header["y"] + header["height"])
+            # The frame of the bar has the colour of the frame around its image.
+            self.assertIn(frames[0], bar.evaluate("(node) => getComputedStyle(node).boxShadow"))
             looks.append(frames)
         self.assertEqual(*looks)
 

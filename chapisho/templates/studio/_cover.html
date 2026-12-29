@@ -14,11 +14,12 @@
             <img alt="{{ cover_picture.alt|default:'' }}" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
             {# Without a picture, there is nothing to click on, so the bar is always there. #}
             <div role="toolbar" aria-label="{% translate 'Cover image' %}" class="block-bar bottom-full left-1/2 mb-3 hidden group-focus-within/cover:block [img[hidden]+&]:static [img[hidden]+&]:mb-0 [img[hidden]+&]:block [img[hidden]+&]:translate-x-0">
-                <div class="flex">
-                    <button type="button" data-details class="details-button tool-button" hidden>{% translate "Image details" %}</button>
-                    <button type="button" data-remove class="tool-button">{% translate "Remove image" %}</button>
+                <div class="tool-group">
+                    <button type="button" data-details title="{% translate 'Image details' %}" aria-label="{% translate 'Image details' %}" class="tool-button cursor-pointer" hidden>{% lucide "pencil" size=20 aria_hidden="true" %}</button>
+                    <button type="button" data-remove title="{% translate 'Remove image' %}" aria-label="{% translate 'Remove image' %}" class="tool-button cursor-pointer">{% lucide "image-off" size=20 aria_hidden="true" %}</button>
                 </div>
             </div>
+            <button type="button" data-undescribed class="missing-label cursor-pointer" hidden>{% translate "Alt text missing" %}</button>
         </div>
         <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">
     </figure>

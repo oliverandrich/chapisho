@@ -53,6 +53,12 @@ export function showOption(list, option) {
     list.scrollTop = Math.min(lowest, Math.max(highest, list.scrollTop));
 }
 
+/** The look of a button in a bar. Thin icons need more than a color to show the chosen one. */
+export const TOOL = "tool-button aria-pressed:popup-active";
+
+/** Buttons of a bar that belong together. A line separates them from the next group. */
+export const toolGroup = (...buttons) => el("div", { className: "tool-group" }, ...buttons);
+
 export function button(label, content, onclick, { className = "", ...props } = {}) {
     return el(
         "button",

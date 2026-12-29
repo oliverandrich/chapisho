@@ -581,9 +581,9 @@ class BlockTest(EditorCase):
         block = self.text.locator("[data-block=image]")
         block.locator("img").click()
         details = block.get_by_role("button", name="Image details")
-        # The dot is there as long as nobody has described the image.
-        dots = self.text.locator("[data-undescribed]")
-        expect(dots).to_have_count(2)
+        # The labels are there as long as nobody has described the image.
+        labels = self.text.get_by_role("button", name="Alt text missing")
+        expect(labels).to_have_count(2)
 
         # An error stays in the dialog, and so does what somebody wrote.
         details.click()
@@ -606,13 +606,48 @@ class BlockTest(EditorCase):
         expect(dialog).to_be_hidden()
 
         # Every use of the image knows it, and the text goes on where it was.
-        expect(dots).to_have_count(0)
+        expect(labels).to_have_count(0)
         expect(self.text.locator("img[alt='Fog at sea']")).to_have_count(2)
         expect(details).to_be_visible()
         image.refresh_from_db()
         self.assertEqual((image.alt, image.credit), ("Fog at sea", "Jane"))
         self.assertEqual(self.saved(post).count('alt="Fog at sea"'), 2)
         self.assertNotIn("Fog", json.dumps(post.content))
+
+    def test_the_label_for_a_missing_alt_text_opens_the_details(self):
+        image = stored_image(self.site, self.user, image_file((600, 400)))
+        post = self.new_post()
+        post.content = showing(
+            {"type": "image", "image": image.pk},
+            {"type": "gallery", "images": [{"image": image.pk}]},
+        )
+        post.save()
+        self.open(post)
+        for kind in ("image", "gallery"):
+            with self.subTest(kind):
+                block = self.text.locator(f"[data-block={kind}]")
+                # It is there without a click on the block, and lies on the image.
+                label = block.get_by_role("button", name="Alt text missing")
+                expect(label).to_be_visible()
+                box, around = label.bounding_box(), block.locator("img").bounding_box()
+                assert box and around
+                self.assertGreater(box["x"], around["x"])
+                bottom = around["y"] + around["height"]
+                self.assertTrue(bottom - 60 < box["y"] < bottom - box["height"])
+
+                label.click()
+                dialog = self.page.get_by_role("dialog", name="Image")
+                expect(dialog.get_by_label("Description")).to_be_visible()
+                self.page.keyboard.press("Escape")
+                expect(dialog).to_be_hidden()
+
+        label.click()
+        dialog.get_by_label("Description").fill("Fog")
+        dialog.get_by_role("button", name="Save changes").click()
+        expect(label).to_be_hidden()
+        # The label is gone, so the focus is at the button that opens the same dialog.
+        if self.browser.browser_type.name != "webkit":
+            expect(block.get_by_role("button", name="Image details")).to_be_focused()
 
     def test_a_photo_brings_its_texts_along(self):
         post = self.new_post()
@@ -627,7 +662,7 @@ class BlockTest(EditorCase):
         expect(dialog.get_by_label("Description")).to_have_value("Coast at six")
         expect(dialog.get_by_label("Credit", exact=True)).to_have_value("Agency & Co")
         expect(dialog.get_by_label("Link of the credit")).to_have_value("https://a.example/r")
-        expect(self.text.locator("[data-undescribed]")).to_have_count(0)
+        expect(self.text.get_by_role("button", name="Alt text missing")).to_have_count(0)
         self.page.keyboard.press("Escape")
         self.assertIn(">Agency &amp; Co</a>", self.saved(post))
 
@@ -1232,12 +1267,12 @@ class KindTest(EditorCase):
         block.get_by_label("Caption").fill("At six")
         block.locator("img").click()
         self.describe_image(block, "Fog")
-        # On a phone, the bar has two rows, so that no button is cut off.
         self.page.set_viewport_size({"width": 390, "height": 800})
         bar = self.page.get_by_role("toolbar", name="Block").bounding_box()
         assert bar
         self.assertGreaterEqual(bar["x"], 0)
         self.assertLessEqual(bar["x"] + bar["width"], 390)
+        self.assertLess(bar["height"], 60)
         fits = "(node) => node.scrollHeight <= node.clientHeight"
         for button in block.get_by_role("toolbar").get_by_role("button").all():
             self.assertTrue(button.evaluate(fits))
@@ -1259,6 +1294,45 @@ class KindTest(EditorCase):
         expect(block.get_by_label("Caption")).to_have_value("At six")
         expect(block.locator("img")).to_have_attribute("alt", "Fog")
         self.assertIn("At six", self.saved(post))
+
+    def test_lines_separate_the_groups_with_buttons_in_a_bar(self):
+        self.new_post()
+        self.text.click()
+        self.insert("image")
+        block = self.page.locator("[data-block=image]")
+        lines = """(bar) => [...bar.children]
+            .filter((group) => group.checkVisibility())
+            .map((group) => parseFloat(getComputedStyle(group).borderRightWidth) > 0)"""
+        bar = block.get_by_role("toolbar")
+        # Without an image, the group of its buttons is away, and so is its line.
+        self.assertEqual(bar.evaluate(lines), [True, True, False])
+
+        self.upload("a.jpg")
+        expect(block).to_have_attribute("aria-busy", "false")
+        block.locator("img").click()
+        self.assertEqual(bar.evaluate(lines), [True, True, True, False])
+        for button in bar.get_by_role("button").all():
+            expect(button.locator("svg")).to_have_count(1)
+            expect(button).to_have_text("")
+
+    def test_the_bar_of_an_image_fits_into_one_row_on_a_phone(self):
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox keeps the pointer of a mouse.")
+        image = stored_image(self.site, self.user, image_file((900, 600)))
+        state = showing({"type": "image", "image": image.pk})
+        post = Post.objects.create(site=self.site, author=self.user, content=state)
+        page = self.new_page(
+            storage_state=self.context.storage_state(),
+            viewport={"width": 360, "height": 700},
+            has_touch=True,
+        )
+        page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        page.locator("[data-block=image] > img").click()
+
+        buttons = page.get_by_role("toolbar", name="Block").get_by_role("button")
+        expect(buttons).to_have_count(8)
+        tops = {button.evaluate("(node) => node.offsetTop") for button in buttons.all()}
+        self.assertEqual(len(tops), 1)
 
     def test_undo_of_a_deleted_image_says_that_it_is_gone(self):
         post = self.new_post()
@@ -1515,7 +1589,9 @@ class CodeLanguageTest(EditorCase):
 
         self.page.mouse.move(5, 300)
         self.page.mouse.move(8, 300)
-        toolbar = self.text.locator("xpath=..").locator("> [role=toolbar]", has_text="Wide")
+        toolbar = self.text.locator("xpath=..").locator(
+            "> [role=toolbar]", has=self.page.get_by_role("button", name="Wide")
+        )
         return toolbar.get_by_role("button", name=name)
 
     def test_code_becomes_wide_and_normal_again(self):
@@ -1567,7 +1643,7 @@ class CodeLanguageTest(EditorCase):
         post = self.new_code()
         for _ in range(4):
             self.page.keyboard.press("Tab")
-            if self.page.evaluate("document.activeElement.textContent") == "Wide":
+            if self.page.evaluate("document.activeElement.title") == "Wide":
                 break
         self.page.keyboard.press("Enter")
         self.assertIn('<pre class="wide">', self.saved(post))

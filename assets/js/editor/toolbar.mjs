@@ -18,7 +18,7 @@ import {
     mergeRegister,
     TOGGLE_LINK_COMMAND,
 } from "../../vendor/lexical/lexical.mjs";
-import { button, el, gettext, icon } from "./dom.mjs";
+import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
 import {
     $containerAround,
     $isInfobox,
@@ -64,25 +64,26 @@ export function registerToolbar(editor, shell, { $toCard }) {
                 current().block === kind ? $createParagraphNode() : $create(),
             ),
         );
-    const BUTTON = { className: "tool-button aria-pressed:popup-active" };
+    const BUTTON = { className: TOOL };
     const controls = {
-        bold: button(gettext("Bold"), "B", format("bold"), BUTTON),
-        italic: button(gettext("Italic"), "I", format("italic"), {
-            className: `${BUTTON.className} font-serif italic`,
-        }),
-        strikethrough: button(gettext("Strikethrough"), "S", format("strikethrough"), {
-            className: `${BUTTON.className} line-through`,
-        }),
+        bold: button(gettext("Bold"), icon("bold"), format("bold"), BUTTON),
+        italic: button(gettext("Italic"), icon("italic"), format("italic"), BUTTON),
+        strikethrough: button(
+            gettext("Strikethrough"),
+            icon("strikethrough"),
+            format("strikethrough"),
+            BUTTON,
+        ),
         code: button(gettext("Code"), icon("code"), format("code"), BUTTON),
         h2: button(
             gettext("Heading"),
-            "H2",
+            icon("heading-2"),
             block("h2", () => $createHeadingNode("h2")),
             BUTTON,
         ),
         h3: button(
             gettext("Subheading"),
-            "H3",
+            icon("heading-3"),
             block("h3", () => $createHeadingNode("h3")),
             BUTTON,
         ),
@@ -109,10 +110,12 @@ export function registerToolbar(editor, shell, { $toCard }) {
         {
             // On a small phone the buttons share a width that is less than their usual one.
             className:
-                "flex gap-0.5 pointer-coarse:flex-1 pointer-coarse:*:min-w-0! pointer-coarse:*:flex-1 " +
-                "pointer-coarse:*:px-1!",
+                "flex min-w-0 gap-0.5 pointer-coarse:flex-1 pointer-coarse:justify-center pointer-coarse:*:min-w-0 " +
+                "pointer-coarse:[&_button]:w-10 pointer-coarse:[&_button]:min-w-0! pointer-coarse:[&_button]:px-0!",
         },
-        ...Object.values(controls),
+        toolGroup(controls.bold, controls.italic, controls.strikethrough, controls.code),
+        toolGroup(controls.h2, controls.h3, controls.quote),
+        toolGroup(controls.link, controls.card),
     );
     const address = el("input", {
         type: "text",
@@ -132,7 +135,7 @@ export function registerToolbar(editor, shell, { $toCard }) {
         "div",
         {
             className:
-                "popup absolute z-10 flex w-max gap-0.5 p-1 " +
+                "tool-bar absolute z-10 flex w-max gap-0.5 p-1 " +
                 // place() sets the position, which counts for a mouse only.
                 "pointer-coarse:fixed pointer-coarse:top-auto! pointer-coarse:right-2 pointer-coarse:left-2! " +
                 "pointer-coarse:bottom-[calc(8px+var(--keyboard,0px))] pointer-coarse:w-auto",

@@ -192,6 +192,7 @@ Readers see the credit after the caption, through `Renderer.caption()` or, for a
 `image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
+The label "Alt text missing" lies on each image of the editor without a description, and opens the same dialog.
 Code that adds an image to a content locks its row through `images.lock_for_use()`, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
@@ -360,6 +361,7 @@ Error messages use the class `error-message`. The icon buttons at the end of a r
 Tailwind also reads `assets/js/editor`, so its scripts give their elements classes as templates do.
 The elements that Lexical creates get theirs from `theme` in `editor.mjs`.
 `assets/css/editor.css` holds only what classes express badly, such as the columns of the text and its caret.
+The buttons of these bars are icons with a `title` and an `aria-label`, in a `tool-group` each, which draws the line to the next group.
 Browser tests find the parts of the editor by role, label or attributes such as `data-block`, never by a class.
 `base.html` enables `hx-boost` for the whole page.
 `_wordmark.html` shows the name in the sidebar and above the cards of `registration/card.html`.

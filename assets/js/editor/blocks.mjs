@@ -22,8 +22,8 @@ import {
     withField,
 } from "../../vendor/lexical/lexical.mjs";
 import { onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
-import { detailsButton, syncDetails } from "./details.mjs";
-import { button, el, gettext, icon } from "./dom.mjs";
+import { detailsButtons, syncDetails } from "./details.mjs";
+import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
 import { measureFrame } from "./measure.mjs";
 import {
@@ -117,7 +117,7 @@ export function redrawBlocks(editor) {
     });
 }
 
-/** The buttons that move and delete a block. moved() gives the options for the update of a move. */
+/** The groups of buttons that move and delete a block. moved() gives the options for the update of a move. */
 export function blockButtons(editor, getKey, moved) {
     const move = (forward) => (event) =>
         editor.update(() => {
@@ -136,13 +136,19 @@ export function blockButtons(editor, getKey, moved) {
     };
 
     return [
-        button(gettext("Move up"), icon("arrow-up"), move(false), { className: "tool-button" }),
-        button(gettext("Move down"), icon("arrow-down"), move(true), { className: "tool-button" }),
-        button(gettext("Delete block"), icon("trash-2"), remove, { className: "tool-button" }),
+        toolGroup(
+            button(gettext("Move up"), icon("arrow-up"), move(false), { className: TOOL }),
+            button(gettext("Move down"), icon("arrow-down"), move(true), { className: TOOL }),
+        ),
+        toolGroup(
+            button(gettext("Delete block"), icon("trash-2"), remove, {
+                className: `${TOOL} hover:text-red-600 dark:hover:text-red-400`,
+            }),
+        ),
     ];
 }
 
-/** The bar above a selected block: own buttons, then move and delete. */
+/** The bar above a selected block: own groups of buttons, then move and delete. */
 function bar(editor, key, ...own) {
     // The bar moves along with its block, which takes the focus from the pressed button.
     const moved = (pressed) => ({
@@ -274,15 +280,15 @@ function chooser(dom, editor, key, multiple, hint, done) {
     upload.dataset.upload = "";
     const pick = () =>
         pickImages((numbers) => pickInto(editor, key, numbers, done), { isSeveral: multiple });
-    const library = (className) =>
-        button(gettext("From the media"), gettext("From the media"), pick, { className });
+    const library = (content, className) =>
+        button(gettext("From the media"), content, pick, { className });
     const zone = el(
         "div",
         {
             className: `block-frame flex min-h-44 flex-col items-center justify-center gap-3 rounded-lg p-4 ${SOFT}`,
         },
         icon(multiple ? "images" : "image", "size-8 text-muted"),
-        el("div", { className: "grid grid-cols-2 gap-2" }, upload, library(way)),
+        el("div", { className: "grid grid-cols-2 gap-2" }, upload, library(gettext("From the media"), way)),
         el("span", { className: "text-sm text-muted" }, hint),
     );
 
@@ -304,17 +310,18 @@ function chooser(dom, editor, key, multiple, hint, done) {
     return { input, zone, error, library };
 }
 
-/** Buttons for the values of a block, by their names, and a function that marks the chosen one. */
-export function choiceButtons(names, set) {
-    const controls = Object.entries(names).map(([value, name]) => [
+/** A group of buttons for the values of a block, and a function that marks the chosen one.
+ * `looks` holds the name and the icon of each value. */
+export function choiceButtons(looks, set) {
+    const controls = Object.entries(looks).map(([value, [name, image]]) => [
         value,
-        button(name, name, () => set(value), { className: "tool-button" }),
+        button(name, image, () => set(value), { className: TOOL }),
     ]);
     const mark = (chosen) => {
         for (const [value, control] of controls)
             control.setAttribute("aria-pressed", value === chosen);
     };
-    return [controls.map(([, control]) => control), mark];
+    return [toolGroup(...controls.map(([, control]) => control)), mark];
 }
 
 const SIZES = ["regular", "wide", "full"];
@@ -322,12 +329,12 @@ const SIZES = ["regular", "wide", "full"];
 /** The buttons that choose the size of a block, and a function that marks the chosen one.
  * `resized` learns about a new size. */
 function sizeButtons(dom, editor, key, resized) {
-    const names = {
-        regular: gettext("Normal"),
-        wide: gettext("Wide"),
-        full: gettext("Full width"),
+    const looks = {
+        regular: [gettext("Normal"), icon("square")],
+        wide: [gettext("Wide"), icon("rectangle-horizontal")],
+        full: [gettext("Full width"), icon("move-horizontal")],
     };
-    const [sizes, mark] = choiceButtons(names, (size) => {
+    const [sizes, mark] = choiceButtons(looks, (size) => {
         const isNew = dom.dataset.size !== size;
         change(editor, key, (node) => {
             node.__size = size;
@@ -381,10 +388,10 @@ export class ImageNode extends Block {
                 node.__caption = value;
             },
         );
-        const edit = detailsButton(gettext("Image details"), "tool-button");
+        const edits = detailsButtons(TOOL);
         const remove = button(
             gettext("Remove image"),
-            gettext("Remove image"),
+            icon("image-off"),
             () => {
                 uploads.delete(key);
                 change(
@@ -401,15 +408,12 @@ export class ImageNode extends Block {
                     },
                 );
             },
-            { className: "tool-button" },
+            { className: TOOL },
         );
-        const own = el(
-            "div",
-            { className: "flex border-zinc-200 px-0.5 sm:border-x dark:border-zinc-700" },
-            edit,
-            remove,
-        );
-        dom.append(bar(editor, key, ...sizes, own), input, zone, error, image, caption);
+        const own = toolGroup(edits[0], remove);
+        // The label lies on the lower edge of the image, wherever that is.
+        const edge = el("div", { className: "relative" }, edits[1]);
+        dom.append(bar(editor, key, sizes, own), input, zone, error, image, edge, caption);
 
         return (node) => {
             const pending = uploads.get(key);
@@ -420,7 +424,7 @@ export class ImageNode extends Block {
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
             showImage(image, src);
             caption.hidden = own.hidden = !src;
-            syncDetails(edit, node.__image);
+            syncDetails(edits, node.__image);
             remove.disabled = Boolean(pending?.previews.length);
             // The browser reserves the space before the image arrives.
             if (stored?.width && !pending)
@@ -471,12 +475,12 @@ export class GalleryNode extends Block {
             },
         );
         const add = button(gettext("Add images"), icon("plus"), () => input.click(), {
-            className: "tool-button",
+            className: TOOL,
         });
-        const more = library("tool-button");
+        const more = library(icon("images"), TOOL);
         dom.dataset.size = "wide";
         dom.append(
-            bar(editor, key, add, more),
+            bar(editor, key, toolGroup(add, more)),
             input,
             zone,
             error,
@@ -509,11 +513,10 @@ export class GalleryNode extends Block {
             // Until the upload ends, the document has no image that a control could change.
             if (item.isPreview) return cell;
 
-            const edit = detailsButton(
-                icon("pencil"),
+            const [edit, label] = detailsButtons(
                 "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-white",
             );
-            edits.push(edit);
+            edits.push([edit, label]);
             const TILE_BUTTON = {
                 className: "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-base text-white",
             };
@@ -540,6 +543,7 @@ export class GalleryNode extends Block {
                         TILE_BUTTON,
                     ),
                 ),
+                label,
             );
             // The share of a row follows the aspect ratio, so all images of a row get the same height.
             cell.style.flexGrow = String(item.width / item.height || 1);
@@ -564,7 +568,7 @@ export class GalleryNode extends Block {
             return cell;
         };
 
-        // The buttons for the details of the drawn tiles, in the same order.
+        // The buttons and labels for the details of the drawn tiles, in the same order.
         let edits = [];
         let drawn = null;
         return (node) => {
@@ -572,8 +576,11 @@ export class GalleryNode extends Block {
             const unknown = { src: "", width: 3, height: 2 };
             const stored = node.__images.map(({ image }) => details(editor, key, image));
             const images = [
-                // A new description changes a button, not the tiles.
-                ...stored.map((image) => ({ ...unknown, ...image, alt: undefined })),
+                // Only what a tile draws. A new description changes a label, not the tiles.
+                ...stored.map((image) => {
+                    const { src, width, height } = { ...unknown, ...image };
+                    return { src, width, height };
+                }),
                 ...(pending?.previews ?? []).map((src) => ({ ...unknown, src, isPreview: true })),
             ];
             const state = JSON.stringify(images);
@@ -859,10 +866,9 @@ export class EmbedNode extends Block {
         const address = el("span", { className: "block text-sm break-all text-muted" });
         const state = el("span", { className: "block text-sm break-all text-muted", role: "status" });
         const problem = el("span", { className: ERROR, role: "alert" });
-        const TOOL = { className: "tool-button" };
         const reload = button(
             gettext("Load again"),
-            gettext("Load again"),
+            icon("refresh-cw"),
             () => {
                 if (uploads.get(key)?.previews.length) return;
                 if (!isFrame) {
@@ -873,11 +879,11 @@ export class EmbedNode extends Block {
                 forgetFrame();
                 loadHeights(editor, key, shown);
             },
-            TOOL,
+            { className: TOOL },
         );
         const remove = button(
             gettext("Remove image"),
-            gettext("Remove image"),
+            icon("image-off"),
             () => {
                 // The button goes away, and the focus would go with it.
                 reload.focus();
@@ -885,7 +891,7 @@ export class EmbedNode extends Block {
                     node.__image = 0;
                 });
             },
-            TOOL,
+            { className: TOOL },
         );
         const card = el(
             "div",
@@ -908,7 +914,7 @@ export class EmbedNode extends Block {
             },
             readEmbed,
         );
-        dom.append(bar(editor, key, ...sizes, reload, remove), form, poster, card);
+        dom.append(bar(editor, key, sizes, toolGroup(reload, remove)), form, poster, card);
         // Not before Lexical has finished drawing.
         if (linked.delete(key)) queueMicrotask(() => loadPreview(editor, key, shown, isVideo));
 
@@ -981,11 +987,12 @@ export class BookmarkNode extends Block {
             };
             loadDetails(editor, key, url, loadBookmark, store, tag);
         };
-        const TOOL = { className: "tool-button" };
-        const reload = button(gettext("Load again"), gettext("Load again"), () => load(shown, HISTORY_PUSH_TAG), TOOL);
+        const reload = button(gettext("Load again"), icon("refresh-cw"), () => load(shown, HISTORY_PUSH_TAG), {
+            className: TOOL,
+        });
         const remove = button(
             gettext("Remove image"),
-            gettext("Remove image"),
+            icon("image-off"),
             () => {
                 // The button goes away, and the focus would go with it.
                 title.focus();
@@ -993,7 +1000,7 @@ export class BookmarkNode extends Block {
                     node.__image = 0;
                 });
             },
-            TOOL,
+            { className: TOOL },
         );
 
         const title = field(
@@ -1050,7 +1057,7 @@ export class BookmarkNode extends Block {
             gettext("Link to the page"),
             ({ url }) => load(url),
         );
-        dom.append(bar(editor, key, reload, remove), form, card);
+        dom.append(bar(editor, key, toolGroup(reload, remove)), form, card);
         // Not before Lexical has finished drawing.
         if (linked.delete(key)) queueMicrotask(() => load(shown));
 
@@ -1133,7 +1140,7 @@ export class SocialPostNode extends Block {
         };
         const reload = button(
             gettext("Load again"),
-            gettext("Load again"),
+            icon("refresh-cw"),
             () =>
                 loadDetails(
                     editor,
@@ -1143,12 +1150,12 @@ export class SocialPostNode extends Block {
                     (node, answer) => node.updateFromJSON(answer),
                     HISTORY_PUSH_TAG,
                 ),
-            { className: "tool-button" },
+            { className: TOOL },
         );
 
         const remove = button(
             gettext("Remove images"),
-            gettext("Remove images"),
+            icon("image-off"),
             () => {
                 // The button goes away, and the focus would go with it.
                 reload.focus();
@@ -1158,7 +1165,7 @@ export class SocialPostNode extends Block {
                     node.__linkImage = 0;
                 });
             },
-            { className: "tool-button" },
+            { className: TOOL },
         );
 
         const image = (className) => el("img", { className, draggable: false, alt: "" });
@@ -1214,7 +1221,7 @@ export class SocialPostNode extends Block {
             state,
             problem,
         );
-        dom.append(bar(editor, key, reload, remove), card);
+        dom.append(bar(editor, key, toolGroup(reload, remove)), card);
 
         const showStored = (target, number) =>
             showImage(target, details(editor, key, number)?.src ?? "");
@@ -1360,7 +1367,7 @@ export class DiagramNode extends Block {
             event.preventDefault();
             continueBelow(editor, key);
         });
-        dom.append(bar(editor, key, ...sizes), frame, caption, alt);
+        dom.append(bar(editor, key, sizes), frame, caption, alt);
 
         let shown = "";
         let timer = 0;

@@ -12,7 +12,7 @@ import {
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
 import { blockButtons, choiceButtons } from "./blocks.mjs";
-import { button, el, gettext } from "./dom.mjs";
+import { el, gettext, icon } from "./dom.mjs";
 import { $containerAround, $isInfobox } from "./containers.mjs";
 
 // The code block is a node of Lexical, which has no field for a size.
@@ -42,23 +42,27 @@ export function registerBlockBar(editor, shell) {
     let isWriting = false;
     let pointer = "";
 
-    const choice = ($is, $set, names) =>
-        choiceButtons(names, (value) =>
+    const choice = ($is, $set, looks) =>
+        choiceButtons(looks, (value) =>
             editor.update(() => {
                 const node = $getNodeByKey(key);
                 if ($is(node)) $set(node, value);
             }),
         );
     const [sizes, markSize] = choice($isCodeNode, (node, value) => $setState(node, size, value), {
-        regular: gettext("Normal"),
-        wide: gettext("Wide"),
+        regular: [gettext("Normal"), icon("square")],
+        wide: [gettext("Wide"), icon("rectangle-horizontal")],
     });
     const [positions, markPosition] = choice(
         $isInfobox,
         (node, value) => {
             node.getWritable().__position = value;
         },
-        { regular: gettext("Normal"), left: gettext("Left"), right: gettext("Right") },
+        {
+            regular: [gettext("Normal"), icon("square")],
+            left: [gettext("Left"), icon("panel-left")],
+            right: [gettext("Right"), icon("panel-right")],
+        },
     );
     const bar = el(
         "div",
@@ -68,8 +72,8 @@ export function registerBlockBar(editor, shell) {
             "aria-label": gettext("Block"),
             hidden: true,
         },
-        ...sizes,
-        ...positions,
+        sizes,
+        positions,
         // Lexical puts the cursor back into the moved block.
         ...blockButtons(editor, () => key, () => ({})),
     );
@@ -95,8 +99,8 @@ export function registerBlockBar(editor, shell) {
             const isInside = isHere || editor.getRootElement()?.contains(document.activeElement);
             bar.hidden = !node || !isInside || isWriting;
 
-            for (const control of sizes) control.hidden = !$isCodeNode(node);
-            for (const control of positions) control.hidden = !$isInfobox(node);
+            sizes.hidden = !$isCodeNode(node);
+            positions.hidden = !$isInfobox(node);
             if ($isCodeNode(node)) markSize($getState(node, size));
             if ($isInfobox(node)) markPosition(node.__position);
             for (const each of $getRoot().getChildren()) {

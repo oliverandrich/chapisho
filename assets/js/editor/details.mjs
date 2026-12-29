@@ -2,7 +2,7 @@
 // Opens the dialog of the media page for an image of the text.
 // It saves at once, since the name, the description and the credit belong to the image.
 import { csrfToken, data, request } from "./data.mjs";
-import { button, el, gettext } from "./dom.mjs";
+import { button, el, gettext, icon } from "./dom.mjs";
 import { imageData, learn } from "./images.mjs";
 
 const dialog = document.querySelector("#image");
@@ -70,26 +70,31 @@ place.addEventListener("submit", async (event) => {
     }
 });
 
-/** Bring a button up to date: `number` is its image, or 0. A dot stands for a missing description. */
-export function syncDetails(control, number) {
+/** Bring a button and its label up to date: `number` is their image, or 0. */
+export function syncDetails([control, label], number) {
     const image = imageData(number);
-    const isUndescribed = Boolean(image) && !image.alt;
     control.dataset.number = number;
     control.hidden = !image || Boolean(image.missing || image.isFixed);
-    control.toggleAttribute("data-undescribed", isUndescribed);
-    control.title = isUndescribed
-        ? `${gettext("Image details")} (${gettext("no description yet")})`
-        : gettext("Image details");
-    control.setAttribute("aria-label", control.title);
+    label.hidden = control.hidden || Boolean(image.alt);
 }
 
-const openOwn = ({ currentTarget }) => open(Number(currentTarget.dataset.number));
-
-/** A button for the details of an image, which syncDetails() names. */
-export const detailsButton = (content, className) =>
-    button(gettext("Image details"), content, openOwn, {
-        className: `details-button ${className}`,
+/** Let both open the dialog of their image. */
+export function mountDetails([control, label]) {
+    control.addEventListener("click", () => open(Number(control.dataset.number)));
+    label.addEventListener("click", () => {
+        // The dialog gives the focus back, and the label is gone once the image has a description.
+        control.focus();
+        control.click();
     });
+}
 
-/** The same for a button of the template. */
-export const mountDetails = (control) => control.addEventListener("click", openOwn);
+/** A button for the details of an image, and the label on an image that nobody has described. */
+export function detailsButtons(className) {
+    const text = gettext("Alt text missing");
+    const controls = [
+        button(gettext("Image details"), icon("pencil"), null, { className }),
+        button(text, text, null, { className: "missing-label" }),
+    ];
+    mountDetails(controls);
+    return controls;
+}
