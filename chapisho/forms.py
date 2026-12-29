@@ -39,6 +39,19 @@ from chapisho.models import (
 )
 
 
+# For a password that readers get, so nobody's own one belongs into the field.
+# HTML knows `autocomplete` alone. Each password manager has an attribute of its own.
+PASSWORD_ATTRS = {
+    "autocomplete": "new-password",
+    "data-1p-ignore": True,
+    "data-bwignore": True,
+    # Dashlane
+    "data-form-type": "other",
+    # LastPass
+    "data-lpignore": "true",
+}
+
+
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
@@ -58,7 +71,7 @@ class AccessForm(forms.ModelForm):
         label=_("Password"),
         max_length=100,
         required=False,
-        widget=forms.PasswordInput(render_value=True, attrs={"autocomplete": "new-password"}),
+        widget=forms.PasswordInput(render_value=True, attrs=PASSWORD_ATTRS),
         help_text=_(
             "Without one, everybody can read the blog. Nobody can look the password up later,"
             " so note it down."
@@ -595,8 +608,8 @@ class DetailsForm(forms.Form):
         label=_("Password"),
         max_length=100,
         required=False,
-        # No browser should fill in that of an account. A refused form keeps the input.
-        widget=forms.PasswordInput(render_value=True, attrs={"autocomplete": "new-password"}),
+        # A refused form keeps the input.
+        widget=forms.PasswordInput(render_value=True, attrs=PASSWORD_ATTRS),
         help_text=_(
             "Optional. A shared link then shows no preview. Nobody can look the password up"
             " later, so note it down."

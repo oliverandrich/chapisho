@@ -7,10 +7,11 @@ from unittest import mock
 
 from django.apps import apps
 from django.contrib.auth.hashers import check_password, make_password
-from django.test import Client, TestCase
+from django.test import Client, SimpleTestCase, TestCase
 from django.utils import timezone
 
 from chapisho import passwords
+from chapisho.forms import AccessForm, DetailsForm
 from chapisho.models import HourlyCount, Page, Post, Site
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
@@ -213,6 +214,21 @@ class StudioTest(PublishingCase):
     def test_only_those_who_may_publish_get_the_field(self):
         post = self.protected(Role.CONTRIBUTOR)
         self.assertNotContains(self.client.get(self.url("edit", post)), 'name="password"')
+
+
+class PasswordManagerTest(SimpleTestCase):
+    def test_no_manager_fills_in_a_password_for_readers(self):
+        expected = {
+            "autocomplete": "new-password",
+            "data-1p-ignore": True,
+            "data-bwignore": True,
+            "data-form-type": "other",
+            "data-lpignore": "true",
+        }
+        for form in (DetailsForm, AccessForm):
+            with self.subTest(form.__name__):
+                attrs = form.base_fields["password"].widget.attrs
+                self.assertEqual({name: attrs.get(name) for name in expected}, expected)
 
 
 class MigrationTest(TestCase):
