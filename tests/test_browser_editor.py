@@ -466,9 +466,7 @@ class BlockTest(EditorCase):
         self.insert("image")
         # The block holds one image, so it takes the first one.
         self.drop("[data-block=image] [data-upload]", "PNG", "JPEG")
-        expect(self.page.locator("[data-block=image] > img")).to_have_js_property(
-            "naturalWidth", 600
-        )
+        expect(self.page.locator("[data-block=image] img")).to_have_js_property("naturalWidth", 600)
 
         self.page.locator("#text > p").last.click()
         self.insert("gallery")
@@ -548,7 +546,7 @@ class BlockTest(EditorCase):
         self.assertNotIn("/media/", json.dumps(post.content))
 
         self.open(post)
-        shown = self.page.locator("[data-block=image] > img")
+        shown = self.page.locator("[data-block=image] img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
     def test_a_gallery(self):
@@ -664,11 +662,11 @@ class BlockTest(EditorCase):
                 field = dialog.get_by_label("Description")
                 expect(field).to_be_visible()
 
-                shown = dialog.locator("img").bounding_box()
+                shown = dialog.locator("picture").bounding_box()
                 last = dialog.get_by_label("Link of the credit").bounding_box()
                 box = field.bounding_box()
                 assert shown and last and box
-                # The description takes the room, or a flat image gets a margin of its own.
+                # The description takes the room, or the area around a flat image does.
                 bottom = shown["y"] + shown["height"]
                 self.assertAlmostEqual(last["y"] + last["height"], bottom, delta=1)
                 heights.append(box["height"])
@@ -714,7 +712,7 @@ class BlockTest(EditorCase):
         post.content = showing({"type": "image", "image": image.pk})
         post.save()
         self.open(post)
-        self.text.locator("[data-block=image] > img").click()
+        self.text.locator("[data-block=image] img").click()
         image.delete()
         self.text.get_by_role("button", name="Image details").click()
         dialog = self.page.get_by_role("dialog", name="Image")
@@ -739,7 +737,7 @@ class BlockTest(EditorCase):
         self.text.click()
         block = {"type": "image", "version": 1, "image": image.pk, "caption": "", "size": "wide"}
         self.paste_block(block)
-        shown = self.page.locator("[data-block=image] > img")
+        shown = self.page.locator("[data-block=image] img")
         expect(shown).to_have_js_property("naturalWidth", 600)
 
     def test_the_bar_works_from_a_field_that_the_keyboard_reached(self):
@@ -1352,7 +1350,7 @@ class KindTest(EditorCase):
             has_touch=True,
         )
         page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
-        page.locator("[data-block=image] > img").click()
+        page.locator("[data-block=image] img").click()
 
         buttons = page.get_by_role("toolbar", name="Block").get_by_role("button")
         expect(buttons).to_have_count(8)
@@ -1392,7 +1390,7 @@ class BlockPositionTest(EditorCase):
         )
         post.save()
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
-        shown = self.text.locator("[data-block] > img")
+        shown = self.text.locator("[data-block=image] img")
         expect(shown).to_have_count(2)
 
         def top(number: int) -> float:
@@ -1416,7 +1414,7 @@ class BlockPositionTest(EditorCase):
         post.save()
         self.open(post)
         caret = self.text.locator(".block-caret")
-        expect(self.text.locator("[data-block] > img")).to_be_visible()
+        expect(self.text.locator("[data-block=image] img")).to_be_visible()
         expect(caret).to_have_count(0)
 
         self.text.focus()
@@ -1438,7 +1436,7 @@ class BlockPositionTest(EditorCase):
         post.save()
         self.page.emulate_media(forced_colors="active")
         self.open(post)
-        shown = self.text.locator("[data-block] > img")
+        shown = self.text.locator("[data-block=image] .block-frame:has(img)")
         expect(shown).to_have_css("outline-style", "none")
 
         shown.click()

@@ -87,7 +87,7 @@ class ContributorToReaderTest(BrowserTestCase):
         self.context.clear_cookies()
         self.sign_in(self.contributor)
         self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
-        self.page.locator("[data-block=image] > img").click()
+        self.page.locator("[data-block=image] img").click()
         text = self.page.locator("#text")
         expect(text.get_by_role("button", name="Remove image")).to_be_visible()
         expect(text.get_by_role("button", name="Image details")).to_be_hidden()

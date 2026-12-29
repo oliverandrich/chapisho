@@ -376,7 +376,7 @@ export class ImageNode extends Block {
         );
         const image = el("img", {
             className:
-                "block-frame block h-auto w-full rounded-md group-aria-busy/block:animate-pulse group-data-[size=full]/block:rounded-none",
+                "rounded-md group-aria-busy/block:animate-pulse group-data-[size=full]/block:rounded-none",
             draggable: false,
         });
         const caption = field(
@@ -411,9 +411,17 @@ export class ImageNode extends Block {
             { className: TOOL },
         );
         const own = toolGroup(edits[0], remove);
-        // The label lies on the lower edge of the image, wherever that is.
-        const edge = el("div", { className: "relative" }, edits[1]);
-        dom.append(bar(editor, key, sizes, own), input, zone, error, image, edge, caption);
+        // As wide as the image, which may be smaller than its place. The label lies on it.
+        const frame = el(
+            "div",
+            {
+                className:
+                    "block-frame relative mx-auto w-fit max-w-full rounded-md group-data-[size=full]/block:rounded-none",
+            },
+            image,
+            edits[1],
+        );
+        dom.append(bar(editor, key, sizes, own), input, zone, error, frame, caption);
 
         return (node) => {
             const pending = uploads.get(key);
@@ -423,12 +431,14 @@ export class ImageNode extends Block {
             dom.setAttribute("aria-busy", Boolean(pending?.previews.length));
             zone.hidden = Boolean(src) || (node.__image > 0 && !stored);
             showImage(image, src);
-            caption.hidden = own.hidden = !src;
+            frame.hidden = caption.hidden = own.hidden = !src;
             syncDetails(edits, node.__image);
             remove.disabled = Boolean(pending?.previews.length);
-            // The browser reserves the space before the image arrives.
-            if (stored?.width && !pending)
-                Object.assign(image, { width: stored.width, height: stored.height });
+            // The browser reserves the space before the image arrives. A preview has its own size.
+            for (const side of ["width", "height"]) {
+                if (stored?.width && !pending) image[side] = stored[side];
+                else image.removeAttribute(side);
+            }
             image.alt = stored?.alt ?? "";
             error.textContent =
                 pending?.error ?? (stored?.missing ? gettext("This image no longer exists.") : "");

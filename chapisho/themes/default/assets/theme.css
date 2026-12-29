@@ -181,7 +181,10 @@ hr { margin-block: 1.5rem 2.9rem; border: 0; border-top: 1px solid var(--line); 
 figure { margin: 0; }
 .e-content > figure:not(.quote), .entry > .cover { margin-block: 0.8rem 2.2rem; }
 .entry > .e-content > figure:not(.quote) { margin-top: 0; padding-top: 0.8rem; }
-figure img { width: 100%; border-radius: 12px; }
+figure img { border-radius: 12px; }
+/* A small image keeps the size in its attributes. `width: auto` would take that of `sizes`. */
+:is(.image, .cover) img { margin-inline: auto; }
+figure:where(:not(.image, .cover)) img { width: 100%; }
 .full img { border-radius: 0; }
 figcaption { margin-top: 0.7rem; color: var(--quiet); text-align: center; font-size: 0.875rem; }
 .quote > figcaption { text-align: left; }

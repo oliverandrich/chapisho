@@ -11,10 +11,11 @@
     <h1 class="mt-2 mb-6 text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Image" %}</h1>
     <div id="image-details" class="max-w-308 text-sm">
         <div class="grid gap-x-8 gap-y-3 md:grid-cols-[3fr_2fr] lg:grid-cols-[minmax(0,1fr)_22rem]">
-            <picture class="min-w-0">
-                {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 1328px) 848px, (min-width: 1024px) calc(100vw - 480px), (min-width: 768px) 60vw, 100vw">{% endif %}
-                {# A flat image fills the height of the form beside it. #}
-                <img src="{{ row.picture.src }}" alt="{{ row.image.alt }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" class="max-h-[70dvh] min-h-full w-full rounded-lg bg-zinc-100 object-contain max-md:max-h-[35dvh] dark:bg-zinc-800">
+            {# The area is as high as the form beside it. A small image keeps the size in its attributes. #}
+            <picture class="grid min-w-0 grid-cols-1 place-items-center overflow-hidden rounded-lg bg-zinc-100 dark:bg-zinc-800">
+                {# Without `hidden`, the source would take a row of the grid. #}
+                {% if row.picture.srcset %}<source type="image/avif" srcset="{{ row.picture.srcset }}" sizes="(min-width: 1328px) 848px, (min-width: 1024px) calc(100vw - 480px), (min-width: 768px) 60vw, 100vw" class="hidden">{% endif %}
+                <img src="{{ row.picture.src }}" alt="{{ row.image.alt }}" width="{{ row.picture.width }}" height="{{ row.picture.height }}" class="max-h-[70dvh] object-contain max-md:max-h-[35dvh]">
             </picture>
             <div class="min-w-0">
                 <p class="text-muted">

@@ -10,8 +10,8 @@
     </div>
     <figure class="group/cover"{% if not entry.cover %} hidden{% endif %}>
         {# A click selects the image, as it does with a block in the text. #}
-        <div data-picture tabindex="0" role="group" aria-label="{% translate 'Cover image' %}" class="block-frame relative rounded-md focus:outline-accent">
-            <img alt="{{ cover_picture.alt|default:'' }}" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="block h-auto w-full rounded-md group-aria-busy:animate-pulse">
+        <div data-picture tabindex="0" role="group" aria-label="{% translate 'Cover image' %}" class="block-frame relative mx-auto w-fit max-w-full rounded-md focus:outline-accent">
+            <img alt="{{ cover_picture.alt|default:'' }}" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="rounded-md group-aria-busy:animate-pulse">
             {# Without a picture, there is nothing to click on, so the bar is always there. #}
             <div role="toolbar" aria-label="{% translate 'Cover image' %}" class="block-bar bottom-full left-1/2 mb-3 hidden group-focus-within/cover:block [img[hidden]+&]:static [img[hidden]+&]:mb-0 [img[hidden]+&]:block [img[hidden]+&]:translate-x-0">
                 <div class="tool-group">

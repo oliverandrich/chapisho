@@ -126,7 +126,7 @@ class SelectionTest(BrowserTestCase):
                 bottom = outer["y"] + outer["height"] - button["y"] - button["height"]
                 self.assertTrue(0 < right < 45 and 0 < bottom < 30, (right, bottom))
 
-                image = dialog.locator("img").bounding_box()
+                image = dialog.locator("picture").bounding_box()
                 uses = dialog.get_by_role("region", name="Used in").bounding_box()
                 assert image and uses
                 self.assertEqual(uses["x"], image["x"])
@@ -174,8 +174,8 @@ class SelectionTest(BrowserTestCase):
         address = self.url(f"/sites/ada/media/{image.pk}/?q=tea")
         self.page.set_viewport_size({"width": 1920, "height": 1000})
         self.page.goto(address)
-        # The image takes most of the room, up to the variant that its `sizes` ask for.
-        box = self.page.get_by_role("main").locator("img").bounding_box()
+        # The area of the image takes most of the room, up to the width that `sizes` names.
+        box = self.page.get_by_role("main").locator("picture").bounding_box()
         assert box
         self.assertGreater(box["width"], 800)
         self.assertLessEqual(box["width"], 850)
