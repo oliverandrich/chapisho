@@ -134,6 +134,7 @@ EDITOR_TEXTS = [
     gettext_noop("Remove link"),
     gettext_noop("Remove tag"),
     gettext_noop("Right"),
+    gettext_noop("Run JavaScript"),
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
     gettext_noop("Sensitive images"),
@@ -642,7 +643,7 @@ def check_code(request: HttpRequest, access: Access) -> JsonResponse:
         # The code must not act with the rights of the account, so it belongs to no origin.
         "sandbox": ["allow-scripts"],
         "default-src": [CSP.NONE],
-        "script-src": [CSP.SELF],
+        "script-src": [CSP.SELF, CSP.UNSAFE_INLINE],
         "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
         "img-src": [CSP.SELF, "data:"],
         "media-src": [CSP.SELF],

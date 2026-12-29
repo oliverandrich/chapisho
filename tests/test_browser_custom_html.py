@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The block for HTML and CSS: written in the editor, read on the blog."""
 
+from unittest.mock import ANY
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -105,11 +106,48 @@ class CustomHtmlTest(EditorCase):
                 field.value = text;
                 field.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste" }));
             }""",
-            f"<!-- a -->\n<style>\n{CSS}\n</style>\n\n{HTML}",
+            f"<!-- a -->\n<style>\n{CSS}\n</style>\n\n{HTML}\n<script>\na()\n</script>"
+            '<script type="application/ld+json">{}</script>',
         )
         self.assert_styled(self.preview)
         block = self.block(post)
-        self.assertEqual((block["html"], block["css"]), (f"<!-- a -->\n\n\n{HTML}", CSS))
+        self.assertEqual((block["html"], block["css"]), (ANY, CSS))
+        self.assertIn(HTML, block["html"])
+        self.assertIn("ld+json", block["html"])
+        self.assertNotIn("a()", block["html"])
+        self.assertEqual(block["js"], "a()")
+
+    def test_a_script_runs_in_the_preview_after_a_click(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("html")
+        self.page.keyboard.insert_text("<p>before</p>")
+        run = self.text.get_by_role("button", name="Run JavaScript")
+        expect(self.preview.get_by_text("before")).to_be_visible()
+        expect(run).to_be_hidden()
+
+        self.text.get_by_role("tab", name="JavaScript").click()
+        script = 'document.querySelector("p").textContent = "after"'
+        self.page.keyboard.insert_text(script)
+        self.assertEqual(self.block(post)["js"], script)
+        # An endless loop would block the editor of some browsers at each start.
+        expect(self.preview.get_by_text("before")).to_be_visible()
+        run.click()
+        expect(self.preview.get_by_text("after")).to_be_visible()
+
+        # A change stops what ran, and an error is told.
+        field = self.text.get_by_label("JavaScript", exact=True)
+        field.fill('throw new Error("no fog")')
+        expect(self.preview.get_by_text("before")).to_be_visible()
+        run.click()
+        alert = self.text.locator("[data-block=html] [role=alert]")
+        expect(alert).to_contain_text("no fog")
+        field.fill("let = = 1")
+        expect(alert).to_be_hidden()
+        run.click()
+        expect(alert).to_contain_text("SyntaxError")
+        # They are the point of this test.
+        self.page_errors.clear()
 
     def test_the_editor_names_what_the_blog_leaves_out(self):
         self.new_post()
@@ -194,11 +232,14 @@ class CustomHtmlTest(EditorCase):
             ):
                 self.site.theme = theme
                 self.site.save()
-                post = self.holding(f'{HTML}<b style="color: rgb(7, 8, 9)">c</b>', size="wide")
+                script = 'document.querySelector("i").textContent = "ran"'
+                html = f'{HTML}<b style="color: rgb(7, 8, 9)">c</b><i></i>'
+                post = self.holding(html, size="wide", js=script)
                 post.slug = f"a-{theme}"
                 post.publish(timezone.now())
                 port = urlsplit(self.live_server_url).port
                 self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
                 self.assert_styled(self.page)
                 expect(self.page.locator("b")).to_have_css("color", "rgb(7, 8, 9)")
+                expect(self.page.locator("i")).to_have_text("ran")
                 expect(self.page.get_by_text("Below")).not_to_have_css("color", "rgb(4, 5, 6)")

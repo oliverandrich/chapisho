@@ -2662,3 +2662,12 @@ msgstr "Art des Codes"
 #: chapisho/custom_html.py
 msgid "The CSS closes more braces } than it opens."
 msgstr "Das CSS schließt mehr Klammern } als es öffnet."
+
+#: chapisho/custom_html.py
+#, python-brace-format
+msgid "Scripts from other servers do not load: {names}. Please paste their code here."
+msgstr "Skripte von anderen Servern werden nicht geladen: {names}. Füge ihren Code hier ein."
+
+#: chapisho/writing.py
+msgid "Run JavaScript"
+msgstr "JavaScript ausführen"

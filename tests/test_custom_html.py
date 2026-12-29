@@ -92,6 +92,21 @@ class CleanTest(SimpleTestCase):
                 [problem] = custom_html.problems(custom_html.Code(source), set())
                 self.assertIn(expected, problem)
 
+        scripts = (
+            custom_html.Code('<script src="https://cdn.example/a.js"></script>'),
+            custom_html.Code(js='import { a } from "https://cdn.example/a.js"'),
+            custom_html.Code(js="await import('https://cdn.example/a.js')"),
+        )
+        for code in scripts:
+            with self.subTest(code):
+                [problem] = custom_html.problems(code, set())
+                self.assertIn("cdn.example", problem)
+        own = custom_html.Code('<script src="https://ada.example/a.js"></script>')
+        [problem] = custom_html.problems(own, {"ada.example"})
+        self.assertIn("script", problem)
+        link = custom_html.Code(js='location = "https://a.example/"')
+        self.assertEqual(custom_html.problems(link, set()), [])
+
         remote = custom_html.Code("", "a { background: url('https://cdn.example/a.png') }")
         self.assertIn("cdn.example", custom_html.problems(remote, set())[0])
         links = '<a href="https://a.example">a</a><img src="https://ada.example/media/a.jpg">'
@@ -108,6 +123,22 @@ class RenderTest(SimpleTestCase):
         )
         self.assertEqual(content.render(state, {}), f"<div>{HTML}</div>")
         self.assertEqual(content.plain_text(page).strip(), "Strategy")
+
+    def test_a_script_runs_on_the_page_alone(self):
+        script = 'a("</script><!-- b")'
+        state = showing(block(js=script))
+        page = content.render(state, {}, on_page=True)
+        inner = r'a("\x3C/script>\x3C!-- b")'
+        self.assertIn(f'{HTML}<script type="module">{inner}</script></div>', page)
+        self.assertNotIn("script", content.render(state, {}))
+        self.assertEqual(content.plain_text(page).strip(), "Strategy")
+        [shown] = content.rendered_blocks(state, {})
+        self.assertIn('<code class="language-javascript">', shown.html)
+
+        # It may build everything that readers see.
+        alone = showing(block("", "", js="a()"))
+        self.assertIn("a()", content.render(alone, {}, on_page=True))
+        self.assertFalse(content.is_empty(alone))
 
     def test_the_studio_shows_the_code_and_never_the_html(self):
         html = '<p hx-post="/delete/" hx-trigger="load">a</p>'
@@ -161,6 +192,18 @@ class BlogTest(WritingCase):
                     self.assertNotIn("unsafe-inline", policy.replace("style-src-attr 'unsafe", ""))
                     self.assertIn(HTML, page)
 
+        # The CSS must not hide the script from the search for both.
+        tricky = '/* <script type="module"> */ b { }'
+        entry = self.entry(content=showing(block(css=tricky, js="a()\r\nb()")), slug="c")
+        entry.publish(timezone.now())
+        policy, page = self.policy(f"/{entry.address}/")
+        for code in (custom_html.scoped(tricky), "a()\nb()"):
+            with self.subTest(code):
+                self.assertIn(code, page)
+                digest = b64encode(sha256(code.encode()).digest()).decode()
+                self.assertIn(f"'sha256-{digest}'", policy)
+        self.assertNotIn("unsafe-inline", policy.split("script-src")[1].split(";")[0])
+
         other = self.entry(content=written("a"), slug="b")
         other.publish(timezone.now())
         self.assertNotIn("sha256", self.policy(f"/{other.address}/")[0])
@@ -205,6 +248,7 @@ class RightTest(WritingCase):
             (showing(*moved), 200),
             (showing(block(css="b {}")), 400),
             (showing(block("<p>b</p>")), 400),
+            (showing(block(js="b()")), 400),
             # Cut, and put back with undo.
             (written("a"), 200),
             (showing(block()), 200),

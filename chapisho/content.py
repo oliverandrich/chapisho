@@ -605,7 +605,7 @@ class Renderer:
         for item in gallery_items(node):
             image_id(item)
         if self.in_studio:
-            parts = zip(custom_html.Code._fields, code, strict=True)
+            parts = zip(("html", "css", "javascript"), code, strict=True)
             blocks = [
                 {"language": language, "children": [{"type": "text", "text": text}]}
                 for language, text in parts
@@ -614,15 +614,21 @@ class Renderer:
             return join(self.code(block, depth) for block in blocks)
 
         html = mark_safe(custom_html.clean(code.html))
-        if not html.strip():
-            return mark_safe("")
         if not self.on_page:
-            return element("div", html)
+            return element("div", html) if html.strip() else mark_safe("")
+        if not html.strip() and not code.js.strip():
+            return mark_safe("")
 
         style = ""
         if code.css.strip():
             style = element("style", mark_safe(custom_html.scoped(code.css)))
-        return format_html('<div class="{}">{}{}</div>', sized("custom-html", size), style, html)
+        script = ""
+        if code.js.strip():
+            # A module has names of its own, so two blocks do not disturb each other.
+            source = mark_safe(custom_html.script(code.js))
+            script = format_html('<script type="module">{}</script>', source)
+        classes = sized("custom-html", size)
+        return format_html('<div class="{}">{}{}{}</div>', classes, style, html, script)
 
     def bookmark(self, node: dict, depth: int) -> SafeString:
         found = read_bookmark(node)
@@ -1029,8 +1035,10 @@ def search_text(title: str, excerpt: str, content: Any, cover: dict) -> str:
 def is_empty(content: Any) -> bool:
     """Whether the content shows neither words nor images nor videos, but at most a divider."""
 
-    # A block for HTML may hold a drawing alone.
-    if image_ids(content) or any(custom_html.clean(code.html).strip() for code in codes(content)):
+    # A block for HTML may hold a drawing alone, or a script that builds everything.
+    if image_ids(content) or any(
+        custom_html.clean(code.html).strip() or code.js.strip() for code in codes(content)
+    ):
         return False
     # The HTML of a video contains its link.
     return not strip_tags(render(content, {})).strip()
@@ -1048,7 +1056,10 @@ NO_SENTENCE = re.compile(
     r"""|<aside .*?</aside>""",
     re.DOTALL,
 )
-STYLE = re.compile(r"<style>.*?</style>", re.DOTALL)
+# The CSS or the script of a block for HTML. Either may hold the tag of the other as text.
+OWN_CODE = re.compile(
+    r'<style>(?P<css>.*?)</style>|<script type="module">(?P<js>.*?)</script>', re.DOTALL
+)
 # The later ones come from a block for HTML.
 BLOCK_END = re.compile(
     r"</(?:p|h[1-6]|li|blockquote|pre|figure|div|section|article|header|footer|td|th|dt|dd|a"
@@ -1065,7 +1076,7 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
 def plain_text(source: str) -> str:
     """The words of rendered content, without diagrams, captions and the sources of quotes."""
 
-    source = CAPTION.sub("", DIAGRAM.sub(" ", STYLE.sub("", source)))
+    source = CAPTION.sub("", DIAGRAM.sub(" ", OWN_CODE.sub("", source)))
     return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
 
 

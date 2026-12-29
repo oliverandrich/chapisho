@@ -90,7 +90,7 @@ One account can hold a different role on each site.
 - A video loads from its provider only after the reader clicks it.
 - The server fetches its preview image and title once, while the author writes.
 - Images and videos have three sizes: normal, wide and full width.
-- Editors and admins can add a block with HTML and CSS of their own. Its CSS holds for the block alone.
+- Editors and admins can add a block with HTML, CSS and JavaScript of their own. Its CSS holds for the block alone.
 
 ## Themes
 

@@ -62,9 +62,8 @@ MENTIONS_LENGTH = 200
 
 # The server of a video or post, as content.py writes it. Only the characters of a host may enter
 # the policy.
-# No text holds them, since it is escaped, and custom_html.py removes a <style> in the HTML.
+# No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
-STYLE = re.compile(r"<style>(.*?)</style>", re.DOTALL)
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
@@ -373,7 +372,8 @@ def with_sources(
 ) -> HttpResponse:
     """Allow what the entries on the page need, and nothing else.
 
-    These are the frames of servers, such as for PeerTube, and the CSS of blocks for HTML.
+    These are the frames of servers, such as for PeerTube, and the CSS and scripts of
+    blocks for HTML.
     """
 
     shown = [each["content"] for each in shown_entries(data)]
@@ -381,8 +381,10 @@ def with_sources(
     if hosts := {host for html in shown for host in PLAYER.findall(html)}:
         additions["frame-src"] = [f"https://{host}" for host in sorted(hosts)]
     if any(CUSTOM_HTML in html for html in shown):
-        styles = {css for html in shown for css in STYLE.findall(html)}
-        additions["style-src"] = sorted(map(source_hash, styles))
+        found = [match for html in shown for match in content.OWN_CODE.finditer(html)]
+        for directive, kind in (("style-src", "css"), ("script-src", "js")):
+            codes = {match[kind] for match in found} - {None}
+            additions[directive] = sorted(map(source_hash, codes))
         # A hash does not work for attributes. They reach no more than the element they are on.
         additions["style-src-attr"] = [CSP.UNSAFE_INLINE]
     return extend(request, response, additions) if additions else response

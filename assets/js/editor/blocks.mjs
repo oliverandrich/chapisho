@@ -1439,11 +1439,12 @@ export class DiagramNode extends Block {
 }
 
 // The kinds of code in a block for HTML, with the names of their tabs.
-const CODES = { html: "HTML", css: "CSS" };
+const CODES = { html: "HTML", css: "CSS", js: "JavaScript" };
 
 export class HtmlNode extends Block {
     __html = "";
     __css = "";
+    __js = "";
     // The images of the media page in the HTML, so nobody deletes them as unused.
     __images = [];
     __size = "regular";
@@ -1454,6 +1455,7 @@ export class HtmlNode extends Block {
             json: nodeSchema()({
                 html: withField(stringValue(), { field: "__html" }),
                 css: withField(stringValue(), { field: "__css" }),
+                js: withField(stringValue(), { field: "__js" }),
                 images: withField(arrayValue(picture), { field: "__images" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
             }),
@@ -1515,14 +1517,15 @@ export class HtmlNode extends Block {
         );
         choose("html");
 
-        // Pasted code often holds its CSS in the same text.
+        // Pasted code often holds its CSS and scripts in the same text.
         fields.html.addEventListener("input", ({ inputType }) => {
-            if (inputType !== "insertFromPaste" || !/<(style|body)\b/i.test(fields.html.value)) return;
+            if (inputType !== "insertFromPaste" || !/<(style|script|body)\b/i.test(fields.html.value)) return;
 
-            const { html, css } = splitCode(fields.html.value);
+            const { html, css, js } = splitCode(fields.html.value);
             change(editor, key, (node) => {
                 node.__html = html;
                 node.__css = [node.__css, css].filter(Boolean).join("\n\n");
+                node.__js = [node.__js, js].filter(Boolean).join("\n\n");
                 $noteImages(node);
             });
         });
@@ -1569,24 +1572,36 @@ export class HtmlNode extends Block {
             tabIndex: -1,
             src: data.urls.codeFrame,
         });
-        const frame = el(
+        // Not by itself, since an endless loop could block the editor each time somebody opens it.
+        const run = el(
+            "button",
+            {
+                type: "button",
+                className: "cursor-pointer text-accent hover:underline",
+                // Safari would take the focus from the code, which hides the button.
+                onmousedown: (event) => event.preventDefault(),
+                onclick: () => {
+                    isRunning = true;
+                    reload();
+                },
+            },
+            gettext("Run JavaScript"),
+        );
+        const result = el(
             "div",
-            { className: "block-frame rounded-lg" },
-            source,
+            { className: "py-3" },
             el(
                 "div",
-                { className: "py-3 group-data-[open=true]/block:hidden" },
-                el(
-                    "p",
-                    {
-                        className:
-                            "mb-2 hidden text-sm font-medium text-muted group-focus-within/block:block group-[.selected]/block:block",
-                    },
-                    gettext("Preview"),
-                ),
-                preview,
+                {
+                    className:
+                        "mb-2 hidden justify-between text-sm font-medium text-muted group-focus-within/block:flex group-[.selected]/block:flex",
+                },
+                el("span", {}, gettext("Preview")),
+                run,
             ),
+            preview,
         );
+        const frame = el("div", { className: "block-frame rounded-lg" }, source, result);
         dom.append(
             bar(editor, key, sizes, ...(data.mayCode ? [toolGroup(insertImage)] : [])),
             frame,
@@ -1595,17 +1610,39 @@ export class HtmlNode extends Block {
         let shown = "",
             timer = 0,
             answer = null,
-            port = null;
+            port = null,
+            isRunning = false,
+            failure = "";
+        const tell = () => {
+            const messages = [...(answer?.problems ?? []), failure].filter(Boolean);
+            problems.replaceChildren(...messages.map((message) => el("li", {}, message)));
+        };
         const draw = () => {
-            if (answer) port?.postMessage(answer);
+            if (!answer?.html && !answer?.css && !isRunning) return;
+
+            port?.postMessage({
+                html: answer?.html ?? "",
+                css: answer?.css ?? "",
+                js: isRunning ? JSON.parse(shown).js : "",
+            });
+        };
+        // The only way to end what a script started. It leaves no entry in the history.
+        const reload = () => {
+            failure = "";
+            tell();
+            preview.contentWindow?.location.replace(data.urls.codeFrame);
         };
         // Moving the block loads the frame again, which then needs the code again. A channel ends
         // with its block, unlike a listener of the window.
         preview.addEventListener("load", () => {
             const channel = new MessageChannel();
             port = channel.port1;
-            port.onmessage = ({ data: pixels }) => {
-                if (pixels >= 0) setHeight(preview, Math.min(pixels, MAX_HEIGHT));
+            port.onmessage = ({ data: { height, error } }) => {
+                if (height >= 0) setHeight(preview, Math.min(height, MAX_HEIGHT));
+                if (!error) return;
+
+                failure = error;
+                tell();
             };
             preview.contentWindow.postMessage("", "*", [channel.port2]);
             draw();
@@ -1616,26 +1653,31 @@ export class HtmlNode extends Block {
             // Somebody went on writing, and a newer answer follows.
             if (text !== shown) return;
 
-            problems.replaceChildren(...found.problems.map((problem) => el("li", {}, problem)));
-            if ("html" in found) {
-                answer = { html: found.html, css: found.css };
-                draw();
-            }
+            answer = { ...answer, ...found };
+            tell();
+            if (isRunning) reload();
+            else draw();
             dom.setAttribute("aria-busy", false);
             if (found.isLost && dom.isConnected) timer = setTimeout(() => check(text), RETRY_PAUSE);
         };
 
         return (node) => {
-            const code = { html: node.__html, css: node.__css };
+            const code = { html: node.__html, css: node.__css, js: node.__js };
             markSize(node.__size);
             for (const kind of kinds) showCode(fields[kind], code[kind], 9);
             dom.dataset.open = !code.html.trim();
+            run.hidden = !code.js.trim();
+            result.hidden = !code.html.trim() && run.hidden;
             const text = JSON.stringify(code);
             if (text === shown) return;
 
             const isFirst = !shown;
             shown = text;
             clearTimeout(timer);
+            if (isRunning) {
+                isRunning = false;
+                reload();
+            }
             dom.setAttribute("aria-busy", true);
             timer = setTimeout(() => check(text), isFirst ? 0 : DRAWING_PAUSE);
         };

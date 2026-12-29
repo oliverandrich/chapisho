@@ -340,7 +340,7 @@ export function mountEditor(root, { state, kind, onChange }) {
             ? [
                   {
                       label: "HTML",
-                      words: ["html", "css", "code"],
+                      words: ["html", "css", "javascript", "code"],
                       icon: "code-xml",
                       run: (at) => $place(at, $html()),
                       after: inBlock("textarea"),

@@ -8,13 +8,23 @@ function show({ data }) {
     const style = document.createElement("style");
     style.textContent = data.css;
     place.prepend(style);
+    if (!data.js) return;
+
+    // As on the blog. A script in the HTML above would not run.
+    const script = document.createElement("script");
+    script.type = "module";
+    script.textContent = data.js;
+    place.append(script);
 }
 
 addEventListener(
     "message",
     ({ ports: [port] }) => {
         port.onmessage = show;
-        new ResizeObserver(() => port.postMessage(place.offsetHeight)).observe(place);
+        new ResizeObserver(() => port.postMessage({ height: place.offsetHeight })).observe(place);
+        const tell = (error) => port.postMessage({ error: String(error) });
+        addEventListener("error", ({ message }) => tell(message));
+        addEventListener("unhandledrejection", ({ reason }) => tell(reason));
     },
     { once: true },
 );
