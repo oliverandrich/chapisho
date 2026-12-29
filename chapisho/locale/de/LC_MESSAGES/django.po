@@ -2120,6 +2120,10 @@ msgid "For people who cannot see the image."
 msgstr "Für alle, die das Bild nicht sehen können."
 
 #: chapisho/forms.py
+msgid "Author, photographer"
+msgstr "Autor*in, Fotograf*in"
+
+#: chapisho/forms.py
 msgid "The link needs a text."
 msgstr "Der Link braucht einen Text."
 

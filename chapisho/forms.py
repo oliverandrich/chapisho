@@ -491,7 +491,10 @@ class ImageForm(forms.ModelForm):
             "credit_url": PageURLField,
         }
         widgets = {"alt": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
-        help_texts = {"alt": _("For people who cannot see the image.")}  # noqa: RUF012
+        help_texts = {  # noqa: RUF012
+            "alt": _("For people who cannot see the image."),
+            "credit": _("Author, photographer"),
+        }
 
     def __init__(self, *args, **kwargs):
         # The media page has other fields around the dialog.

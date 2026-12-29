@@ -649,6 +649,31 @@ class BlockTest(EditorCase):
         if self.browser.browser_type.name != "webkit":
             expect(block.get_by_role("button", name="Image details")).to_be_focused()
 
+    def test_the_form_of_an_image_is_as_high_as_the_image(self):
+        self.page.set_viewport_size({"width": 1400, "height": 1000})
+        heights = []
+        for size in ((1500, 1000), (1500, 300)):
+            with self.subTest(size=size):
+                image = stored_image(self.site, self.user, image_file(size))
+                post = self.new_post()
+                post.content = showing({"type": "image", "image": image.pk})
+                post.save()
+                self.open(post)
+                self.text.get_by_role("button", name="Alt text missing").click()
+                dialog = self.page.get_by_role("dialog", name="Image")
+                field = dialog.get_by_label("Description")
+                expect(field).to_be_visible()
+
+                shown = dialog.locator("img").bounding_box()
+                last = dialog.get_by_label("Link of the credit").bounding_box()
+                box = field.bounding_box()
+                assert shown and last and box
+                # The description takes the room, or a flat image gets a margin of its own.
+                bottom = shown["y"] + shown["height"]
+                self.assertAlmostEqual(last["y"] + last["height"], bottom, delta=1)
+                heights.append(box["height"])
+        self.assertGreater(heights[0], heights[1] + 100)
+
     def test_a_photo_brings_its_texts_along(self):
         post = self.new_post()
         self.text.click()

@@ -66,6 +66,14 @@ class SelectionTest(BrowserTestCase):
         dialog = page.get_by_role("dialog", name="Image")
         page.get_by_role("link", name="tea 1").click()
         expect(dialog.get_by_label("Name")).to_have_value("tea 1")
+        # The hint stands in the line of its label.
+        credit = dialog.get_by_label("Credit", exact=True)
+        expect(credit).to_have_accessible_description("Author, photographer")
+        label = dialog.get_by_text("Credit", exact=True).bounding_box()
+        hint = dialog.get_by_text("Author, photographer").bounding_box()
+        assert label and hint
+        self.assertGreater(hint["x"], label["x"] + label["width"])
+        self.assertLess(hint["y"], label["y"] + label["height"])
         dialog.get_by_label("Description").fill("At six")
         dialog.get_by_label("Link of the credit").fill("https://example.org/")
         self.button("Save changes").click()
