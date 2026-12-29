@@ -5,16 +5,22 @@ const place = document.querySelector("#code");
 
 function show({ data }) {
     place.innerHTML = data.html;
-    const style = document.createElement("style");
-    style.textContent = data.css;
-    place.prepend(style);
-    if (!data.js) return;
+    if (!data.isRunning) return;
 
-    // As on the blog. A script in the HTML above would not run.
-    const script = document.createElement("script");
-    script.type = "module";
-    script.textContent = data.js;
-    place.append(script);
+    // A browser runs no script that came as a text, but a new element with the same code.
+    for (const script of place.querySelectorAll("script")) {
+        const copy = document.createElement("script");
+        for (const { name, value } of script.attributes) copy.setAttribute(name, value);
+        if (/^(|module|(text|application)\/(x-)?(java|ecma)script)$/i.test(script.type)) {
+            // Without an origin, Safari hides the errors of a script inside the page.
+            copy.src = URL.createObjectURL(new Blob([script.textContent], { type: "text/javascript" }));
+            // As on the blog, one runs after the other.
+            copy.async = false;
+        } else {
+            copy.textContent = script.textContent;
+        }
+        script.replaceWith(copy);
+    }
 }
 
 addEventListener(

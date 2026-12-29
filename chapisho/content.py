@@ -604,31 +604,17 @@ class Renderer:
         # Checked in any case, since the images count as used.
         for item in gallery_items(node):
             image_id(item)
-        if self.in_studio:
-            parts = zip(("html", "css", "javascript"), code, strict=True)
-            blocks = [
-                {"language": language, "children": [{"type": "text", "text": text}]}
-                for language, text in parts
-                if text.strip()
-            ]
-            return join(self.code(block, depth) for block in blocks)
-
-        html = mark_safe(custom_html.clean(code.html))
-        if not self.on_page:
-            return element("div", html) if html.strip() else mark_safe("")
-        if not html.strip() and not code.js.strip():
+        if not code.strip():
             return mark_safe("")
+        if self.in_studio:
+            text = {"type": "text", "text": code}
+            return self.code({"language": "html", "children": [text]}, depth)
+        if self.on_page:
+            html = mark_safe(custom_html.for_page(code))
+            return format_html('<div class="{}">{}</div>', sized("custom-html", size), html)
 
-        style = ""
-        if code.css.strip():
-            style = element("style", mark_safe(custom_html.scoped(code.css)))
-        script = ""
-        if code.js.strip():
-            # A module has names of its own, so two blocks do not disturb each other.
-            source = mark_safe(custom_html.script(code.js))
-            script = format_html('<script type="module">{}</script>', source)
-        classes = sized("custom-html", size)
-        return format_html('<div class="{}">{}{}{}</div>', classes, style, html, script)
+        html = mark_safe(custom_html.clean(code))
+        return element("div", html) if html.strip() else mark_safe("")
 
     def bookmark(self, node: dict, depth: int) -> SafeString:
         found = read_bookmark(node)
@@ -795,16 +781,16 @@ def gallery_items(node: dict) -> list[dict]:
     return items
 
 
-def read_code(node: dict) -> custom_html.Code:
+def read_code(node: dict) -> str:
     """What somebody wrote into a block for HTML."""
 
-    code = custom_html.Code(*(read(node, name, str, "") for name in custom_html.Code._fields))
-    if any(len(text) > custom_html.MAX_LENGTH for text in code):
+    code = read(node, "html", str, "")
+    if len(code) > custom_html.MAX_LENGTH:
         raise TooLongError("The code of a block is too long.")
     return code
 
 
-def codes(content: Any) -> set[custom_html.Code]:
+def codes(content: Any) -> set[str]:
     """The code of each block for HTML."""
 
     return {read_code(node) for node in root_nodes(content) if node.get("type") == "html"}
@@ -1035,10 +1021,8 @@ def search_text(title: str, excerpt: str, content: Any, cover: dict) -> str:
 def is_empty(content: Any) -> bool:
     """Whether the content shows neither words nor images nor videos, but at most a divider."""
 
-    # A block for HTML may hold a drawing alone, or a script that builds everything.
-    if image_ids(content) or any(
-        custom_html.clean(code.html).strip() or code.js.strip() for code in codes(content)
-    ):
+    # A block for HTML may hold a drawing alone, which has no words.
+    if image_ids(content) or not all(map(custom_html.is_empty, codes(content))):
         return False
     # The HTML of a video contains its link.
     return not strip_tags(render(content, {})).strip()
@@ -1058,7 +1042,7 @@ NO_SENTENCE = re.compile(
 )
 # The CSS or the script of a block for HTML. Either may hold the tag of the other as text.
 OWN_CODE = re.compile(
-    r'<style>(?P<css>.*?)</style>|<script type="module">(?P<js>.*?)</script>', re.DOTALL
+    r"<style[^>]*>(?P<css>.*?)</style>|<script[^>]*>(?P<js>.*?)</script>", re.DOTALL
 )
 # The later ones come from a block for HTML.
 BLOCK_END = re.compile(

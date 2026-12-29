@@ -125,7 +125,7 @@ class BlogTest(StartPageCase):
         self.assertContains(self.get("/"), "Coffee")
 
     def test_a_start_page_with_code_gets_its_policy(self):
-        code = showing({"type": "html", "html": "<b>a</b>", "js": "a()"})
+        code = showing({"type": "html", "html": "<script>a()</script>"})
         page = self.published(Page, title="B", slug="b", content=code)
         self.choose(page)
         with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The block for HTML and CSS of one's own: what readers get, and who may write it."""
+"""The block for HTML of one's own: what readers get, and who may write it."""
 
 import json
 from base64 import b64encode
@@ -18,10 +18,11 @@ from tests.test_writing import Role, WritingCase, written
 
 HTML = '<div class="cards"><a href="/offer/">Strategy</a></div>'
 CSS = ".cards { display: grid }"
+CODE = f"<style>{CSS}</style>{HTML}"
 
 
-def block(html: str = HTML, css: str = CSS, **fields: Any) -> dict[str, Any]:
-    return {"type": "html", "html": html, "css": css} | fields
+def block(html: str = CODE, **fields: Any) -> dict[str, Any]:
+    return {"type": "html", "html": html} | fields
 
 
 class CleanTest(SimpleTestCase):
@@ -50,6 +51,37 @@ class CleanTest(SimpleTestCase):
         html = custom_html.clean('<img src="https://studio.example/media/a.jpg">')
         self.assertEqual(html, '<img src="/media/a.jpg">')
 
+    def test_the_page_gets_the_code_too(self):
+        style = f"<style>{custom_html.scoped(CSS)}</style>"
+        cases = {
+            CODE: style + HTML,
+            # Its rules hold for the whole block, so it must not stand deeper in there.
+            f"<div>a<style>{CSS}</style></div>": f"{style}<div>a</div>",
+            f'<style media="print">{CSS}</style>a': f"{style.replace('>', ' media="print">', 1)}a",
+            "<style> </style>a": "a",
+            '<p>a</p><script>b("<p>") && c</script><p>d</p>': None,
+            "<script>\nb()\r\nc()</script>": "<script>\nb()\nc()</script>",
+            '<script src="https://a.example/b.js"></script>a': "a",
+            "<div><script>a()": "<div><script>a()</script></div>",
+            "<!doctype html><html><head><title>T</title></head><body>a</body></html>": "a",
+            # Together, both would let the script go on after its end.
+            '<script>a("<!-- <script>")</script><p>b</p>': (
+                r'<script>a("<!-- \u003Cscript>")</script><p>b</p>'
+            ),
+            # An SVG holds code as text, in which some characters are escaped.
+            "<svg><style>a &gt; b { }</style><path></path></svg>": (
+                f"<style>{custom_html.scoped('a > b { }')}</style><svg><path></path></svg>"
+            ),
+            "<svg><script><![CDATA[a(b => c && '</script>')]]></script><g></g></svg>d": (
+                r"<svg><g></g></svg>d<script>a(b => c && '\u003C/script>')</script>"
+            ),
+            '<svg></svg><script>a("<svg>") || "&gt;"</script>': None,
+            "<script><!-- <script>": r"<script><!-- \u003Cscript></script>",
+        }
+        for source, expected in cases.items():
+            with self.subTest(source):
+                self.assertEqual(custom_html.for_page(source), expected or source)
+
     def test_no_css_ends_its_element(self):
         for css in ("a{} </style><script>b()</script>", "<}/style><script>b()</script>"):
             with self.subTest(css):
@@ -77,9 +109,12 @@ class CleanTest(SimpleTestCase):
                 expected = css if expected is None else expected
                 self.assertEqual(custom_html.scoped(css), "@scope {\n" + expected + "\n}")
 
-        [problem] = custom_html.problems(custom_html.Code("", "a { } }"), set())
+        [problem] = custom_html.problems("<style>a { } }</style>", set())
         self.assertIn("}", problem)
-        self.assertEqual(custom_html.problems(custom_html.Code("", "a { }"), set()), [])
+        self.assertEqual(custom_html.problems("<style>a { }</style> }", set()), [])
+        # Each one has a scope of its own.
+        two = "<style>a {</style><style>b { } }</style>"
+        self.assertEqual(custom_html.problems(two, set()), [problem])
 
     def test_what_the_editor_says(self):
         cases = {
@@ -89,28 +124,30 @@ class CleanTest(SimpleTestCase):
         }
         for source, expected in cases.items():
             with self.subTest(source):
-                [problem] = custom_html.problems(custom_html.Code(source), set())
+                [problem] = custom_html.problems(source, set())
                 self.assertIn(expected, problem)
 
         scripts = (
-            custom_html.Code('<script src="https://cdn.example/a.js"></script>'),
-            custom_html.Code(js='import { a } from "https://cdn.example/a.js"'),
-            custom_html.Code(js="await import('https://cdn.example/a.js')"),
+            '<script src="https://cdn.example/a.js"></script>',
+            '<script>import { a } from "https://cdn.example/a.js"</script>',
+            "<script>await import('https://cdn.example/a.js')</script>",
         )
         for code in scripts:
             with self.subTest(code):
                 [problem] = custom_html.problems(code, set())
                 self.assertIn("cdn.example", problem)
-        own = custom_html.Code('<script src="https://ada.example/a.js"></script>')
-        [problem] = custom_html.problems(own, {"ada.example"})
-        self.assertIn("script", problem)
-        link = custom_html.Code(js='location = "https://a.example/"')
+        for address in ("https://ada.example/a.js", "/a.js"):
+            with self.subTest(address):
+                own = f'<script src="{address}"></script>'
+                [problem] = custom_html.problems(own, {"ada.example"})
+                self.assertIn("script", problem)
+        link = """<script>location = "https://a.example/"; b = '<iframe>'</script>"""
         self.assertEqual(custom_html.problems(link, set()), [])
 
-        remote = custom_html.Code("", "a { background: url('https://cdn.example/a.png') }")
+        remote = "<style>a { background: url('https://cdn.example/a.png') }</style>"
         self.assertIn("cdn.example", custom_html.problems(remote, set())[0])
         links = '<a href="https://a.example">a</a><img src="https://ada.example/media/a.jpg">'
-        self.assertEqual(custom_html.problems(custom_html.Code(links), {"ada.example"}), [])
+        self.assertEqual(custom_html.problems(links, {"ada.example"}), [])
 
 
 class RenderTest(SimpleTestCase):
@@ -125,39 +162,37 @@ class RenderTest(SimpleTestCase):
         self.assertEqual(content.plain_text(page).strip(), "Strategy")
 
     def test_a_script_runs_on_the_page_alone(self):
-        script = 'a("</script><!-- b")'
-        state = showing(block(js=script))
+        script = '<script>a("<p>")</script>'
+        state = showing(block(CODE + script))
         page = content.render(state, {}, on_page=True)
-        inner = r'a("\x3C/script>\x3C!-- b")'
-        self.assertIn(f'{HTML}<script type="module">{inner}</script></div>', page)
+        self.assertIn(f"{HTML}{script}</div>", page)
         self.assertNotIn("script", content.render(state, {}))
         self.assertEqual(content.plain_text(page).strip(), "Strategy")
-        [shown] = content.rendered_blocks(state, {})
-        self.assertIn('<code class="language-javascript">', shown.html)
 
         # It may build everything that readers see.
-        alone = showing(block("", "", js="a()"))
+        alone = showing(block("<script>a()</script>"))
         self.assertIn("a()", content.render(alone, {}, on_page=True))
         self.assertFalse(content.is_empty(alone))
 
     def test_the_studio_shows_the_code_and_never_the_html(self):
         html = '<p hx-post="/delete/" hx-trigger="load">a</p>'
-        [shown] = content.rendered_blocks(showing(block(html)), {})
+        [shown] = content.rendered_blocks(showing(block(f"<style>{CSS}</style>{html}")), {})
         self.assertNotIn("<p hx", shown.html)
         self.assertIn("display", shown.html)
+        self.assertIn('<code class="language-html">', shown.html)
         self.assertFalse(shown.is_text)
 
-        [other] = content.rendered_blocks(showing(block(html, "b {}")), {})
+        [other] = content.rendered_blocks(showing(block(f"{html}b")), {})
         self.assertNotEqual(shown.key, other.key)
         [wide] = content.rendered_blocks(showing(block(html, size="wide")), {})
         self.assertNotEqual(shown.key, wide.key)
 
     def test_what_is_no_block_of_the_editor(self):
-        for fields in ({"html": 1}, {"css": None}, {"size": "huge"}, {"images": [1]}):
+        for fields in ({"html": 1}, {"size": "huge"}, {"images": [1]}):
             with self.subTest(fields), self.assertRaises(content.ContentError):
                 content.render(showing(block() | fields), {})
         with self.assertRaises(content.TooLongError):
-            content.render(showing(block(css="a" * (custom_html.MAX_LENGTH + 1))), {})
+            content.render(showing(block("a" * (custom_html.MAX_LENGTH + 1))), {})
 
     def test_what_other_parts_read(self):
         state = showing(block("<p>Fog</p><div>Sea</div>", images=[{"image": 7}]))
@@ -165,7 +200,12 @@ class RenderTest(SimpleTestCase):
         self.assertEqual(content.words(state), "Fog Sea")
         self.assertEqual(content.excerpt(state), "Fog Sea")
         self.assertFalse(content.is_empty(showing(block("<svg></svg>"))))
-        for nothing in ("", "<!-- a -->", '<iframe src="https://a.example"></iframe>'):
+        for nothing in (
+            "",
+            "<!-- a -->",
+            "<style>a {}</style>",
+            '<iframe src="https://a.example"></iframe>',
+        ):
             with self.subTest(nothing):
                 self.assertTrue(content.is_empty(showing(block(nothing))))
 
@@ -193,14 +233,15 @@ class BlogTest(WritingCase):
                     self.assertIn(HTML, page)
 
         # The CSS must not hide the script from the search for both.
-        tricky = '/* <script type="module"> */ b { }'
-        entry = self.entry(content=showing(block(css=tricky, js="a()\r\nb()")), slug="c")
+        tricky = "/* <script> */ b { }"
+        code = f'<style media="print">{tricky}</style><script type="module">a()\r\nb()</script>'
+        entry = self.entry(content=showing(block(code)), slug="c")
         entry.publish(timezone.now())
         policy, page = self.policy(f"/{entry.address}/")
-        for code in (custom_html.scoped(tricky), "a()\nb()"):
-            with self.subTest(code):
-                self.assertIn(code, page)
-                digest = b64encode(sha256(code.encode()).digest()).decode()
+        for shown in (custom_html.scoped(tricky), "a()\nb()"):
+            with self.subTest(shown):
+                self.assertIn(shown, page)
+                digest = b64encode(sha256(shown.encode()).digest()).decode()
                 self.assertIn(f"'sha256-{digest}'", policy)
         self.assertNotIn("unsafe-inline", policy.split("script-src")[1].split(";")[0])
 
@@ -246,9 +287,9 @@ class RightTest(WritingCase):
         moved = [*written("a")["root"]["children"], block(size="wide")]
         for content_, expected in (
             (showing(*moved), 200),
-            (showing(block(css="b {}")), 400),
+            (showing(block(f"{CODE}<style>b {{}}</style>")), 400),
             (showing(block("<p>b</p>")), 400),
-            (showing(block(js="b()")), 400),
+            (showing(block(f"{CODE}<script>b()</script>")), 400),
             # Cut, and put back with undo.
             (written("a"), 200),
             (showing(block()), 200),
@@ -269,10 +310,10 @@ class PreviewTest(WritingCase):
     def test_the_server_cleans_the_code_for_the_preview(self):
         self.sign_in(Role.AUTHOR)
         url = reverse("check_code", args=["ada"])
-        code = {"html": "<div onclick='a()'>b", "css": CSS}
+        code = {"html": f"<div onclick='a()'>b<style>{CSS}</style>"}
         answer = self.client.post(url, {"code": json.dumps(code)}).json()
-        self.assertEqual(answer["html"], "<div>b</div>")
-        self.assertEqual(answer["css"], custom_html.scoped(CSS))
+        style = f"<style>{custom_html.scoped(CSS)}</style>"
+        self.assertEqual(answer["html"], f"{style}<div>b</div>")
         self.assertEqual(len(answer["problems"]), 1)
         for wrong in ("", "[]", '{"html": 1}', "{"):
             with self.subTest(wrong):

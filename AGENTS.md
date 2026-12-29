@@ -143,9 +143,10 @@ Pele, vendored in `chapisho/vendor/pele`, draws it in QuickJS; `mise run update-
 `assets/css/diagrams.css` holds its styles, and a theme sets the variables `--pele-*`.
 Feeds and the Markdown version get the text as code. Excerpts leave diagrams out.
 The editor sends the text to `draw_diagram()` in `writing.py` and shows the same SVG. No browser loads Pele.
-`custom_html.py` holds the block for HTML, CSS and JavaScript of one's own, the node `html`. nh3 closes its elements and removes scripts and handlers.
-Its CSS holds for the block alone, through `@scope`. `with_sources()` in `blog.py` adds the hash of that CSS to the policy of the page.
-Its script is a module at the end of the block, admitted by its hash too, and may reach the whole page. Nothing loads from other servers.
+`custom_html.py` holds the block for HTML of one's own, the node `html`, also with `<style>` and `<script>` elements. nh3 closes its elements and removes handlers.
+`for_page()` there keeps the code, for the page and the preview alone. `clean()` removes it, for feeds, Markdown and the search.
+Its CSS moves to the start of the block and holds for the block alone, through `@scope`. `with_sources()` in `blog.py` adds the hash of that CSS to the policy of the page.
+Its scripts run where and as somebody wrote them, admitted by their hashes too, and may reach the whole page. Nothing loads from other servers.
 Only accounts with `Right.WRITE_CODE` add or change such code; `save()` in `writing.py` compares it. A signature lets an author undo a cut.
 Never put this HTML into a page of the studio, since htmx would follow its attributes. `content.render()` with `in_studio` shows the code.
 The editor shows the result in a sandboxed frame without an origin, `code_frame()` in `writing.py`. `assets/js/code_frame.js` runs there.

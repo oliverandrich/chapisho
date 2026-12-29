@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The block for HTML and CSS: written in the editor, read on the blog."""
+"""The block for HTML: written in the editor, read on the blog."""
 
-from unittest.mock import ANY
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -15,6 +14,7 @@ from tests.utils import image_file, stored_image
 
 HTML = '<div class="cards"><p>Strategy</p></div>'
 CSS = ".cards { padding: 20px; color: rgb(1, 2, 3) }\np { color: rgb(4, 5, 6) }"
+CODE = f"{HTML}\n<style>\n{CSS}\n</style>"
 
 
 class CustomHtmlTest(EditorCase):
@@ -33,10 +33,10 @@ class CustomHtmlTest(EditorCase):
         self.saved(post)
         return next(n for n in post.content["root"]["children"] if n["type"] == "html")
 
-    def holding(self, html: str = HTML, css: str = CSS, **fields) -> Post:
+    def holding(self, html: str = CODE, **fields) -> Post:
         post = self.new_post()
         text = {"type": "paragraph", "children": [{"type": "text", "text": "Below"}]}
-        block = {"type": "html", "html": html, "css": css, "images": [], "size": "regular"}
+        block = {"type": "html", "html": html, "images": [], "size": "regular"}
         post.content = showing(block | fields, text)
         return post
 
@@ -52,10 +52,7 @@ class CustomHtmlTest(EditorCase):
         html = self.text.get_by_label("HTML", exact=True)
         expect(html).to_be_focused()
         self.page.keyboard.type(HTML)
-        self.text.get_by_role("tab", name="CSS").click()
-        expect(self.text.get_by_label("CSS", exact=True)).to_be_focused()
-        expect(html).to_be_hidden()
-        self.page.keyboard.insert_text(CSS)
+        self.page.keyboard.insert_text(CODE.removeprefix(HTML))
         self.assert_styled(self.preview)
         # The frame is as high as what it shows.
         frame = self.text.locator("[data-block=html] iframe")
@@ -67,18 +64,18 @@ class CustomHtmlTest(EditorCase):
 
         self.text.get_by_role("button", name="Wide").click()
         block = self.block(post)
-        self.assertEqual((block["html"], block["css"], block["size"]), (HTML, CSS, "wide"))
+        self.assertEqual((block["html"], block["size"]), (CODE, "wide"))
 
         # Outside of the block, the code gives way to the result.
         self.page.get_by_label("Title", exact=True).click()
-        expect(self.text.get_by_label("CSS", exact=True)).to_be_hidden()
+        expect(html).to_be_hidden()
         self.assert_styled(self.preview)
 
     def test_an_empty_block_is_its_field_alone(self):
         self.new_post()
         self.text.click()
         self.insert("html")
-        source = self.text.locator("[data-block=html] :has(> [role=tablist])")
+        source = self.text.get_by_label("HTML", exact=True)
         block = self.text.locator("[data-block=html] .block-frame")
         inner, outer = source.bounding_box(), block.bounding_box()
         assert inner and outer
@@ -96,27 +93,6 @@ class CustomHtmlTest(EditorCase):
         expect(heading).to_be_hidden()
         expect(self.preview.get_by_text("Strategy")).to_be_visible()
 
-    def test_pasted_code_is_sorted_into_its_tabs(self):
-        post = self.new_post()
-        self.text.click()
-        self.insert("html")
-        # Playwright has no paste of its own that works everywhere.
-        self.text.get_by_label("HTML", exact=True).evaluate(
-            """(field, text) => {
-                field.value = text;
-                field.dispatchEvent(new InputEvent("input", { inputType: "insertFromPaste" }));
-            }""",
-            f"<!-- a -->\n<style>\n{CSS}\n</style>\n\n{HTML}\n<script>\na()\n</script>"
-            '<script type="application/ld+json">{}</script>',
-        )
-        self.assert_styled(self.preview)
-        block = self.block(post)
-        self.assertEqual((block["html"], block["css"]), (ANY, CSS))
-        self.assertIn(HTML, block["html"])
-        self.assertIn("ld+json", block["html"])
-        self.assertNotIn("a()", block["html"])
-        self.assertEqual(block["js"], "a()")
-
     def test_a_script_runs_in_the_preview_after_a_click(self):
         post = self.new_post()
         self.text.click()
@@ -126,23 +102,26 @@ class CustomHtmlTest(EditorCase):
         expect(self.preview.get_by_text("before")).to_be_visible()
         expect(run).to_be_hidden()
 
-        self.text.get_by_role("tab", name="JavaScript").click()
-        script = 'document.querySelector("p").textContent = "after"'
-        self.page.keyboard.insert_text(script)
-        self.assertEqual(self.block(post)["js"], script)
+        # The second one is a module, and both run in their order.
+        code = (
+            "<p>before</p><script type='application/javascript'>const word = 'aft'</script>"
+            "<script type='module'>document.querySelector('p').textContent = word + 'er'</script>"
+        )
+        field = self.text.get_by_label("HTML", exact=True)
+        field.fill(code)
+        self.assertEqual(self.block(post)["html"], code)
         # An endless loop would block the editor of some browsers at each start.
         expect(self.preview.get_by_text("before")).to_be_visible()
         run.click()
         expect(self.preview.get_by_text("after")).to_be_visible()
 
         # A change stops what ran, and an error is told.
-        field = self.text.get_by_label("JavaScript", exact=True)
-        field.fill('throw new Error("no fog")')
+        field.fill('<p>before</p><script>throw new Error("no fog")</script>')
         expect(self.preview.get_by_text("before")).to_be_visible()
         run.click()
         alert = self.text.locator("[data-block=html] [role=alert]")
         expect(alert).to_contain_text("no fog")
-        field.fill("let = = 1")
+        field.fill("<p>before</p><script>let = = 1</script>")
         expect(alert).to_be_hidden()
         run.click()
         expect(alert).to_contain_text("SyntaxError")
@@ -233,8 +212,8 @@ class CustomHtmlTest(EditorCase):
                 self.site.theme = theme
                 self.site.save()
                 script = 'document.querySelector("i").textContent = "ran"'
-                html = f'{HTML}<b style="color: rgb(7, 8, 9)">c</b><i></i>'
-                post = self.holding(html, size="wide", js=script)
+                html = f'{CODE}<b style="color: rgb(7, 8, 9)">c</b><i></i><script>{script}</script>'
+                post = self.holding(html, size="wide")
                 post.slug = f"a-{theme}"
                 post.publish(timezone.now())
                 port = urlsplit(self.live_server_url).port

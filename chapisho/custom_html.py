@@ -1,28 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The HTML, CSS and JavaScript that editors write themselves, in a block of a post or page.
+"""The HTML that editors write themselves, in a block of a post or page.
 
-nh3 closes open elements and removes what runs code, so a mistake stays within the block.
+It may hold <style> and <script> elements. nh3 closes open elements and removes handlers,
+so a mistake stays within the block.
 The studio never shows this HTML in its own pages, since htmx would follow its attributes.
 """
 
 import re
+from html import unescape
 from html.parser import HTMLParser
-from typing import NamedTuple
 from urllib.parse import urlsplit
 
 import nh3
 from django.conf import settings
 from django.utils.translation import gettext as _
 
-# Characters of one kind of code in a block.
-MAX_LENGTH = 100_000
-
-
-class Code(NamedTuple):
-    html: str = ""
-    css: str = ""
-    js: str = ""
-
+# Characters of the code in a block.
+MAX_LENGTH = 300_000
 
 DRAWING = {
     *("svg", "g", "path", "circle", "ellipse", "line", "polyline", "polygon", "rect", "text"),
@@ -88,6 +82,9 @@ ATTRIBUTES: dict[str, set[str]] = {
     "textarea": CONTROL | {"rows", "cols", "placeholder", "readonly", "minlength", "maxlength"},
     "fieldset": {"disabled", "name"},
 }
+# Without the `src` of a script, since none loads from another server.
+CODE_ATTRIBUTES = {"style": {"media"}, "script": {"type"}}
+CODE_TAGS = set(CODE_ATTRIBUTES)
 # content.py writes them for embeds, and blog.py builds the policy of a page from them.
 RESERVED = {"data-host", "data-provider", "data-video"}
 SCHEMES = {"http", "https", "mailto", "tel"}
@@ -115,8 +112,11 @@ CSS_PARTS = re.compile(
 REMOTE_IMPORT = re.compile(
     r"""\b(?:import|from)\s*\(?\s*["'`]((?:https?:)?//[^"'`\s]+)""", re.IGNORECASE
 )
-# What ends a <script> early, or lets it go on after its end.
-SCRIPT_END = re.compile(r"<(?=/script|!--)", re.IGNORECASE)
+# In what nh3 writes, since it escapes < and > in texts and attributes.
+CODE_ELEMENT = re.compile(r"<(style|script)([^>]*)>(.*?)</\1>", re.DOTALL)
+# The same, with the edges of an SVG.
+CODE_OR_DRAWING = re.compile(CODE_ELEMENT.pattern + r"|<(/?)svg\b", re.DOTALL)
+SCRIPT_TAG = re.compile(r"<(?=/?script)", re.IGNORECASE)
 
 
 def _own_address(tag: str, name: str, value: str) -> str | None:
@@ -128,13 +128,14 @@ def _own_address(tag: str, name: str, value: str) -> str | None:
     return value
 
 
-def clean(source: str) -> str:
-    """The HTML with every element closed, and without scripts, styles and handlers."""
+def clean(source: str, *, with_code: bool = False) -> str:
+    """The HTML with every element closed and without handlers, by default also without code."""
 
     return nh3.clean(
         source,
-        tags=TAGS,
-        attributes=ATTRIBUTES,
+        tags=TAGS | CODE_TAGS if with_code else TAGS,
+        clean_content_tags={"title"} if with_code else {"title"} | CODE_TAGS,
+        attributes=ATTRIBUTES | CODE_ATTRIBUTES if with_code else ATTRIBUTES,
         attribute_filter=_own_address,
         generic_attribute_prefixes={"data-", "aria-"},
         url_schemes=SCHEMES,
@@ -142,25 +143,66 @@ def clean(source: str) -> str:
     )
 
 
+def for_page(source: str) -> str:
+    """The HTML with its scripts, and in front of it the CSS, which holds for its parent alone."""
+
+    html = clean(source, with_code=True)
+    if "<!--" in html:
+        # Only code still holds this. With <script> after it, a script goes on after its end.
+        html = clean(CODE_ELEMENT.sub(_without_script_start, html), with_code=True)
+
+    # The scope of a <style> is its parent, so all of them move to the start of the block.
+    styles, scripts = [], []
+    depth = 0
+
+    def take(match: re.Match[str]) -> str:
+        nonlocal depth
+        name, attributes, code, slash = match.groups()
+        if not name:
+            depth += -1 if slash else 1
+            return match[0]
+        if not code.strip():
+            return ""
+        if name == "script" and not depth:
+            return match[0]
+
+        if depth:
+            # Inside of an SVG, code is text, whose hash would not match. Outside, it is raw.
+            code = unescape(code)
+        if name == "script":
+            scripts.append(f"<script{attributes}>{without_script_tags(code)}</script>")
+        else:
+            styles.append(f"<style{attributes}>{scoped(code)}</style>")
+        return ""
+
+    html = CODE_OR_DRAWING.sub(take, html)
+    return "".join([*styles, html, *scripts])
+
+
+def _without_script_start(match: re.Match[str]) -> str:
+    name, attributes, code = match.groups()
+    if name == "script":
+        code = without_script_tags(code)
+    return f"<{name}{attributes}>{code}</{name}>"
+
+
+def without_script_tags(code: str) -> str:
+    # Such text stands in strings, where this means the same character, also in JSON.
+    return SCRIPT_TAG.sub(r"\\u003C", code)
+
+
+def is_empty(source: str) -> bool:
+    """Whether readers see nothing. A script may build everything that they see."""
+
+    return not clean(source).strip() and "<script" not in for_page(source)
+
+
 def scoped(css: str) -> str:
     """The content of a <style> whose rules hold for its parent alone."""
 
     # To CSS, the backslash changes nothing.
-    css, _surplus = balanced(with_plain_lines(css).replace("</", r"<\/"))
+    css, _surplus = balanced(css.replace("</", r"<\/"))
     return "@scope {\n" + css + "\n}"
-
-
-def script(js: str) -> str:
-    """The content of a <script>."""
-
-    # Such text stands in strings, where this means the same character.
-    return SCRIPT_END.sub(r"\\x3C", with_plain_lines(js))
-
-
-def with_plain_lines(code: str) -> str:
-    """The code with the ends of lines that a browser reads, since the policy holds its hash."""
-
-    return code.replace("\r\n", "\n").replace("\r", "\n")
 
 
 def balanced(css: str) -> tuple[str, int]:
@@ -193,11 +235,23 @@ class _Findings(HTMLParser):
         self.handlers: dict[str, None] = {}
         self.addresses: list[str] = []
         self.scripts: list[str] = []
+        # The code of each element.
+        self.code: dict[str, list[str]] = {"style": [], "script": []}
+        self.open = ""
+
+    def handle_data(self, data: str) -> None:
+        if self.open:
+            self.code[self.open][-1] += data
+
+    def handle_endtag(self, tag: str) -> None:
+        self.open = ""
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
-        source = dict(attrs).get("src") or ""
-        if tag == "script" and host_of(source):
-            self.scripts.append(source)
+        self.open = tag if tag in self.code else ""
+        if self.open:
+            self.code[tag].append("")
+        if tag == "script":
+            self.scripts += [value or "" for name, value in attrs if name == "src"]
             return
         if tag not in KNOWN:
             self.elements[tag] = None
@@ -213,17 +267,18 @@ class _Findings(HTMLParser):
 
 
 # The parser writes every name in lower case. These have no content, so nobody misses them.
-KNOWN = {tag.lower() for tag in TAGS} | {"html", "head", "body", "meta", "title"}
+KNOWN = {tag.lower() for tag in TAGS | CODE_TAGS} | {"html", "head", "body", "meta", "title"}
 
 
-def problems(code: Code, own_hosts: set[str]) -> list[str]:
+def problems(source: str, own_hosts: set[str]) -> list[str]:
     """What the page leaves out or a browser refuses, for whoever writes the code."""
 
     found = _Findings()
-    found.feed(code.html)
+    found.feed(source)
     found.close()
-    addresses = [*found.addresses, *REMOTE.findall(code.css)]
-    scripts = [*found.scripts, *REMOTE_IMPORT.findall(code.js)]
+    styles = found.code["style"]
+    addresses = [*found.addresses, *REMOTE.findall("\n".join(styles))]
+    scripts = [*found.scripts, *REMOTE_IMPORT.findall("\n".join(found.code["script"]))]
     own = {*own_hosts, host_of(settings.SITE_URL), ""}
     hosts = sorted({host_of(address) for address in addresses} - own)
     script_hosts = sorted({host_of(address) for address in scripts} - own)
@@ -245,7 +300,7 @@ def problems(code: Code, own_hosts: set[str]) -> list[str]:
         names = ", ".join(script_hosts)
         text = _("Scripts from other servers do not load: {names}. Please paste their code here.")
         messages.append(text.format(names=names))
-    if balanced(code.css)[1]:
+    if any(balanced(css)[1] for css in styles):
         messages.append(_("The CSS closes more braces } than it opens."))
     return messages
 

@@ -2656,8 +2656,8 @@ msgid "Insert image"
 msgstr "Bild einfügen"
 
 #: chapisho/writing.py
-msgid "Kind of code"
-msgstr "Art des Codes"
+msgid "HTML, also with <style> and <script>"
+msgstr "HTML, auch mit <style> und <script>"
 
 #: chapisho/custom_html.py
 msgid "The CSS closes more braces } than it opens."

@@ -103,7 +103,7 @@ EDITOR_TEXTS = [
     gettext_noop("Insert a block"),
     gettext_noop("Insert image"),
     gettext_noop("Italic"),
-    gettext_noop("Kind of code"),
+    gettext_noop("HTML, also with <style> and <script>"),
     gettext_noop("Language"),
     gettext_noop("Left"),
     gettext_noop("Link"),
@@ -630,8 +630,7 @@ def check_code(request: HttpRequest, access: Access) -> JsonResponse:
     hosts = set(Domain.objects.filter(site=access.site).values_list("host", flat=True))
     return JsonResponse(
         {
-            "html": custom_html.clean(code.html),
-            "css": custom_html.scoped(code.css),
+            "html": custom_html.for_page(code),
             "problems": custom_html.problems(code, hosts),
         }
     )
@@ -645,7 +644,7 @@ def check_code(request: HttpRequest, access: Access) -> JsonResponse:
         # The code must not act with the rights of the account, so it belongs to no origin.
         "sandbox": ["allow-scripts"],
         "default-src": [CSP.NONE],
-        "script-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+        "script-src": [CSP.SELF, "blob:"],
         "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
         "img-src": [CSP.SELF, "data:"],
         "media-src": [CSP.SELF],

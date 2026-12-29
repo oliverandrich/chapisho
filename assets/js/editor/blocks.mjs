@@ -26,7 +26,6 @@ import { data } from "./data.mjs";
 import { detailsButtons, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
-import { splitCode } from "./html_code.mjs";
 import { measureFrame } from "./measure.mjs";
 import {
     checkCode,
@@ -1438,13 +1437,8 @@ export class DiagramNode extends Block {
     }
 }
 
-// The kinds of code in a block for HTML, with the names of their tabs.
-const CODES = { html: "HTML", css: "CSS", js: "JavaScript" };
-
 export class HtmlNode extends Block {
     __html = "";
-    __css = "";
-    __js = "";
     // The images of the media page in the HTML, so nobody deletes them as unused.
     __images = [];
     __size = "regular";
@@ -1454,8 +1448,6 @@ export class HtmlNode extends Block {
             extends: DecoratorNode,
             json: nodeSchema()({
                 html: withField(stringValue(), { field: "__html" }),
-                css: withField(stringValue(), { field: "__css" }),
-                js: withField(stringValue(), { field: "__js" }),
                 images: withField(arrayValue(picture), { field: "__images" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
             }),
@@ -1464,77 +1456,24 @@ export class HtmlNode extends Block {
 
     build(dom, editor, key) {
         const [sizes, markSize] = sizeButtons(dom, editor, key);
-        const kinds = Object.keys(CODES);
-        const fields = {},
-            tabs = {};
-        const choose = (chosen) => {
-            for (const kind of kinds) {
-                fields[kind].hidden = kind !== chosen;
-                tabs[kind].setAttribute("aria-selected", kind === chosen);
-                tabs[kind].tabIndex = kind === chosen ? 0 : -1;
-            }
-        };
-        for (const [kind, name] of Object.entries(CODES)) {
-            fields[kind] = codeField(editor, key, name, "", (node, text) => {
-                node[`__${kind}`] = text;
-                if (kind === "html") $noteImages(node);
-            });
-            // The server refuses a change of the code from others.
-            fields[kind].readOnly = !data.mayCode;
-            tabs[kind] = el(
-                "button",
-                {
-                    type: "button",
-                    role: "tab",
-                    className:
-                        "cursor-pointer rounded-md px-3 py-1.5 text-sm font-medium text-muted aria-selected:bg-white aria-selected:text-accent focus-visible:outline-2 focus-visible:outline-accent dark:aria-selected:bg-zinc-950",
-                    onclick: () => {
-                        choose(kind);
-                        fields[kind].focus({ preventScroll: true });
-                    },
-                },
-                name,
-            );
-        }
-        const tablist = el(
-            "div",
-            {
-                role: "tablist",
-                "aria-label": gettext("Kind of code"),
-                className: "flex gap-1 p-1.5",
-                onkeydown: (event) => {
-                    event.stopPropagation();
-                    const step = { ArrowRight: 1, ArrowLeft: -1 }[event.key];
-                    if (!step) return;
-
-                    const at = kinds.findIndex((kind) => tabs[kind] === event.target);
-                    const next = kinds.at((at + step) % kinds.length);
-                    choose(next);
-                    tabs[next].focus();
-                },
-            },
-            ...Object.values(tabs),
-        );
-        choose("html");
-
-        // Pasted code often holds its CSS and scripts in the same text.
-        fields.html.addEventListener("input", ({ inputType }) => {
-            if (inputType !== "insertFromPaste" || !/<(style|script|body)\b/i.test(fields.html.value)) return;
-
-            const { html, css, js } = splitCode(fields.html.value);
-            change(editor, key, (node) => {
-                node.__html = html;
-                node.__css = [node.__css, css].filter(Boolean).join("\n\n");
-                node.__js = [node.__js, js].filter(Boolean).join("\n\n");
+        const field = codeField(
+            editor,
+            key,
+            "HTML",
+            gettext("HTML, also with <style> and <script>"),
+            (node, text) => {
+                node.__html = text;
                 $noteImages(node);
-            });
-        });
+            },
+        );
+        // The server refuses a change of the code from others.
+        field.readOnly = !data.mayCode;
         const insertImage = button(
             gettext("Insert image"),
             icon("image"),
             () => {
                 // The dialog takes the focus, and with it the place of the cursor in some browsers.
-                const { selectionStart: start, selectionEnd: end } = fields.html;
+                const { selectionStart: start, selectionEnd: end } = field;
                 pickImages(([number]) => {
                     const { src, width, height, alt } = imageData(number);
                     const image = el("img", { src, alt, width, height });
@@ -1545,7 +1484,6 @@ export class HtmlNode extends Block {
                         node.__html = text.slice(0, start) + image.outerHTML + text.slice(end);
                         $noteImages(node);
                     });
-                    choose("html");
                 });
             },
             { className: TOOL },
@@ -1558,8 +1496,7 @@ export class HtmlNode extends Block {
         const source = el(
             "div",
             { className: `${WHILE_OPEN} rounded-lg ${SOFT}` },
-            tablist,
-            ...Object.values(fields),
+            field,
             problems,
         );
         // It would swallow the click that selects the block.
@@ -1618,13 +1555,7 @@ export class HtmlNode extends Block {
             problems.replaceChildren(...messages.map((message) => el("li", {}, message)));
         };
         const draw = () => {
-            if (!answer?.html && !answer?.css && !isRunning) return;
-
-            port?.postMessage({
-                html: answer?.html ?? "",
-                css: answer?.css ?? "",
-                js: isRunning ? JSON.parse(shown).js : "",
-            });
+            if (answer) port?.postMessage({ html: answer.html ?? "", isRunning });
         };
         // The only way to end what a script started. It leaves no entry in the history.
         const reload = () => {
@@ -1649,7 +1580,7 @@ export class HtmlNode extends Block {
         });
 
         const check = async (text) => {
-            const found = await checkCode(JSON.parse(text));
+            const found = await checkCode(text);
             // Somebody went on writing, and a newer answer follows.
             if (text !== shown) return;
 
@@ -1662,13 +1593,12 @@ export class HtmlNode extends Block {
         };
 
         return (node) => {
-            const code = { html: node.__html, css: node.__css, js: node.__js };
+            const text = node.__html;
             markSize(node.__size);
-            for (const kind of kinds) showCode(fields[kind], code[kind], 9);
-            dom.dataset.open = !code.html.trim();
-            run.hidden = !code.js.trim();
-            result.hidden = !code.html.trim() && run.hidden;
-            const text = JSON.stringify(code);
+            showCode(field, text, 11);
+            dom.dataset.open = !text.trim();
+            run.hidden = !/<script\b/i.test(text);
+            result.hidden = !text.trim();
             if (text === shown) return;
 
             const isFirst = !shown;

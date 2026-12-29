@@ -104,7 +104,7 @@ export async function drawDiagram(code) {
 export async function checkCode(code) {
     const failure = gettext("The server does not answer. Please try again in a moment.");
     try {
-        const { isOk, answer } = await ask(data.urls.code, "code", JSON.stringify(code), failure);
+        const { isOk, answer } = await ask(data.urls.code, "code", JSON.stringify({ html: code }), failure);
         if (isOk && "html" in answer) return answer;
         if (answer.message) return { problems: [answer.message] };
     } catch {
