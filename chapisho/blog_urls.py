@@ -9,8 +9,10 @@ from chapisho.urls import static_urlpatterns
 handler404 = blog.not_found
 
 urlpatterns = [
-    path("", blog.home, name="home"),
+    path("", markdown_pages.home, name="home"),
     path("page/<int:number>/", blog.home, name="home_page"),
+    path("blog/", blog.latest, name="blog"),
+    path("blog/page/<int:number>/", blog.latest, name="blog_page"),
     path("tag/<slug:slug>/", blog.tag, name="tag"),
     path("tag/<slug:slug>/page/<int:number>/", blog.tag, name="tag_page"),
     *(

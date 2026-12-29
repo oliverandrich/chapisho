@@ -1190,8 +1190,8 @@ msgid "New photo post"
 msgstr "Neuer Fotobeitrag"
 
 #: chapisho/models.py
-msgid "A sentence about the blog. It opens the start page."
-msgstr "Ein Satz über das Blog. Mit ihm beginnt die Startseite."
+msgid "A sentence about the blog. It stands above the latest posts."
+msgstr "Ein Satz über das Blog. Er steht über den neuesten Beiträgen."
 
 #: chapisho/models.py
 msgid "tagline"
@@ -2671,3 +2671,27 @@ msgstr "Skripte von anderen Servern werden nicht geladen: {names}. Füge ihren C
 #: chapisho/writing.py
 msgid "Run JavaScript"
 msgstr "JavaScript ausführen"
+
+#: chapisho/models.py
+msgid "start page"
+msgstr "Startseite"
+
+#: chapisho/models.py
+msgid "With a page here, the posts are at /blog/."
+msgstr "Mit einer Seite an dieser Stelle stehen die Beiträge unter /blog/."
+
+#: chapisho/forms.py
+msgid "Latest posts"
+msgstr "Neueste Beiträge"
+
+#: chapisho/forms.py
+msgid "Please give your page at /blog/ another address first."
+msgstr "Gib deiner Seite unter /blog/ bitte zuerst eine andere Adresse."
+
+#: chapisho/templates/studio/_state.html
+msgid "Start page"
+msgstr "Startseite"
+
+#: chapisho/templates/studio/site_settings.html
+msgid "Readers cannot open this page now, so the blog shows the latest posts at its start."
+msgstr "Diese Seite ist gerade nicht öffentlich. Deshalb zeigt das Blog am Anfang die neuesten Beiträge."

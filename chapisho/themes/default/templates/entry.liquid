@@ -3,7 +3,7 @@
     {% if entry.kind != 'page' %}
         <p class="date"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="minutes">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
     {% endif %}
-    {% if entry.title != blank and entry.kind != 'link' %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
+    {% if entry.title != blank and entry.kind != 'link' and entry.is_start_page == false %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
     {% if entry.lead != blank %}<p class="lead p-summary">{{ entry.lead }}</p>{% endif %}
     {% if entry.cover %}
         <figure class="cover wide">

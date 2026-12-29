@@ -20,6 +20,7 @@ from ithibati import conf
 from ithibati.validators import AddressValidator
 
 from chapisho import cards, content, images, passwords, social
+from chapisho.blog import list_url
 from chapisho.invitations import open_invitations
 from chapisho.models import (
     Domain,
@@ -52,10 +53,38 @@ PASSWORD_ATTRS = {
 }
 
 
+class PageField(forms.ModelChoiceField):
+    def label_from_instance(self, obj: Page) -> str:
+        return obj.label
+
+
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "tagline", "language", "time_zone")
+        fields = ("name", "tagline", "start_page", "language", "time_zone")
+        field_classes = {"start_page": PageField}  # noqa: RUF012
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        site = self.instance
+        if site.pk is None:
+            del self.fields["start_page"]
+            return
+
+        # The present one stays a choice, also while it is a draft or in the trash.
+        pages = Page.everything.filter(site=site)
+        shown = pages.filter(pk__in=Page.objects.filter(site=site).public())
+        field = cast(PageField, self.fields["start_page"])
+        field.queryset = (shown | pages.filter(pk=site.start_page_id)).order_by("title")
+        field.empty_label = _("Latest posts")
+
+    def clean_start_page(self) -> Page | None:
+        page = self.cleaned_data["start_page"]
+        others = Page.objects.filter(site=self.instance, slug="blog")
+        if page and others.exists():
+            message = _("Please give your page at /blog/ another address first.")
+            raise ValidationError(message)
+        return page
 
 
 class WritingForm(forms.ModelForm):
@@ -245,11 +274,6 @@ class CardForm(forms.ModelForm):
         return data
 
 
-class PageField(forms.ModelChoiceField):
-    def label_from_instance(self, obj: Page) -> str:
-        return obj.label
-
-
 class AddressForm(forms.ModelForm):
     """A form with the address `url`, which people may type without its technical part."""
 
@@ -284,13 +308,29 @@ class MenuLinkForm(AddressForm):
         super().__init__(*args, instance=link, prefix=place, **kwargs)
 
 
+class TargetIterator(forms.models.ModelChoiceIterator):
+    def __iter__(self):
+        empty, *pages = super().__iter__()
+        return iter([empty, (TargetField.POSTS, _("Latest posts")), *pages])
+
+
+class TargetField(PageField):
+    """A page of the site, or the list of its posts."""
+
+    POSTS = "posts"
+    iterator = TargetIterator
+
+    def clean(self, value: Any) -> Any:
+        return value if value == self.POSTS else super().clean(value)
+
+
 class LinkForm(MenuLinkForm):
     """A link to a page of the site or to another address, but not to both."""
 
     class Meta:
         model = Link
         fields = ("page", "url", "title")
-        field_classes = {"page": PageField}  # noqa: RUF012
+        field_classes = {"page": TargetField}  # noqa: RUF012
 
     def __init__(self, *args, site: Site, **kwargs):
         super().__init__(*args, site=site, **kwargs)
@@ -308,6 +348,10 @@ class LinkForm(MenuLinkForm):
 
         if bool(data.get("page")) == bool(data.get("url")):
             raise ValidationError({"page": _("Choose a page or enter an address.")})
+        if data.get("page") == TargetField.POSTS:
+            # It leads to the start of the blog while the posts are there.
+            data["page"], data["url"] = None, list_url("blog", 1)
+            data["title"] = data.get("title") or "Blog"
         if data.get("url") and not data.get("title") and "title" not in self.errors:
             raise ValidationError({"title": _("This field is required.")})
         return data

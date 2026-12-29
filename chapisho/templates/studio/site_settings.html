@@ -8,6 +8,10 @@
         {% csrf_token %}
         {% include "studio/_field.html" with field=form.name %}
         {% include "studio/_field.html" with field=form.tagline %}
+        <div>
+            {% include "studio/_field.html" with field=form.start_page %}
+            {% if hides_start_page %}<p class="error-message mt-1.5" role="status">{% translate "Readers cannot open this page now, so the blog shows the latest posts at its start." %}</p>{% endif %}
+        </div>
         {% include "studio/_field.html" with field=form.language %}
         {% include "studio/_field.html" with field=form.time_zone %}
         <div><button class="button-main">{% translate "Save changes" %}</button></div>

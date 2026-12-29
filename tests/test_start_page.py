@@ -1,0 +1,196 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""A page in place of the latest posts at the start of a blog."""
+
+from typing import Any
+from unittest import mock
+
+from django.conf import settings
+from django.urls import reverse
+from django.utils import timezone
+
+from chapisho import mentions
+from chapisho.models import Domain, Link, Page, Site
+from tests.test_media import showing
+from tests.test_writing import Role, WritingCase, written
+
+HOST = "ada.example"
+
+
+class StartPageCase(WritingCase):
+    def setUp(self):
+        Domain.objects.create(site=self.site, host=HOST, is_primary=True)
+        self.page = self.published(Page, title="Welcome", slug="welcome", content=written("Tea"))
+        self.post = self.published(title="Fog", slug="fog")
+
+    def published(self, model: Any = None, **fields: Any) -> Any:
+        entry = self.entry(model, **fields) if model else self.entry(**fields)
+        entry.publish(timezone.now())
+        return entry
+
+    def choose(self, page: Page | None = None) -> None:
+        Site.objects.filter(pk=self.site.pk).update(start_page=page or self.page)
+
+    def get(self, path: str, **headers: str):
+        return self.client.get(path, headers={"host": HOST, **headers})
+
+
+class BlogTest(StartPageCase):
+    def test_the_page_stands_at_the_start_and_the_posts_below_blog(self):
+        self.assertEqual(self.get("/blog/")["Location"], "/")
+        self.choose()
+        for theme in ("default", "plain"):
+            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+            with self.subTest(theme):
+                start = self.get("/")
+                self.assertContains(start, "<p>Tea</p>", html=True)
+                self.assertContains(start, "<title>ada</title>", html=True)
+                self.assertNotContains(start, "Welcome</h1>")
+                self.assertContains(start, f'<link rel="canonical" href="http://{HOST}/">')
+                self.assertContains(start, '<meta property="og:title" content="ada">')
+
+                posts = self.get("/blog/")
+                self.assertContains(posts, "Fog")
+                self.assertContains(posts, "<title>Blog – ada</title>", html=True)
+                self.assertContains(self.get("/archive/"), "Fog")
+
+    def test_former_addresses_lead_to_the_new_ones(self):
+        self.choose()
+        for number in range(11):
+            self.published(title=f"Post {number}")
+        cases = {
+            "/welcome/": "/",
+            "/page/2/": "/blog/page/2/",
+            "/blog/page/1/": "/blog/",
+        }
+        for path, target in cases.items():
+            with self.subTest(path):
+                response = self.get(path)
+                self.assertRedirects(response, target, 301, fetch_redirect_response=False)
+
+        self.assertContains(self.get("/blog/"), 'href="/blog/page/2/"')
+        self.assertContains(self.get("/blog/page/2/"), 'href="/blog/"')
+        self.assertEqual(self.get("/blog/page/3/").status_code, 404)
+        Site.objects.filter(pk=self.site.pk).update(start_page=None)
+        self.assertEqual(self.get("/blog/page/2/")["Location"], "/page/2/")
+
+    def test_a_page_that_nobody_can_open_gives_way_to_the_posts(self):
+        self.choose()
+        for change in ({"status": "draft"}, {"trashed_at": timezone.now()}):
+            with self.subTest(change):
+                Page.objects.filter(pk=self.page.pk).update(**change)
+                self.assertContains(self.get("/"), "Fog")
+                self.assertEqual(self.get("/blog/")["Location"], "/")
+                Page.everything.filter(pk=self.page.pk).update(status="published", trashed_at=None)
+
+        Page.everything.get(pk=self.page.pk).delete()
+        self.assertContains(self.get("/"), "Fog")
+
+    def test_what_names_the_addresses_of_a_site(self):
+        self.choose()
+        Link.objects.create(site=self.site, place="menu", page=self.page)
+        Link.objects.create(site=self.site, place="menu", url="/blog/", title="Blog")
+        self.assertContains(self.get("/blog/"), '<a href="/">Welcome</a>', html=True)
+
+        sitemap = self.get("/sitemap.xml").text
+        self.assertEqual(sitemap.count(f"<loc>http://{HOST}/</loc>"), 1)
+        self.assertIn(f"<loc>http://{HOST}/blog/</loc>", sitemap)
+        self.assertNotIn("welcome", sitemap)
+
+        found = mentions.find_target(Site.objects.get(pk=self.site.pk), f"http://{HOST}/")
+        self.assertEqual(found, self.page)
+
+    def test_the_card_and_the_markdown_keep_their_addresses(self):
+        self.choose()
+        Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.SUPPORT)
+        start = self.get("/")
+        self.assertContains(start, 'type="text/markdown" href="/welcome.md"')
+        self.assertContains(start, "/card/entry/welcome/")
+        self.assertEqual(self.get("/welcome.md").status_code, 200)
+        self.assertIn("Accept", start["Vary"])
+        shown = self.get("/", accept="text/markdown")
+        self.assertIn("text/markdown", shown["Content-Type"])
+        self.assertIn("Tea", shown.text)
+
+    def test_a_page_named_blog_from_before_stays(self):
+        with mock.patch.object(Page, "RESERVED", ()):
+            page = self.published(Page, title="Old", slug="blog", content=written("Coffee"))
+        self.assertContains(self.get("/blog/"), "Coffee")
+        self.assertTrue(self.page.is_taken("blog"))
+        # Its details can still be saved, but nobody gets the address back from the trash.
+        self.assertFalse(page.is_taken("blog"))
+        Page.objects.filter(pk=page.pk).update(trashed_at=timezone.now())
+        self.assertTrue(page.is_taken("blog"))
+        Page.everything.filter(pk=page.pk).update(trashed_at=None)
+        self.choose(page)
+        self.assertContains(self.get("/"), "Coffee")
+
+    def test_a_start_page_with_code_gets_its_policy(self):
+        code = showing({"type": "html", "html": "<b>a</b>", "js": "a()"})
+        page = self.published(Page, title="B", slug="b", content=code)
+        self.choose(page)
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            start = self.get("/")
+        self.assertContains(start, "a()")
+        self.assertIn("sha256", start["Content-Security-Policy"])
+
+
+class StudioTest(StartPageCase):
+    def save_settings(self, **changes: Any):
+        details = {"name": "ada", "language": "en", "time_zone": "UTC"} | changes
+        return self.client.post(reverse("site_settings", args=["ada"]), details)
+
+    def start_page(self) -> Page | None:
+        return Site.objects.get(pk=self.site.pk).start_page
+
+    def test_an_admin_chooses_a_published_page_of_the_site(self):
+        self.sign_in(Role.ADMIN)
+        draft = self.entry(Page, title="Draft")
+        foreign = self.published(Page, site=self.other_site, slug="c")
+        for page in (draft, foreign):
+            with self.subTest(page):
+                self.assertEqual(self.save_settings(start_page=page.pk).status_code, 200)
+                self.assertIsNone(self.start_page())
+
+        self.assertEqual(self.save_settings(start_page=self.page.pk).status_code, 302)
+        self.assertEqual(self.start_page(), self.page)
+        pages = self.client.get(reverse("pages", args=["ada"]))
+        self.assertContains(pages, "Start page")
+        self.save_settings(start_page="")
+        self.assertIsNone(self.start_page())
+
+    def test_the_settings_tell_that_nobody_can_open_the_page(self):
+        self.sign_in(Role.ADMIN)
+        self.choose()
+        hint = "shows the latest posts"
+        url = reverse("site_settings", args=["ada"])
+        self.assertNotContains(self.client.get(url), hint)
+        for change in ({"status": "draft"}, {"trashed_at": timezone.now()}):
+            with self.subTest(change):
+                Page.objects.filter(pk=self.page.pk).update(**change)
+                self.assertContains(self.client.get(url), hint)
+                # Another setting on the same form does not take the choice away.
+                self.save_settings(start_page=self.page.pk, tagline="Tea")
+                self.assertEqual(Site.objects.get(pk=self.site.pk).start_page_id, self.page.pk)
+
+    def test_a_page_named_blog_has_to_change_first(self):
+        self.sign_in(Role.ADMIN)
+        with mock.patch.object(Page, "RESERVED", ()):
+            self.published(Page, title="Old", slug="blog")
+        response = self.save_settings(start_page=self.page.pk)
+        self.assertContains(response, "/blog/")
+        self.assertIsNone(self.start_page())
+
+    def test_a_menu_links_to_the_posts(self):
+        self.sign_in(Role.ADMIN)
+        url = reverse("add_link", args=["ada", "menu"])
+        for title, expected in (("", "Blog"), ("News", "News")):
+            with self.subTest(title):
+                self.client.post(url, {"menu-page": "posts", "menu-title": title})
+                link = Link.objects.latest("pk")
+                self.assertEqual((link.url, link.page, link.title), ("/blog/", None, expected))
+        both = {"menu-page": "posts", "menu-url": "https://a.example"}
+        self.assertEqual(self.client.post(url, both).status_code, 200)
+        self.assertEqual(Link.objects.count(), 2)
+
+        self.client.post(url, {"menu-page": self.page.pk})
+        self.assertEqual(Link.objects.latest("pk").page, self.page)

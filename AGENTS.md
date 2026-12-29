@@ -187,6 +187,10 @@ A new route of the blog asks for the password, unless one of the sets there name
 Feeds, the sitemap, cards and webmentions answer 404 then. An unlisted post stays open, or asks for its own password alone.
 `site_data()` gives a theme the name of the site alone until the reader knows the password. `site.feed_url` may be empty.
 `open_entries()` in `announcing.py` leaves such a blog out, so other sites learn that its posts are gone.
+`Site.start_page` puts a page at `/`. `home()` in `blog.py` shows it, and `latest()` lists the posts at `/blog/` then.
+`Page.is_start_page` is false while readers cannot open the page, and the posts return to `/`.
+Its title is a name for the studio, so themes show no heading if `entry.is_start_page` is set. Shared links name the site instead.
+`entry["address"]` stays the slug, for the card and the Markdown version.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
 A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.

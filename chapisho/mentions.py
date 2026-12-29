@@ -66,7 +66,9 @@ def find_target(site: Site, target: str) -> Entry | None:
         return None
 
     address = unquote(urlsplit(target).path).strip("/")
-    return blog.find_entry(site, address) if address and is_usable(address) else None
+    if not address:
+        return blog.start_page(site)
+    return blog.find_entry(site, address) if is_usable(address) else None
 
 
 @csrf_exempt

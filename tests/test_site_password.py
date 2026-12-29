@@ -145,9 +145,8 @@ class MachineTest(LockedCase):
         patterns = get_resolver(BLOG_URLCONF).url_patterns
         # The files have no names.
         names = {each.name for each in patterns if isinstance(each, URLPattern) and each.name}
-        self.assertEqual(
-            names - known, {"home", "home_page", "tag", "tag_page", "archive", "archive_page"}
-        )
+        lists = {"home", "blog", "tag", "archive"}
+        self.assertEqual(names - known, lists | {f"{name}_page" for name in lists})
 
 
 class UnlistedTest(LockedCase):

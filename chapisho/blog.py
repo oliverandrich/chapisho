@@ -110,7 +110,7 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
     if is_locked:
         return data
 
-    found = Link.objects.filter(site=site).select_related("page")
+    found = Link.objects.filter(site=site).select_related("page__site")
     for link in found.defer("page__content", "page__public_content", "page__search_text"):
         if link.service:
             links[link.place].append(icon_link_data(link))
@@ -190,7 +190,10 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
 
 
 def link_title(entry: dict[str, Any]) -> str:
-    """What other sites call the entry that entry_data() describes."""
+    """What other sites call the entry that entry_data() describes, or "" for that of the site."""
+
+    if entry["is_start_page"]:
+        return entry["share_title"]
 
     words = entry["share_title"] or entry["title"] or Truncator(entry["excerpt"]).chars(60)
     return words or (entry["reference"] or {"title": ""})["title"]
@@ -200,7 +203,7 @@ def card_url(card: Card, data: dict[str, Any]) -> str:
     """The path of the image for the page that `data` describes."""
 
     if "entry" in data:
-        address = data["entry"]["url"].strip("/")
+        address = data["entry"]["address"]
         return reverse("entry_card", args=[address, card.key], urlconf=BLOG_URLCONF)
     if "tag" in data:
         slug = data["tag"]["url"].strip("/").rpartition("/")[2]
@@ -233,7 +236,8 @@ def head(
         endpoint = reverse("webmention", urlconf=BLOG_URLCONF)
         links.append(Markup('<link rel="webmention" href="{}">').format(endpoint))
     if is_listed and site.ai_bots == Site.AIBots.SUPPORT:
-        markdown = f"{data['entry']['url'].removesuffix('/')}.md"
+        address = data["entry"]["address"]
+        markdown = reverse("entry_markdown", args=[address], urlconf=BLOG_URLCONF)
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
@@ -401,6 +405,8 @@ def entry_path(entry: Entry) -> str:
 
     if not entry.address:
         return ""
+    if entry.is_start_page:
+        return list_url("home", 1)
     return reverse("entry", args=[entry.address], urlconf=BLOG_URLCONF)
 
 
@@ -434,9 +440,12 @@ def entry_data(
     tags = entry.tags.all() if isinstance(entry, Post) and not is_unlisted else []
     return {
         "is_unlisted": is_unlisted,
+        "is_start_page": entry.is_start_page,
         "kind": entry.kind if isinstance(entry, Post) else "page",
         "title": title,
         "url": entry_path(entry),
+        # Unlike the URL, it stays the same for a start page.
+        "address": entry.address,
         "reference": reference_data(entry),
         "author": author_data(entry),
         "date": entry.published_at or timezone.now(),
@@ -562,20 +571,61 @@ def list_page(
 
 @require_safe
 def home(request: SiteRequest, number: int | None = None) -> HttpResponse:
-    if number == 1:
-        return short_redirect(list_url("home", 1))
+    """The start page that somebody chose, or else the latest posts."""
 
+    page = start_page(request.current_site)
+    if page and number is None:
+        return entry_page(request, page)
+    if page or number == 1:
+        return short_redirect(list_url("blog" if page else "home", number or 1))
+    return timeline(request, number, "home")
+
+
+@require_safe
+def latest(request: SiteRequest, number: int | None = None) -> HttpResponse:
+    """The latest posts of a blog that starts with a page."""
+
+    site = request.current_site
+    if start_page(site) is None:
+        # A page may have got this address before it was reserved.
+        if number is None and find_entry(site, "blog"):
+            return entry(request, "blog")
+        return short_redirect(list_url("home", number or 1))
+    if number == 1:
+        return short_redirect(list_url("blog", 1))
+    return timeline(request, number, "blog")
+
+
+def start_page(site: Site) -> Page | None:
+    """The page at the start of the blog, if readers can open it."""
+
+    if site.start_page_id is None:
+        return None
+    pages = Page.objects.filter(site=site).public().defer("content").select_related("site")
+    return pages.filter(pk=site.start_page_id).first()
+
+
+def timeline(request: SiteRequest, number: int | None, name: str) -> HttpResponse:
     card = sharing.site_card(request.current_site)
-    data = home_data(request, number)
+    data = home_data(request, number, name)
     return blog_page(request, "timeline", data, feeds=list(Post.Kind), card=card)
 
 
-def home_data(request: SiteRequest, number: int | None = None) -> dict[str, Any]:
+def home_data(
+    request: SiteRequest, number: int | None = None, name: str = "home"
+) -> dict[str, Any]:
+    """The latest posts, in the list at the route `name`."""
+
     posts = Post.objects.filter(site=request.current_site).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
-    found, urls = list_page(posts, PER_PAGE, number, "home")
+    found, urls = list_page(posts, PER_PAGE, number, name)
     archive_url = list_url("archive", 1) if found else None
-    return {"posts": public_data(request, found), "archive_url": archive_url, **urls}
+    return {
+        "posts": public_data(request, found),
+        "archive_url": archive_url,
+        "is_blog": name == "blog",
+        **urls,
+    }
 
 
 @require_safe
@@ -676,9 +726,12 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
             return blog_page(request, "404", {}, status=410)
         raise Http404
 
-    if found.address != address:
+    if found.address != address or found.is_start_page:
         return short_redirect(entry_path(found))
+    return entry_page(request, found)
 
+
+def entry_page(request: SiteRequest, found: Entry) -> HttpResponse:
     is_protected = isinstance(found, Post) and found.password != ""
     if is_protected and (request.method == "POST" or not passwords.is_known(request, found)):
         return password_page(request, found)
@@ -755,12 +808,17 @@ def entry_card(request: SiteRequest, address: str, key: str) -> HttpResponse:
         raise Http404
 
     card = sharing.entry_card(request.current_site, found)
-    return sharing.card_response(card, key, card_url(card, {"entry": {"url": entry_path(found)}}))
+    return sharing.card_response(card, key, card_url(card, {"entry": {"address": found.address}}))
 
 
 class HomeSitemap(Sitemap):
+    """The lists of the latest posts. A start page is among the pages."""
+
+    def __init__(self, site: Site) -> None:
+        self.has_start_page = start_page(site) is not None
+
     def items(self) -> list[str]:
-        return ["/"]
+        return [list_url("blog" if self.has_start_page else "home", 1)]
 
     def location(self, item: str) -> str:
         return item
@@ -768,7 +826,8 @@ class HomeSitemap(Sitemap):
 
 class EntrySitemap(Sitemap):
     def __init__(self, entries: EntryQuerySet) -> None:
-        self.entries = entries.public().defer("content", "public_content")
+        found = entries.public().select_related("site")
+        self.entries = found.defer("content", "public_content")
 
     def items(self) -> EntryQuerySet:
         return self.entries.order_by("-published_at", "-pk")
@@ -784,7 +843,7 @@ class EntrySitemap(Sitemap):
 def sitemap(request: SiteRequest) -> HttpResponse:
     site = request.current_site
     sections = {
-        "home": HomeSitemap(),
+        "home": HomeSitemap(site),
         "pages": EntrySitemap(Page.objects.filter(site=site)),
         "posts": EntrySitemap(Post.objects.filter(site=site)),
     }

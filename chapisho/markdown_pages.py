@@ -3,6 +3,7 @@
 
 import json
 import re
+from collections.abc import Callable
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
@@ -55,14 +56,32 @@ def wants_markdown(request: SiteRequest) -> bool:
 def entry(request: SiteRequest, address: str) -> HttpResponse:
     """A post or page, as HTML or as Markdown."""
 
-    if request.current_site.ai_bots != Site.AIBots.SUPPORT:
-        return blog.entry(request, address)
+    def find() -> Entry | None:
+        found = blog.find_entry(request.current_site, address)
+        return found if found and found.address == address else None
 
-    found = blog.find_entry(request.current_site, address) if wants_markdown(request) else None
-    if found and found.address == address:
-        response = markdown_page(request, found)
-    else:
-        response = blog.entry(request, address)
+    return negotiated(request, find, lambda: blog.entry(request, address))
+
+
+@require_safe
+def home(request: SiteRequest) -> HttpResponse:
+    """The start of the blog. A page that stands there has a Markdown version too."""
+
+    return negotiated(
+        request, lambda: blog.start_page(request.current_site), lambda: blog.home(request)
+    )
+
+
+def negotiated(
+    request: SiteRequest, find: Callable[[], Entry | None], show: Callable[[], HttpResponse]
+) -> HttpResponse:
+    """The Markdown of the entry for those who want it, or else the page."""
+
+    if request.current_site.ai_bots != Site.AIBots.SUPPORT:
+        return show()
+
+    found = find() if wants_markdown(request) else None
+    response = markdown_page(request, found) if found else show()
     # AIBotMiddleware adds the user agent.
     patch_vary_headers(response, ["Accept"])
     return response

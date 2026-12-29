@@ -269,7 +269,7 @@ class Site(models.Model):
         _("tagline"),
         max_length=200,
         blank=True,
-        help_text=_("A sentence about the blog. It opens the start page."),
+        help_text=_("A sentence about the blog. It stands above the latest posts."),
     )
     picture = models.ForeignKey(
         "Image",
@@ -278,6 +278,16 @@ class Site(models.Model):
         blank=True,
         related_name="+",
         verbose_name=_("picture"),
+    )
+    # Without one, the blog starts with the latest posts, as it does while nobody can open the page.
+    start_page = models.ForeignKey(
+        "Page",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("start page"),
+        help_text=_("With a page here, the posts are at /blog/."),
     )
     language = models.CharField(_("language"), max_length=15, choices=languages, default="en")
     time_zone = models.CharField(_("time zone"), max_length=64, choices=time_zones, default="UTC")
@@ -754,6 +764,12 @@ class Entry(models.Model):
         return is_published and self.trashed_at is None
 
     @property
+    def is_start_page(self) -> bool:
+        """Whether the blog starts with this entry, which only a page can do."""
+
+        return False
+
+    @property
     def deleted_on(self) -> datetime | None:
         """When the task deletes the entry from the trash."""
 
@@ -1005,7 +1021,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("archive", "media", "static", "webmention")
+    RESERVED = ("archive", "blog", "media", "static", "webmention")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")
@@ -1036,9 +1052,14 @@ class Page(Entry):
     def address(self) -> str:
         return self.slug
 
+    @property
+    def is_start_page(self) -> bool:
+        return self.site.start_page_id == self.pk and self.is_reachable
+
     def is_taken(self, slug: str) -> bool:
         if slug in self.RESERVED:
-            return True
+            # A page may have got the address before it was reserved, and keeps it.
+            return not Page.objects.filter(pk=self.pk, slug=slug).exists()
         if Page.objects.filter(site=self.site_id, slug=slug).exclude(pk=self.pk).exists():
             return True
 

@@ -162,7 +162,15 @@ def change_site(
 @site_view(Right.CHANGE_SITE)
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
     may_delete = access.may(Right.DELETE_SITE)
-    return change_site(request, access, "site_settings", SiteForm, may_delete=may_delete)
+    page = access.site.start_page
+    return change_site(
+        request,
+        access,
+        "site_settings",
+        SiteForm,
+        may_delete=may_delete,
+        hides_start_page=page is not None and not page.is_reachable,
+    )
 
 
 @site_view(Right.CHANGE_SITE)

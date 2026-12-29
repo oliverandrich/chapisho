@@ -274,6 +274,8 @@ def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> 
     blog = blog_url(access.site, "/")
     rows = []
     for entry in shown:
+        # Its page asks the site for each entry.
+        entry.site = access.site
         may_edit = access.may_edit(entry)
         is_open = may_edit and entry.trashed_at is None
         url = entry_url("edit", entry, query=request.GET) if is_open else ""

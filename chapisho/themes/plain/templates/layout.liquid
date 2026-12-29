@@ -4,7 +4,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif is_blog %}{{ 'blog' | t }} – {% elsif entry.is_start_page %}{% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
         <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
         {{ content_for_head }}
     </head>
