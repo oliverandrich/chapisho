@@ -194,13 +194,17 @@ The status of a note or a link names the blog only if the blog holds more than t
 Every text follows the limits of Mastodon, also on a server that admits more.
 `reactions.py` collects replies, favourites and boosts as rows of `Mention` with a `person`. Only Mastodon itself counts, no other software.
 `collect_reactions` reads the notifications of each account every five minutes, and looks at each status itself by the age of its post.
-Replies wait for an approval, which holds for the person alone. A `BlockedHost` with an "@" in front is a person.
+A new reply brings the post back to the frequent looks, since the account hears nothing of its own answers from another client.
+Replies wait for an approval, which holds for the person alone. An answer of the blog's account approves the reply above it, once. A `BlockedHost` with an "@" in front is a person.
 `Mention.source` holds numbers of the server only. `discard()` empties the row and keeps it, or the next look would bring the reply back.
 Change a mention that readers see inside `dropping_entries()`, if its row may be new.
 `mention_data()` in `blog.py` gives a theme the replies in the order of the conversation, each with its `depth` and the name of whom it answers in `to`.
 `mentions.networks` holds the name of each network, the address of the post there and the numbers of `likes` and `reposts`. Readers see no names of these people.
 `Mention.origin` tells where a reaction comes from. A theme gets it as `on` in each reply, the name of the network or the host of a webmention.
 A change of a `MastodonStatus` that adds or removes its address needs `dropping_entries()`, since the page links to it.
+`answering.py` sends an answer from the studio at once, without the worker, and stores it as the status that the server returns.
+The key of the request consists of the form and its text, so a repetition creates no second answer and a changed text no lost one.
+Deleting a reply of the blog itself deletes it on Mastodon first. If that fails, the reply stays in both places.
 `avatars.py` keeps a square copy of the picture of each person with a reply, as an `Avatar`. It goes within minutes after the last reply.
 `status_text.py` composes the text, for the server and for the preview in the details panel.
 Tests of it never reach a real server: `Server` in `tests/test_crossposting.py` stands for one.

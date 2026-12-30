@@ -75,15 +75,16 @@ class ReactionsTest(BrowserTestCase):
         page.goto(self.url("/sites/ada/"))
         page.get_by_role("link", name="Reactions").first.click()
         expect(page.get_by_role("heading", name="Reactions to check")).to_be_visible()
-        row = page.get_by_role("listitem").filter(has_text="What a nice place!")
-        expect(row).to_contain_text("@eve@other.example")
+        row = page.get_by_role("listitem").filter(has_text="Next week.")
+        expect(row).to_contain_text("@bob@other.example")
         expect(row).to_contain_text("Mastodon")
+        # The blog answered this one, which approved it.
+        expect(page.get_by_text("What a nice place!")).to_have_count(0)
         row.get_by_role("button", name="Approve").click()
-        expect(page.get_by_text("New reactions from @eve@other.example")).to_be_visible()
-        for text in ("Next week.", "The butler did it."):
-            row = page.get_by_role("listitem").filter(has_text=text)
-            row.get_by_role("button", name="Approve").click()
-            expect(row).to_have_count(0)
+        expect(page.get_by_text("New reactions from @bob@other.example")).to_be_visible()
+        row = page.get_by_role("listitem").filter(has_text="The butler did it.")
+        row.get_by_role("button", name="Approve").click()
+        expect(row).to_have_count(0)
 
         page.goto(f"{self.blog}/{self.post.address}/")
         found = page.get_by_role("region", name="Reactions")
@@ -105,3 +106,40 @@ class ReactionsTest(BrowserTestCase):
         expect(pictures).to_have_count(4)
         for each in pictures.all():
             self.assertTrue(str(each.evaluate("image => image.src")).startswith(self.blog))
+
+    def test_an_answer_from_the_studio(self):
+        self.server.reply("eve", "What a nice place!")
+        reactions.collect_reactions.func()
+        page = self.page
+        page.goto(self.url("/sites/ada/mentions/"))
+        page.get_by_role("button", name="Answer", exact=True).click()
+        field = page.get_by_label("Answer @eve@other.example")
+        expect(field).to_be_focused()
+        field.press_sequentially("Come and see it.")
+        expect(page.get_by_text("35 / 500")).to_be_visible()
+
+        # The text stays, and so does the panel.
+        self.server.failures = {"POST /api/v1/statuses": 503}
+        send = page.get_by_role("button", name="Approve and answer")
+        send.click()
+        expect(page.get_by_role("alert")).to_contain_text("Mastodon did not answer")
+        expect(field).to_have_value("Come and see it.")
+
+        self.server.failures = {}
+        send.click()
+        expect(page.get_by_text("Your answer is on Mastodon and on the blog.")).to_be_visible()
+        expect(page.get_by_text("What a nice place!")).to_have_count(0)
+        self.assertEqual(self.server.sent[0]["status"], "@eve@other.example Come and see it.")
+
+        page.goto(f"{self.blog}/{self.post.address}/")
+        replies = page.get_by_role("region", name="Reactions").get_by_role("article")
+        expect(replies).to_have_count(2)
+        expect(replies.nth(1)).to_contain_text("Come and see it.")
+
+        page.goto(self.url("/sites/ada/mentions/checked/"))
+        row = page.get_by_role("listitem").filter(has_text="Come and see it.")
+        row.get_by_role("button", name="Delete", exact=True).click()
+        expect(row.get_by_text("It disappears from Mastodon too.")).to_be_visible()
+        row.get_by_role("button", name="Delete for good").click()
+        expect(row).to_have_count(0)
+        self.assertEqual(len(self.server.replies), 1)

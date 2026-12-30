@@ -278,6 +278,16 @@ urlpatterns = [
     ),
     path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
     path(
+        "sites/<slug:site>/mentions/<int:pk>/answer/",
+        moderation.answer_mention,
+        name="answer_mention",
+    ),
+    path(
+        "sites/<slug:site>/mentions/<int:pk>/answer/count/",
+        moderation.count_answer,
+        name="count_answer",
+    ),
+    path(
         "sites/<slug:site>/mentions/checked/", moderation.decided_mentions, name="decided_mentions"
     ),
     path("sites/<slug:site>/mentions/blocked/", moderation.blocked_hosts, name="blocked_hosts"),

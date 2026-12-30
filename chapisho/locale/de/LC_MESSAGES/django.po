@@ -2283,8 +2283,8 @@ msgstr[0] "%(number)s Reaktion ist gelöscht."
 msgstr[1] "%(number)s Reaktionen sind gelöscht."
 
 #: chapisho/templates/studio/_mention_actions.html
-msgid "The other sites may send them again; to keep them away, hide them."
-msgstr "Die anderen Websites können sie erneut senden. Sollen sie wegbleiben, blende sie aus."
+msgid "The other sites may send them again; to keep them away, hide them. Replies of the blog disappear from Mastodon too."
+msgstr "Die anderen Websites können sie erneut senden. Sollen sie wegbleiben, blende sie aus. Antworten des Blogs verschwinden auch von Mastodon."
 
 #: chapisho/templates/studio/tags.html
 msgid "The posts stay and lose these tags."
@@ -2830,3 +2830,52 @@ msgstr "Herkunft"
 #: chapisho/moderation.py
 msgid "Every origin"
 msgstr "Jede Herkunft"
+
+#: chapisho/answering.py
+msgid "Please write something."
+msgstr "Bitte schreib etwas."
+
+#: chapisho/answering.py
+msgid "The text is too long for Mastodon."
+msgstr "Der Text ist zu lang für Mastodon."
+
+#: chapisho/answering.py
+msgid "Mastodon no longer accepts the connection. An admin can connect it again."
+msgstr "Mastodon nimmt die Verbindung nicht mehr an. Ein Admin kann sie neu herstellen."
+
+#: chapisho/answering.py
+msgid "This reply is gone on Mastodon."
+msgstr "Diese Antwort gibt es auf Mastodon nicht mehr."
+
+#: chapisho/answering.py
+msgid "Mastodon refused the answer."
+msgstr "Mastodon hat die Antwort abgelehnt."
+
+#: chapisho/answering.py
+msgid "Mastodon did not answer. Please try again in a moment."
+msgstr "Mastodon hat nicht reagiert. Bitte versuch es gleich noch einmal."
+
+#: chapisho/moderation.py
+msgid "Mastodon did not delete a reply of the blog, so it stays here too. Please try again."
+msgstr "Mastodon hat eine Antwort des Blogs nicht gelöscht, deshalb bleibt sie auch hier. Bitte versuch es noch einmal."
+
+#: chapisho/moderation.py
+msgid "Your answer is on Mastodon and on the blog."
+msgstr "Deine Antwort steht auf Mastodon und im Blog."
+
+#: chapisho/templates/studio/_answer.html
+#, python-format
+msgid "Answer %(person)s"
+msgstr "%(person)s antworten"
+
+#: chapisho/templates/studio/_answer.html
+msgid "Approve and answer"
+msgstr "Freigeben und antworten"
+
+#: chapisho/templates/studio/_answer.html
+msgid "Answer"
+msgstr "Antworten"
+
+#: chapisho/templates/studio/_mentions.html
+msgid "It disappears from Mastodon too."
+msgstr "Sie verschwindet auch von Mastodon."

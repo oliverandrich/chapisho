@@ -1,0 +1,13 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Answers a reply on Mastodon. The view sends this form back with `problem`. #}
+<form method="post" action="{% url 'answer_mention' site.slug mention.pk %}{% if request.GET %}?{{ request.GET.urlencode }}{% endif %}" hx-sync="this:drop" class="form-field flex flex-col gap-2">
+    {% csrf_token %}
+    <input type="hidden" name="back" value="{{ back }}">
+    <input type="hidden" name="key" value="{{ key }}">
+    <label for="answer-text-{{ mention.pk }}" class="font-medium wrap-anywhere">{% blocktranslate with person=mention.person %}Answer {{ person }}{% endblocktranslate %}</label>
+    <textarea id="answer-text-{{ mention.pk }}" name="text" autofocus class="field-sizing-content max-h-[50vh] min-h-40 resize-none" hx-post="{% url 'count_answer' site.slug mention.pk %}" hx-trigger="input delay:250ms" hx-target="next [data-length]" hx-swap="innerHTML" hx-sync="this:replace"{% if problem %} aria-invalid="true" aria-describedby="answer-problem-{{ mention.pk }}"{% endif %}>{{ text }}</textarea>
+    {% if problem %}<p id="answer-problem-{{ mention.pk }}" role="alert" class="error-message">{{ problem }}</p>{% endif %}
+    <div class="flex items-center justify-between gap-4">
+        <p data-length class="text-xs text-muted">{% include "studio/_answer_length.html" %}</p>
+        <button class="button-main">{% if mention.status == "waiting" %}{% translate "Approve and answer" %}{% else %}{% translate "Answer" %}{% endif %}</button>
+    </div>
+</form>

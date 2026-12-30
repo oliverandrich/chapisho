@@ -2,7 +2,7 @@
     <p class="{% if is_selectable %}mt-4{% else %}mt-2{% endif %} text-sm text-muted">{% translate "Once you approve a reaction, later ones from the same site appear at once. On Mastodon this holds for the person alone." %}</p>
 {% endif %}
 <ul class="{% if is_selectable and not is_waiting %}mt-4{% else %}mt-2{% endif %} divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
-    {% for mention, entry_url, change_url, block_host, block_count in rows %}
+    {% for mention, entry_url, change_url, block_host, block_count, answer, is_deleted_there in rows %}
         <li class="flex gap-3 px-4 py-3">
             {% if is_selectable %}
                 <div class="-my-2.5 -mr-3 -ml-3 flex-none">
@@ -56,6 +56,11 @@
                             {% if mention.status == "waiting" %}{% lucide "check" size=18 aria_hidden="true" %}{% else %}{% lucide "eye" size=18 aria_hidden="true" %}{% endif %}
                         </button>
                     {% endif %}
+                    {% if answer %}
+                        <button type="button" popovertarget="answer-{{ mention.pk }}" title="{% translate 'Answer' %}" aria-label="{% translate 'Answer' %}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
+                            {% lucide "reply" size=18 aria_hidden="true" %}
+                        </button>
+                    {% endif %}
                     {% if mention.status != "hidden" %}
                         <button name="action" value="hide" title="{% translate 'Hide' %}" aria-label="{% translate 'Hide' %}" aria-describedby="mention-{{ mention.pk }}" class="row-button">
                             {% lucide "eye-off" size=18 aria_hidden="true" %}
@@ -81,10 +86,16 @@
                         {% lucide "trash-2" size=18 aria_hidden="true" %}
                     </button>
                     <div id="delete-{{ mention.pk }}" popover class="popup-panel text-sm">
-                        <p>{% translate "Nobody can undo this." %}</p>
+                        <p>{% if is_deleted_there %}{% translate "It disappears from Mastodon too." %} {% endif %}{% translate "Nobody can undo this." %}</p>
                         <button name="action" value="delete" aria-describedby="mention-{{ mention.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
                     </div>
                 </form>
+                {# Outside of the other form, since no form may stand in another. #}
+                {% if answer %}
+                    <div id="answer-{{ mention.pk }}" popover class="popup-panel w-lg max-w-[calc(100vw-2rem)] text-sm">
+                        {% include "studio/_answer.html" with text=answer.text key=answer.key length=answer.length limit=answer.limit %}
+                    </div>
+                {% endif %}
             </div>
         </li>
     {% endfor %}

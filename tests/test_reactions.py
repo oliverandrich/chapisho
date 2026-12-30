@@ -67,6 +67,8 @@ class Mastodon(Server):
         self.picture = png()
         # The addresses of the avatars that the worker asked for.
         self.loaded: list[str] = []
+        # What the blog answered.
+        self.sent: list[dict[str, Any]] = []
 
     def request(self, url: str, *, token: str = "", **options: Any) -> outbound.Answer:
         if token:
@@ -93,6 +95,18 @@ class Mastodon(Server):
         self.notify("mention", name, self.replies[number])
         return number
 
+    def take_answer(self, data: dict[str, Any], key: str) -> tuple[int, Any]:
+        """Store what the account of the blog answers. It brings no notification."""
+
+        if data["in_reply_to_id"] not in self.replies:
+            return 404, {}
+        if key not in self.keys:
+            fields = {"to": data["in_reply_to_id"], "spoiler_text": data.get("spoiler_text", "")}
+            self.keys[key] = self.reply("ada", "", content=f"<p>{data['status']}</p>", **fields)
+            self.notifications.pop()
+            self.sent.append(data)
+        return 200, self.replies[self.keys[key]]
+
     def notify(self, kind: str, name: str, status: Any) -> None:
         number = str(1000 + len(self.notifications))
         found = {"id": number, "type": kind, "account": account(name), "status": status}
@@ -105,6 +119,10 @@ class Mastodon(Server):
 
     def answer(self, method: str, parts: Any, data: Any, headers: Any) -> tuple[int, Any]:
         path = parts.path.removeprefix("/api/v1/")
+        if method == "POST" and path == "statuses" and "in_reply_to_id" in data:
+            return self.take_answer(data, headers["Idempotency-Key"])
+        if method == "DELETE" and path.removeprefix("statuses/") in self.replies:
+            return 200, self.replies.pop(path.removeprefix("statuses/"))
         if method != "GET":
             return super().answer(method, parts, data, headers)
         if path == "notifications":
@@ -366,6 +384,28 @@ class LookTest(ReactionCase):
         self.assertEqual(numbers[0], 48)
         self.assertEqual(numbers[-1], 1)
 
+    def test_a_new_reply_brings_back_the_frequent_looks(self):
+        published = timezone.now() - timedelta(days=200)
+        Post.objects.filter(pk=self.post.pk).update(published_at=published)
+        self.look()
+
+        def is_seen_after(**wait: float) -> bool:
+            calls = len(self.server.calls)
+            self.collect(later=timedelta(**wait))
+            return "GET /api/v1/statuses/100/context" in self.server.calls[calls:]
+
+        self.assertFalse(is_seen_after(hours=1))
+        self.server.react("favourite", "bob")
+        self.collect()
+        self.assertFalse(is_seen_after(hours=1))
+        self.server.reply("eve", "One")
+        self.collect()
+        self.assertFalse(is_seen_after(minutes=20))
+        self.assertTrue(is_seen_after(minutes=31))
+        self.assertTrue(is_seen_after(minutes=62))
+        self.assertTrue(is_seen_after(days=100))
+        self.assertFalse(is_seen_after(days=101))
+
     def test_only_a_change_drops_the_page(self):
         self.server.reply("eve", "One")
         self.server.react("favourite", "bob")
@@ -397,6 +437,34 @@ class PersonTest(ReactionCase):
 
         # Neither may another page of the server send webmentions that nobody checks.
         self.assertFalse(trusts(self.site, "other.example"))
+
+    def test_an_answer_of_the_blog_approves_the_reply(self):
+        first = self.server.reply("eve", "One")
+        self.server.reply("bob", "Two")
+        hidden = self.server.reply("cleo", "Three")
+        self.look()
+        self.change(Mention.objects.get(author_name="Cleo"), "hide")
+        version = Post.objects.get(pk=self.post.pk).page_version
+
+        # Written in another client.
+        for number in (first, hidden):
+            self.server.reply("ada", "Thanks", to=number)
+        self.look()
+        found = dict(Mention.objects.filter(is_own=False).values_list("author_name", "status"))
+        expected = {"Eve": Status.SHOWN, "Bob": Status.WAITING, "Cleo": Status.HIDDEN}
+        self.assertEqual(found, expected)
+        self.assertNotEqual(Post.objects.get(pk=self.post.pk).page_version, version)
+
+        # It decides once, so somebody can still hide the reply.
+        self.change(Mention.objects.get(author_name="Eve"), "hide")
+        self.look()
+        self.assertEqual(Mention.objects.get(author_name="Eve").status, Status.HIDDEN)
+
+    def test_only_the_blog_approves_with_an_answer(self):
+        first = self.server.reply("eve", "One")
+        self.server.reply("bob", "Two", to=first)
+        self.look()
+        self.assertEqual({found[2] for found in self.found()}, {Status.WAITING})
 
     def test_a_favourite_is_no_approval(self):
         self.server.react("favourite", "eve")

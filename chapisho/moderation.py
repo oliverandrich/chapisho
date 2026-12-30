@@ -7,23 +7,33 @@ mentions.py receives and checks them.
 from collections import Counter
 from collections.abc import Iterable
 from typing import NamedTuple
+from uuid import UUID, uuid4
 
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db.models import Count
-from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
-from django.shortcuts import get_object_or_404, redirect
+from django.http import Http404, HttpRequest, HttpResponse, HttpResponseBadRequest, QueryDict
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import page_cache
+from chapisho import answering, page_cache
 from chapisho.hosts import covering_hosts
 from chapisho.lists import chosen, filtered, search_words, selected
+from chapisho.mastodon import MastodonError
 from chapisho.mentions import is_shared
-from chapisho.models import BlockedHost, Mention, MentionQuerySet, Site, containing_words
+from chapisho.models import (
+    BlockedHost,
+    MastodonAccount,
+    Mention,
+    MentionQuerySet,
+    Site,
+    containing_words,
+)
 from chapisho.rights import Access, Right, site_view
+from chapisho.status_text import MAX_CHARACTERS
 from chapisho.studio import site_page
 from chapisho.writing import entry_url
 
@@ -42,6 +52,10 @@ class Row(NamedTuple):
     block_host: str
     # How many mentions the block would delete.
     block_count: int
+    # What the form for an answer shows, or nothing if nobody can answer.
+    answer: dict | None
+    # Whether a deletion also removes it from Mastodon.
+    is_deleted_there: bool
 
 
 def mention_rows(
@@ -51,10 +65,11 @@ def mention_rows(
 
     mentions = list(mentions)
     counts = counts_by_host(site) if mentions else Counter()
+    account = answering.account_of(site) if mentions else None
     rows = []
     for mention in mentions:
         change_url = reverse("change_mention", args=[site.slug, mention.pk], query=query)
-        host = mention.person or blockable(mention.host)
+        host = blockable(mention)
         rows.append(
             Row(
                 mention,
@@ -62,18 +77,34 @@ def mention_rows(
                 change_url,
                 host,
                 counts[host],
+                answer_context(mention) if answering.may_answer(account, mention) else None,
+                answering.may_delete(account, mention),
             )
         )
     return rows
 
 
-def blockable(host: str) -> str:
-    """`host`, or an empty string if its block would shut out many people.
+def answer_context(mention: Mention, text: str = "", key: UUID | None = None) -> dict:
+    """For _answer.html. `key` marks repetitions of the same form."""
 
-    Bridgy, for example, passes on whole networks.
+    return {
+        "mention": mention,
+        "text": text,
+        "key": key or uuid4(),
+        "length": answering.length(mention, text),
+        "limit": MAX_CHARACTERS,
+    }
+
+
+def blockable(mention: Mention) -> str:
+    """The person or the host that a block would name, or an empty string if nobody can block it.
+
+    Bridgy, for example, passes on whole networks. The blog does not block itself either.
     """
 
-    return "" if is_shared(host) else host
+    if mention.is_own:
+        return ""
+    return mention.person or ("" if is_shared(mention.host) else mention.host)
 
 
 def counts_by_host(site: Site) -> Counter[str]:
@@ -166,6 +197,13 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
     # A check may run at the same time, so only the status is written.
     same = Mention.objects.filter(pk=pk)
 
+    if request.POST.get("action") == "delete":
+        # Before the transaction, since the server may take a while.
+        account = answering.account_of(access.site)
+        if answering.delete_own(account, [mention]):
+            messages.error(request, not_deleted())
+            return back_to_list(request, access)
+
     with page_cache.dropping_pages(same):
         match request.POST.get("action"):
             # A hidden one without an address is empty, since its page no longer links here.
@@ -183,7 +221,7 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
             case "delete":
                 same.discard()
                 messages.success(request, _("Deleted."))
-            case "block" if host := mention.person or blockable(mention.host):
+            case "block" if host := blockable(mention):
                 block(access.site, host)
                 message = _(
                     "Blocked %(host)s. Earlier reactions are deleted, and new ones are refused."
@@ -201,6 +239,12 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
     """Decides on the selected mentions at once."""
 
     found = Mention.objects.filter(site=access.site, pk__in=selected(request)).checked()
+    if request.POST.get("action") == "delete":
+        own = found.filter(is_own=True)
+        if kept := answering.delete_own(answering.account_of(access.site), own):
+            messages.error(request, not_deleted())
+            found = found.exclude(pk__in=kept)
+
     with page_cache.dropping_pages(found):
         match request.POST.get("action"):
             case "show":
@@ -237,6 +281,63 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
     if number:
         messages.success(request, text % {"number": number})
     return back_to_list(request, access)
+
+
+def not_deleted() -> str:
+    return _("Mastodon did not delete a reply of the blog, so it stays here too. Please try again.")
+
+
+def answerable(access: Access, pk: int) -> tuple[MastodonAccount, Mention]:
+    account = answering.account_of(access.site)
+    found = Mention.objects.filter(site=access.site).outside_trash()
+    mention = get_object_or_404(found.select_related("site", "post"), pk=pk)
+    if account is None or not answering.may_answer(account, mention):
+        raise Http404
+    return account, mention
+
+
+@site_view(Right.EDIT_OTHERS)
+@require_POST
+def answer_mention(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    """Sends an answer at once. After a failure, the form comes back with its text."""
+
+    account, mention = answerable(access, pk)
+    text = request.POST.get("text", "")
+    try:
+        key = UUID(request.POST.get("key", ""))
+    except ValueError:
+        return HttpResponseBadRequest()
+
+    problem = answering.problem_with(mention, text)
+    if not problem:
+        try:
+            answering.send(account, mention, text, key)
+        except MastodonError as error:
+            problem = answering.reason(error)
+    if not problem:
+        messages.success(request, _("Your answer is on Mastodon and on the blog."))
+        return back_to_list(request, access)
+
+    context = answer_context(mention, text, key) | {
+        "site": access.site,
+        "back": request.POST.get("back", ""),
+        "problem": problem,
+    }
+    response = render(request, "studio/_answer.html", context)
+    # The form expects a whole page. This keeps the panel open.
+    response["HX-Retarget"] = f"#answer-{mention.pk} form"
+    response["HX-Reswap"] = "outerHTML"
+    return response
+
+
+@site_view(Right.EDIT_OTHERS)
+@require_POST
+def count_answer(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
+    """The length of an answer while somebody writes it, since an address counts 23 characters."""
+
+    _account, mention = answerable(access, pk)
+    context = answer_context(mention, request.POST.get("text", ""))
+    return render(request, "studio/_answer_length.html", context)
 
 
 def back_to_list(request: HttpRequest, access: Access) -> HttpResponse:

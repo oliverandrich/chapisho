@@ -14,7 +14,7 @@ from typing import Any
 from urllib.parse import urlencode
 
 import structlog
-from django.db.models import F, Q
+from django.db.models import F, Max, Q
 from django.tasks import task
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -49,7 +49,8 @@ MAX_LOOKS = 20
 MAX_CHECKS = 20
 # A long thread holds the whole account of each author.
 MAX_THREAD = 8 * 1024 * 1024
-# How long the next look waits, by the age of the post. Older ones wait for a week.
+# How long the next look waits, by the age of the post or of its newest reply. Older ones wait for
+# a week.
 LOOKS = (
     (timedelta(days=2), timedelta(minutes=30)),
     (timedelta(days=14), timedelta(hours=6)),
@@ -224,7 +225,9 @@ def look_at_status(pk: int) -> None:
 
 
 def pause(post: Post, now: datetime) -> timedelta:
-    age = now - (post.published_at or now)
+    replies = Mention.objects.filter(post=post, origin=Mention.Origin.MASTODON, kind=Kind.REPLY)
+    newest = replies.aggregate(newest=Max("received_at"))["newest"]
+    age = now - max(filter(None, (post.published_at, newest)), default=now)
     return next((wait for limit, wait in LOOKS if age < limit), LAST_LOOKS)
 
 
@@ -386,9 +389,28 @@ class Reactions:
             self.known[source], _is_new = Mention.objects.get_or_create(
                 post=self.post, source=source, defaults=values
             )
+            if values["is_own"]:
+                self.approve(values.get("answers", ""))
+            if values["kind"] == Kind.REPLY:
+                self.look_soon()
 
         self.write(store, is_visible=is_shown)
         return True
+
+    def approve(self, source: str) -> None:
+        """Show the reply that the blog answered, whose words the answer needs."""
+
+        answered = self.known.get(source)
+        if answered and answered.status == Status.WAITING:
+            same = Mention.objects.filter(pk=answered.pk, status=Status.WAITING)
+            same.update(status=Status.SHOWN)
+            answered.status = Status.SHOWN
+
+    def look_soon(self) -> None:
+        """A conversation goes on, of which the account does not get every reply."""
+
+        soon = timezone.now() + LOOKS[0][1]
+        MastodonStatus.objects.filter(post=self.post, look_at__gt=soon).update(look_at=soon)
 
     def write(self, change: Callable[[], Any], *, is_visible: bool) -> None:
         if not is_visible:
