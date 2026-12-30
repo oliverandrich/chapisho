@@ -67,7 +67,7 @@ class AdministrationTest(PasskeyBrowserTestCase):
 
         switch = page.get_by_role("checkbox", name="Themes may bring plugins")
         for is_on in (True, False):
-            with page.expect_response(lambda found: found.request.method == "GET"):
+            with page.expect_response(lambda found: found.request.method == "POST"):
                 switch.set_checked(is_on)
             page.reload()
             expect(switch).to_be_checked(checked=is_on)
