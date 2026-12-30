@@ -9,9 +9,15 @@ from django.views.decorators.csp import csp_override, csp_report_only_override
 
 
 def extend(
-    request: HttpRequest, response: HttpResponse, additions: Mapping[str, Iterable[str]]
+    request: HttpRequest,
+    response: HttpResponse,
+    additions: Mapping[str, Iterable[str]],
+    instead: Mapping[str, Iterable[str]] | None = None,
 ) -> HttpResponse:
-    """Let the page load from more sources, by the directive that admits them."""
+    """Let the page load from more sources, by the directive that admits them.
+
+    Those of `instead` take the place of what the settings admit.
+    """
 
     # DEBUG sets the second one, and production the first.
     for override, policy in (
@@ -19,8 +25,9 @@ def extend(
         (csp_report_only_override, settings.SECURE_CSP_REPORT_ONLY),
     ):
         if policy:
-            added = {name: [*policy.get(name, ()), *more] for name, more in additions.items()}
-            response = override(policy | added)(lambda _request, shown=response: shown)(request)
+            present = policy | (instead or {})
+            added = {name: [*present.get(name, ()), *more] for name, more in additions.items()}
+            response = override(present | added)(lambda _request, shown=response: shown)(request)
 
     return response
 

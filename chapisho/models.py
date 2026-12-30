@@ -392,6 +392,8 @@ class Site(Described):
     theme = models.CharField(max_length=50, default="default", editable=False)
     # The values of the settings that each theme declares, by the name of the theme.
     theme_settings = models.JSONField(default=dict, blank=True, editable=False)
+    # The version of an uploaded theme that a preview shows. The database does not hold it.
+    theme_version = ""
     # The first failure of the theme since somebody chose it.
     theme_error = models.CharField(max_length=500, blank=True, editable=False)
     # They name the state of all pages, and that of the lists and feeds. Random ones, since save()
@@ -1450,6 +1452,26 @@ def avatar_path(avatar: Avatar, name: str) -> str:
     """A path that cannot be guessed and tells nothing about the person."""
 
     return f"avatars/{secrets.token_urlsafe(16)}.jpg"
+
+
+class UploadedTheme(models.Model):
+    """A theme that somebody uploaded for a site. site_themes.py keeps the files of its versions."""
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="uploaded_themes")
+    # From its theme.json. No theme of Chapisho has the same one.
+    name = models.CharField(max_length=50)
+    version = models.CharField(max_length=32)
+    # A newer version of the theme in use, until somebody takes it over.
+    waiting = models.CharField(max_length=32, blank=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["site", "name"], name="one_uploaded_theme_per_name")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
 
 
 class Avatar(models.Model):

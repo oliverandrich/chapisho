@@ -10,25 +10,25 @@ from datetime import timedelta
 
 from django.core import signing
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from chapisho import images, passwords, theme
+from chapisho import images, passwords, site_themes
 from chapisho.blog import blog_page, entry_data, home_data, series_box, unlisted
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
-from chapisho.models import Entry, Page, Post, User
+from chapisho.models import Entry, Page, Post, UploadedTheme, User
 from chapisho.rights import Access, Right, find_access, site_view
 from chapisho.studio import blog_url, submitted_theme_form
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)
 SALT = "chapisho.preview"
-# Another one than for the links without values.
-THEME_SALT = "chapisho.preview.theme.values"
+# Another one than for the links without a version.
+THEME_SALT = "chapisho.preview.theme.version"
 MODELS: dict[str, type[Entry]] = {"post": Post, "page": Page}
 
 
@@ -74,10 +74,15 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))
 
 
-def theme_preview_url(access: Access, name: str, values: dict | None = None) -> str | None:
-    """The link with `values` in place of the stored settings, or None without a domain."""
+def theme_preview_url(
+    access: Access, name: str, values: dict | None = None, version: str = ""
+) -> str | None:
+    """The link with `values` in place of the stored settings, or None without a domain.
 
-    token = signing.dumps([access.site.pk, name, access.user_id, values], salt=THEME_SALT)
+    `version` is one of an uploaded theme, in place of the present one.
+    """
+
+    token = signing.dumps([access.site.pk, name, access.user_id, values, version], salt=THEME_SALT)
     return blog_url(access.site, reverse("theme_preview", args=[token], urlconf=BLOG_URLCONF))
 
 
@@ -85,7 +90,18 @@ def theme_preview_url(access: Access, name: str, values: dict | None = None) -> 
 @never_cache
 def open_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
     url = theme_preview_url(access, name)
-    if url is None or name not in theme.names():
+    if url is None or not site_themes.exists(access.site, name):
+        raise Http404
+    return redirect(url)
+
+
+@site_view(Right.CHANGE_SITE)
+@never_cache
+def open_waiting_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
+    waiting = UploadedTheme.objects.exclude(waiting="")
+    found = get_object_or_404(waiting, site=access.site, name=name)
+    url = theme_preview_url(access, name, version=found.waiting)
+    if url is None:
         raise Http404
     return redirect(url)
 
@@ -95,7 +111,7 @@ def open_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpR
 def link_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
     """The link to a preview with the values in the form, which nobody has to save first."""
 
-    form = submitted_theme_form(request, name)
+    form = submitted_theme_form(request, access.site, name)
     url = theme_preview_url(access, name, form.cleaned_data) if form.is_valid() else None
     return render(request, "studio/_theme_preview.html", {"url": url})
 
@@ -106,17 +122,18 @@ def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
 
     site = request.current_site
     try:
-        site_pk, name, user_pk, values = signing.loads(token, salt=THEME_SALT, max_age=LIFETIME)
+        found = signing.loads(token, salt=THEME_SALT, max_age=LIFETIME)
     except signing.BadSignature as error:
         raise Http404 from error
 
+    site_pk, name, user_pk, values, version = found
     creator = User.objects.filter(pk=user_pk, is_active=True).first()
     access = find_access(creator, site.slug) if creator else None
     if site_pk != site.pk or access is None or not access.may(Right.CHANGE_SITE):
         raise Http404
 
     # Only for this request.
-    site.theme, site.theme_error = name, ""
+    site.theme, site.theme_version, site.theme_error = name, version, ""
     if values is not None:
         site.theme_settings = {name: values}
     with translation.override(site.language):

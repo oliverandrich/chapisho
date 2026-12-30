@@ -59,6 +59,7 @@ TASK_TITLES = {
     "chapisho.tasks.prune_static_files": gettext_lazy("Delete files of former releases"),
     "chapisho.tasks.prune_stream_events": gettext_lazy("Delete old live updates"),
     "chapisho.tasks.prune_task_results": gettext_lazy("Delete old results of tasks"),
+    "chapisho.tasks.prune_themes": gettext_lazy("Delete old versions of uploaded themes"),
     "chapisho.tasks.prune_unchecked_mentions": gettext_lazy("Delete unchecked webmentions"),
     "chapisho.tasks.prune_unwritten_entries": gettext_lazy("Delete empty drafts"),
     "chapisho.tasks.prune_versions": gettext_lazy("Delete old versions from writing"),

@@ -81,7 +81,7 @@ RUN chown -R appuser:appuser /app $UV_PROJECT_ENVIRONMENT $UV_PYTHON_INSTALL_DIR
 # Every container of the app mounts the same named volume here, such as -v app-data:/data.
 # Without it, each container gets an anonymous volume of its own.
 # A named volume takes the directory's owner on first use.
-ENV MEDIA_ROOT=/data/media
+ENV MEDIA_ROOT=/data/media THEMES_ROOT=/data/themes
 RUN mkdir -p /data/media && chown -R appuser:appuser /data
 VOLUME /data
 

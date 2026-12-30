@@ -25,9 +25,11 @@ from chapisho import (
     overview,
     publishing,
     series,
+    site_themes,
     studio,
     tags,
     team,
+    theme_uploads,
     writing,
 )
 from chapisho.middleware import STUDIO_PATH
@@ -83,6 +85,34 @@ studio_urlpatterns = [
         "sites/<slug:site>/settings/look/themes/<slug:name>/settings/preview/",
         preview.link_theme_preview,
         name="link_theme_preview",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/waiting/",
+        preview.open_waiting_preview,
+        name="preview_waiting_theme",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/take-over/",
+        theme_uploads.take_over_theme,
+        name="take_over_theme",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/discard/",
+        theme_uploads.discard_theme,
+        name="discard_theme",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/delete/",
+        theme_uploads.delete_theme,
+        name="delete_theme",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/download/",
+        theme_uploads.download_theme,
+        name="download_theme",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/upload/", theme_uploads.upload_theme, name="upload_theme"
     ),
     path("sites/<slug:site>/settings/preview-images/", studio.card_settings, name="card_settings"),
     path(
@@ -359,7 +389,9 @@ urlpatterns = [
 
 # Static files from the app directories in DEBUG. serve_static checks DEBUG per request and
 # returns 404 without it; asgi.py serves STATIC_ROOT in production. The blogs serve them too.
-static_urlpatterns = []
+static_urlpatterns = [
+    path("theme/<str:version>/<path:file>", site_themes.theme_asset, name="theme_asset")
+]
 if not urlsplit(settings.STATIC_URL).netloc:
     prefix = re.escape(settings.STATIC_URL.lstrip("/"))
     static_urlpatterns += [re_path(rf"^{prefix}(?P<path>.*)$", serve_static)]

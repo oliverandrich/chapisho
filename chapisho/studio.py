@@ -5,6 +5,7 @@ import logging
 from base64 import b64encode
 from copy import copy
 from dataclasses import replace
+from functools import partial
 from typing import cast
 from urllib.parse import urlsplit
 
@@ -25,7 +26,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import cards, images, mastodon, page_cache, sharing, theme
+from chapisho import cards, images, mastodon, page_cache, sharing, site_themes, theme
 from chapisho.forms import (
     AccessForm,
     AuthorsForm,
@@ -42,9 +43,19 @@ from chapisho.forms import (
     SocialLinkForm,
     StartPageForm,
     ThemeForm,
+    UploadThemeForm,
     WritingForm,
 )
-from chapisho.models import Domain, Link, MastodonAccount, Membership, ProfileLink, Site, User
+from chapisho.models import (
+    Domain,
+    Link,
+    MastodonAccount,
+    Membership,
+    ProfileLink,
+    Site,
+    UploadedTheme,
+    User,
+)
 from chapisho.rights import Access, Right, site_view
 
 logger = logging.getLogger(__name__)
@@ -206,7 +217,7 @@ def form_of_theme(site: Site) -> ThemeForm | None:
     """The settings of the chosen theme, or None for one that cannot be read."""
 
     try:
-        found = theme.load(site.theme)
+        found = site_themes.load(site, site.theme)
     except Exception:
         # The files of a theme may come from anybody, and the page still offers the others.
         logger.exception("The settings of the theme %s cannot be read.", site.theme)
@@ -214,13 +225,27 @@ def form_of_theme(site: Site) -> ThemeForm | None:
     return ThemeForm(found, site.theme_settings.get(site.theme))
 
 
-def submitted_theme_form(request: HttpRequest, name: str) -> ThemeForm:
+def submitted_theme_form(request: HttpRequest, site: Site, name: str) -> ThemeForm:
     try:
-        found = theme.load(name)
+        found = site_themes.load(site, name)
     except Exception as error:
         # It is gone or broken since the page with the form was loaded.
         raise Http404 from error
     return ThemeForm(found, None, request.POST)
+
+
+def themes_of(site: Site) -> list[dict[str, str | bool]]:
+    """The themes that the site may use, those of Chapisho first."""
+
+    uploads = UploadedTheme.objects.filter(site=site)
+    return [
+        *(theme.describe(name) | {"is_uploaded": False} for name in theme.names()),
+        *(
+            theme.describe(each.name, partial(site_themes.load, site))
+            | {"is_uploaded": True, "waiting": each.waiting}
+            for each in uploads
+        ),
+    ]
 
 
 def look_page(
@@ -229,6 +254,7 @@ def look_page(
     picture_form: PictureForm | None = None,
     start_form: StartPageForm | None = None,
     theme_form: ThemeForm | None = None,
+    upload_form: UploadThemeForm | None = None,
 ) -> HttpResponse:
     site = access.site
     page = site.start_page
@@ -242,7 +268,8 @@ def look_page(
         "picture": images.picture(site.picture) if site.picture else None,
         "theme_form": theme_form or form_of_theme(site),
         "theme_colors": THEME_COLORS,
-        "themes": [theme.describe(name) for name in theme.names()],
+        "themes": themes_of(site),
+        "upload_form": upload_form or UploadThemeForm(),
         "has_domain": Domain.objects.filter(site=site).exists(),
     }
     return settings_page(request, access, "look_settings", context)
@@ -265,7 +292,7 @@ def change_start_page(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.CHANGE_SITE)
 @require_POST
 def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpResponse:
-    if name not in theme.names():
+    if not site_themes.exists(access.site, name):
         raise Http404
 
     # The same theme again gives it another chance after a failure.
@@ -280,7 +307,7 @@ def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpRespons
 def change_theme_settings(request: HttpRequest, access: Access, name: str) -> HttpResponse:
     """Stores the values for one theme, or forgets them with `reset`."""
 
-    form = submitted_theme_form(request, name)
+    form = submitted_theme_form(request, access.site, name)
     is_reset = "reset" in request.POST
     if not is_reset and not form.is_valid():
         return look_page(request, access, theme_form=form)

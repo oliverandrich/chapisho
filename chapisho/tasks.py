@@ -14,7 +14,7 @@ from django_tasks_db.models import DBTaskResult
 from ithibati.models import AddressRequest, Invitation
 from reversion.models import Revision
 
-from chapisho import cards, images, media, page_files
+from chapisho import cards, images, media, page_files, site_themes
 from chapisho.mentions import check_mention
 from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post, Site
 
@@ -161,6 +161,13 @@ def prune_fetched_images() -> None:
 
     for site in Site.objects.filter(images__is_fetched=True).distinct():
         media.prune_fetched(site)
+
+
+@task
+def prune_themes() -> None:
+    """Delete the versions of uploaded themes that no site has any more."""
+
+    site_themes.prune()
 
 
 @task

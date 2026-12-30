@@ -83,5 +83,6 @@ yarn-error.log
 .django_tailwind_cli
 assets/css/tailwind.css
 
-# Uploads in development; see MEDIA_ROOT
+# Uploads in development; see MEDIA_ROOT and THEMES_ROOT
 /media/
+/uploaded_themes/

@@ -114,8 +114,8 @@ class WrittenTest(PageFilesCase):
             self.post.save()
             self.update()
         text = self.text(f"{self.post.address}/index.html")
-        policy = "default-src &#x27;self&#x27;"
-        meta = f'<meta http-equiv="Content-Security-Policy" content="{policy}">'
+        [meta] = re.findall(r'<meta http-equiv="Content-Security-Policy" content="[^"]*">', text)
+        self.assertIn('content="default-src &#x27;self&#x27;; script-src http', meta)
         self.assertEqual(text.replace(meta, ""), page)
 
     def test_markdown_for_blogs_that_support_bots(self):

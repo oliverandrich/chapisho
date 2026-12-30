@@ -31,7 +31,8 @@
             <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for theme in themes %}
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
-                        <p class="font-medium">{{ theme.title }}</p>
+                        {# Two themes may have the same title, such as one made from the other. #}
+                        <p class="font-medium">{{ theme.title }}{% if theme.is_uploaded %} <span class="text-sm font-normal text-muted">{{ theme.name }}</span>{% endif %}</p>
                         <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>
                     </div>
                     {% if theme.name == site.theme %}
@@ -45,8 +46,42 @@
                             <button class="button-link" aria-label="{% if theme.name == site.theme %}{% blocktranslate with title=theme.title %}Try {{ title }} again{% endblocktranslate %}{% else %}{% blocktranslate with title=theme.title %}Use {{ title }}{% endblocktranslate %}{% endif %}">{% if theme.name == site.theme %}{% translate "Try again" %}{% else %}{% translate "Use" %}{% endif %}</button>
                         </form>
                     {% endif %}
+                    <div class="-mr-2 flex items-center">
+                        {% blocktranslate asvar download with title=theme.title %}Download {{ title }}{% endblocktranslate %}
+                        <a href="{% url 'download_theme' site.slug theme.name %}" download hx-boost="false" title="{{ download }}" aria-label="{{ download }}" class="row-button">{% lucide "download" size=18 aria_hidden="true" %}</a>
+                        {% if theme.is_uploaded and theme.name != site.theme %}
+                            {% blocktranslate asvar delete with title=theme.title %}Delete {{ title }}{% endblocktranslate %}
+                            <button type="button" popovertarget="delete-{{ theme.name }}" title="{{ delete }}" aria-label="{{ delete }}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                            <div id="delete-{{ theme.name }}" popover class="popup-panel text-sm">
+                                <form method="post" action="{% url 'delete_theme' site.slug theme.name %}">
+                                    {% csrf_token %}
+                                    <p>{% translate "The files and the settings of this theme are deleted. Download it first if you want to keep it." %}</p>
+                                    <button class="button-delete mt-3">{% translate "Delete the theme" %}</button>
+                                </form>
+                            </div>
+                        {% endif %}
+                    </div>
+                    {% if theme.waiting %}
+                        <form method="post" action="{% url 'take_over_theme' site.slug theme.name %}" class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-200 pt-2 dark:border-zinc-800">
+                            {% csrf_token %}
+                            <p class="basis-full text-sm sm:flex-1 sm:basis-0">{% translate "A new version waits. Readers do not see it yet." %}</p>
+                            {% if has_domain %}<a href="{% url 'preview_waiting_theme' site.slug theme.name %}" target="_blank" class="button-link">{% translate "Preview" %}</a>{% endif %}
+                            <button class="button-link">{% translate "Take over" %}</button>
+                            <button formaction="{% url 'discard_theme' site.slug theme.name %}" class="button-link">{% translate "Discard" %}</button>
+                        </form>
+                    {% endif %}
                 </li>
             {% endfor %}</ul>
+            {% with field=upload_form.theme_file %}
+                {# The file input lies over the area, so the browser takes a click and a dropped file. #}
+                <form method="post" action="{% url 'upload_theme' site.slug %}" enctype="multipart/form-data" data-drop-area hx-trigger="change, submit" hx-sync="this:drop" class="relative mt-3 rounded-xl border border-dashed border-zinc-300 px-4 py-3 outline-offset-2 has-[input:hover]:border-accent has-focus-visible:outline-2 has-focus-visible:outline-accent data-over:outline-2 data-over:outline-dashed data-over:outline-accent dark:border-zinc-700 [&.htmx-request]:pointer-events-none [&.htmx-request]:animate-pulse" novalidate>
+                    {% csrf_token %}
+                    {{ field }}
+                    <label for="{{ field.id_for_label }}" class="flex items-center gap-1 text-sm font-medium text-accent">{% lucide "plus" size=16 aria_hidden="true" %}{% translate "Upload a theme" %}</label>
+                    <p id="{{ field.id_for_label }}_helptext" class="mt-0.5 text-sm text-muted">{{ field.help_text }}</p>
+                </form>
+                {% for error in field.errors %}<p id="{{ field.id_for_label }}_error" role="alert" class="error-message mt-2 wrap-anywhere">{{ error }}</p>{% endfor %}
+            {% endwith %}
             {% if theme_form.fields %}
                 {# Autocomplete would keep the marks of an earlier visit. #}
                 <h3 class="mt-8 font-semibold">{% translate "Settings of the theme" %}</h3>

@@ -14,6 +14,7 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
+from urllib.parse import quote
 
 from babel import Locale, UnknownLocaleError
 from django.conf import settings
@@ -303,12 +304,13 @@ def color_variables(key: str, color: str) -> str:
 
 
 def read_settings(path: Path) -> tuple[Setting, ...]:
-    """What theme.json declares. Raises ValueError, TypeError or KeyError for a faulty file."""
+    """What theme.json declares. Raises an error of any kind for a faulty file."""
 
     if not path.exists():
         return ()
 
-    found = json.loads(path.read_text("utf-8"))["settings"]
+    # An uploaded theme names itself there, and may have no settings.
+    found = json.loads(path.read_text("utf-8")).get("settings", [])
     if not isinstance(found, list):
         raise TypeError("The settings of a theme are a list.")
     settings_ = []
@@ -326,8 +328,10 @@ def read_settings(path: Path) -> tuple[Setting, ...]:
 
 
 class Theme:
-    def __init__(self, folder: Path):
-        self.name = folder.name
+    def __init__(self, folder: Path, address: str = ""):
+        self.folder = folder
+        # Where the assets are. Those of Chapisho are static files.
+        self.address = address
         self.settings = read_settings(folder / DECLARATION)
         self.texts: dict[str, dict[str, str | dict[str, str]]] = {
             path.stem: json.loads(path.read_text("utf-8"))
@@ -379,7 +383,11 @@ class Theme:
         return "" if text == key else text
 
     def asset_url(self, _context: FilterContext, file: object) -> str:
-        return static(f"themes/{self.name}/{file}")
+        if not self.address:
+            return static(f"themes/{self.folder.name}/{file}")
+        if not (self.folder / "assets" / str(file)).is_file():
+            raise LookupError(f"The file assets/{file} is missing.")
+        return f"{self.address}{quote(str(file))}"
 
     def translate(self, _context: FilterContext, key: object, **values: Any) -> str:
         return self.text(key, **values)
@@ -433,18 +441,20 @@ def names() -> list[str]:
 def load(name: str) -> Theme:
     if name not in names():
         raise LookupError(f"The theme {name} is not installed.")
+    return read(THEMES / name)
 
+
+def read(folder: Path, address: str = "") -> Theme:
     # A repaired theme works without a restart, in every process.
-    folder = THEMES / name
     files = sorted(path for part in ("templates", "locales") for path in (folder / part).rglob("*"))
     files += (folder / DECLARATION,) if (folder / DECLARATION).exists() else ()
     version = [(path, path.stat().st_mtime_ns, path.stat().st_size) for path in files]
     if folder not in loaded or loaded[folder][0] != version:
-        loaded[folder] = version, Theme(folder)
+        loaded[folder] = version, Theme(folder, address)
     return loaded[folder][1]
 
 
-def describe(name: str) -> dict[str, str]:
+def describe(name: str, load: Callable[[str], Theme] = load) -> dict[str, str]:
     """What the studio shows about a theme, in the active language."""
 
     try:

@@ -33,6 +33,7 @@ DEFAULT_SCHEDULES = [
     (tasks.prune_cards, "40 4 * * *"),
     (tasks.prune_fetched_images, "45 4 * * *"),
     (tasks.prune_static_files, "50 4 * * *"),
+    (tasks.prune_themes, "55 4 * * *"),
     (tasks.fingerprint_images, "29 * * * *"),
 ]
 

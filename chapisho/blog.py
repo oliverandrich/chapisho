@@ -33,7 +33,17 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
 from markupsafe import Markup, escape
 
-from chapisho import cards, content, custom_html, images, passwords, sharing, social, theme
+from chapisho import (
+    cards,
+    content,
+    custom_html,
+    images,
+    passwords,
+    sharing,
+    site_themes,
+    social,
+    theme,
+)
 from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import (
@@ -76,6 +86,8 @@ MENTIONS_LENGTH = 200
 # the policy.
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
+# All that a blog loads, by head() and by the frames of blocks for HTML.
+SCRIPTS = ("js/embeds.mjs", "js/frames.mjs", "js/html_blocks.mjs", "js/html_block.js")
 # The colors that somebody chose for the theme.
 THEME_STYLE = Markup('<style id="theme-settings">')
 SETTINGS_STYLE = re.compile(rf"{THEME_STYLE}([^<]*)</style>")
@@ -345,7 +357,7 @@ def html_block_script(data: dict[str, Any]) -> Markup:
 
 
 def themed(site: Site, name: str, template: str, data: dict[str, Any]) -> str:
-    found = theme.load(name)
+    found = site_themes.load(site, name)
     stored = site.theme_settings.get(name)
     data = data | {"settings": found.values(stored)}
     if style := found.style(stored):
@@ -471,7 +483,11 @@ def with_sources(
             ]
         # A hash does not work for attributes. They reach no more than the element they are on.
         additions["style-src-attr"] = [CSP.UNSAFE_INLINE]
-    return extend(request, response, additions) if additions else response
+
+    # Not every script of this host, since a theme may come from anybody. With htmx, it could send
+    # requests to a studio on the same host in the name of a reader who is signed in.
+    scripts = [request.build_absolute_uri(static(name)) for name in SCRIPTS]
+    return extend(request, response, additions, {"script-src": scripts})
 
 
 def source_hash(code: str) -> str:

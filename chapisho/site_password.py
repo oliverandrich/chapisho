@@ -17,7 +17,7 @@ from chapisho.models import Post, Site
 
 # The names of the routes in blog_urls.py. Robots have to learn that they must not list the blog,
 # and a link to a preview is the way in by itself.
-OPEN = {"robots", "preview", "theme_preview"}
+OPEN = {"robots", "preview", "theme_preview", "theme_asset"}
 # Programs cannot enter a password, and a browser that knows it needs none of these.
 CLOSED = {
     *("atom", "kind_atom", "tag_atom", "json", "kind_json", "tag_json"),

@@ -191,7 +191,7 @@ class EntryPageTest(BlogCase):
         def frames(path: str) -> list[str]:
             policy = self.get(path).headers["Content-Security-Policy"]
             directives = dict(part.strip().split(" ", 1) for part in policy.split(";"))
-            self.assertEqual(directives["script-src"], "'self'")
+            self.assertNotIn("'self'", directives["script-src"])
             return directives["frame-src"].split()
 
         everywhere = settings.CONTENT_SECURITY_POLICY["frame-src"]

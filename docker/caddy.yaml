@@ -63,6 +63,11 @@ services:
       caddy_1.@text.method: GET HEAD
       caddy_1.@text.path: /robots.txt /sitemap.xml /llms.txt
       caddy_1.@text.file: "{path}"
+      # An uploaded theme. Its templates lie beside the assets and stay private.
+      caddy_1.@theme.method: GET HEAD
+      caddy_1.@theme.path_regexp: theme ^/theme/([0-9a-f]{32})/(.+)$$
+      caddy_1.@theme.file.root: /chapisho/themes
+      caddy_1.@theme.file.try_files: "/{re.theme.1}/assets/{re.theme.2}"
       # The numbers keep the order. Without them, the blocks are sorted by their content.
       caddy_1.0_handle: "@refused"
       caddy_1.0_handle.reverse_proxy: chapisho-web:8000
@@ -122,9 +127,18 @@ services:
       caddy_1.7_handle.header.Access-Control-Allow-Origin: '"*"'
       caddy_1.7_handle.header.Cache-Control: '"max-age=315360000, public, immutable"'
       caddy_1.7_handle.file_server.precompressed: br gzip
-      caddy_1.9_handle.reverse_proxy: chapisho-web:8000
+      # The headers of site_themes.py.
+      caddy_1.9_handle: "@theme"
+      caddy_1.9_handle.root: "* /chapisho/themes"
+      caddy_1.9_handle.rewrite: "/{re.theme.1}/assets/{re.theme.2}"
+      caddy_1.9_handle.header.Access-Control-Allow-Origin: '"*"'
+      caddy_1.9_handle.header.Cache-Control: '"public, max-age=31536000, immutable"'
+      caddy_1.9_handle.header.Content-Security-Policy: "\"default-src 'none'; style-src 'unsafe-inline'; sandbox\""
+      caddy_1.9_handle.header.X-Content-Type-Options: nosniff
+      caddy_1.9_handle.file_server: ""
+      caddy_1.10_handle.reverse_proxy: chapisho-web:8000
       # Requests wait for an app that restarts.
-      caddy_1.9_handle.reverse_proxy.lb_try_duration: 30s
+      caddy_1.10_handle.reverse_proxy.lb_try_duration: 30s
 
   worker:
     environment: *pages

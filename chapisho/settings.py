@@ -344,6 +344,9 @@ MEDIA_URL = "/media/"
 # An empty value counts as unset; it would name BASE_DIR and publish the project directory.
 MEDIA_ROOT = BASE_DIR / (env.str("MEDIA_ROOT", default="") or "media")
 
+# Themes that somebody uploads. Not in MEDIA_ROOT, which is public as a whole.
+THEMES_ROOT = BASE_DIR / (env.str("THEMES_ROOT", default="") or "uploaded_themes")
+
 # Where page_files.py writes the finished pages of the blogs for Caddy. Empty turns it off.
 PAGES_ROOT = Path(env.str("PAGES_ROOT")) if env.str("PAGES_ROOT", default="") else None
 

@@ -2603,6 +2603,101 @@ msgid "New domain"
 msgstr "Neue Domain"
 
 #: chapisho/blog.py
+msgid "Upload a theme"
+msgstr "Theme hochladen"
+
+msgid "Choose a ZIP file or drop it here. The download of a theme is a good start for your own."
+msgstr "Wähle eine ZIP-Datei oder zieh sie hierher. Als Vorlage für ein eigenes Theme eignet sich der Download eines vorhandenen."
+
+msgid "Take over"
+msgstr "Übernehmen"
+
+msgid "A new version waits. Readers do not see it yet."
+msgstr "Eine neue Fassung wartet. Leser*innen sehen sie noch nicht."
+
+msgid "A new version waits."
+msgstr "Eine neue Fassung wartet."
+
+msgid "The theme is uploaded."
+msgstr "Das Theme ist hochgeladen."
+
+msgid "The blog shows the new version."
+msgstr "Das Blog zeigt die neue Fassung."
+
+msgid "Delete the theme"
+msgstr "Theme löschen"
+
+msgid "The files and the settings of this theme are deleted. Download it first if you want to keep it."
+msgstr "Die Dateien und Einstellungen dieses Themes werden gelöscht. Lade es vorher herunter, wenn du es behalten willst."
+
+msgid "Delete old versions of uploaded themes"
+msgstr "Alte Fassungen hochgeladener Themes löschen"
+
+msgid "This is no ZIP file."
+msgstr "Das ist keine ZIP-Datei."
+
+msgid "The ZIP file cannot be read."
+msgstr "Die ZIP-Datei lässt sich nicht lesen."
+
+msgid "The file theme.json is missing."
+msgstr "Die Datei theme.json fehlt."
+
+msgid "It must hold an object."
+msgstr "Sie muss ein Objekt enthalten."
+
+#, python-format
+msgid "Download %(title)s"
+msgstr "%(title)s herunterladen"
+
+#, python-format
+msgid "The ZIP file may have %(size)s at most."
+msgstr "Die ZIP-Datei darf höchstens %(size)s groß sein."
+
+#, python-format
+msgid "A theme may have %(count)d files at most."
+msgstr "Ein Theme darf höchstens %(count)d Dateien haben."
+
+#, python-format
+msgid "The files of a theme may have %(size)s at most."
+msgstr "Die Dateien eines Themes dürfen zusammen höchstens %(size)s groß sein."
+
+#, python-format
+msgid "The file %(name)s does not belong into a theme. It consists of theme.json and the folders templates, locales and assets, with styles, fonts and images."
+msgstr "Die Datei %(name)s gehört nicht in ein Theme. Es besteht aus theme.json und den Ordnern templates, locales und assets, mit CSS, Schriften und Bildern."
+
+#, python-format
+msgid "A theme may hold no JavaScript, but there is %(name)s."
+msgstr "Ein Theme darf kein JavaScript enthalten, hier liegt aber %(name)s."
+
+msgid "The file theme.json needs a \"name\" of small letters, digits and hyphens, such as \"my-theme\"."
+msgstr "Die Datei theme.json braucht einen \"name\" aus kleinen Buchstaben, Ziffern und Bindestrichen, etwa \"mein-theme\"."
+
+#, python-format
+msgid "The name \"%(name)s\" belongs to a theme of Chapisho. Change it in theme.json."
+msgstr "Der Name \"%(name)s\" gehört zu einem Theme von Chapisho. Ändere ihn in theme.json."
+
+#, python-format
+msgid "The file %(name)s is missing."
+msgstr "Die Datei %(name)s fehlt."
+
+#, python-format
+msgid "%(name)s, line %(line)s"
+msgstr "%(name)s, Zeile %(line)s"
+
+#, python-format
+msgid "\"%(key)s\" is no text."
+msgstr "\"%(key)s\" ist kein Text."
+
+#, python-format
+msgid "Delete %(title)s"
+msgstr "%(title)s löschen"
+
+msgid "Discard"
+msgstr "Verwerfen"
+
+msgid "It holds an invalid character."
+msgstr "Sie enthält ein ungültiges Zeichen."
+
 msgid "Settings of the theme"
 msgstr "Einstellungen des Themes"
 

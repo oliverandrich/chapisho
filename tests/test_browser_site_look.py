@@ -1,9 +1,12 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """From the settings of a site to the blog that its readers see, in Chromium."""
 
+import re
+from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
+from zipfile import ZipFile
 
 from django.conf import settings
 from django.test import override_settings
@@ -100,6 +103,60 @@ class SiteLookTest(BrowserTestCase):
         self.assertEqual(len(tones), 2)
         self.assertNotIn("rgb(190, 24, 93)", tones)
         page.emulate_media(color_scheme="light")
+
+    def test_a_theme_of_ones_own(self):
+        self.enterContext(override_settings(THEMES_ROOT=Path(settings.MEDIA_ROOT) / "themes"))
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+        look = self.url("/studio/sites/ada/settings/look/")
+        self.page.goto(look)
+        with self.page.expect_download() as download:
+            self.page.get_by_role("link", name="Download Default").click()
+        with ZipFile(download.value.path()) as archive:
+            files = {name: archive.read(name) for name in archive.namelist()}
+
+        def upload(**changes: str) -> None:
+            """Uploads the files with new `changes`, at the end of the file with that name."""
+
+            buffer = BytesIO()
+            with ZipFile(buffer, "w") as archive:
+                for name, data in files.items():
+                    added = changes.get(name.rpartition("/")[2].partition(".")[0], "")
+                    archive.writestr(name, data + added.encode())
+            file = FilePayload(name="own.zip", mimeType="application/zip", buffer=buffer.getvalue())
+            self.page.get_by_label("Upload a theme").set_input_files(file)
+
+        status = self.page.get_by_role("status")
+        upload(timeline="{% nonsense %}")
+        expect(self.page.get_by_role("alert")).to_contain_text("templates/timeline.liquid, line")
+
+        upload(timeline="<p id=mark>One</p>")
+        expect(status).to_have_text("The theme is uploaded.")
+        expect(self.page.get_by_role("alert")).to_have_count(0)
+        self.page.get_by_role("button", name="Use Default").click()
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            other = self.context.new_page()
+            other.goto(f"{self.blog}/")
+            expect(other.locator("#mark")).to_have_text("One")
+            # The font of the theme comes from its new address.
+            other.wait_for_function("[...document.fonts].some((font) => font.status === 'loaded')")
+            expect(other.locator("body")).to_have_css("font-family", re.compile("Mulish"))
+
+            upload(timeline="<p id=mark>Two</p>")
+            expect(status).to_have_text("A new version waits.")
+            other.reload()
+            expect(other.locator("#mark")).to_have_text("One")
+            self.page.get_by_role("button", name="Take over").click()
+            expect(status).to_have_text("The blog shows the new version.")
+            other.reload()
+            expect(other.locator("#mark")).to_have_text("Two")
+            other.close()
+
+        self.page.get_by_role("button", name="Use Default").click()
+        self.page.get_by_role("button", name="Delete Default").click()
+        self.page.get_by_role("button", name="Delete the theme").click()
+        expect(self.page.get_by_role("link", name="Download Default")).to_have_count(1)
 
     def test_an_admin_arranges_the_blog(self):
         about = Page(site=self.site, title="About me", slug="about", revision=1)

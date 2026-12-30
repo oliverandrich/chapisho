@@ -233,6 +233,14 @@ A setting is worth it only if two blogs with the same theme want it different. T
 `Site.theme_settings` stores the values by the name of the theme. `Theme.values()` falls back to the default for each one that does not fit.
 A color that somebody changed reaches the CSS as `--setting-<key>`, with a readable tone as `--setting-<key>-light` and `--setting-<key>-dark`, which the browser computes. The theme gives its default as the fallback of `var()`.
 Templates get them as `settings.<key>`, but a file of `render` only if it is passed on. The form on the page "Look" is a `ThemeForm`.
+`site_themes.py` finds the themes of a site: those of Chapisho and each `UploadedTheme`, which belongs to one site. Code that shows a blog loads a theme there, not with `theme.load()`.
+A version of an uploaded theme is a folder below `THEMES_ROOT`, named by a hash of its content. `/theme/<version>/<file>` serves its assets, and `docker/caddy.yaml` does so with the same headers.
+The templates beside them stay private. `UploadedTheme.waiting` names a new version of the theme in use, until somebody takes it over.
+The task `prune_themes` deletes versions that no site has any more, after three days, since pages and browsers still name them.
+`theme_uploads.py` checks a ZIP file and renders every kind of page before a site can use the theme. A theme holds no JavaScript.
+The policy of a blog admits the scripts in `SCRIPTS` of `blog.py` alone. With all scripts of the host, a theme could load htmx and send requests to a studio there. A new script of the blogs belongs into that list.
+Data that a theme gets for the first time belongs into `sample_pages()` there too. `tests/test_theme_uploads.py` compares it with real pages. A new template belongs into `PAGES`.
+The download of a theme of Chapisho gets another name in its `theme.json`, so that somebody can upload it again.
 Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.
 A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.
@@ -662,7 +670,7 @@ It adds a page at `/` that renders `base.html` and one with a form, so the proje
 
 The Docker image runs `manage.py runprodserver`, granian over ASGI on port 8000, and migrates on start.
 Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
-The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT`.
+The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT` and at `/data/themes` through `THEMES_ROOT`.
 Every container, one-off commands included, mounts the same named volume, such as `-v app-data:/data`.
 Without it, each container gets an empty volume of its own.
 `docker/compose.yaml` runs the image with every process the project needs.

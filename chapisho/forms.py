@@ -11,6 +11,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
+from django.core.validators import FileExtensionValidator
 from django.db.models import QuerySet
 from django.template.loader import render_to_string
 from django.utils import timezone
@@ -231,9 +232,9 @@ class LineField(forms.CharField):
 class DropAreaInput(forms.FileInput):
     """A file input that lies unseen over a picture, inside an element with data-drop-area."""
 
-    def __init__(self, shape: str = "rounded-full"):
+    def __init__(self, shape: str = "rounded-full", accept: str = "image/*"):
         classes = f"peer absolute inset-0 z-1 size-full cursor-pointer opacity-0 {shape}"
-        super().__init__(attrs={"accept": "image/*", "autocomplete": "off", "class": classes})
+        super().__init__(attrs={"accept": accept, "autocomplete": "off", "class": classes})
 
 
 class PictureForm(forms.Form):
@@ -241,6 +242,17 @@ class PictureForm(forms.Form):
         widget=DropAreaInput,
         help_text=_(
             "Such as a photo of you or a logo. It stands in a circle above the latest posts."
+        ),
+    )
+
+
+class UploadThemeForm(forms.Form):
+    theme_file = forms.FileField(
+        widget=DropAreaInput("rounded-xl", ".zip,application/zip"),
+        validators=[FileExtensionValidator(["zip"])],
+        help_text=_(
+            "Choose a ZIP file or drop it here."
+            " The download of a theme is a good start for your own."
         ),
     )
 
