@@ -234,6 +234,8 @@ A theme marks its pages up with [microformats2](https://microformats.org/wiki/mi
 A setting is worth it only if two blogs with the same theme want it different. The layout, such as excerpts or whole texts in lists, belongs to the theme.
 `Site.theme_settings` stores the values by the name of the theme. `Theme.values()` falls back to the default for each one that does not fit.
 A color that somebody changed reaches the CSS as `--setting-<key>`, with a readable tone as `--setting-<key>-light` and `--setting-<key>-dark`, which the browser computes. The theme gives its default as the fallback of `var()`.
+A setting of the type `image` has no default. It holds the number of an `Image`, which `theme_images()` in `blog.py` turns into its data for the template, or into nothing.
+Each image has a form of its own in the studio and stays when the other settings go back to their defaults. The media page counts it as used, also for a theme that is not shown.
 Templates get them as `settings.<key>`, but a file of `render` only if it is passed on. The form on the page "Look" is a `ThemeForm`.
 `site_themes.py` finds the themes of a site: those of Chapisho and each `UploadedTheme`, which belongs to one site. Code that shows a blog loads a theme there, not with `theme.load()`.
 A version of an uploaded theme is a folder below `THEMES_ROOT`, named by a hash of its content. `/theme/<version>/<file>` serves its assets, and `docker/caddy.yaml` does so with the same headers.

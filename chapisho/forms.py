@@ -137,8 +137,11 @@ class ThemeForm(forms.Form):
 
     def __init__(self, found: theme.Theme, stored: object, data: Any = None):
         super().__init__(data, initial=found.values(stored), prefix="theme")
-        self.has_defaults = self.initial == found.values(None)
+        self.theme = found
         for setting in found.settings:
+            if setting.type == "image":
+                # A form of its own stores each image at once.
+                continue
             if setting.type == "switch":
                 field = forms.BooleanField(required=False)
             elif setting.type == "color":
@@ -151,6 +154,26 @@ class ThemeForm(forms.Form):
                 field = forms.ChoiceField(choices=names, widget=forms.RadioSelect)
             field.label, field.help_text = found.text(setting.label_key), found.hint(setting)
             self.fields[setting.key] = field
+
+        defaults = found.values(None)
+        self.has_defaults = all(self.initial[key] == defaults[key] for key in self.fields)
+
+
+class ThemeImageForm(forms.Form):
+    """One image that a theme asks for, such as a logo."""
+
+    def __init__(self, found: theme.Theme, setting: theme.Setting, *data: Any):
+        super().__init__(*data, prefix="theme")
+        self.key = setting.key
+        self.fields[setting.key] = forms.FileField(
+            label=found.text(setting.label_key),
+            help_text=found.hint(setting),
+            widget=DropAreaInput("rounded-xl"),
+        )
+
+    @property
+    def field(self) -> forms.BoundField:
+        return self[self.key]
 
 
 class CoversForm(forms.ModelForm):

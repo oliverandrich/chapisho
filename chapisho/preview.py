@@ -112,7 +112,10 @@ def link_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpR
     """The link to a preview with the values in the form, which nobody has to save first."""
 
     form = submitted_theme_form(request, access.site, name)
-    url = theme_preview_url(access, name, form.cleaned_data) if form.is_valid() else None
+    # The images have forms of their own, which store them at once.
+    values = form.theme.images(access.site.theme_settings.get(name))
+    is_valid = form.is_valid()
+    url = theme_preview_url(access, name, values | form.cleaned_data) if is_valid else None
     return render(request, "studio/_theme_preview.html", {"url": url})
 
 

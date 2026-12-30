@@ -261,13 +261,14 @@ class Setting:
 
     key: str
     type: str
-    default: str | bool
+    # An image has none. A template can show one of the theme's own instead.
+    default: str | bool | None
     choices: tuple[str, ...] = ()
 
     def __post_init__(self):
         if not NAME.fullmatch(self.key) or not all(map(NAME.fullmatch, self.choices)):
             raise ValueError(f"The setting {self.key} has an unusable name.")
-        if self.type not in ("choice", "color", "switch") or not self.fits(self.default):
+        if self.type not in ("choice", "color", "image", "switch") or not self.fits(self.default):
             raise ValueError(f"The setting {self.key} has an unknown type or an unusable default.")
 
     @property
@@ -286,6 +287,9 @@ class Setting:
             return isinstance(value, bool)
         if self.type == "color":
             return isinstance(value, str) and COLOR.fullmatch(value) is not None
+        if self.type == "image":
+            # The number of an Image.
+            return value is None or type(value) is int
         return value in self.choices
 
 
@@ -318,7 +322,8 @@ def read_settings(path: Path) -> tuple[Setting, ...]:
         choices = each.get("choices", [])
         if not isinstance(choices, list):
             raise TypeError("The choices of a setting are a list.")
-        settings_.append(Setting(each["key"], each["type"], each["default"], tuple(choices)))
+        default = each.get("default") if each["type"] == "image" else each["default"]
+        settings_.append(Setting(each["key"], each["type"], default, tuple(choices)))
     # With those that color_variables() adds.
     names = [each.key for each in settings_]
     names += [f"{each.key}-{tone}" for each in settings_ for tone in TONES if each.type == "color"]
@@ -355,8 +360,11 @@ class Theme:
         self.environment.tags = {name: tags[name] for name in TAGS} | {"for": PaidForTag}
         self.environment.filters = {name: paid(name, filters[name]) for name in filters}
 
-    def values(self, stored: object) -> dict[str, str | bool]:
-        """The value of each setting: the stored one if it still fits, or else the default."""
+    def values(self, stored: object) -> dict[str, Any]:
+        """The value of each setting: the stored one if it still fits, or else the default.
+
+        That of an image is its number. blog.py replaces it before a template sees it.
+        """
 
         stored = stored if isinstance(stored, dict) else {}
         return {
@@ -365,6 +373,13 @@ class Theme:
             else each.default
             for each in self.settings
         }
+
+    def images(self, stored: object) -> dict[str, int]:
+        """The numbers of the chosen images, by the keys of their settings."""
+
+        values = self.values(stored)
+        keys = [each.key for each in self.settings if each.type == "image"]
+        return {key: values[key] for key in keys if values[key] is not None}
 
     def style(self, stored: object) -> str:
         """The CSS for the colors that a site changed. The theme has its own for the others."""

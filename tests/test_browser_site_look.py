@@ -1,19 +1,24 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """From the settings of a site to the blog that its readers see, in Chromium."""
 
+import json
 import re
+import shutil
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from unittest import mock
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from django.conf import settings
+from django.core import signing
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, expect
 from playwright.sync_api import Page as BrowserPage
 
+from chapisho import theme
 from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
@@ -157,6 +162,48 @@ class SiteLookTest(BrowserTestCase):
         self.page.get_by_role("button", name="Delete Default").click()
         self.page.get_by_role("button", name="Delete the theme").click()
         expect(self.page.get_by_role("link", name="Download Default")).to_have_count(1)
+
+    def test_the_logo_of_a_theme(self):
+        directory = self.enterContext(TemporaryDirectory())
+        themes = Path(directory) / "themes"
+        shutil.copytree(theme.THEMES, themes)
+        declaration = themes / "default/theme.json"
+        declared = json.loads(declaration.read_text())
+        declared["settings"].append({"key": "logo", "type": "image"})
+        declaration.write_text(json.dumps(declared))
+        texts = themes / "default/locales/en.json"
+        texts.write_text(json.dumps(json.loads(texts.read_text()) | {"setting_logo": "Logo"}))
+        self.enterContext(mock.patch.object(theme, "THEMES", themes))
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+
+        page = self.page
+        page.goto(self.url("/studio/sites/ada/settings/look/"))
+        color = page.get_by_label("Accent color")
+        color.fill("#0f766e")
+        link = page.locator("#theme-preview a")
+        expect(link).to_be_visible()
+        before = link.get_attribute("href")
+
+        logo = page.get_by_role("group", name="Logo")
+        file: FilePayload = {
+            "name": "logo.png",
+            "mimeType": "image/png",
+            "buffer": image_file((600, 100), "PNG").read(),
+        }
+        logo.locator("input[type=file]").set_input_files(file)
+        expect(logo.locator("img")).to_have_js_property("naturalWidth", 600)
+        # The color that nobody saved stays, and the new link holds both.
+        expect(color).to_have_value("#0f766e")
+        expect(link).not_to_have_attribute("href", before or "")
+        path = str(link.get_attribute("href")).rstrip("/").rpartition("/")[2]
+        values = signing.loads(path, salt="chapisho.preview.theme.version")[3]
+        self.assertEqual(values, {"accent": "#0f766e", "logo": Image.objects.get().pk})
+
+        logo.get_by_role("button", name="Remove Logo").click()
+        expect(logo.locator("img")).to_have_count(0)
+        expect(logo.get_by_text("Upload an image")).to_be_visible()
 
     def test_an_admin_arranges_the_blog(self):
         about = Page(site=self.site, title="About me", slug="about", revision=1)
@@ -374,11 +421,11 @@ class SiteLookTest(BrowserTestCase):
         )
 
         fonts = {"default": "Mulish, system-ui, sans-serif", "plain": "Georgia, serif"}
-        for theme, font in fonts.items():
-            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+        for name, font in fonts.items():
+            Site.objects.filter(pk=self.site.pk).update(theme=name)
             shown = {}
             for scheme, width in (("light", 390), ("dark", 1280)):
-                with self.subTest(theme=theme, scheme=scheme):
+                with self.subTest(theme=name, scheme=scheme):
                     self.page.set_viewport_size({"width": width, "height": 800})
                     self.page.emulate_media(color_scheme=scheme)
                     self.page.goto(f"{self.blog}/{post.address}/")

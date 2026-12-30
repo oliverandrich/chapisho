@@ -78,6 +78,16 @@ studio_urlpatterns = [
         name="change_theme_settings",
     ),
     path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/images/<slug:key>/",
+        studio.change_theme_image,
+        name="change_theme_image",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/images/<slug:key>/remove/",
+        studio.remove_theme_image,
+        name="remove_theme_image",
+    ),
+    path(
         "sites/<slug:site>/settings/look/themes/<slug:name>/settings/preview/",
         preview.link_theme_preview,
         name="link_theme_preview",

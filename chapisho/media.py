@@ -43,6 +43,7 @@ SEARCHED = ["name", "alt", "credit"]
 USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
 # The settings pages that choose an image for the site, and what they use it for.
 SITE_USES = {
+    "look_settings": gettext_lazy("Settings of the theme"),
     "card_settings": gettext_lazy("Background of the preview images"),
 }
 
@@ -133,6 +134,11 @@ def shown_by_site(site: Site) -> dict[int, list[str]]:
     """The images that the site itself uses, each with the pages of SITE_USES that choose it."""
 
     found = defaultdict(list)
+    # Also those of a theme that the blog may show again. Only an image is stored as a number.
+    for values in site.theme_settings.values():
+        for value in values.values() if isinstance(values, dict) else ():
+            if type(value) is int:
+                found[value].append("look_settings")
     if site.uses_background and site.card_background_id:
         found[site.card_background_id].append("card_settings")
     return found

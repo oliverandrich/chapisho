@@ -22,7 +22,7 @@ from django.urls import reverse
 from django_tailwind_cli.config import get_config
 
 from chapisho import tasks, theme, theme_styles, theme_uploads
-from chapisho.models import Installation, Mention, Page, Series, UploadedTheme, User
+from chapisho.models import Installation, Mention, Page, Series, Site, UploadedTheme, User
 from chapisho.passwords import make_password
 from tests.test_site_themes import SETTINGS, SiteThemeCase
 
@@ -505,6 +505,39 @@ class PluginTest(TailwindCase):
         self.choose("sea")
         self.allow(allows=False)
         self.assertContains(self.get(), "tailwind.css")
+
+
+class ImageSettingTest(UploadCase):
+    def test_a_version_without_the_setting_forgets_the_image(self):
+        def declaring(*keys: str) -> dict[str, bytes | str]:
+            found: list[dict[str, Any]] = [{"key": key, "type": "image"} for key in keys]
+            found.append({"key": "wide", "type": "switch", "default": False})
+            return self.files() | {"theme.json": json.dumps({"name": "sea", "settings": found})}
+
+        for in_use in (True, False):
+            with self.subTest(in_use=in_use):
+                self.upload(declaring("logo", "header"))
+                self.choose("sea" if in_use else "default")
+                values = {"logo": 1, "header": 2, "wide": True}
+                Site.objects.filter(pk=self.site.pk).update(theme_settings={"sea": values})
+
+                self.upload(declaring("header"))
+                if in_use:
+                    self.site.refresh_from_db()
+                    self.assertEqual(self.site.theme_settings, {"sea": values})
+                    self.act("take_over_theme")
+                self.site.refresh_from_db()
+                self.assertEqual(self.site.theme_settings, {"sea": {"header": 2, "wide": True}})
+
+    def test_the_upload_tries_a_setting_with_and_without_an_image(self):
+        declared = {"name": "sea", "settings": [{"key": "logo", "type": "image"}]}
+        for condition in ("if", "unless"):
+            with self.subTest(condition):
+                start = f"{{% {condition} settings.logo %}}"
+                source = f"{start}{{{{ 1 | divided_by: 0 }}}}{{% end{condition} %}}"
+                files = self.files() | {"theme.json": json.dumps(declared)}
+                files["templates/timeline.liquid"] = source
+                self.assert_refused(files, "templates/timeline.liquid, line 1")
 
 
 class SampleTest(UploadCase):

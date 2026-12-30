@@ -26,7 +26,17 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import cards, images, mastodon, page_cache, sharing, site_icon, site_themes, theme
+from chapisho import (
+    cards,
+    content,
+    images,
+    mastodon,
+    page_cache,
+    sharing,
+    site_icon,
+    site_themes,
+    theme,
+)
 from chapisho.forms import (
     AccessForm,
     AuthorsForm,
@@ -43,11 +53,13 @@ from chapisho.forms import (
     SocialLinkForm,
     StartPageForm,
     ThemeForm,
+    ThemeImageForm,
     UploadThemeForm,
     WritingForm,
 )
 from chapisho.models import (
     Domain,
+    Image,
     Link,
     MastodonAccount,
     Membership,
@@ -278,22 +290,46 @@ def themes_of(site: Site) -> list[dict[str, str | bool]]:
     ]
 
 
+def theme_images(
+    site: Site, theme_form: ThemeForm | None, refused: ThemeImageForm | None
+) -> list[tuple[ThemeImageForm, content.Picture | None]]:
+    """A form for each image that the theme asks for, with the present one."""
+
+    if theme_form is None:
+        return []
+
+    found = theme_form.theme
+    chosen = found.images(site.theme_settings.get(site.theme))
+    shown = Image.objects.filter(site=site, pk__in=chosen.values()).in_bulk()
+    rows = []
+    for setting in found.settings:
+        if setting.type == "image":
+            is_refused = refused is not None and refused.key == setting.key
+            form = refused if is_refused else ThemeImageForm(found, setting)
+            image = shown.get(chosen.get(setting.key, 0))
+            rows.append((form, images.picture(image) if image else None))
+    return rows
+
+
 def look_page(
     request: HttpRequest,
     access: Access,
     start_form: StartPageForm | None = None,
     theme_form: ThemeForm | None = None,
+    image_form: ThemeImageForm | None = None,
     upload_form: UploadThemeForm | None = None,
 ) -> HttpResponse:
     site = access.site
     page = site.start_page
+    theme_form = theme_form or form_of_theme(site)
     context = {
         "start_form": start_form or StartPageForm(instance=site),
         "hides_start_page": page is not None and not page.is_reachable,
         "covers_form": CoversForm(instance=site),
         "authors_form": AuthorsForm(instance=site),
         "frames_form": FramesForm(instance=site),
-        "theme_form": theme_form or form_of_theme(site),
+        "theme_form": theme_form,
+        "theme_images": theme_images(site, theme_form, image_form),
         "theme_colors": THEME_COLORS,
         "themes": themes_of(site),
         "upload_form": upload_form or UploadThemeForm(),
@@ -342,12 +378,72 @@ def change_theme_settings(request: HttpRequest, access: Access, name: str) -> Ht
     with transaction.atomic():
         # Another request may store the values of another theme.
         site = Site.objects.select_for_update().get(pk=access.site.pk)
-        site.theme_settings.pop(name, None)
-        if not is_reset:
-            site.theme_settings[name] = form.cleaned_data
-        site.save(update_fields=["theme_settings"])
+        # The images have forms of their own.
+        values = form.theme.images(site.theme_settings.get(name))
+        store_theme_values(site, name, values if is_reset else values | form.cleaned_data)
     messages.success(request, _("Saved."))
     return redirect("look_settings", site=site.slug)
+
+
+def store_theme_values(site: Site, name: str, values: dict[str, Any]) -> None:
+    site.theme_settings.pop(name, None)
+    if values:
+        site.theme_settings[name] = values
+    site.save(update_fields=["theme_settings"])
+
+
+def change_image_of_theme(
+    access: Access, name: str, setting: theme.Setting, upload: UploadedFile | None
+) -> None:
+    """Shows an uploaded image in the theme, or none. The former one stays among the media."""
+
+    with transaction.atomic():
+        site = Site.objects.select_for_update().get(pk=access.site.pk)
+        stored = site.theme_settings.get(name)
+        values = {**stored} if isinstance(stored, dict) else {}
+        values.pop(setting.key, None)
+        if upload:
+            image = images.store(access, upload)
+            images.lock_for_use(site.pk, {image.pk})
+            values[setting.key] = image.pk
+        store_theme_values(site, name, values)
+
+
+def image_setting(site: Site, name: str, key: str) -> tuple[theme.Theme, theme.Setting]:
+    try:
+        found = site_themes.load(site, name)
+    except Exception as error:
+        # It is gone or broken since the page with the form was loaded.
+        raise Http404 from error
+    for setting in found.settings:
+        if setting.key == key and setting.type == "image":
+            return found, setting
+    raise Http404
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_theme_image(request: HttpRequest, access: Access, name: str, key: str) -> HttpResponse:
+    found, setting = image_setting(access.site, name, key)
+    form = ThemeImageForm(found, setting, request.POST, request.FILES)
+    if form.is_valid():
+        try:
+            change_image_of_theme(access, name, setting, form.cleaned_data[key])
+        except ValidationError as error:
+            form.add_error(key, error)
+        else:
+            messages.success(request, _("Saved."))
+            return redirect("look_settings", site=access.site.slug)
+    return look_page(request, access, image_form=form)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def remove_theme_image(request: HttpRequest, access: Access, name: str, key: str) -> HttpResponse:
+    _found, setting = image_setting(access.site, name, key)
+    change_image_of_theme(access, name, setting, None)
+    messages.success(request, _("Deleted."))
+    return redirect("look_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_SITE)

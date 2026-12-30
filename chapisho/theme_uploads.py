@@ -56,6 +56,12 @@ NAME = re.compile(r"[a-z0-9][a-z0-9-]{0,49}")
 # Liquid ends its messages with a drawing of the place.
 PLACE = re.compile(r"-> '(.+?)' (\d+):")
 
+# What a template gets of an image.
+PICTURE = {
+    "src": "/media/sample.jpg", "srcset": "/media/sample.avif 600w", "width": 1200,
+    "height": 800, "alt": "Example", "credit": "Example", "credit_url": "https://example.org/",
+}  # fmt: skip
+
 type Files = dict[str, bytes]
 
 
@@ -87,10 +93,31 @@ def store(site: Site, upload: UploadedFile, *, with_plugins: bool = False) -> Up
         if not is_new:
             if present.theme == name and found.version != version:
                 found.waiting = version
+                found.save()
             else:
                 found.version, found.waiting = version, ""
-            found.save()
+                found.save()
+                forget_images(present, name)
     return found
+
+
+def forget_images(site: Site, name: str) -> None:
+    """Drop the images that the present version of a theme does not ask for any more.
+
+    The studio offers no field for them, and the media page would count them as used.
+    """
+
+    stored = site.theme_settings.get(name)
+    if not isinstance(stored, dict):
+        return
+
+    found = site_themes.load(site, name)
+    declared = {each.key for each in found.settings if each.type == "image"}
+    # Only an image is stored as a number.
+    gone = {key for key, value in stored.items() if type(value) is int} - declared
+    if gone:
+        site.theme_settings[name] = {key: stored[key] for key in stored.keys() - gone}
+        site.save(update_fields=["theme_settings"])
 
 
 def read_zip(upload: UploadedFile) -> Files:
@@ -276,10 +303,14 @@ def try_out(site: Site, files: Files, folder: Path, address: str) -> None:
             with naming(name):
                 template = name.removeprefix("templates/").removesuffix(".liquid")
                 found.environment.get_template(template)
+    # A template may treat a chosen image and a missing one differently.
+    images = {each.key: PICTURE for each in found.settings if each.type == "image"}
+    variants = [found.values(None) | shown for shown in ({}, images)]
     with blog.localized(site):
         for page, data in sample_pages(site):
-            with naming(f"templates/{page}.liquid"):
-                found.render(page, data | {"settings": found.values(None)})
+            for values in variants if images else variants[:1]:
+                with naming(f"templates/{page}.liquid"):
+                    found.render(page, data | {"settings": values})
 
 
 @contextmanager
@@ -313,10 +344,6 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
     text = Markup("<p>Text</p>")
     link = {"title": "Example", "url": "https://example.org/"}
     icon_link = link | {"icon": "<svg></svg>", "is_profile": True}
-    picture = {
-        "src": "/media/sample.jpg", "srcset": "/media/sample.avif 600w", "width": 1200,
-        "height": 800, "alt": "Example", "credit": "Example", "credit_url": link["url"],
-    }  # fmt: skip
     icon = {"src": "/media/sample.png", "width": 192, "height": 192}
     links = {place: [icon_link if place == Link.Place.SOCIAL else link] for place in Link.Place}
     frame = {
@@ -328,10 +355,10 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
     tag = {"name": "Example", "url": "/tag/example/", "description": text}
     entry = {
         "is_unlisted": False, "is_start_page": False, "title": "Example", "url": "/example/",
-        "address": "example", "date": now, "updated": now, "images": [picture],
+        "address": "example", "date": now, "updated": now, "images": [PICTURE],
         "reference": link | {"kind": "reply", "host": "example.org"},
-        "author": {"name": "Example", "bio": "Text", "photo": picture["src"], "links": [icon_link]},
-        "cover": picture | {"caption": "Example"}, "content": text, "lead": "Text",
+        "author": {"name": "Example", "bio": "Text", "photo": PICTURE["src"], "links": [icon_link]},
+        "cover": PICTURE | {"caption": "Example"}, "content": text, "lead": "Text",
         "excerpt": "Text", "description": "Text", "share_title": "", "minutes": 2, "tags": [tag],
     }  # fmt: skip
     kinds = [*Post.Kind.values, "page"]
@@ -364,7 +391,7 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
 
     reply = {
         "name": "Example", "url": link["url"], "title": "Example", "warning": "Example",
-        "text": "Text", "date": now, "avatar": picture["src"], "is_own": False, "depth": 0,
+        "text": "Text", "date": now, "avatar": PICTURE["src"], "is_own": False, "depth": 0,
         "attachments": 2, "to": "Example", "on": "Mastodon",
     }  # fmt: skip
     person = {"name": "Example", "url": link["url"]}
@@ -447,10 +474,13 @@ def take_over_theme(request: HttpRequest, access: Access, name: str) -> HttpResp
     """Shows the waiting version of a theme to the readers."""
 
     with transaction.atomic():
+        # The site first, as in store(), or the two could wait for each other.
+        present = Site.objects.select_for_update().get(pk=access.site.pk)
         themes = UploadedTheme.objects.select_for_update().exclude(waiting="")
         found = get_object_or_404(themes, site=access.site, name=name)
         found.version, found.waiting = found.waiting, ""
         found.save()
+        forget_images(present, name)
         # The new version gets a chance of its own after a failure.
         site = Site.objects.filter(pk=access.site.pk)
         site.filter(theme=name).update(theme_error="")

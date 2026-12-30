@@ -1,0 +1,21 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# An image that a theme asks for, such as a logo. The file input lies over the area, so the browser takes a click and a dropped file. #}
+<div role="group" aria-labelledby="{{ field.id_for_label }}_label">
+    <p id="{{ field.id_for_label }}_label" class="text-sm font-medium">{{ field.label }}</p>
+    <form method="post" action="{% url 'change_theme_image' site.slug site.theme form.key %}" enctype="multipart/form-data" data-drop-area hx-trigger="change, submit" hx-sync="this:drop" class="relative mt-1.5 rounded-xl border border-dashed border-zinc-300 p-3 outline-offset-2 has-[input:hover]:border-accent has-focus-visible:outline-2 has-focus-visible:outline-accent data-over:outline-2 data-over:outline-dashed data-over:outline-accent dark:border-zinc-700 [&.htmx-request]:pointer-events-none [&.htmx-request]:animate-pulse" novalidate>
+        {% csrf_token %}
+        {{ field }}
+        {# A gray on which a dark logo and a light one are both visible. #}
+        {% if picture %}<img src="{{ picture.src }}" alt="{{ picture.alt }}" width="{{ picture.width }}" height="{{ picture.height }}" class="mb-3 max-h-40 w-auto rounded-md bg-zinc-200 object-contain dark:bg-zinc-500">{% endif %}
+        <label for="{{ field.id_for_label }}" class="flex items-center gap-1 text-sm font-medium text-accent">
+            {% if picture %}{% lucide "image" size=16 aria_hidden="true" %}{% translate "Change the image" %}{% else %}{% lucide "plus" size=16 aria_hidden="true" %}{% translate "Upload an image" %}{% endif %}
+        </label>
+    </form>
+    {% if field.help_text %}<p id="{{ field.id_for_label }}_helptext" class="mt-1.5 text-sm text-muted">{{ field.help_text }}</p>{% endif %}
+    {% for error in field.errors %}<p id="{{ field.id_for_label }}_error" role="alert" class="error-message mt-1.5">{{ error }}</p>{% endfor %}
+    {% if picture %}
+        <form method="post" action="{% url 'remove_theme_image' site.slug site.theme form.key %}" class="mt-1.5 text-sm">
+            {% csrf_token %}
+            <button aria-label="{% blocktranslate with name=field.label %}Remove {{ name }}{% endblocktranslate %}" class="button-danger">{% translate "Remove" %}</button>
+        </form>
+    {% endif %}
+</div>

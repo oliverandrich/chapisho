@@ -3442,3 +3442,13 @@ msgstr "Klick auf das Quadrat oder zieh ein Bild darauf."
 
 msgid "Tap the square to choose an image."
 msgstr "Tippe auf das Quadrat, um ein Bild auszuwählen."
+
+msgid "Settings of the theme"
+msgstr "Einstellungen des Themes"
+
+msgid "Change the image"
+msgstr "Bild ändern"
+
+#, python-format
+msgid "Remove %(name)s"
+msgstr "%(name)s entfernen"

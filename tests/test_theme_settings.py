@@ -6,15 +6,22 @@ import re
 from base64 import b64encode
 from hashlib import sha256
 from html import unescape
+from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core import signing
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
 from django.urls import reverse
+from model_bakery import baker
 
 from chapisho import content, theme
+from chapisho.models import Image
 from tests.test_media import showing
 from tests.test_site_themes import SETTINGS, SiteThemeCase
+from tests.utils import image_file
 
 
 class SettingsCase(SiteThemeCase):
@@ -207,3 +214,145 @@ class DeclarationTest(SettingsCase):
             for language, texts in found.texts.items():
                 with self.subTest(theme=name, language=language):
                     self.assertEqual([key for key in keys if key not in texts], [])
+
+
+class ImageTest(SettingsCase):
+    """A setting for an image, such as a logo. Each one stores itself, apart from the form."""
+
+    TEMPLATE = (
+        "{% if settings.logo %}<img src='{{ settings.logo.src }}' alt='{{ settings.logo.alt }}'"
+        " width='{{ settings.logo.width }}'>{% else %}no logo{% endif %}|{{ settings.tone }}"
+    )
+
+    def setUp(self):
+        super().setUp()
+        media = self.enterContext(TemporaryDirectory())
+        self.enterContext(override_settings(MEDIA_ROOT=media))
+        folder = self.broken(self.TEMPLATE)
+        declared = [
+            {"key": "logo", "type": "image"},
+            {"key": "tone", "type": "choice", "choices": ["one", "two"], "default": "one"},
+        ]
+        (folder / "theme.json").write_text(json.dumps({"settings": declared}))
+        texts = json.loads((folder / "locales/en.json").read_text())
+        texts |= {"setting_logo": "Your logo", "setting_logo_hint": "It stands at the top."}
+        (folder / "locales/en.json").write_text(json.dumps(texts))
+        self.choose("broken")
+
+    def upload(self, key: str = "logo", name: str = "broken", file: object = None, **options):
+        url = reverse("change_theme_image", args=["ada", name, key])
+        return self.client.post(url, {f"theme-{key}": file or image_file((600, 100), **options)})
+
+    def remove(self):
+        return self.client.post(reverse("remove_theme_image", args=["ada", "broken", "logo"]))
+
+    def stored(self) -> dict:
+        self.site.refresh_from_db()
+        return self.site.theme_settings
+
+    def test_a_theme_shows_the_image(self):
+        self.assertContains(self.get(), "no logo|one")
+        page = self.client.get(SETTINGS)
+        self.assertContains(page, "Your logo")
+        self.assertContains(page, "It stands at the top.")
+
+        self.assertRedirects(self.upload(), SETTINGS)
+        image = Image.objects.get()
+        Image.objects.update(alt="Sea")
+        self.site.pages_version = ""
+        shown = f"<img src='{image.file.url}' alt='Sea' width='600'>|one"
+        self.assertIn(shown, self.get().text)
+        self.assertContains(self.client.get(SETTINGS), image.file.url)
+
+        self.assertRedirects(self.remove(), SETTINGS)
+        self.assertContains(self.get(), "no logo|one")
+        # It stays among the media.
+        self.assertTrue(Image.objects.exists())
+
+    def test_the_form_keeps_the_image(self):
+        self.upload()
+        pk = Image.objects.get().pk
+        self.assertNotContains(self.client.get(SETTINGS), "Back to the defaults")
+        self.store("broken", tone="two")
+        self.assertEqual(self.stored(), {"broken": {"logo": pk, "tone": "two"}})
+        self.upload(red=90)
+        newer = Image.objects.latest("pk").pk
+        self.assertEqual(self.stored(), {"broken": {"logo": newer, "tone": "two"}})
+
+        url = reverse("change_theme_settings", args=["ada", "broken"])
+        self.client.post(url, {"reset": "1"})
+        self.assertEqual(self.stored(), {"broken": {"logo": newer}})
+        self.remove()
+        self.assertEqual(self.stored(), {})
+
+    def test_a_preview_of_unsaved_values_shows_it_too(self):
+        self.upload()
+        url = reverse("link_theme_preview", args=["ada", "broken"])
+        answer = self.client.post(url, {"theme-tone": "two"}).text
+        path = urlsplit(unescape(answer.split('href="')[1].split('"')[0])).path
+        self.assertContains(self.get(path), Image.objects.get().file.url)
+        self.assertContains(self.get(path), "|two")
+
+    def test_nobody_deletes_an_image_in_use(self):
+        self.upload()
+        image = Image.objects.get()
+        details = self.client.get(reverse("edit_image", args=["ada", image.pk]))
+        self.assertContains(details, "Settings of the theme")
+        delete = reverse("delete_images", args=["ada"])
+        # Also while the blog shows another theme.
+        self.choose("default")
+        self.client.post(delete, {"selected": image.pk})
+        self.assertTrue(Image.objects.exists())
+
+        self.remove()
+        self.client.post(delete, {"selected": image.pk})
+        self.assertFalse(Image.objects.exists())
+
+    def test_only_an_image_of_the_blog_is_shown(self):
+        foreign = baker.make(Image, site=self.other, file="images/x.jpg", width=4, height=3)
+        for value in (foreign.pk, 0, True, "1", None, [1]):
+            with self.subTest(value):
+                self.site.refresh_from_db()
+                self.site.theme_settings = {"broken": {"logo": value}}
+                self.site.save()
+                self.assertContains(self.get(), "no logo")
+                self.assertEqual(self.client.get(SETTINGS).status_code, 200)
+
+    def test_what_is_refused(self):
+        self.assertEqual(self.upload("tone").status_code, 404)
+        self.assertEqual(self.upload("nothing").status_code, 404)
+        self.assertEqual(self.upload(name="nothing").status_code, 404)
+        text = SimpleUploadedFile("a.png", b"text")
+        self.assertContains(self.upload(file=text), "This is no image")
+        self.assertEqual(self.stored(), {})
+        self.membership.role = "editor"
+        self.membership.save()
+        self.assertEqual(self.upload().status_code, 403)
+        self.assertEqual(self.remove().status_code, 403)
+
+    def test_a_blog_with_a_password_keeps_it(self):
+        folder = theme.THEMES / "broken/templates"
+        for name in ("entry", "password"):
+            (folder / f"{name}.liquid").write_text(self.TEMPLATE)
+        self.upload()
+        address = Image.objects.get().file.url
+        post = self.published(title="Fog")
+        post.set_unlisted(is_unlisted=True)
+        post.save()
+        self.site.refresh_from_db()
+        self.site.password = make_password("sea")
+        self.site.save()
+
+        # An unlisted post stays open, but nothing around it.
+        for path in ("/", f"/{post.address}/"):
+            self.assertContains(self.get(path), "no logo")
+        self.client.post("/", {"password": "sea"}, headers={"host": "ada.example"})
+        for path in ("/", f"/{post.address}/"):
+            self.assertContains(self.get(path), address)
+
+    def test_a_default_is_a_mistake(self):
+        folder = theme.THEMES / "broken"
+        declared = {"settings": [{"key": "logo", "type": "image", "default": "logo.png"}]}
+        (folder / "theme.json").write_text(json.dumps(declared))
+        with self.assertRaises(ValueError):
+            theme.load("broken")

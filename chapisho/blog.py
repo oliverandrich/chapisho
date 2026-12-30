@@ -55,6 +55,7 @@ from chapisho.middleware import (
     short_redirect,
 )
 from chapisho.models import (
+    Image,
     CODE_LENGTH,
     SECRET_LENGTH,
     Avatar,
@@ -367,21 +368,42 @@ def html_block_script(data: dict[str, Any]) -> Markup:
     return script.format(static("js/frames.mjs"), static("js/html_blocks.mjs"))
 
 
-def themed(site: Site, name: str, template: str, data: dict[str, Any]) -> str:
+def theme_images(site: Site, found: theme.Theme, stored: object) -> dict[str, Any]:
+    """What a theme gets for each of its settings for an image, or nothing without one."""
+
+    chosen = found.images(stored)
+    if not chosen:
+        return {}
+
+    shown = Image.objects.filter(site=site, pk__in=chosen.values()).in_bulk()
+    return {
+        key: picture_data(images.picture(shown[pk])) if pk in shown else None
+        for key, pk in chosen.items()
+    }
+
+
+def themed(
+    site: Site, name: str, template: str, data: dict[str, Any], *, is_locked: bool = False
+) -> str:
     found = site_themes.load(site, name)
     stored = site.theme_settings.get(name)
-    data = data | {"settings": found.values(stored)}
+    values = found.values(stored)
+    # A reader who does not know the password of the site gets its name alone.
+    values |= (
+        dict.fromkeys(found.images(stored)) if is_locked else theme_images(site, found, stored)
+    )
+    data = data | {"settings": values}
     if style := found.style(stored):
         # After the stylesheets of the theme, or it could not replace their values.
         data["content_for_head"] += Markup("{}{}</style>").format(THEME_STYLE, Markup(style))
     return found.render(template, data)
 
 
-def render(site: Site, template: str, data: dict[str, Any]) -> str:
+def render(site: Site, template: str, data: dict[str, Any], *, is_locked: bool = False) -> str:
     """The page in the theme of the site, or in the default theme if that one fails."""
 
     try:
-        return themed(site, site.theme, template, data)
+        return themed(site, site.theme, template, data, is_locked=is_locked)
     except Exception as error:
         # A theme may come from anybody, so its templates can cause any error.
         if site.theme == theme.DEFAULT:
@@ -395,7 +417,7 @@ def render(site: Site, template: str, data: dict[str, Any]) -> str:
             chosen = Site.objects.filter(pk=site.pk, theme=site.theme, theme_error="")
             chosen.update(theme_error=site.theme_error)
 
-    return themed(site, theme.DEFAULT, template, data)
+    return themed(site, theme.DEFAULT, template, data, is_locked=is_locked)
 
 
 @contextmanager
@@ -430,7 +452,7 @@ def blog_page(
             # Other sites cannot load the image.
             card = None
         data["content_for_head"] = head(request, template, data, feeds, card)
-        html = with_stylesheets(render(site, template, data))
+        html = with_stylesheets(render(site, template, data, is_locked=is_locked))
 
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
