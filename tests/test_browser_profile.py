@@ -24,7 +24,7 @@ class ProfileTest(BrowserTestCase):
 
     def test_a_person_fills_in_the_profile(self):
         page = self.page
-        page.goto(self.url("/sites/ada/posts/"))
+        page.goto(self.url("/studio/sites/ada/posts/"))
         page.get_by_role("button", name="Account").click()
         page.get_by_role("link", name="Your profile").click()
 
@@ -49,7 +49,7 @@ class ProfileTest(BrowserTestCase):
     def test_a_photo_is_stored_at_once(self):
         page = self.page
         page.set_viewport_size({"width": 390, "height": 640})
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         section = page.get_by_role("region", name="Your photo")
         circle = section.locator("[data-circle]")
         photo = section.locator("img")
@@ -77,7 +77,7 @@ class ProfileTest(BrowserTestCase):
         expect(section).to_contain_text("The image needs at least 200 x 200 pixels.")
         expect(photo).to_have_attribute("src", first)
         self.assertEqual(page.evaluate("scrollY"), 0)
-        self.assertEqual(page.url, self.url("/profile/"))
+        self.assertEqual(page.url, self.url("/studio/profile/"))
 
         # The keyboard reaches the field, which the circle stands for.
         section.get_by_role("button", name="Delete the photo").focus()
@@ -93,7 +93,7 @@ class ProfileTest(BrowserTestCase):
         path = Path(self.enterContext(TemporaryDirectory())) / "a.jpg"
         path.write_bytes(image_file((800, 600)).read())
         page = self.page
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         section = page.get_by_role("region", name="Your photo")
         circle = section.locator("[data-circle]")
 
@@ -101,7 +101,7 @@ class ProfileTest(BrowserTestCase):
         beside = page.get_by_role("heading", name="Your links")
         self.drag(beside, path, "dragEnter", "dragOver", "drop")
         page.wait_for_timeout(300)
-        self.assertEqual(page.url, self.url("/profile/"))
+        self.assertEqual(page.url, self.url("/studio/profile/"))
         expect(section.locator("img")).to_have_count(0)
 
         self.drag(circle, path, "dragEnter", "dragOver")
@@ -112,9 +112,9 @@ class ProfileTest(BrowserTestCase):
 
     def test_a_photo_on_its_way_blocks_another_one(self):
         page = self.page
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         held: list[Route] = []
-        page.route("**/profile/photo/", held.append)
+        page.route("**/studio/profile/photo/", held.append)
         section = page.get_by_role("region", name="Your photo")
         field = section.locator("input[type=file]")
         file: FilePayload = {
@@ -143,7 +143,7 @@ class ProfileTest(BrowserTestCase):
                 user=self.user, url=f"https://{name}.example", service="website"
             )
         page = self.page
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         links = page.get_by_role("region", name="Your links")
         links.get_by_text("New link").click()
         links.get_by_label("Address").fill("github.com/ada")

@@ -121,9 +121,9 @@ class StudioTest(DescriptionCase):
         site = {"name": "Ada", "language": "en", "time_zone": "UTC"}
         tag, series = Tag.objects.get(), Series.objects.get()
         for item, path, data in (
-            (self.site, "/sites/ada/settings/", site),
-            (tag, f"/sites/ada/tags/{tag.pk}/", {"name": "Sea"}),
-            (series, f"/sites/ada/series/{series.pk}/", {"name": "Walks"}),
+            (self.site, "/studio/sites/ada/settings/", site),
+            (tag, f"/studio/sites/ada/tags/{tag.pk}/", {"name": "Sea"}),
+            (series, f"/studio/sites/ada/series/{series.pk}/", {"name": "Walks"}),
         ):
             with self.subTest(path=path):
                 response = self.client.post(path, data | {"description": json.dumps(STATE)})
@@ -143,4 +143,4 @@ class StudioTest(DescriptionCase):
         self.sign_in(Membership.Role.EDITOR)
         for name in ("tags", "series"):
             with self.subTest(name):
-                self.assertContains(self.client.get(f"/sites/ada/{name}/"), WORDS)
+                self.assertContains(self.client.get(f"/studio/sites/ada/{name}/"), WORDS)

@@ -3,6 +3,7 @@
 
 from urllib.parse import urlsplit
 
+from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import expect
 
@@ -20,8 +21,8 @@ class HostsTest(BrowserTestCase):
 
     def test_a_blog_opens_on_its_domain_and_knows_no_session(self):
         self.sign_in(baker.make(User))
-        self.page.goto(self.url("/account/passkeys/"))
-        self.assertEqual(urlsplit(self.page.url).path, "/account/passkeys/")
+        self.page.goto(self.url("/studio/account/passkeys/"))
+        self.assertEqual(urlsplit(self.page.url).path, "/studio/account/passkeys/")
 
         # www redirects to the primary domain.
         with self.page.expect_request(f"http://ada.localhost:{self.server_port}/") as blog:
@@ -31,6 +32,28 @@ class HostsTest(BrowserTestCase):
         # The stylesheet of the theme loads from the blog's domain.
         expect(name).to_have_css("font-weight", "800")
         self.assertNotIn("cookie", blog.value.all_headers())
+
+    def test_a_blog_shares_the_domain_of_the_studio(self):
+        origin = f"http://ada.localhost:{self.server_port}"
+        self.enterContext(override_settings(SITE_URL=origin, ROOT_URLCONF="chapisho.urls"))
+        self.sign_in(baker.make(User, is_superuser=True))
+        for cookie in self.context.cookies():
+            self.context.add_cookies(
+                [{"name": cookie["name"], "value": cookie["value"], "url": origin}]
+            )
+
+        page = self.page
+        page.goto(f"{origin}/studio/")
+        page.wait_for_url(f"{origin}/studio/sites/ada/")
+        page.locator(f'a[href="{origin}/"]').click()
+        page.wait_for_url(f"{origin}/")
+        # The page of the blog with its own style, and nothing of the studio.
+        expect(page.get_by_role("link", name="Ada's Notes")).to_have_css("font-weight", "800")
+        expect(page.get_by_role("link", name="Posts")).to_have_count(0)
+
+        page.go_back()
+        page.get_by_role("link", name="Posts").click()
+        page.wait_for_url(f"{origin}/studio/sites/ada/posts/")
 
     def test_an_unknown_domain_answers_404(self):
         response = self.page.goto(f"http://unknown.localhost:{self.server_port}/")

@@ -38,14 +38,14 @@ class IconTest(TestCase):
             with self.subTest(name):
                 self.assertContains(page, f'href="/static/images/{name}"')
                 self.assertIsNotNone(finders.find(f"images/{name}"))
-        self.assertContains(page, '<link rel="manifest" href="/manifest.webmanifest">')
+        self.assertContains(page, '<link rel="manifest" href="/studio/manifest.webmanifest">')
 
     def test_the_manifest_names_the_app_and_its_icons(self):
-        response = self.client.get("/manifest.webmanifest")
+        response = self.client.get("/studio/manifest.webmanifest")
         self.assertEqual(response["Content-Type"], "application/manifest+json")
 
         manifest = response.json()
-        self.assertEqual((manifest["name"], manifest["start_url"]), ("Chapisho", "/"))
+        self.assertEqual((manifest["name"], manifest["start_url"]), ("Chapisho", "/studio/"))
         self.assertEqual(
             [icon.get("purpose", "any") for icon in manifest["icons"]], ["any", "any", "maskable"]
         )

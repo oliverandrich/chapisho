@@ -27,7 +27,9 @@ class VersionImagesTest(VersionCase):
         )
 
     def delete(self, image: Image):
-        return self.client.post("/sites/ada/media/delete/", {"selected": [image.pk]}, follow=True)
+        return self.client.post(
+            "/studio/sites/ada/media/delete/", {"selected": [image.pk]}, follow=True
+        )
 
     def replaced(self, image: Image, **fields):
         """A post whose text showed the image once it was published, and shows it no more."""
@@ -48,10 +50,10 @@ class VersionImagesTest(VersionCase):
         self.assertTrue(Image.objects.exists())
 
         # The media page says so, and leads to the entry.
-        self.assertContains(self.client.get("/sites/ada/media/?use=used"), "images/x")
-        response = self.client.get("/sites/ada/media/?use=unused")
+        self.assertContains(self.client.get("/studio/sites/ada/media/?use=used"), "images/x")
+        response = self.client.get("/studio/sites/ada/media/?use=unused")
         self.assertNotContains(response, "images/x")
-        response = self.client.get(f"/sites/ada/media/{image.pk}/")
+        response = self.client.get(f"/studio/sites/ada/media/{image.pk}/")
         self.assertContains(response, self.url("edit", post))
         self.assertContains(response, "in a version")
 

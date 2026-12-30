@@ -34,7 +34,7 @@ class ChoiceTest(BlogCase):
     def test_an_admin_chooses_for_one_site(self):
         for choice in ("block", "support", "ignore"):
             with self.subTest(choice):
-                self.assertRedirects(self.choose(choice), "/sites/ada/settings/ai-bots/")
+                self.assertRedirects(self.choose(choice), "/studio/sites/ada/settings/ai-bots/")
                 self.site.refresh_from_db()
                 self.assertEqual(self.site.ai_bots, choice)
         self.choose("block")

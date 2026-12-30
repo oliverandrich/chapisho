@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.utils import translation
 from model_bakery import baker
 
@@ -87,14 +87,6 @@ class DomainTest(TestCase):
     def test_a_lookup_finds_a_host_in_any_spelling(self):
         domain = Domain.objects.create(site=self.site, host="bücher.example")
         self.assertEqual(Domain.objects.get(host="BÜCHER.example."), domain)
-
-    def test_the_studios_host_belongs_to_no_site(self):
-        for url in ("https://studio.example", "https://stüdio.example:8443"):
-            host = url.removeprefix("https://").removesuffix(":8443").capitalize()
-            with self.subTest(host=host), override_settings(SITE_URL=url):
-                with self.assertRaises(ValidationError) as raised:
-                    Domain(site=self.site, host=host).full_clean()
-                self.assertEqual(list(raised.exception.message_dict), ["host"])
 
     def test_a_host_belongs_to_one_site(self):
         Domain.objects.create(site=self.site, host="blog.example")

@@ -26,44 +26,44 @@ class StudioCase(TestCase):
 class EntryTest(StudioCase):
     def test_a_visitor_signs_in_first(self):
         self.client.logout()
-        self.assertRedirects(self.client.get("/"), "/login/?next=/")
+        self.assertRedirects(self.client.get("/studio/"), "/studio/login/?next=/studio/")
 
     def test_the_start_page_leads_to_the_first_site(self):
-        self.assertRedirects(self.client.get("/"), "/sites/ada/")
+        self.assertRedirects(self.client.get("/studio/"), "/studio/sites/ada/")
 
     def test_the_start_page_leads_back_to_the_last_site(self):
-        self.client.get("/sites/bob/")
-        self.assertRedirects(self.client.get("/"), "/sites/bob/")
+        self.client.get("/studio/sites/bob/")
+        self.assertRedirects(self.client.get("/studio/"), "/studio/sites/bob/")
         Membership.objects.filter(user=self.member, site=self.bob).delete()
-        self.assertRedirects(self.client.get("/"), "/sites/ada/")
+        self.assertRedirects(self.client.get("/studio/"), "/studio/sites/ada/")
 
     def test_an_account_without_a_site_gets_an_explanation(self):
         self.client.force_login(baker.make(User))
-        self.assertContains(self.client.get("/"), "You have no site yet")
-        self.assertNotContains(self.client.get("/"), "/admin/")
+        self.assertContains(self.client.get("/studio/"), "You have no site yet")
+        self.assertNotContains(self.client.get("/studio/"), "/studio/admin/")
 
     def test_the_first_superadmin_can_create_a_site(self):
         Site.objects.all().delete()
         self.client.force_login(baker.make(User, is_superuser=True, is_staff=True))
-        response = self.client.get("/")
-        self.assertContains(response, 'href="/new-site/"')
+        response = self.client.get("/studio/")
+        self.assertContains(response, 'href="/studio/new-site/"')
         self.assertNotContains(response, "invite")
 
 
 class OverviewTest(StudioCase):
     def test_it_shows_the_site(self):
-        response = self.client.get("/sites/bob/")
+        response = self.client.get("/studio/sites/bob/")
         self.assertContains(response, "<h1", count=1)
         self.assertContains(response, "Bob</h1>")
 
     def test_the_switcher_lists_the_sites_of_the_account_only(self):
-        response = self.client.get("/sites/ada/")
-        for path in ("/sites/ada/", "/sites/bob/"):
+        response = self.client.get("/studio/sites/ada/")
+        for path in ("/studio/sites/ada/", "/studio/sites/bob/"):
             self.assertContains(response, f'href="{path}"')
         self.assertNotContains(response, "Cleo")
 
         self.client.force_login(baker.make(User, is_superuser=True))
-        self.assertContains(self.client.get("/sites/ada/"), 'href="/sites/cleo/"')
+        self.assertContains(self.client.get("/studio/sites/ada/"), 'href="/studio/sites/cleo/"')
 
     def test_it_links_to_the_blog(self):
         Domain.objects.create(site=self.ada, host="www.ada.example")
@@ -76,13 +76,13 @@ class OverviewTest(StudioCase):
         ):
             host = origin.partition("://")[2]
             with self.subTest(origin=origin), override_settings(SITE_URL=origin):
-                response = self.client.get("/sites/ada/", headers={"host": host})
+                response = self.client.get("/studio/sites/ada/", headers={"host": host})
                 self.assertContains(response, f'href="{address}"')
 
     def test_only_staff_sees_the_technical_admin(self):
-        self.assertNotContains(self.client.get("/sites/ada/"), reverse("admin:index"))
+        self.assertNotContains(self.client.get("/studio/sites/ada/"), reverse("admin:index"))
         self.client.force_login(baker.make(User, is_superuser=True, is_staff=True))
-        self.assertContains(self.client.get("/sites/ada/"), reverse("admin:index"))
+        self.assertContains(self.client.get("/studio/sites/ada/"), reverse("admin:index"))
 
 
 class EverySiteViewTest(StudioCase):
@@ -125,4 +125,4 @@ class TechnicalAdminTest(TestCase):
                 data = {"site": site.pk, "host": host, "is_primary": "on"}
                 self.assertEqual(self.client.post(url, data).status_code, status)
 
-        self.assertRedirects(self.client.get("/"), "/sites/ada/")
+        self.assertRedirects(self.client.get("/studio/"), "/studio/sites/ada/")

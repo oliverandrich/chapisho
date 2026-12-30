@@ -280,7 +280,7 @@ class DroppedTest(PageCacheCase):
         self.post.content = showing({"type": "image", "image": image.pk, "alt": ""})
         self.post.publish()
         steps: list[Any] = [
-            lambda: self.client.post("/profile/", {"name": "Ada L.", "bio": "Boats"}),
+            lambda: self.client.post("/studio/profile/", {"name": "Ada L.", "bio": "Boats"}),
             lambda: ProfileLink.objects.create(
                 user=author, url="https://a.example/", service="web"
             ),

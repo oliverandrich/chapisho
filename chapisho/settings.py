@@ -259,8 +259,8 @@ ITHIBATI = {
     "BASE_TEMPLATE": "base.html",
 }
 LOGIN_URL = "ithibati:login"
-LOGIN_REDIRECT_URL = "/"
-LOGOUT_REDIRECT_URL = "/"
+LOGIN_REDIRECT_URL = "home"
+LOGOUT_REDIRECT_URL = "ithibati:login"
 
 # Password validation
 # https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators

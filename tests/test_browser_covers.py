@@ -208,7 +208,7 @@ class CoverTest(EditorCase):
         post = Post.objects.create(site=self.site, author=self.user, cover=cover)
         held: list[Route] = []
         self.page.route("**/lexical.mjs", held.append)
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
         self.section.get_by_label("Caption").fill("Early")
 
         while not held:

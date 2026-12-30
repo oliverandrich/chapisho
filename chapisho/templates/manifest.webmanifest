@@ -1,10 +1,10 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}
 {
-  "id": "/",
+  "id": "{% url 'home' %}",
   "name": "Chapisho",
   "short_name": "Chapisho",
-  "start_url": "/",
-  "scope": "/",
+  "start_url": "{% url 'home' %}",
+  "scope": "{% url 'home' %}",
   "display": "standalone",
   "background_color": "#ffffff",
   "theme_color": "#ffffff",

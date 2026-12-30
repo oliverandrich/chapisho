@@ -26,7 +26,7 @@ class AccentTest(BrowserTestCase):
         for scheme in ("light", "dark"):
             with self.subTest(scheme=scheme):
                 self.page.emulate_media(color_scheme=scheme)
-                self.page.goto(self.url("/login/"))
+                self.page.goto(self.url("/studio/login/"))
                 button = self.page.locator("[data-passkey-button]")
 
                 # A copy: passkeys.mjs writes into the original whenever a ceremony fails.

@@ -175,10 +175,10 @@ class EverywhereElseTest(TrashCase):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
         self.trashed(title="Beach", content=single(image))
 
-        response = self.client.get(f"/sites/ada/media/{image.pk}/")
+        response = self.client.get(f"/studio/sites/ada/media/{image.pk}/")
         self.assertContains(response, "Beach (trash)")
         self.assertContains(response, f'href="{self.list_url(query="?status=trash")}"')
-        self.client.post("/sites/ada/media/delete/", {"selected": [image.pk]})
+        self.client.post("/studio/sites/ada/media/delete/", {"selected": [image.pk]})
         self.assertTrue(Image.objects.exists())
 
     def test_its_webmentions_wait_with_it(self):
@@ -189,12 +189,12 @@ class EverywhereElseTest(TrashCase):
             Mention.objects.create(
                 site=self.site, post=post, source=source, host="eve.example", status=status
             )
-        pages = ("/sites/ada/mentions/", "/sites/ada/mentions/checked/")
+        pages = ("/studio/sites/ada/mentions/", "/studio/sites/ada/mentions/checked/")
         for path in pages:
             self.assertContains(self.client.get(path), "eve.example")
 
         self.change("trash", post)
-        for path in (*pages, "/sites/ada/"):
+        for path in (*pages, "/studio/sites/ada/"):
             with self.subTest(path):
                 page = self.client.get(path)
                 self.assertNotContains(page, "eve.example")
@@ -211,12 +211,12 @@ class EverywhereElseTest(TrashCase):
         self.change("trash", post)
         self.change("trash", page)
 
-        self.assertContains(self.client.get("/sites/ada/tags/"), "0 posts")
+        self.assertContains(self.client.get("/studio/sites/ada/tags/"), "0 posts")
         self.assertTrue(Tag.objects.exists())
-        response = self.client.get("/sites/ada/settings/menus/")
+        response = self.client.get("/studio/sites/ada/settings/menus/")
         self.assertEqual(response.status_code, 403)
         self.sign_in(Role.ADMIN)
-        response = self.client.get("/sites/ada/settings/menus/")
+        response = self.client.get("/studio/sites/ada/settings/menus/")
         self.assertContains(response, "Not published, so the blog leaves it out")
 
     def test_other_sites_learn_about_it(self):

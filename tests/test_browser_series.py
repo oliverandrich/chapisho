@@ -70,7 +70,7 @@ class SeriesTest(EditorCase):
     def test_the_plus_opens_the_form_for_a_new_series(self):
         Membership.objects.update(role="editor")
         page = self.page
-        page.goto(self.url("/sites/ada/series/"))
+        page.goto(self.url("/studio/sites/ada/series/"))
         page.get_by_text("New series", exact=True).click()
         page.get_by_label("Name").fill("By bike")
         page.get_by_role("button", name="Add the series").click()
@@ -81,7 +81,7 @@ class SeriesTest(EditorCase):
         Membership.objects.update(role="editor")
         self.part("Second")
         page = self.page
-        page.goto(self.url(f"/sites/ada/series/{Series.objects.get().pk}/"))
+        page.goto(self.url(f"/studio/sites/ada/series/{Series.objects.get().pk}/"))
         description = page.get_by_label("Description")
         description.click()
         page.keyboard.type("Not saved")

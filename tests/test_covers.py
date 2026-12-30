@@ -36,7 +36,7 @@ class SettingTest(CoverCase):
         for value, expected in (("on", True), ("", False)):
             with self.subTest(expected=expected):
                 response = self.client.post(url, {"shows_covers": value})
-                self.assertRedirects(response, "/sites/ada/settings/look/")
+                self.assertRedirects(response, "/studio/sites/ada/settings/look/")
                 self.site.refresh_from_db()
                 self.assertEqual(self.site.shows_covers, expected)
 

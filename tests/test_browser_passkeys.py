@@ -28,29 +28,29 @@ class PasskeyTest(PasskeyBrowserTestCase):
 
         self.page.click("[data-codes-saved] button")
         self.page.click("[data-continue]")
-        self.page.wait_for_url(self.url("/"))
+        self.page.wait_for_url(self.url("/studio/"))
         user = self.logged_in_user()
         self.assertTrue(user.is_superuser)
 
         self.context.clear_cookies()
 
         # Autofill offers the new passkey, and the authenticator confirms it at once.
-        self.page.goto(self.url("/login/"))
-        self.page.wait_for_url(self.url("/"))
+        self.page.goto(self.url("/studio/login/"))
+        self.page.wait_for_url(self.url("/studio/"))
         self.assertEqual(self.logged_in_user(), user)
 
     def test_a_passkey_sign_in_opens_the_admin(self):
         # A passkey sign-in counts as the confirmation the admin asks for.
         self.holds_passkey_of(baker.make(User, is_staff=True, is_superuser=True))
-        self.page.goto(self.url("/login/?next=/admin/"))
-        self.page.wait_for_url(self.url("/admin/"))
+        self.page.goto(self.url("/studio/login/?next=/studio/admin/"))
+        self.page.wait_for_url(self.url("/studio/admin/"))
         self.assertIn("Site administration", self.page.title())
 
     def test_the_sign_in_button_is_dimmed_until_the_autofill_options_arrive(self):
         held = []
-        self.page.route("**/auth/authentication/options/", held.append)
-        with self.page.expect_request("**/auth/authentication/options/"):
-            self.page.goto(self.url("/login/"))
+        self.page.route("**/studio/auth/authentication/options/", held.append)
+        with self.page.expect_request("**/studio/auth/authentication/options/"):
+            self.page.goto(self.url("/studio/login/"))
 
         button = self.page.locator("[data-passkey-button]")
         expect(button).to_be_disabled()
@@ -62,8 +62,8 @@ class PasskeyTest(PasskeyBrowserTestCase):
 
     def test_the_recovery_link_keeps_the_page_to_return_to(self):
         code = RecoveryCode.replace_for(baker.make(User))[0]
-        self.page.goto(self.url("/login/?next=/account/passkeys/"))
-        self.page.click("a[href^='/recover/']")
+        self.page.goto(self.url("/studio/login/?next=/studio/account/passkeys/"))
+        self.page.click("a[href^='/studio/recover/']")
         self.page.fill("input[name=code]", code)
         self.page.click("form button")
-        self.page.wait_for_url(self.url("/account/passkeys/"))
+        self.page.wait_for_url(self.url("/studio/account/passkeys/"))

@@ -40,7 +40,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/settings/"))
+        page.goto(self.url("/studio/sites/ada/settings/"))
         page.get_by_label("Description").click()
         page.keyboard.type("Coffee, cats and code.")
         page.get_by_role("button", name="Save changes").click()
@@ -106,7 +106,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/settings/look/"))
+        page.goto(self.url("/studio/sites/ada/settings/look/"))
         themes = page.get_by_role("region", name="Theme")
         with page.expect_popup() as popup:
             themes.get_by_role("link", name="Preview of Plain").click()
@@ -118,7 +118,7 @@ class SiteLookTest(BrowserTestCase):
         page.goto(f"{self.blog}/")
         expect(page.locator("body")).to_have_css("font-family", "Mulish, system-ui, sans-serif")
 
-        page.goto(self.url("/sites/ada/settings/look/"))
+        page.goto(self.url("/studio/sites/ada/settings/look/"))
         themes.get_by_role("button", name="Use Plain").click()
         expect(themes.get_by_role("listitem").filter(has_text="Plain")).to_contain_text("In use")
 
@@ -139,7 +139,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(editor)
 
         page = self.page
-        page.goto(self.url("/sites/ada/tags/"))
+        page.goto(self.url("/studio/sites/ada/tags/"))
         # The whole row leads to the tag, like the row of a post.
         page.get_by_text("1 post", exact=True).first.click(force=True)
         name = page.get_by_role("textbox", name="Name")
@@ -150,7 +150,7 @@ class SiteLookTest(BrowserTestCase):
         name.fill("Ocean")
         page.get_by_role("button", name="Save").click()
         expect(page.get_by_text("Saved.", exact=True)).to_be_visible()
-        expect(page).to_have_url(self.url("/sites/ada/tags/"))
+        expect(page).to_have_url(self.url("/studio/sites/ada/tags/"))
         expect(page.get_by_text("Waves and wind")).to_be_visible()
 
         # The reader follows the tag from the post, and the archive leads back.
@@ -173,7 +173,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(editor)
 
         page = self.page
-        page.goto(self.url("/sites/ada/tags/"))
+        page.goto(self.url("/studio/sites/ada/tags/"))
         page.get_by_role("combobox", name="Use").select_option("Without posts")
         expect(page.get_by_role("status")).to_have_text("2 results")
         page.get_by_role("checkbox", name="Select Sea").check()
@@ -182,7 +182,7 @@ class SiteLookTest(BrowserTestCase):
         bar.get_by_role("button", name="Delete", exact=True).click()
         bar.get_by_role("button", name="Delete for good (2)").click()
         expect(page.get_by_text("2 tags are deleted.")).to_be_visible()
-        expect(page).to_have_url(self.url("/sites/ada/tags/?use=unused"))
+        expect(page).to_have_url(self.url("/studio/sites/ada/tags/?use=unused"))
         self.assertEqual([tag.name for tag in Tag.objects.all()], ["Sun"])
 
         # One tag goes through the button in its row.
@@ -303,7 +303,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/settings/preview-images/"))
+        page.goto(self.url("/studio/sites/ada/settings/preview-images/"))
         section = page.get_by_role("main")
         example = section.get_by_role("img", name="Example of a preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
@@ -340,7 +340,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(admin)
 
         page = self.page
-        address = self.url("/sites/ada/settings/preview-images/")
+        address = self.url("/studio/sites/ada/settings/preview-images/")
         page.goto(address)
         area = page.locator("[data-drop-area]")
         example = area.get_by_role("img", name="Example of a preview image")
@@ -385,7 +385,7 @@ class SiteLookTest(BrowserTestCase):
         page.goto(f"{self.blog}/{post.address}/")
         before = link.get_attribute("content") or ""
 
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("button", name="Account").click()
         page.get_by_role("link", name="Your profile").click()
         photo: FilePayload = {
@@ -399,7 +399,7 @@ class SiteLookTest(BrowserTestCase):
         page.goto(f"{self.blog}/{post.address}/")
         expect(link).not_to_have_attribute("content", before)
 
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         page.get_by_role("button", name="Delete the photo").click()
         expect(page.locator("#photo img")).to_have_count(0)
         page.goto(f"{self.blog}/{post.address}/")
@@ -413,7 +413,7 @@ class SiteLookTest(BrowserTestCase):
         self.sign_in(author)
 
         page = self.page
-        page.goto(self.url("/profile/"))
+        page.goto(self.url("/studio/profile/"))
         page.get_by_label("Name", exact=True).fill("Ada Lovelace")
         page.get_by_role("button", name="Save", exact=True).click()
         expect(page.get_by_text("Saved.")).to_be_visible()
@@ -427,7 +427,7 @@ class SiteLookTest(BrowserTestCase):
         page.goto(f"{self.blog}/{post.address}/")
         expect(box).to_have_count(0)
 
-        page.goto(self.url("/sites/ada/settings/look/"))
+        page.goto(self.url("/studio/sites/ada/settings/look/"))
         section = page.get_by_role("region", name="Authors")
         section.get_by_role("checkbox").check()
         expect(page.get_by_text("Saved.")).to_be_visible()

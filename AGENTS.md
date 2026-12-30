@@ -9,7 +9,7 @@ Models, views, admin, templates and commands live in the project package next to
 The project package is the directory named after the project.
 It is itself the one Django app in `INSTALLED_APPS`.
 `<package>.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
-`profile.py` serves the profile of an account at `/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
+`profile.py` serves the profile of an account at `/studio/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
 `_round_picture.html` shows its photo and the picture of a site.
 `DropAreaInput` lies unseen over a picture in an element with `data-drop-area`, so the browser takes a click and a dropped file.
 `assets/js/drop_area.mjs` only marks that area and refuses a file beside it. The page for preview images uses both too.
@@ -34,8 +34,10 @@ A reusable app or a clearly separate domain justifies one. File size alone does 
 ## Sites and hosts
 
 One installation serves the studio and any number of blogs.
-`<package>/middleware.py` selects between them by the request's host.
-The host of `SITE_URL` serves the studio, with `<package>/urls.py`.
+`<package>/middleware.py` selects between them by the request's host, and by the path on the host of `SITE_URL`.
+That host serves the studio below `/studio/`, with `<package>/urls.py`. A new route of the studio belongs into `studio_urlpatterns` there.
+A site may have the same host as its domain, and its blog serves all other paths then. Without one, `/` leads to the studio.
+A link from the studio to a blog needs `target="_blank"` or `hx-boost="false"`, or htmx puts the blog into the page.
 A site's primary domain serves its blog, with `<package>/blog_urls.py`, and `request.current_site` names the site.
 A site's other domains redirect to the primary one with a 308.
 Every other host gets a 404.
@@ -589,10 +591,10 @@ Every password is unusable, and `PasskeyBackend` is the only authentication back
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
 Later accounts join through an invitation from a site's team page; the admin adds none.
 `<package>/invitations.py` adds a site and a role to ithibati's invitation, as a `SiteInvitation`.
-A new account gets its role in the receiver of `invitation_accepted`; an existing one joins at `/join/`.
+A new account gets its role in the receiver of `invitation_accepted`; an existing one joins at `/studio/join/`.
 A link counts only while its sender may invite to the site; `authorized()` there checks it.
 Receivers also withdraw a person's open invitations when they lose the admin role of the site.
-`urls.py` closes ithibati's `/invitations/`, where any account could invite.
+`urls.py` closes ithibati's `/studio/invitations/`, where any account could invite.
 The task `prune_account_links` in `<package>/tasks.py` deletes expired invitations and address requests hourly.
 A withdrawn invitation stops working at once, but these deletions spare it until it expires.
 Accepted invitations stay as the record of who invited whom.
@@ -628,7 +630,7 @@ After a change to the editor, run `tests.test_browser_editor` with `BROWSER=fire
 They subclass `tests.browser.BrowserTestCase`, which fails a test on any uncaught page error.
 Test a change to a template, CSS or JavaScript there; the test client sees no htmx.
 `new_page()` opens a page in a context of its own, such as for a second user, with the same checks.
-The live server speaks WSGI, where the stream view refuses, so `BrowserTestCase` aborts requests to `/events/`.
+The live server speaks WSGI, where the stream view refuses, so `BrowserTestCase` aborts requests to `/studio/events/`.
 A test of a stream runs against `manage.py runprodserver` and sets `block_streams = False`.
 
 `tests/test_translations.py` fails while a text of the project has no German translation.

@@ -100,6 +100,18 @@ def create_site(user: User, site_form: SiteForm, domain_form: DomainForm) -> Sit
     return site
 
 
+def suggested_host() -> str:
+    """The domain of the studio, which the first blog usually shares."""
+
+    host = urlsplit(settings.SITE_URL).hostname or ""
+    try:
+        # A name such as localhost can be no domain of a blog.
+        Domain(host=host).clean_fields(exclude=["site"])
+    except ValidationError:
+        return ""
+    return "" if Domain.objects.filter(host=host).exists() else host
+
+
 @login_required
 def new_site(request: HttpRequest) -> HttpResponse:
     user = cast(User, request.user)
@@ -108,7 +120,7 @@ def new_site(request: HttpRequest) -> HttpResponse:
 
     initial = {"language": get_language(), "time_zone": settings.TIME_ZONE}
     site_form = SiteForm(request.POST or None, initial=initial)
-    domain_form = DomainForm(request.POST or None)
+    domain_form = DomainForm(request.POST or None, initial={"host": suggested_host()})
 
     # Both, so the page names every error at once.
     if all([site_form.is_valid(), domain_form.is_valid()]):

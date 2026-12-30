@@ -72,7 +72,7 @@ class ReactionsTest(BrowserTestCase):
         self.assertEqual(Avatar.objects.count(), 4)
 
         page = self.page
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("link", name="Reactions").first.click()
         expect(page.get_by_role("heading", name="Reactions to check")).to_be_visible()
         row = page.get_by_role("listitem").filter(has_text="Next week.")
@@ -111,7 +111,7 @@ class ReactionsTest(BrowserTestCase):
         self.server.reply("eve", "What a nice place!")
         reactions.collect_reactions.func()
         page = self.page
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/studio/sites/ada/mentions/"))
         page.get_by_role("button", name="Answer", exact=True).click()
         field = page.get_by_label("Answer @eve@other.example")
         expect(field).to_be_focused()
@@ -136,7 +136,7 @@ class ReactionsTest(BrowserTestCase):
         expect(replies).to_have_count(2)
         expect(replies.nth(1)).to_contain_text("Come and see it.")
 
-        page.goto(self.url("/sites/ada/mentions/checked/"))
+        page.goto(self.url("/studio/sites/ada/mentions/checked/"))
         row = page.get_by_role("listitem").filter(has_text="Come and see it.")
         row.get_by_role("button", name="Delete", exact=True).click()
         expect(row.get_by_text("It disappears from Mastodon too.")).to_be_visible()

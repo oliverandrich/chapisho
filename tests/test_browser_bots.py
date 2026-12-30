@@ -35,7 +35,7 @@ class AIBotsTest(BrowserTestCase):
             address = f"http://{name}.localhost:{port}/{post.address}/"
 
             with self.subTest(choice):
-                self.page.goto(self.url(f"/sites/{name}/settings/ai-bots/"))
+                self.page.goto(self.url(f"/studio/sites/{name}/settings/ai-bots/"))
                 section = self.page.get_by_role("main")
                 expect(section.get_by_role("radio", name="Ignore")).to_be_checked()
                 # A new site ignores them, so there is nothing to save.
@@ -65,7 +65,7 @@ class AIBotsTest(BrowserTestCase):
         def status(name: str) -> int:
             return self.context.request.get(blog, headers={"User-Agent": name}).status
 
-        self.page.goto(self.url("/sites/ada/settings/ai-bots/"))
+        self.page.goto(self.url("/studio/sites/ada/settings/ai-bots/"))
         section = self.page.get_by_role("main")
         exception = section.get_by_role("checkbox", name="Let AI assistants read a page")
         # It belongs to one choice alone.
@@ -86,7 +86,7 @@ class AIBotsTest(BrowserTestCase):
         self.sign_in(admin)
         site = Site.objects.create(name="ada", slug="ada")
         baker.make(Membership, user=admin, site=site, role="admin")
-        self.page.goto(self.url("/sites/ada/settings/ai-bots/"))
+        self.page.goto(self.url("/studio/sites/ada/settings/ai-bots/"))
         self.page.get_by_role("radio", name="Ignore").focus()
 
         # Each answer replaces the form, and the next key needs the focus again.

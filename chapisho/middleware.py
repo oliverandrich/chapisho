@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Selects the studio or a site by the request's host, and refuses every other host.
 
+A blog may share the domain of the studio, which therefore stands below a path of its own there.
+
 ALLOWED_HOSTS admits any host, since the sites' domains are in the database. This check takes its
 place, so MIDDLEWARE lists it before everything that builds a URL from the host.
 """
@@ -26,6 +28,7 @@ from chapisho.models import Domain, Site
 
 BLOG_URLCONF = "chapisho.blog_urls"
 CERTIFICATE_PATH = "/tls/ask"
+STUDIO_PATH = "/studio/"
 # Browsers keep a permanent redirect for good, unless a header limits it.
 # Two domains that trade places as the primary one would then redirect to each other,
 # and so would two addresses of a post.
@@ -60,11 +63,14 @@ class HostMiddleware(MiddlewareMixin):
 
         # Raises DisallowedHost, a 400, for a malformed host.
         host, port = split_domain_port(request.get_host())
-        if is_studio(host):
+        is_studio_host = is_studio(host)
+        if is_studio_host and f"{request.path_info}/".startswith(STUDIO_PATH):
             return None
 
         domain = find_domain(host)
         if domain is None:
+            if is_studio_host:
+                return None
             if settings.DEBUG and host in LOOPBACK:
                 return HttpResponseRedirect(f"{settings.SITE_URL}{request.get_full_path()}")
             return HttpResponseNotFound("Unknown host.", content_type="text/plain")

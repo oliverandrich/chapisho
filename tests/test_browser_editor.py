@@ -85,7 +85,7 @@ class EditorCase(BrowserTestCase):
         return replace(found, kind="bookmark", description="All about it.", site="The Sea")
 
     def open(self, post: Post) -> None:
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
 
     def new_post(self) -> Post:
         post = Post.objects.create(site=self.site, author=self.user)
@@ -174,7 +174,7 @@ class WritingTest(EditorCase):
         self.assertLessEqual(width, 360)
 
     def test_a_text_saves_itself_and_returns(self):
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         self.page.get_by_role("button", name="New post").click()
         expect(self.page.get_by_label("Title", exact=True)).to_be_focused()
         expect(self.text).to_have_attribute("contenteditable", "true")
@@ -214,7 +214,7 @@ class WritingTest(EditorCase):
         post = Post.objects.create(site=self.site, author=self.user)
         held = []
         self.page.route("**/lexical.mjs", held.append)
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
         expect(self.page.get_by_label("Title", exact=True)).to_be_focused()
         self.page.keyboard.type("Early")
         expect(self.text).not_to_have_attribute("contenteditable", "true")
@@ -382,7 +382,7 @@ class WritingTest(EditorCase):
             viewport={"width": 320, "height": 600},
             has_touch=True,
         )
-        page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         # Without a cache, the scripts of the editor take a moment.
         expect(page.locator("#text")).to_have_attribute("contenteditable", "true")
         page.locator("#text").click()
@@ -1209,21 +1209,21 @@ class SavingTest(EditorCase):
         self.write("quick")
         with self.page.expect_response("**/save/"):
             self.page.keyboard.press("ControlOrMeta+s")
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         post.refresh_from_db()
         self.assertIn("quick", json.dumps(post.content))
 
 
 class KindTest(EditorCase):
     def start(self, button: str) -> None:
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         self.page.get_by_role("button", name="More kinds of posts").click()
         self.page.get_by_role("button", name=button, exact=True).click()
         expect(self.text).to_have_attribute("contenteditable", "true")
 
     def test_the_menu_of_kinds_opens_below_its_button(self):
         self.page.set_viewport_size({"width": 360, "height": 640})
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         opener = self.page.get_by_role("button", name="More kinds of posts")
         note = self.page.get_by_role("button", name="New note")
         expect(note).to_be_hidden()
@@ -1249,7 +1249,7 @@ class KindTest(EditorCase):
         self.page.keyboard.type("Just a thought")
 
         self.assertIn("<p>Just a thought</p>", self.saved(Post.objects.get()))
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         expect(self.page.get_by_role("link", name="Just a thought")).to_be_visible()
 
     def test_a_photo_post_starts_with_a_gallery(self):
@@ -1263,7 +1263,7 @@ class KindTest(EditorCase):
         expect(self.finished_tiles).to_have_count(2)
         self.assertEqual(self.saved(post).count("<img"), 2)
 
-        self.page.goto(self.url("/sites/ada/media/"))
+        self.page.goto(self.url("/studio/sites/ada/media/"))
         expect(self.page.get_by_text("In use: 1")).to_have_count(2)
         expect(self.page.get_by_role("img", name="a.jpg")).to_be_visible()
 
@@ -1349,7 +1349,7 @@ class KindTest(EditorCase):
             viewport={"width": 360, "height": 700},
             has_touch=True,
         )
-        page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         page.locator("[data-block=image] img").click()
 
         buttons = page.get_by_role("toolbar", name="Block").get_by_role("button")
@@ -1389,7 +1389,7 @@ class BlockPositionTest(EditorCase):
             {"type": "image", "image": first.pk}, {"type": "image", "image": second.pk}
         )
         post.save()
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         shown = self.text.locator("[data-block=image] img")
         expect(shown).to_have_count(2)
 

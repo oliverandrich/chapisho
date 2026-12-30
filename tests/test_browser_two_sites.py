@@ -14,11 +14,11 @@ from tests.utils import OPEN_TO_CONTRIBUTORS, site_urls
 @override_settings(ROOT_URLCONF="chapisho.urls")
 class TwoSitesTest(PasskeyBrowserTestCase):
     def create_site(self, name: str) -> None:
-        self.page.goto(self.url("/new-site/"))
+        self.page.goto(self.url("/studio/new-site/"))
         self.page.get_by_label("Name").fill(name)
         self.page.get_by_label("Domain").fill(f"{name.lower()}.localhost")
         self.page.get_by_role("button", name="Create the site").click()
-        self.page.wait_for_url(self.url(f"/sites/{name.lower()}/"))
+        self.page.wait_for_url(self.url(f"/studio/sites/{name.lower()}/"))
 
     def invite_contributor(self) -> str:
         """The link of an invitation to the site the page shows."""
@@ -53,7 +53,7 @@ class TwoSitesTest(PasskeyBrowserTestCase):
 
         self.register(link, "joan")
 
-        self.page.wait_for_url(self.url("/sites/ada/"))
+        self.page.wait_for_url(self.url("/studio/sites/ada/"))
         membership = Membership.objects.get(user__username="joan")
         self.assertEqual(
             (str(membership.user), membership.site.slug, membership.role),

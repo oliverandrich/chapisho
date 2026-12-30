@@ -6,4 +6,6 @@ class SmokeTest(TestCase):
     def test_admin_login_leads_to_the_passkey_sign_in(self):
         # ithibati's admin site signs in through its own page, with a passkey.
         response = self.get("admin:login")
-        self.assertRedirects(response, "/login/?next=/admin/", fetch_redirect_response=False)
+        self.assertRedirects(
+            response, "/studio/login/?next=/studio/admin/", fetch_redirect_response=False
+        )

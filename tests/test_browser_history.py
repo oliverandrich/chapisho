@@ -34,7 +34,7 @@ class HistoryTest(BrowserTestCase):
 
     def test_from_the_editor_through_the_versions_and_back(self):
         page = self.page
-        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/"))
         page.get_by_role("link", name="Versions").click()
         expect(page.get_by_text("Second text")).to_be_visible()
 
@@ -63,7 +63,7 @@ class HistoryTest(BrowserTestCase):
         post.title, post.content = "Third", written("Third text")
         post.save()
 
-        page.goto(self.url(f"/sites/ada/posts/{post.pk}/versions/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/versions/"))
         page.get_by_role("button", name="Restore").click()
         expect(page.get_by_text("This is an older version.")).to_be_visible()
         text = page.locator("#text")
@@ -93,7 +93,7 @@ class HistoryTest(BrowserTestCase):
         self.post.set_tags(["Sea"])
         record(self.post, EntryVersion.Reason.WRITING, timezone.now(), self.post.author)
         page.set_viewport_size({"width": 1280, "height": 800})
-        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/"))
 
         title = page.get_by_role("article").get_by_role("heading", name="Second").bounding_box()
         assert title
@@ -107,7 +107,7 @@ class HistoryTest(BrowserTestCase):
 
     def test_the_changes_of_a_version(self):
         page = self.page
-        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/"))
         page.get_by_role("link", name="Changes", exact=True).click()
         inserted = page.locator("h3 ins")
         expect(inserted).to_have_text("Second")
@@ -126,7 +126,7 @@ class HistoryTest(BrowserTestCase):
         page = self.page
         self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
         version = versions(self.post)[0]
-        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/{version.pk}/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/{version.pk}/"))
         box, tabs = page.locator("article > header"), page.locator("article > header nav a")
         expect(tabs).to_have_text(["Text", "Änderungen", "Vergleich mit heute"])
         places = "(tabs) => tabs.map((tab) => tab.getBoundingClientRect().x)"
@@ -148,7 +148,7 @@ class HistoryTest(BrowserTestCase):
     def test_the_box_keeps_its_height_without_the_button(self):
         page, post = self.page, self.post
         page.set_viewport_size({"width": 1280, "height": 800})
-        page.goto(self.url(f"/sites/ada/posts/{post.pk}/versions/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/versions/"))
         box = page.get_by_role("article").locator("header")
         details = box.locator("dl")
         expect(page.get_by_text("Present state")).to_be_visible()
@@ -164,7 +164,7 @@ class HistoryTest(BrowserTestCase):
     def test_a_phone_shows_the_timeline_first(self):
         page = self.page
         page.set_viewport_size({"width": 360, "height": 800})
-        page.goto(self.url(f"/sites/ada/posts/{self.post.pk}/versions/"))
+        page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/"))
         timeline = page.get_by_role("navigation", name="All versions")
         expect(page.get_by_text("Second text")).to_be_hidden()
 
@@ -183,6 +183,6 @@ class HistoryTest(BrowserTestCase):
         (version, *_older) = versions(self.post)
         for path in ("", "versions/", f"versions/{version.pk}/"):
             with self.subTest(path=path):
-                page.goto(self.url(f"/sites/ada/posts/{path and f'{self.post.pk}/'}{path}"))
+                page.goto(self.url(f"/studio/sites/ada/posts/{path and f'{self.post.pk}/'}{path}"))
                 width = page.evaluate("document.documentElement.scrollWidth")
                 self.assertEqual(width, 390)

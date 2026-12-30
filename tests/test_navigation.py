@@ -11,7 +11,7 @@ Role = Membership.Role
 
 class NavigationTest(WritingCase):
     def groups(self) -> list[tuple[str, list[str]]]:
-        page = self.client.get("/sites/ada/").content.decode()
+        page = self.client.get("/studio/sites/ada/").content.decode()
         found = page[page.index("<nav") : page.index("</nav>")]
         groups = re.findall(r"<section.*?</section>", found, re.DOTALL)
         titles = [re.findall(r"<h2[^>]*>([^<]+)</h2>", group) for group in groups]

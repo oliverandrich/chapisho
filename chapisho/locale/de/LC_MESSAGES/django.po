@@ -67,10 +67,6 @@ msgid "primary"
 msgstr "primär"
 
 #: chapisho/models.py
-msgid "This is the domain of the studio."
-msgstr "Das ist die Domain des Studios."
-
-#: chapisho/models.py
 msgid "Admin"
 msgstr "Admin"
 

@@ -19,11 +19,12 @@ Items marked *open* need a decision before their step starts.
 - The studio is Chapisho's own interface for writing and managing sites, built with Django views, htmx and Tailwind.
 - It has a site switcher, posts, pages, the editor, media, tags, webmentions, team and settings.
 - The site is part of the URL, and one place checks the rights of every studio view.
-- The studio and the sign-in run on one domain, `SITE_URL`, for all sites.
+- The studio and the sign-in run on one domain, `SITE_URL`, for all sites, below `/studio/`.
+- A blog may share that domain. The other blogs offer no studio.
 - A session stays signed in while writing. Only sensitive actions ask for the passkey again.
 - The strict Content Security Policy applies to every page.
 - Django's admin stays as technical access for superadmins, such as for tasks.
-- Passkeys are bound to one host, so the blogs' domains offer no sign-in.
+- Passkeys are bound to one host, so the other domains offer no sign-in.
 - Drafts open on the blog's domain through a signed link that expires.
 
 ## Accounts and roles

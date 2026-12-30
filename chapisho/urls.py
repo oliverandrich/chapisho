@@ -9,7 +9,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 from django.contrib import admin
 from django.urls import include, path, re_path
-from django.views.generic import TemplateView
+from django.views.generic import RedirectView, TemplateView
 
 from chapisho import (
     bookmarks,
@@ -30,13 +30,13 @@ from chapisho import (
     team,
     writing,
 )
+from chapisho.middleware import STUDIO_PATH
 from chapisho.models import Page, Post
 from chapisho.views import closed, favicon, serve_static, studio_robots
 
-urlpatterns = [
+# Everything below /studio/, since a blog may share the domain; see middleware.py.
+studio_urlpatterns = [
     path("", studio.home, name="home"),
-    path("robots.txt", studio_robots, name="robots"),
-    path("favicon.ico", favicon),
     # A template, so the icons carry the hashed names of the static files.
     path(
         "manifest.webmanifest",
@@ -321,6 +321,14 @@ urlpatterns = [
     path("events/", include("django_pg_sse.urls")),
     # Django browser reload
     path("__reload__/", include("django_browser_reload.urls")),
+]
+
+# A blog on this domain takes the place of these; see blog_urls.py.
+urlpatterns = [
+    path("", RedirectView.as_view(pattern_name="home")),
+    path("robots.txt", studio_robots, name="robots"),
+    path("favicon.ico", favicon),
+    path(STUDIO_PATH.removeprefix("/"), include(studio_urlpatterns)),
 ]
 
 # Static files from the app directories in DEBUG. serve_static checks DEBUG per request and

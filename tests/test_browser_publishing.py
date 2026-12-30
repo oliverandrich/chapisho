@@ -169,7 +169,7 @@ class PublishingTest(EditorCase):
         self.write("Text")
         self.page.get_by_role("button", name="Details").click()
         self.page.get_by_role("button", name="Move to the trash").click()
-        self.page.wait_for_url(self.url("/sites/ada/posts/"))
+        self.page.wait_for_url(self.url("/studio/sites/ada/posts/"))
         self.assertFalse(Post.objects.filter(pk=post.pk).exists())
 
     def test_the_browser_draws_its_own_controls_dark(self):
@@ -281,7 +281,7 @@ class PublishingTest(EditorCase):
 
     def test_notes_have_no_excerpt(self):
         note = Post.objects.create(site=self.site, author=self.user, kind="note")
-        self.page.goto(self.url(f"/sites/ada/posts/{note.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{note.pk}/"))
         expect(self.text).to_be_focused()
         expect(self.page.get_by_label("Excerpt")).to_be_hidden()
 
@@ -422,7 +422,7 @@ class PublishingTest(EditorCase):
         # A login changes the CSRF token too.
         self.sign_in(self.user)
         other = self.context.new_page()
-        other.goto(self.url("/sites/ada/posts/"))
+        other.goto(self.url("/studio/sites/ada/posts/"))
         other.close()
         self.open_details()
         expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
@@ -522,7 +522,7 @@ class PublishingTest(EditorCase):
         self.page.on("dialog", answer)
         self.open_details()
         self.page.get_by_role("button", name="Move to the trash").click()
-        self.page.wait_for_url(self.url("/sites/ada/posts/"))
+        self.page.wait_for_url(self.url("/studio/sites/ada/posts/"))
         self.assertFalse(Post.objects.filter(pk=post.pk).exists())
         self.assertEqual(questions, [])
 
@@ -642,7 +642,7 @@ class PublishingTest(EditorCase):
         post.save()
         # The panel may open before the scripts of the page are there.
         self.page.route("**/card.mjs", lambda route: (sleep(0.5), route.continue_()))
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"), wait_until="commit")
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
         self.page.get_by_role("button", name="Details").click()
         section = self.page.get_by_role("region", name="When shared")
         chosen = section.get_by_role("button", name="Image 1")
@@ -667,7 +667,7 @@ class PublishingTest(EditorCase):
 
         post.content = single(stored_image(self.site, self.user, image_file((900, 600))))
         post.save()
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         self.page.get_by_role("button", name="Details").click()
         example = section.get_by_role("img", name="Preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)

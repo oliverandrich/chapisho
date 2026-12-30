@@ -29,7 +29,7 @@ class TrashTest(BrowserTestCase):
         port = urlsplit(self.live_server_url).port
         self.address = f"http://ada.localhost:{port}/{post.address}/"
         self.sign_in(self.editor)
-        self.page.goto(self.url("/sites/ada/posts/"))
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
         self.bar = self.page.get_by_role("form", name="Selection")
 
     def button(self, name: str) -> Locator:
@@ -47,7 +47,7 @@ class TrashTest(BrowserTestCase):
         page.goto(self.address)
         expect(page.get_by_role("heading", name="Tea")).to_have_count(0)
 
-        page.goto(self.url("/sites/ada/posts/"))
+        page.goto(self.url("/studio/sites/ada/posts/"))
         page.get_by_role("combobox", name="Status").select_option("Trash")
         expect(page.get_by_text("In the trash since")).to_be_visible()
         # Nobody shall believe that readers still see it.
@@ -70,7 +70,7 @@ class TrashTest(BrowserTestCase):
         page = self.page
         for name in ("posts", "tags", "mentions"):
             with self.subTest(name):
-                page.goto(self.url(f"/sites/ada/{name}/"))
+                page.goto(self.url(f"/studio/sites/ada/{name}/"))
                 boxes = page.get_by_role("checkbox")
                 expect(boxes).to_have_count(3)
                 ids = page.locator("[id]").evaluate_all("(nodes) => nodes.map(({ id }) => id)")
@@ -88,7 +88,7 @@ class TrashTest(BrowserTestCase):
         Post.objects.filter(title="Tea").update(title="Green tea")
         self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
         page.set_viewport_size({"width": 360, "height": 800})
-        page.goto(self.url("/sites/ada/posts/"))
+        page.goto(self.url("/studio/sites/ada/posts/"))
 
         # The German words are the longer ones.
         expect(page.get_by_text("Unveröffentlichte Änderungen")).to_be_visible()

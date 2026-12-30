@@ -35,7 +35,13 @@ from markupsafe import Markup
 from chapisho import cards, content, images, passwords, sharing, social, theme
 from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
-from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
+from chapisho.middleware import (
+    BLOG_URLCONF,
+    STUDIO_PATH,
+    SiteRequest,
+    is_studio,
+    short_redirect,
+)
 from chapisho.models import (
     CODE_LENGTH,
     SECRET_LENGTH,
@@ -1030,7 +1036,11 @@ def robots(request: SiteRequest) -> HttpResponse:
     # Previews are not named here: a robot has to open one to learn that it must not list it.
     sitemap_url = request.build_absolute_uri(reverse("sitemap", urlconf=BLOG_URLCONF))
     site = request.current_site
-    groups = ["User-agent: *\nDisallow:", *([] if site.password else [f"Sitemap: {sitemap_url}"])]
+    closed = STUDIO_PATH if is_studio(request.get_host()) else ""
+    groups = [
+        f"User-agent: *\nDisallow: {closed}".rstrip(),
+        *([] if site.password else [f"Sitemap: {sitemap_url}"]),
+    ]
     if site.ai_bots == Site.AIBots.BLOCK:
         refused = refused_names(admits_assistants=site.ai_assistants)
         names = "\n".join(f"User-agent: {name}" for name in refused if name not in AMBIGUOUS)

@@ -26,7 +26,7 @@ class ContributorToReaderTest(BrowserTestCase):
     def open_posts(self, user: User) -> None:
         self.context.clear_cookies()
         self.sign_in(user)
-        self.page.goto(self.url("/sites/ada/"))
+        self.page.goto(self.url("/studio/sites/ada/"))
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
 
     def test_the_texts_of_an_image_reach_its_readers(self):
@@ -34,7 +34,7 @@ class ContributorToReaderTest(BrowserTestCase):
         self.context.clear_cookies()
         self.sign_in(self.editor)
         page = self.page
-        page.goto(self.url("/sites/ada/media/"))
+        page.goto(self.url("/studio/sites/ada/media/"))
 
         # Somebody describes and credits the image among the media.
         def credit(name: str) -> None:
@@ -69,7 +69,7 @@ class ContributorToReaderTest(BrowserTestCase):
         expect(page.locator("p[role=status]")).to_have_text("Published.")
 
         # A correction needs no new publication.
-        page.goto(self.url("/sites/ada/media/"))
+        page.goto(self.url("/studio/sites/ada/media/"))
         credit("Jane Doe")
         port = urlsplit(self.live_server_url).port
         page.goto(f"http://ada.localhost:{port}/{Post.objects.get().address}/")
@@ -86,7 +86,7 @@ class ContributorToReaderTest(BrowserTestCase):
         post = Post.objects.create(site=self.site, author=self.contributor, content=content)
         self.context.clear_cookies()
         self.sign_in(self.contributor)
-        self.page.goto(self.url(f"/sites/ada/posts/{post.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         self.page.locator("[data-block=image] img").click()
         text = self.page.locator("#text")
         expect(text.get_by_role("button", name="Remove image")).to_be_visible()

@@ -28,7 +28,7 @@ class ClaimTest(TestCase):
     def test_claim_prints_an_invitation_for_the_first_account(self):
         out = io.StringIO()
         call_command("claim", stdout=out)
-        self.assertIn("/invite/#", out.getvalue())
+        self.assertIn("/studio/invite/#", out.getvalue())
 
 
 class StaticModulesTest(SimpleTestCase):

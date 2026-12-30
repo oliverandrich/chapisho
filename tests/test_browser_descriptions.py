@@ -34,7 +34,7 @@ class DescriptionTest(BrowserTestCase):
     def open_tag(self, text: str = "") -> Tag:
         description = document(paragraph(text)) if text else {}
         tag = Tag.objects.create(site=self.site, name="Sea", slug="sea", description=description)
-        self.page.goto(self.url(f"/sites/ada/tags/{tag.pk}/"))
+        self.page.goto(self.url(f"/studio/sites/ada/tags/{tag.pk}/"))
         return tag
 
     def save(self, name: str = "Save changes") -> None:
@@ -100,7 +100,7 @@ class DescriptionTest(BrowserTestCase):
 
     def test_cancelling_a_new_series_empties_it(self):
         page = self.page
-        page.goto(self.url("/sites/ada/series/"))
+        page.goto(self.url("/studio/sites/ada/series/"))
         plus = page.get_by_text("New series", exact=True)
         plus.click()
         self.field.click()
@@ -120,7 +120,7 @@ class DescriptionTest(BrowserTestCase):
         self.assertEqual(self.html(Series.objects.get()), "<p>By the sea</p>")
 
     def test_the_settings_of_a_site_have_one_too(self):
-        self.page.goto(self.url("/sites/ada/settings/"))
+        self.page.goto(self.url("/studio/sites/ada/settings/"))
         self.field.click()
         self.page.keyboard.type("A blog about waves")
         self.page.get_by_role("button", name="Save changes").click()

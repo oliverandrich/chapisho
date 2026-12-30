@@ -23,7 +23,7 @@ class SelectionTest(BrowserTestCase):
             baker.make(Image, site=self.site, name=name, file="images/x.jpg", width=4, height=3)
         self.use("tea 3")
         self.sign_in(user)
-        self.page.goto(self.url("/sites/ada/media/"))
+        self.page.goto(self.url("/studio/sites/ada/media/"))
         self.bar = self.page.get_by_role("form", name="Selection")
 
     def use(self, name: str) -> None:
@@ -56,7 +56,7 @@ class SelectionTest(BrowserTestCase):
         expect(page.get_by_text("3 images are deleted.")).to_be_visible()
         expect(self.bar).to_be_hidden()
         self.assertEqual(set(Image.objects.values_list("name", flat=True)), {"tea 3", "sea 2"})
-        expect(page).to_have_url(self.url("/sites/ada/media/?use=unused"))
+        expect(page).to_have_url(self.url("/studio/sites/ada/media/?use=unused"))
 
     def test_the_texts_of_an_image_are_edited_in_a_dialog(self):
         page = self.page
@@ -89,7 +89,7 @@ class SelectionTest(BrowserTestCase):
         self.assertEqual((image.alt, image.credit), ("At six", "Jane"))
 
         # The list is as it was.
-        expect(page).to_have_url(self.url("/sites/ada/media/?q=tea"))
+        expect(page).to_have_url(self.url("/studio/sites/ada/media/?q=tea"))
         expect(self.box("tea 5")).to_be_checked()
 
         # The next image has its own texts, and closing drops them.
@@ -113,7 +113,7 @@ class SelectionTest(BrowserTestCase):
         for width in (360, 1200):
             with self.subTest(width):
                 page.set_viewport_size({"width": width, "height": 600})
-                page.goto(self.url("/sites/ada/media/"))
+                page.goto(self.url("/studio/sites/ada/media/"))
                 page.get_by_role("link", name="tea 3").click()
                 expect(dialog.get_by_label("Name")).to_be_visible()
 
@@ -171,7 +171,7 @@ class SelectionTest(BrowserTestCase):
 
     def test_an_image_has_a_page_of_its_own(self):
         image = Image.objects.get(name="tea 1")
-        address = self.url(f"/sites/ada/media/{image.pk}/?q=tea")
+        address = self.url(f"/studio/sites/ada/media/{image.pk}/?q=tea")
         self.page.set_viewport_size({"width": 1920, "height": 1000})
         self.page.goto(address)
         # The area of the image takes most of the room, up to the width that `sizes` names.
@@ -187,7 +187,7 @@ class SelectionTest(BrowserTestCase):
 
         self.page.get_by_label("Credit", exact=True).fill("Jane")
         self.button("Save changes").click()
-        expect(self.page).to_have_url(self.url("/sites/ada/media/?q=tea"))
+        expect(self.page).to_have_url(self.url("/studio/sites/ada/media/?q=tea"))
         expect(self.page.get_by_role("heading", name="Media")).to_be_visible()
         image.refresh_from_db()
         self.assertEqual(image.credit, "Jane")
@@ -248,7 +248,7 @@ class SelectionTest(BrowserTestCase):
         for width in (360, 1200):
             with self.subTest(width):
                 page.set_viewport_size({"width": width, "height": 500})
-                page.goto(self.url("/sites/ada/media/"), wait_until="networkidle")
+                page.goto(self.url("/studio/sites/ada/media/"), wait_until="networkidle")
                 box = self.box("tea 5")
                 before = box.bounding_box()
                 box.evaluate("(node) => node.click()")

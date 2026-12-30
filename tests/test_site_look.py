@@ -23,7 +23,7 @@ from tests.utils import image_file
 from model_bakery import baker
 from PIL import Image as Pillow
 
-SETTINGS = "/sites/ada/settings/"
+SETTINGS = "/studio/sites/ada/settings/"
 LOOK = f"{SETTINGS}look/"
 CARDS = f"{SETTINGS}preview-images/"
 MENUS = f"{SETTINGS}menus/"
@@ -187,7 +187,7 @@ class PictureTest(LookCase):
     def test_the_picture_stays_until_the_site_drops_it(self):
         self.upload()
         image = Image.objects.get()
-        self.assertContains(self.client.get("/sites/ada/media/"), "In use")
+        self.assertContains(self.client.get("/studio/sites/ada/media/"), "In use")
         self.post("delete_images", selected=image.pk)
         self.assertTrue(Image.objects.exists())
 

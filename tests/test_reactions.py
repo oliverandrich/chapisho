@@ -23,7 +23,7 @@ from tests.test_writing import Role
 
 Kind, Status = Mention.Kind, Mention.Status
 EVE = "@eve@other.example"
-MENTIONS = "/sites/ada/mentions/"
+MENTIONS = "/studio/sites/ada/mentions/"
 
 
 def account(name: str) -> dict[str, Any]:

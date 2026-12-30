@@ -34,7 +34,7 @@ echo
 # The proxy sends X-Forwarded-Proto; without it, the app redirects to HTTPS.
 curl --fail --silent --show-error --output /dev/null \
     --header "Host: app.example.org" --header "X-Forwarded-Proto: https" \
-    http://127.0.0.1:8000/login/
+    http://127.0.0.1:8000/studio/login/
 # A process that exits at start shows as running between restarts. Wait, then count restarts.
 sleep 10
 state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet worker)")"

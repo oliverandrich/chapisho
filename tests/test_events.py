@@ -32,7 +32,7 @@ urlpatterns = [path("page", page), *project_urlpatterns]
 
 class CanSubscribeTest(SimpleTestCase):
     def request(self, user: Any):
-        request = RequestFactory().get("/events/")
+        request = RequestFactory().get("/studio/events/")
         request.user = user
         return request
 
@@ -51,7 +51,7 @@ class CanSubscribeTest(SimpleTestCase):
 
 class WiringTest(SimpleTestCase):
     def test_the_stream_lives_at_events(self):
-        self.assertEqual(reverse("pg_sse:stream"), "/events/")
+        self.assertEqual(reverse("pg_sse:stream"), "/studio/events/")
 
     def test_the_project_policy_decides_who_reads_a_topic(self):
         policy = import_string(settings.PG_SSE["CAN_SUBSCRIBE"])

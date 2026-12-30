@@ -248,7 +248,7 @@ class StudioTest(WritingCase):
             post.set_series("Walks")
             post.save()
         self.series = Series.objects.get()
-        self.address = f"/sites/ada/series/{self.series.pk}/"
+        self.address = f"/studio/sites/ada/series/{self.series.pk}/"
 
     def parts(self) -> list[str]:
         return [post.title for post in parts_of(self.series)]
@@ -257,16 +257,17 @@ class StudioTest(WritingCase):
         for role, status in ((Role.EDITOR, 200), (Role.AUTHOR, 403)):
             self.sign_in(role)
             with self.subTest(role):
-                self.assertEqual(self.client.get("/sites/ada/series/").status_code, status)
+                self.assertEqual(self.client.get("/studio/sites/ada/series/").status_code, status)
                 self.assertEqual(self.client.get(self.address).status_code, status)
                 self.assertEqual(
-                    'href="/sites/ada/series/"' in self.client.get("/sites/ada/").content.decode(),
+                    'href="/studio/sites/ada/series/"'
+                    in self.client.get("/studio/sites/ada/").content.decode(),
                     status == 200,
                 )
 
     def test_a_new_series_starts_without_posts(self):
         self.sign_in(Role.EDITOR)
-        add = "/sites/ada/series/new/"
+        add = "/studio/sites/ada/series/new/"
         data = {"name": " By  bike ", "description": json.dumps(document(paragraph("Two wheels")))}
         self.assertContains(self.client.post(add, data, follow=True), "By bike")
         new = Series.objects.get(name="By bike")
@@ -274,7 +275,8 @@ class StudioTest(WritingCase):
             (new.slug, new.description_text, new.shows_box), ("by-bike", "Two wheels", True)
         )
         self.assertContains(
-            self.client.get(f"/sites/ada/series/{new.pk}/"), "Choose the series in the details"
+            self.client.get(f"/studio/sites/ada/series/{new.pk}/"),
+            "Choose the series in the details",
         )
 
         for name, message in {
@@ -296,7 +298,7 @@ class StudioTest(WritingCase):
         self.sign_in(Role.EDITOR)
         self.assertContains(self.client.get(self.address), "Two")
         data = {"name": "Hikes", "description": json.dumps(document(paragraph("By the sea")))}
-        self.assertRedirects(self.client.post(self.address, data), "/sites/ada/series/")
+        self.assertRedirects(self.client.post(self.address, data), "/studio/sites/ada/series/")
         self.series.refresh_from_db()
         self.assertEqual((self.series.name, self.series.slug), ("Hikes", "walks"))
         self.assertEqual(self.series.description_text, "By the sea")
@@ -322,7 +324,7 @@ class StudioTest(WritingCase):
         form = {"revision": post.revision, "version": details_version(post)}
         for address, data in (
             (self.url("change", post), {"action": "save", **form}),
-            ("/sites/ada/posts/selected/", {"action": "trash", "selected": [post.pk]}),
+            ("/studio/sites/ada/posts/selected/", {"action": "trash", "selected": [post.pk]}),
         ):
             with self.subTest(address), CaptureQueriesContext(connection) as queries:
                 self.assertEqual(self.client.post(address, data).status_code, 302)
@@ -332,16 +334,18 @@ class StudioTest(WritingCase):
     def test_the_posts_outlive_their_series(self):
         self.sign_in(Role.EDITOR)
         data = {"selected": [self.series.pk]}
-        response = self.client.post("/sites/ada/series/selected/", data, follow=True)
+        response = self.client.post("/studio/sites/ada/series/selected/", data, follow=True)
         self.assertContains(response, "1 series is deleted.")
         self.assertEqual(Post.objects.filter(series=None).count(), 2)
 
     def test_the_series_of_another_site_are_out_of_reach(self):
         foreign = Series.objects.create(site=self.other_site, name="Foreign", slug="foreign")
         self.sign_in(Role.EDITOR)
-        self.assertNotContains(self.client.get("/sites/ada/series/"), "Foreign")
-        self.assertEqual(self.client.get(f"/sites/ada/series/{foreign.pk}/").status_code, 404)
-        self.client.post("/sites/ada/series/selected/", {"selected": [foreign.pk]})
+        self.assertNotContains(self.client.get("/studio/sites/ada/series/"), "Foreign")
+        self.assertEqual(
+            self.client.get(f"/studio/sites/ada/series/{foreign.pk}/").status_code, 404
+        )
+        self.client.post("/studio/sites/ada/series/selected/", {"selected": [foreign.pk]})
         self.assertTrue(Series.objects.filter(pk=foreign.pk).exists())
 
 

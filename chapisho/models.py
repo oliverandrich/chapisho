@@ -7,7 +7,6 @@ from functools import reduce
 from operator import or_
 from pathlib import Path
 from typing import Any, cast
-from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import available_timezones
 
@@ -41,7 +40,7 @@ from chapisho.content import (
     search_text,
     with_cover,
 )
-from chapisho.hosts import HostField, normalize_host
+from chapisho.hosts import HostField
 
 
 GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
@@ -441,12 +440,6 @@ class Domain(models.Model):
 
     def __str__(self) -> str:
         return self.host
-
-    def clean(self):
-        super().clean()
-        studio = normalize_host(urlsplit(settings.SITE_URL).hostname or "")
-        if self.host and self.host == studio:
-            raise ValidationError({"host": _("This is the domain of the studio.")})
 
 
 class MastodonAccount(models.Model):
@@ -1152,7 +1145,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("archive", "blog", "media", "static", "webmention")
+    RESERVED = ("archive", "blog", "media", "static", "studio", "webmention")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")

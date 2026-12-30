@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.test import SimpleTestCase, TestCase, override_settings
 
-from chapisho.models import Domain, Site
+from model_bakery import baker
+
+from chapisho.models import Domain, Site, User
 
 
 class HostCase(TestCase):
@@ -32,8 +35,14 @@ class HostRoutingTest(HostCase):
                 self.assertContains(self.get(host=host), "Ada&#39;s Notes")
 
     def test_the_studio_answers_on_its_own_domain_only(self):
-        self.assertEqual(self.get("/login/", host="studio.example").status_code, 200)
-        for path in ("/login/", "/admin/", "/invite/", "/account/passkeys/", "/events/"):
+        self.assertEqual(self.get("/studio/login/", host="studio.example").status_code, 200)
+        for path in (
+            "/studio/login/",
+            "/studio/admin/",
+            "/studio/invite/",
+            "/studio/account/passkeys/",
+            "/studio/events/",
+        ):
             with self.subTest(path=path):
                 self.assertEqual(self.get(path).status_code, 404)
 
@@ -42,16 +51,18 @@ class HostRoutingTest(HostCase):
         with self.settings(DEBUG=True, SITE_URL="http://localhost:8000"):
             for host in ("127.0.0.1:8000", "[::1]:8000"):
                 with self.subTest(host=host):
-                    response = self.get("/login/?next=/", host=host)
+                    response = self.get("/studio/login/?next=/", host=host)
                     self.assertEqual(response.status_code, 302)
-                    self.assertEqual(response["Location"], "http://localhost:8000/login/?next=/")
+                    self.assertEqual(
+                        response["Location"], "http://localhost:8000/studio/login/?next=/"
+                    )
 
     def test_a_blog_sets_no_cookies(self):
         self.assertFalse(self.get().cookies)
 
     def test_an_unknown_host_gets_nothing(self):
         for host in ("unknown.example", "studio.example.evil.example", "127.0.0.1:8000"):
-            for path in ("/", "/login/", "/admin/"):
+            for path in ("/", "/studio/login/", "/studio/admin/"):
                 with self.subTest(host=host, path=path):
                     self.assertEqual(self.get(path, host=host).status_code, 404)
 
@@ -65,7 +76,7 @@ class HostRoutingTest(HostCase):
 
     def test_the_studio_needs_no_query_for_its_host(self):
         with self.assertNumQueries(0):
-            self.get("/login/", host="studio.example")
+            self.get("/studio/login/", host="studio.example")
 
     @override_settings(SECURE_SSL_REDIRECT=True)
     def test_an_unknown_host_is_no_target_of_the_https_redirect(self):
@@ -74,6 +85,69 @@ class HostRoutingTest(HostCase):
         self.assertRedirects(
             response, "https://ada.example/post/?a=1", 301, fetch_redirect_response=False
         )
+
+
+@override_settings(SITE_URL="https://ada.example")
+class SharedDomainTest(HostCase):
+    """A blog on the domain of the studio. The path decides between the two."""
+
+    def test_the_studio_stands_below_its_path(self):
+        self.assertContains(self.get(), "Ada&#39;s Notes")
+        self.assertRedirects(
+            self.get("/studio/"), "/studio/login/?next=/studio/", fetch_redirect_response=False
+        )
+        self.assertContains(self.get("/studio/login/"), "Chapisho")
+        for path in ("/login/", "/studios/", "/sites/ada/"):
+            with self.subTest(path=path):
+                self.assertContains(self.get(path), "Ada&#39;s Notes", status_code=404)
+
+    def test_a_missing_slash_is_added(self):
+        for path in ("/studio", "/studio/login"):
+            with self.subTest(path=path):
+                response = self.get(path)
+                self.assertRedirects(response, f"{path}/", 301, fetch_redirect_response=False)
+
+    def test_the_other_blogs_have_no_studio(self):
+        for path in ("/studio/", "/studio/login/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.get(path, host="grace.example").status_code, 404)
+
+    def test_a_domain_beside_the_primary_one_leads_the_readers_away_alone(self):
+        with self.settings(SITE_URL="https://www.ada.example"):
+            response = self.get("/post/", host="www.ada.example")
+            self.assertEqual(response["Location"], "http://ada.example/post/")
+            self.assertEqual(self.get("/studio/login/", host="www.ada.example").status_code, 200)
+
+    def test_signing_out_ends_in_the_studio(self):
+        response = self.client.post("/studio/logout/", headers={"host": "ada.example"})
+        self.assertRedirects(response, "/studio/login/", fetch_redirect_response=False)
+
+    def test_search_engines_stay_out_of_the_studio(self):
+        self.assertContains(self.get("/robots.txt"), "User-agent: *\nDisallow: /studio/\n")
+        self.assertNotContains(self.get("/robots.txt", host="grace.example"), "studio")
+
+    def test_the_password_of_the_blog_does_not_lock_the_studio(self):
+        Site.objects.update(password=make_password("tea"))
+        self.assertNotContains(self.get(), "studio")
+        self.assertEqual(self.get("/studio/login/").status_code, 200)
+
+    @override_settings(PAGE_CACHE_SECONDS=60)
+    def test_people_of_the_studio_read_the_kept_pages(self):
+        self.client.force_login(baker.make(User))
+        response = self.get()
+        self.assertFalse(response.cookies)
+        self.assertNotIn("Cookie", response.get("Vary", ""))
+        # The domain and the kept page, but not the account.
+        with self.assertNumQueries(2):
+            self.get()
+
+
+@override_settings(SITE_URL="https://studio.example")
+class StudioDomainTest(HostCase):
+    def test_a_domain_without_a_blog_leads_to_the_studio(self):
+        response = self.get(host="studio.example")
+        self.assertRedirects(response, "/studio/", fetch_redirect_response=False)
+        self.assertContains(self.get("/robots.txt", host="studio.example"), "Disallow: /\n")
 
 
 @override_settings(SITE_URL="https://studio.example")

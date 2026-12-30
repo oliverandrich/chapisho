@@ -7,7 +7,7 @@ from model_bakery import baker
 
 from chapisho.models import ProfileLink, User
 
-PROFILE = "/profile/"
+PROFILE = "/studio/profile/"
 
 
 class ProfileTest(TestCase):
@@ -86,7 +86,9 @@ class ProfileTest(TestCase):
     def test_a_visitor_signs_in_first(self):
         self.client.logout()
         self.assertRedirects(
-            self.client.get(PROFILE), f"/login/?next={PROFILE}", fetch_redirect_response=False
+            self.client.get(PROFILE),
+            f"/studio/login/?next={PROFILE}",
+            fetch_redirect_response=False,
         )
 
     def test_changes_need_a_post(self):

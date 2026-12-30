@@ -11,8 +11,8 @@ from chapisho.models import BlockedHost, Membership, Mention, Page, Post
 from tests.test_writing import WritingCase
 
 Status = Mention.Status
-CHECKED = "/sites/ada/mentions/checked/"
-BLOCKED = "/sites/ada/mentions/blocked/"
+CHECKED = "/studio/sites/ada/mentions/checked/"
+BLOCKED = "/studio/sites/ada/mentions/blocked/"
 
 
 class ModerationTest(WritingCase):
@@ -34,12 +34,12 @@ class ModerationTest(WritingCase):
         return Mention.objects.create(**(values | fields))
 
     def change(self, mention: Mention, action: str):
-        return self.client.post(f"/sites/ada/mentions/{mention.pk}/", {"action": action})
+        return self.client.post(f"/studio/sites/ada/mentions/{mention.pk}/", {"action": action})
 
     def test_the_list_shows_and_filters_the_origin(self):
         self.mention("Eve")
         self.mention("Bob", origin=Mention.Origin.MASTODON, person="@bob@other.example")
-        page = self.client.get("/sites/ada/mentions/").content.decode()
+        page = self.client.get("/studio/sites/ada/mentions/").content.decode()
         for name in ("Webmention", "Mastodon"):
             self.assertRegex(page, rf"</svg>\s*{name}\s*</span>")
         for query, expected in {
@@ -55,15 +55,15 @@ class ModerationTest(WritingCase):
         for role, status in ((Membership.Role.EDITOR, 200), (Membership.Role.AUTHOR, 403)):
             self.sign_in(role)
             with self.subTest(role):
-                self.assertEqual(self.client.get("/sites/ada/mentions/").status_code, status)
-                overview = self.client.get("/sites/ada/").content.decode()
-                self.assertEqual('href="/sites/ada/mentions/"' in overview, status == 200)
+                self.assertEqual(self.client.get("/studio/sites/ada/mentions/").status_code, status)
+                overview = self.client.get("/studio/sites/ada/").content.decode()
+                self.assertEqual('href="/studio/sites/ada/mentions/"' in overview, status == 200)
 
         self.assertEqual(self.change(mention, "show").status_code, 403)
         mention.refresh_from_db()
         self.assertEqual(mention.status, Status.WAITING)
 
-    def names(self, query: str = "", path: str = "/sites/ada/mentions/") -> list[str]:
+    def names(self, query: str = "", path: str = "/studio/sites/ada/mentions/") -> list[str]:
         page = self.client.get(path + query).content.decode()
         return re.findall(r">By ([^<]+)<", page)
 
@@ -90,20 +90,24 @@ class ModerationTest(WritingCase):
     def test_the_status_is_shown_where_it_differs(self):
         self.mention()
         self.mention("Bob", Status.SHOWN)
-        for path, count in {"/sites/ada/mentions/": 0, "/sites/ada/": 1, CHECKED: 1}.items():
+        for path, count in {
+            "/studio/sites/ada/mentions/": 0,
+            "/studio/sites/ada/": 1,
+            CHECKED: 1,
+        }.items():
             with self.subTest(path=path):
                 self.assertContains(self.client.get(path), "data-stage=", count=count)
 
     def test_the_navigation_counts_what_waits_and_opens_there(self):
         self.mention("Shown", Status.SHOWN)
-        self.assertNotContains(self.client.get("/sites/ada/posts/"), "waiting</span>")
+        self.assertNotContains(self.client.get("/studio/sites/ada/posts/"), "waiting</span>")
 
         self.mention("A")
         self.mention("B")
-        elsewhere = self.client.get("/sites/ada/posts/")
+        elsewhere = self.client.get("/studio/sites/ada/posts/")
         self.assertContains(elsewhere, '2<span class="sr-only"> waiting</span>')
         self.assertNotContains(elsewhere, f'href="{CHECKED}"')
-        for path in ("/sites/ada/mentions/", CHECKED, BLOCKED):
+        for path in ("/studio/sites/ada/mentions/", CHECKED, BLOCKED):
             with self.subTest(path=path):
                 page = self.client.get(path)
                 self.assertContains(page, f'href="{CHECKED}"')
@@ -113,24 +117,24 @@ class ModerationTest(WritingCase):
     def test_an_author_sees_no_number(self):
         self.mention()
         self.sign_in(Membership.Role.AUTHOR)
-        self.assertNotContains(self.client.get("/sites/ada/posts/"), "waiting</span>")
+        self.assertNotContains(self.client.get("/studio/sites/ada/posts/"), "waiting</span>")
 
     def test_the_overview_shows_what_waits_and_stays(self):
         self.mention("Shown", Status.SHOWN)
         first, *_rest = [self.mention(f"M{number}") for number in range(5)]
-        self.assertEqual(self.names(path="/sites/ada/"), ["M4", "M3", "M2", "M1", "M0"])
-        self.assertNotContains(self.client.get("/sites/ada/"), "wait for approval")
+        self.assertEqual(self.names(path="/studio/sites/ada/"), ["M4", "M3", "M2", "M1", "M0"])
+        self.assertNotContains(self.client.get("/studio/sites/ada/"), "wait for approval")
 
         self.mention("M5")
-        response = self.client.get("/sites/ada/")
-        self.assertEqual(self.names(path="/sites/ada/"), ["M5", "M4", "M3", "M2", "M1"])
-        self.assertContains(response, '<a href="/sites/ada/mentions/" class="button-link">')
+        response = self.client.get("/studio/sites/ada/")
+        self.assertEqual(self.names(path="/studio/sites/ada/"), ["M5", "M4", "M3", "M2", "M1"])
+        self.assertContains(response, '<a href="/studio/sites/ada/mentions/" class="button-link">')
         self.assertContains(response, "6 reactions wait for approval")
 
-        address = f"/sites/ada/mentions/{first.pk}/"
+        address = f"/studio/sites/ada/mentions/{first.pk}/"
         response = self.client.post(address, {"action": "show", "back": "site"})
-        self.assertRedirects(response, "/sites/ada/")
-        page = self.client.get("/sites/ada/").content.decode()
+        self.assertRedirects(response, "/studio/sites/ada/")
+        page = self.client.get("/studio/sites/ada/").content.decode()
         self.assertEqual(page.count('name="back" value="site"'), 5)
 
     def test_the_search_and_the_kind(self):
@@ -151,23 +155,27 @@ class ModerationTest(WritingCase):
         }.items():
             with self.subTest(query=query):
                 self.assertEqual(self.names(query), names)
-        self.assertContains(self.client.get("/sites/ada/mentions/?q=zebra"), "No entry matches")
+        self.assertContains(
+            self.client.get("/studio/sites/ada/mentions/?q=zebra"), "No entry matches"
+        )
 
     def test_the_address_of_a_search_names_only_what_is_set(self):
-        response = self.client.get("/sites/ada/mentions/?q=eve&kind=")
-        self.assertEqual(response["HX-Replace-Url"], "/sites/ada/mentions/?q=eve")
+        response = self.client.get("/studio/sites/ada/mentions/?q=eve&kind=")
+        self.assertEqual(response["HX-Replace-Url"], "/studio/sites/ada/mentions/?q=eve")
 
     def test_a_decision_leads_back_to_the_same_list(self):
         waiting, shown = self.mention(), self.mention("Bob", Status.SHOWN)
         for mention, back, path in (
-            (waiting, "mentions", "/sites/ada/mentions/"),
-            (waiting, "mentions", "/sites/ada/mentions/?q=by&kind=mention"),
+            (waiting, "mentions", "/studio/sites/ada/mentions/"),
+            (waiting, "mentions", "/studio/sites/ada/mentions/?q=by&kind=mention"),
             (shown, "decided_mentions", CHECKED),
             (shown, "decided_mentions", f"{CHECKED}?q=by&status=shown"),
         ):
             with self.subTest(path=path):
                 _path, _mark, query = path.partition("?")
-                address = f"/sites/ada/mentions/{mention.pk}/" + (f"?{query}" if query else "")
+                address = f"/studio/sites/ada/mentions/{mention.pk}/" + (
+                    f"?{query}" if query else ""
+                )
                 page = self.client.get(path)
                 self.assertContains(page, f'action="{escape(address)}"')
                 self.assertContains(page, f'name="back" value="{back}"')
@@ -178,10 +186,10 @@ class ModerationTest(WritingCase):
 
     def test_a_decision_made_elsewhere_meanwhile_keeps_the_list(self):
         mention = self.mention(status=Status.SHOWN)
-        address = f"/sites/ada/mentions/{mention.pk}/"
+        address = f"/studio/sites/ada/mentions/{mention.pk}/"
         for back, path in {
-            "mentions": "/sites/ada/mentions/",
-            "team": "/sites/ada/mentions/",
+            "mentions": "/studio/sites/ada/mentions/",
+            "team": "/studio/sites/ada/mentions/",
         }.items():
             with self.subTest(back=back):
                 response = self.client.post(address, {"action": "hide", "back": back})
@@ -189,13 +197,13 @@ class ModerationTest(WritingCase):
 
     def test_the_introduction_leaves_with_the_first_mention(self):
         words = "links from other sites and replies from Mastodon"
-        page = self.client.get("/sites/ada/mentions/")
+        page = self.client.get("/studio/sites/ada/mentions/")
         self.assertContains(page, words)
         # The filters replace this part, also after somebody decided on the last mention.
         self.assertContains(page, 'id="found"')
 
         self.mention(status=Status.SHOWN)
-        page = self.client.get("/sites/ada/mentions/")
+        page = self.client.get("/studio/sites/ada/mentions/")
         self.assertNotContains(page, words)
         self.assertContains(page, "Nothing waits for your approval.")
 
@@ -203,7 +211,11 @@ class ModerationTest(WritingCase):
         hint = "later ones from the same site appear at once"
         self.mention(status=Status.SHOWN)
         self.mention("Bob")
-        for path, count in {"/sites/ada/mentions/": 1, "/sites/ada/": 1, CHECKED: 0}.items():
+        for path, count in {
+            "/studio/sites/ada/mentions/": 1,
+            "/studio/sites/ada/": 1,
+            CHECKED: 0,
+        }.items():
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).content.decode().count(hint), count)
 
@@ -215,12 +227,12 @@ class ModerationTest(WritingCase):
         foreign = self.entry(site=self.other_site)
         self.mention("Fay", site=self.other_site, post=foreign, host="eve.example")
 
-        response = self.client.get("/sites/ada/mentions/")
+        response = self.client.get("/studio/sites/ada/mentions/")
         self.assertContains(response, "deletes 2 reactions from eve.example")
         self.assertContains(response, "deletes 1 reaction from bobeve.example")
-        address = f"/sites/ada/mentions/{first.pk}/?q=e"
+        address = f"/studio/sites/ada/mentions/{first.pk}/?q=e"
         response = self.client.post(address, {"action": "block"}, follow=True)
-        self.assertRedirects(response, "/sites/ada/mentions/?q=e")
+        self.assertRedirects(response, "/studio/sites/ada/mentions/?q=e")
         self.assertContains(response, "Blocked eve.example.")
 
         self.assertEqual(self.names(), ["Bob"])
@@ -234,7 +246,7 @@ class ModerationTest(WritingCase):
         self.mention("Bare", host="gov.example")
         self.mention("Town", host="town.gov.example")
 
-        response = self.client.get("/sites/ada/mentions/")
+        response = self.client.get("/studio/sites/ada/mentions/")
         self.assertContains(response, "deletes 2 reactions from www.gov.example")
         self.change(first, "block")
 
@@ -262,7 +274,7 @@ class ModerationTest(WritingCase):
 
     def test_a_shared_host_cannot_be_blocked(self):
         mention = self.mention(host="eve.medium.com")
-        self.assertNotContains(self.client.get("/sites/ada/mentions/"), "Block the site")
+        self.assertNotContains(self.client.get("/studio/sites/ada/mentions/"), "Block the site")
         self.assertEqual(self.change(mention, "block").status_code, 400)
         self.assertFalse(BlockedHost.objects.exists())
 
@@ -273,13 +285,13 @@ class ModerationTest(WritingCase):
             self.mention(f"B{number}", post=None, page=self.entry(Page))
 
         fill()
-        self.client.get("/sites/ada/mentions/")
+        self.client.get("/studio/sites/ada/mentions/")
         with CaptureQueriesContext(connection) as few:
-            self.client.get("/sites/ada/mentions/")
+            self.client.get("/studio/sites/ada/mentions/")
 
         fill()
         with self.assertNumQueries(len(few)):
-            self.client.get("/sites/ada/mentions/")
+            self.client.get("/studio/sites/ada/mentions/")
 
     def test_the_decisions(self):
         mention = self.mention()
@@ -300,7 +312,7 @@ class ModerationTest(WritingCase):
 
     def change_selected(self, action: str, *mentions: Mention, query: str = "", **data):
         data |= {"action": action, "selected": [mention.pk for mention in mentions]}
-        return self.client.post(f"/sites/ada/mentions/selected/{query}", data, follow=True)
+        return self.client.post(f"/studio/sites/ada/mentions/selected/{query}", data, follow=True)
 
     def test_a_decision_about_several(self):
         first, second, other = (self.mention(name) for name in ("A", "B", "C"))
@@ -314,7 +326,7 @@ class ModerationTest(WritingCase):
                 found = Mention.objects.filter(status=status)
                 self.assertEqual(set(found), {first, second})
 
-        self.assertEqual(self.client.get("/sites/ada/mentions/selected/").status_code, 405)
+        self.assertEqual(self.client.get("/studio/sites/ada/mentions/selected/").status_code, 405)
         self.assertEqual(self.change_selected("block", first).status_code, 400)
         response = self.change_selected("delete", first, second)
         self.assertContains(response, "2 reactions are deleted.")
@@ -324,7 +336,7 @@ class ModerationTest(WritingCase):
         mention = self.mention(status=Status.SHOWN)
         query = "?q=by&status=shown"
         page = self.client.get(CHECKED + query)
-        self.assertContains(page, f'action="/sites/ada/mentions/selected/{escape(query)}"')
+        self.assertContains(page, f'action="/studio/sites/ada/mentions/selected/{escape(query)}"')
         response = self.change_selected("hide", mention, query=query, back="decided_mentions")
         self.assertRedirects(response, CHECKED + query)
 
@@ -349,8 +361,8 @@ class ModerationTest(WritingCase):
 
     def test_the_overview_selects_nothing(self):
         self.mention()
-        self.assertContains(self.client.get("/sites/ada/mentions/"), 'name="selected"')
-        self.assertNotContains(self.client.get("/sites/ada/"), 'name="selected"')
+        self.assertContains(self.client.get("/studio/sites/ada/mentions/"), 'name="selected"')
+        self.assertNotContains(self.client.get("/studio/sites/ada/"), 'name="selected"')
 
     def test_a_hidden_one_whose_page_is_gone_stays_hidden(self):
         mention = self.mention(status=Status.HIDDEN, url="", text="")
@@ -374,6 +386,6 @@ class ModerationTest(WritingCase):
 
     def test_the_words_of_a_stranger_stay_text(self):
         self.mention(text="<script>alert(1)</script>", title="<b>x</b>")
-        response = self.client.get("/sites/ada/mentions/")
+        response = self.client.get("/studio/sites/ada/mentions/")
         self.assertContains(response, "&lt;script&gt;alert(1)")
         self.assertNotContains(response, "<b>x</b>")

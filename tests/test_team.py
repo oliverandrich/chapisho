@@ -30,7 +30,7 @@ def named():
 
 
 class TeamCase(TestCase):
-    url = "/sites/ada/team/"
+    url = "/studio/sites/ada/team/"
 
     @classmethod
     def setUpTestData(cls):
@@ -72,9 +72,9 @@ class TeamPageTest(TeamCase):
             self.assertNotContains(response, text)
 
     def test_the_navigation_leads_there_for_admins_only(self):
-        self.assertContains(self.client.get("/sites/ada/"), 'href="/sites/ada/team/"')
+        self.assertContains(self.client.get("/studio/sites/ada/"), 'href="/studio/sites/ada/team/"')
         self.client.force_login(self.author)
-        self.assertNotContains(self.client.get("/sites/ada/"), "/team/")
+        self.assertNotContains(self.client.get("/studio/sites/ada/"), "/team/")
 
     def test_every_team_url_is_closed_to_others(self):
         invitation, _ = self.invite()
@@ -95,7 +95,7 @@ class TeamPageTest(TeamCase):
 class RoleTest(TeamCase):
     def test_an_admin_changes_a_role(self):
         url = reverse("change_role", args=["ada", self.writing.pk])
-        self.assertRedirects(self.client.post(url, {"role": "editor"}), "/sites/ada/team/")
+        self.assertRedirects(self.client.post(url, {"role": "editor"}), "/studio/sites/ada/team/")
         self.writing.refresh_from_db()
         self.assertEqual(self.writing.role, Role.EDITOR)
 
@@ -142,9 +142,9 @@ class InviteTest(TeamCase):
     def test_the_link_is_shown_once_and_never_stored(self):
         response = self.client.post(self.url, {"note": "Joan", "role": "editor"})
 
-        self.assertContains(response, "/invite/#")
+        self.assertContains(response, "/studio/invite/#")
         self.assertIn("no-store", response["Cache-Control"])
-        self.assertNotContains(self.client.get(self.url), "/invite/#")
+        self.assertNotContains(self.client.get(self.url), "/studio/invite/#")
 
         planned = SiteInvitation.objects.get()
         self.assertEqual((planned.site, planned.role), (self.ada, Role.EDITOR))
@@ -184,11 +184,11 @@ class AddressedInviteTest(TeamCase):
         response = self.client.post(self.url, data, follow=True)
 
         self.assertContains(response, "joan@example.org")
-        self.assertNotContains(response, "/invite/#")
+        self.assertNotContains(response, "/studio/invite/#")
         [message] = mail.outbox
         self.assertEqual(message.to, ["joan@example.org"])
         self.assertIn("Ada", message.subject)
-        self.assertIn("/invite/#", message.body)
+        self.assertIn("/studio/invite/#", message.body)
 
     def test_the_link_is_shown_when_the_mail_fails(self):
         with mock.patch("ithibati.mail.EmailMultiAlternatives.send", side_effect=OSError):
@@ -196,7 +196,7 @@ class AddressedInviteTest(TeamCase):
                 response = self.client.post(
                     self.url, {"identifier": "joan@example.org", "role": "author"}
                 )
-        self.assertContains(response, "/invite/#")
+        self.assertContains(response, "/studio/invite/#")
 
     def test_an_account_of_another_site_looks_like_a_new_one(self):
         for address in ("mallory@example.org", "nobody0@example.org"):
@@ -285,7 +285,9 @@ class InviterTest(TeamCase):
     def assert_refused(self):
         self.assertNotContains(self.client.get(self.url), "Joan")
         self.client.force_login(self.stranger)
-        self.assertRedirects(self.client.post("/join/", {"token": self.token}), "/invite/")
+        self.assertRedirects(
+            self.client.post("/studio/join/", {"token": self.token}), "/studio/invite/"
+        )
         self.assertFalse(Membership.objects.filter(user=self.stranger, site=self.ada).exists())
 
         with self.assertRaises(PermissionDenied):
@@ -349,26 +351,26 @@ class JoinTest(TeamCase):
         self.client.force_login(self.stranger)
 
     def join(self, token: str):
-        return self.client.post("/join/", {"token": token})
+        return self.client.post("/studio/join/", {"token": token})
 
     def test_an_existing_account_joins_once(self):
         planned, token = self.invite()
 
-        self.assertRedirects(self.join(token), "/sites/ada/")
+        self.assertRedirects(self.join(token), "/studio/sites/ada/")
         membership = Membership.objects.get(user=self.stranger, site=self.ada)
         self.assertEqual(membership.role, Role.EDITOR)
         planned.invitation.refresh_from_db()
         self.assertIsNotNone(planned.invitation.accepted_at)
 
         self.client.force_login(baker.make(User))
-        self.assertRedirects(self.join(token), "/invite/")
+        self.assertRedirects(self.join(token), "/studio/invite/")
         self.assertFalse(Membership.objects.filter(site=self.ada, role=Role.EDITOR)[1:].exists())
 
     def test_a_member_keeps_role_and_link(self):
         self.client.force_login(self.author)
         _, token = self.invite(role=Role.ADMIN)
 
-        self.assertRedirects(self.join(token), "/sites/ada/")
+        self.assertRedirects(self.join(token), "/studio/sites/ada/")
 
         self.writing.refresh_from_db()
         self.assertEqual(self.writing.role, Role.AUTHOR)
@@ -378,7 +380,7 @@ class JoinTest(TeamCase):
         self.enterContext(addressed())
         _, token = self.invite(identifier="joan@example.org", note="")
 
-        response = self.client.post("/join/", {"token": token}, follow=True)
+        response = self.client.post("/studio/join/", {"token": token}, follow=True)
 
         self.assertContains(response, "belongs to another address")
         self.assertFalse(Membership.objects.filter(user=self.stranger, site=self.ada).exists())
@@ -389,16 +391,18 @@ class JoinTest(TeamCase):
         _, token = Invitation.issue(note="claim", grants_admin=True)
         for unknown in (token, "", "nonsense"):
             with self.subTest(token=unknown):
-                response = self.client.post("/join/", {"token": unknown}, follow=True)
+                response = self.client.post("/studio/join/", {"token": unknown}, follow=True)
                 self.assertContains(response, "unknown, expired or already used")
         self.assertIsNotNone(Invitation.find(token))
 
     def test_a_visitor_signs_in_and_returns_to_the_invitation(self):
         self.client.logout()
-        self.assertContains(self.client.get("/invite/"), "/login/?next=/invite/")
-        self.assertRedirects(self.join("x"), "/login/?next=/join/")
+        self.assertContains(
+            self.client.get("/studio/invite/"), "/studio/login/?next=/studio/invite/"
+        )
+        self.assertRedirects(self.join("x"), "/studio/login/?next=/studio/join/")
         self.client.force_login(self.stranger)
-        self.assertRedirects(self.client.get("/join/"), "/invite/")
+        self.assertRedirects(self.client.get("/studio/join/"), "/studio/invite/")
 
 
 class ClosedPagesTest(TeamCase):
@@ -406,7 +410,10 @@ class ClosedPagesTest(TeamCase):
         # Any account could create one there, without a site or a role.
         planned, token = self.invite()
         self.client.force_login(baker.make(User, is_superuser=True))
-        for url in ("/invitations/", f"/invitations/{planned.invitation_id}/withdraw/"):
+        for url in (
+            "/studio/invitations/",
+            f"/studio/invitations/{planned.invitation_id}/withdraw/",
+        ):
             for method in (self.client.get, self.client.post):
                 with self.subTest(url=url, method=method.__name__):
                     self.assertEqual(method(url, {"note": "x"}).status_code, 404)

@@ -23,19 +23,19 @@ class StudioTest(BrowserTestCase):
         self.sign_in(user)
 
     def test_the_switcher_leads_to_another_site(self):
-        self.page.goto(self.url("/"))
+        self.page.goto(self.url("/studio/"))
         expect(self.page.get_by_role("link", name="Bob")).to_be_hidden()
 
         self.page.get_by_role("button", name="Ada").click()
         self.page.get_by_role("link", name="Bob").click()
-        self.page.wait_for_url(self.url("/sites/bob/"))
+        self.page.wait_for_url(self.url("/studio/sites/bob/"))
         expect(self.page.get_by_role("button", name="Bob")).to_be_visible()
         # The menu is closed again on the new page.
         expect(self.page.get_by_role("link", name="Ada")).to_be_hidden()
 
     def test_a_narrow_screen_hides_the_navigation_behind_a_button(self):
         self.page.set_viewport_size({"width": 390, "height": 800})
-        self.page.goto(self.url("/sites/ada/"))
+        self.page.goto(self.url("/studio/sites/ada/"))
         navigation = self.page.get_by_role("navigation")
         expect(navigation).to_be_hidden()
 
@@ -50,10 +50,10 @@ class StudioTest(BrowserTestCase):
         self.assertLessEqual(width, 390)
 
     def test_the_account_menu_signs_out(self):
-        self.page.goto(self.url("/sites/ada/"))
+        self.page.goto(self.url("/studio/sites/ada/"))
         self.page.get_by_role("button", name="Account").click()
         self.page.get_by_role("button", name="Sign out").click()
-        self.page.wait_for_url(self.url("/login/?next=/"))
+        self.page.wait_for_url(self.url("/studio/login/"))
         self.assertIsNone(self.logged_in_user())
 
 
@@ -69,7 +69,7 @@ class SearchTest(BrowserTestCase):
             baker.make(Post, site=site, title=title, status=status, revision=1)
 
     def test_the_list_follows_the_search_and_the_menu(self):
-        page, start = self.page, self.url("/sites/ada/posts/")
+        page, start = self.page, self.url("/studio/sites/ada/posts/")
         page.goto(start)
         field, rows = page.get_by_role("searchbox"), page.locator("#found li")
         expect(rows).to_have_count(3)
@@ -111,7 +111,7 @@ class SearchTest(BrowserTestCase):
         page = self.page
         page.set_viewport_size({"width": 380, "height": 800})
 
-        for path in ("/sites/ada/", "/sites/ada/posts/"):
+        for path in ("/studio/sites/ada/", "/studio/sites/ada/posts/"):
             page.goto(self.url(path))
             heights = [
                 page.get_by_role("link", name=name).evaluate("link => link.offsetHeight")
@@ -123,17 +123,17 @@ class SearchTest(BrowserTestCase):
 
     def test_the_overview_leads_to_a_post_and_to_a_new_note(self):
         page = self.page
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("link", name="Green tea").click()
         expect(page.get_by_label("Title")).to_have_value("Green tea")
 
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("button", name="More kinds of posts").click()
         page.get_by_role("button", name="New note").click()
-        expect(page).to_have_url(re.compile(r"/sites/ada/posts/\d+/$"))
+        expect(page).to_have_url(re.compile(r"/studio/sites/ada/posts/\d+/$"))
 
     def test_the_editor_leads_back_to_the_filtered_list(self):
-        page, start = self.page, self.url("/sites/ada/posts/")
+        page, start = self.page, self.url("/studio/sites/ada/posts/")
         page.goto(start)
         # htmx brings the rows for the search, and with them the addresses of the editor.
         page.get_by_role("searchbox").press_sequentially("tea", delay=60)
@@ -151,9 +151,9 @@ class SearchTest(BrowserTestCase):
     def test_the_calendar_turns_the_years_and_filters_by_month(self):
         draft = Post.objects.get(title="Milk")
         Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2024, 5, 9, tzinfo=UTC))
-        page, start = self.page, self.url("/sites/ada/posts/")
+        page, start = self.page, self.url("/studio/sites/ada/posts/")
         # The page before brings no script of its own, and htmx swaps this one in.
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("navigation").get_by_role("link", name="Posts").click()
         opener = page.get_by_role("button", name="Period")
         expect(opener).to_contain_text("Any time")
@@ -189,12 +189,12 @@ class SiteLifeTest(BrowserTestCase):
     def test_a_superadmin_creates_changes_and_deletes_a_site(self):
         self.sign_in(baker.make(User, is_superuser=True))
         page = self.page
-        page.goto(self.url("/"))
+        page.goto(self.url("/studio/"))
         page.get_by_role("link", name="Create a site").click()
         page.get_by_label("Name").fill("Ada's Notes")
         page.get_by_label("Domain").fill("ada.localhost")
         page.get_by_role("button", name="Create the site").click()
-        page.wait_for_url(self.url("/sites/adas-notes/"))
+        page.wait_for_url(self.url("/studio/sites/adas-notes/"))
 
         page.get_by_role("link", name="Settings").click()
         page.get_by_role("link", name="Domains").click()

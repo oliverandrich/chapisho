@@ -48,7 +48,7 @@ class WebmentionTest(BrowserTestCase):
         # The page of Ada tells its title to the server, which may reach itself for that.
         with override_settings(DEBUG=True):
             for kind, text in (("Reply", "I was there too."), ("Like", "Lovely.")):
-                page.goto(self.url("/sites/bob/posts/"))
+                page.goto(self.url("/studio/sites/bob/posts/"))
                 page.get_by_role("button", name="More kinds of posts").click()
                 page.get_by_role("button", name="New note").click()
                 page.get_by_role("textbox", name="Content").click()
@@ -80,7 +80,7 @@ class WebmentionTest(BrowserTestCase):
 
         page = self.page
         with override_settings(DEBUG=True):
-            page.goto(self.url("/sites/bob/posts/"))
+            page.goto(self.url("/studio/sites/bob/posts/"))
             page.get_by_role("button", name="More kinds of posts").click()
             page.get_by_role("link", name="New link").click()
             page.get_by_label("Address of the page").fill(self.address)
@@ -144,12 +144,12 @@ class WebmentionTest(BrowserTestCase):
         expect(page.get_by_text("What I read")).to_have_count(0)
 
         self.sign_in_editor()
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         expect(page.locator("[data-stage=waiting]")).to_be_visible()
         expect(page.get_by_text("What I read")).to_be_visible()
         page.get_by_role("button", name="Approve").click()
         expect(page.get_by_text("Readers see it now.")).to_be_visible()
-        expect(page).to_have_url(self.url("/sites/ada/"))
+        expect(page).to_have_url(self.url("/studio/sites/ada/"))
         expect(page.locator("[data-stage=waiting]")).to_have_count(0)
 
         # The second one needs no approval.
@@ -168,7 +168,7 @@ class WebmentionTest(BrowserTestCase):
         expect(reactions.get_by_role("article")).to_have_count(1)
         expect(reactions).not_to_contain_text("What I read")
 
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/studio/sites/ada/mentions/"))
         page.get_by_role("link", name="Checked", exact=True).click()
         page.get_by_role("button", name="Delete", exact=True).click()
         page.get_by_role("button", name="Delete for good").click()
@@ -183,7 +183,7 @@ class WebmentionTest(BrowserTestCase):
         self.sign_in_editor()
 
         page = self.page
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/studio/sites/ada/mentions/"))
         button = page.get_by_role("button", name="Hide").nth(8)
         button.scroll_into_view_if_needed()
         before = page.evaluate("scrollY")
@@ -199,7 +199,7 @@ class WebmentionTest(BrowserTestCase):
         self.sign_in_editor()
 
         page = self.page
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/studio/sites/ada/mentions/"))
         bar = page.get_by_role("form", name="Selection")
         for number in (0, 1):
             page.get_by_role("checkbox", name=f"Select eve{number}.example").check()
@@ -229,7 +229,7 @@ class WebmentionTest(BrowserTestCase):
         self.sign_in_editor()
 
         page = self.page
-        page.goto(self.url("/sites/ada/mentions/"))
+        page.goto(self.url("/studio/sites/ada/mentions/"))
         page.get_by_role("button", name="Block the site").first.click()
         expect(page.get_by_text("This deletes 2 reactions from eve.example").first).to_be_visible()
         # Only one popover is open, and the buttons of the rows stand outside of it.

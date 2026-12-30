@@ -81,7 +81,7 @@ class SiteViewTest(SiteCase):
     def test_a_visitor_is_sent_to_the_sign_in(self):
         response = self.call(AnonymousUser(), "one")
         self.assertEqual(response.status_code, 302)
-        self.assertIn("/login/", response["Location"])
+        self.assertIn("/studio/login/", response["Location"])
 
     def test_a_foreign_site_looks_like_a_missing_one(self):
         messages = set()

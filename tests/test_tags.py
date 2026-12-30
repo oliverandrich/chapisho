@@ -165,27 +165,27 @@ class TagManagementTest(WritingCase):
         self.sea, self.sun = Tag.objects.order_by("name")
 
     def rename(self, tag: Tag, name: str):
-        return self.client.post(f"/sites/ada/tags/{tag.pk}/", {"name": name})
+        return self.client.post(f"/studio/sites/ada/tags/{tag.pk}/", {"name": name})
 
     def delete(self, *tags: Tag):
         data = {"selected": [tag.pk for tag in tags]}
-        return self.client.post("/sites/ada/tags/selected/", data, follow=True)
+        return self.client.post("/studio/sites/ada/tags/selected/", data, follow=True)
 
     def test_editors_manage_the_tags(self):
         for role, status in ((Membership.Role.EDITOR, 200), (Membership.Role.AUTHOR, 403)):
             self.sign_in(role)
             with self.subTest(role):
-                self.assertEqual(self.client.get("/sites/ada/tags/").status_code, status)
-                address = f"/sites/ada/tags/{self.sea.pk}/"
+                self.assertEqual(self.client.get("/studio/sites/ada/tags/").status_code, status)
+                address = f"/studio/sites/ada/tags/{self.sea.pk}/"
                 self.assertEqual(self.client.get(address).status_code, status)
-                link = 'href="/sites/ada/tags/"'
+                link = 'href="/studio/sites/ada/tags/"'
                 self.assertEqual(
-                    link in self.client.get("/sites/ada/").content.decode(), status == 200
+                    link in self.client.get("/studio/sites/ada/").content.decode(), status == 200
                 )
 
     def test_a_new_name_keeps_the_address_and_the_posts(self):
         self.sign_in(Membership.Role.EDITOR)
-        self.assertRedirects(self.rename(self.sea, "  The   sea "), "/sites/ada/tags/")
+        self.assertRedirects(self.rename(self.sea, "  The   sea "), "/studio/sites/ada/tags/")
         self.sea.refresh_from_db()
         self.assertEqual((self.sea.name, self.sea.slug), ("The sea", "sea"))
         self.assertEqual(self.post.tags.count(), 2)
@@ -197,7 +197,7 @@ class TagManagementTest(WritingCase):
     def test_the_page_of_a_tag_links_to_the_blog_once_it_has_readers(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         self.sign_in(Membership.Role.EDITOR)
-        address = f"/sites/ada/tags/{self.sea.pk}/"
+        address = f"/studio/sites/ada/tags/{self.sea.pk}/"
         self.assertNotContains(self.client.get(address), "ada.example")
 
         self.post.publish()
@@ -239,7 +239,7 @@ class TagManagementTest(WritingCase):
 
     def test_deleting_a_tag_leaves_the_posts(self):
         self.sign_in(Membership.Role.EDITOR)
-        self.assertContains(self.client.get("/sites/ada/tags/"), "1 post")
+        self.assertContains(self.client.get("/studio/sites/ada/tags/"), "1 post")
         self.assertContains(self.delete(self.sea), "1 tag is deleted.")
         self.assertEqual([tag.name for tag in self.post.tags.all()], ["Sun"])
 
@@ -255,26 +255,26 @@ class TagManagementTest(WritingCase):
             "?q=sun&use=unused": [],
         }.items():
             with self.subTest(query=query):
-                response = self.client.get(f"/sites/ada/tags/{query}")
+                response = self.client.get(f"/studio/sites/ada/tags/{query}")
                 self.assertEqual([tag.name for tag in response.context["rows"]], names)
         self.assertContains(response, "No entry matches")
 
     def test_a_change_leads_back_to_the_same_list(self):
         self.sign_in(Membership.Role.EDITOR)
         query = "?q=s&use=used"
-        page = self.client.get(f"/sites/ada/tags/{query}")
+        page = self.client.get(f"/studio/sites/ada/tags/{query}")
         for path, attribute in (("selected/", "action"), (f"{self.sea.pk}/", "href")):
             with self.subTest(path=path):
-                address = f"/sites/ada/tags/{path}{query}"
+                address = f"/studio/sites/ada/tags/{path}{query}"
                 self.assertContains(page, f'{attribute}="{escape(address)}"')
                 response = self.client.post(address, {"name": "Seas"})
-                self.assertRedirects(response, f"/sites/ada/tags/{query}")
+                self.assertRedirects(response, f"/studio/sites/ada/tags/{query}")
 
     def test_a_refused_name_stays_in_the_form(self):
         self.sign_in(Membership.Role.EDITOR)
         waves = json.dumps(document(paragraph("Waves")))
         data = {"name": "sun", "description": waves}
-        response = self.client.post(f"/sites/ada/tags/{self.sea.pk}/", data)
+        response = self.client.post(f"/studio/sites/ada/tags/{self.sea.pk}/", data)
         self.assertContains(response, 'value="sun"')
         self.assertContains(response, "Waves")
         # The heading keeps the stored name.
@@ -287,7 +287,7 @@ class TagManagementTest(WritingCase):
         self.assertEqual(self.delete(self.sea).status_code, 403)
 
         self.sign_in(Membership.Role.EDITOR)
-        self.assertEqual(self.client.get("/sites/ada/tags/selected/").status_code, 405)
+        self.assertEqual(self.client.get("/studio/sites/ada/tags/selected/").status_code, 405)
         response = self.delete(self.sea, seal, foreign)
         # The number leaves out the posts that lost a tag.
         self.assertContains(response, "2 tags are deleted.")
@@ -297,7 +297,7 @@ class TagManagementTest(WritingCase):
     def test_the_tags_of_another_site_are_out_of_reach(self):
         self.sign_in(Membership.Role.EDITOR)
         foreign = Tag.objects.create(site=self.other_site, name="Foreign", slug="foreign")
-        self.assertNotContains(self.client.get("/sites/ada/tags/"), "Foreign")
+        self.assertNotContains(self.client.get("/studio/sites/ada/tags/"), "Foreign")
         self.assertEqual(self.rename(foreign, "Mine").status_code, 404)
         self.delete(foreign)
         self.assertTrue(Tag.objects.filter(name="Foreign").exists())

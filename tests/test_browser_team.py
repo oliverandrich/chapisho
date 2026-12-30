@@ -23,7 +23,7 @@ class InvitationTest(PasskeyBrowserTestCase):
 
         self.sign_in(self.admin)
         page = self.page
-        page.goto(self.url("/sites/ada/"))
+        page.goto(self.url("/studio/sites/ada/"))
         page.get_by_role("link", name="Team").click()
         if User.USERNAME_FIELD == "email":
             self.skipTest("The link goes out by mail.")
@@ -37,7 +37,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         expect(page.locator("nav [aria-current=page]")).to_have_text("Team")
 
         # A new visit shows the link no more.
-        page.goto(self.url("/sites/ada/team/"))
+        page.goto(self.url("/studio/sites/ada/team/"))
         expect(page.get_by_role("button", name="Withdraw the invitation for Joan")).to_be_visible()
         expect(page.locator("[data-invitation-link]")).to_have_count(0)
 
@@ -56,7 +56,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.get_by_role("button", name="Create a passkey").click()
         page.click("[data-codes-saved] button")
         page.click("[data-continue]")
-        page.wait_for_url(self.url("/sites/ada/"))
+        page.wait_for_url(self.url("/studio/sites/ada/"))
 
         self.assert_author_of_ada(User.objects.get(username="joan"))
 
@@ -70,7 +70,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.get_by_role("link", name="I already have an account").click()
         # Autofill offers the passkey, and the authenticator confirms it at once.
         page.get_by_role("button", name="Join with this account").click()
-        page.wait_for_url(self.url("/sites/ada/"))
+        page.wait_for_url(self.url("/studio/sites/ada/"))
 
         expect(page.get_by_role("status")).to_have_text("Welcome to Ada.")
         self.assert_author_of_ada(user)
@@ -80,12 +80,12 @@ class InvitationTest(PasskeyBrowserTestCase):
         self.sign_in(baker.make(User))
 
         page = self.page
-        page.goto(self.url("/invite/#expired"))
+        page.goto(self.url("/studio/invite/#expired"))
         # Only the fragment changes, so the browser does not load the page again.
         page.evaluate("(hash) => { location.hash = hash }", link.partition("#")[2])
         page.wait_for_function("!location.hash")
         page.get_by_role("button", name="Join with this account").click()
-        page.wait_for_url(self.url("/sites/ada/"))
+        page.wait_for_url(self.url("/studio/sites/ada/"))
 
     def test_another_account_takes_over_the_link(self):
         link = self.invitation_link()
@@ -98,14 +98,14 @@ class InvitationTest(PasskeyBrowserTestCase):
         self.holds_passkey_of(user)
         page.get_by_role("link", name="I already have an account").click()
         page.get_by_role("button", name="Join with this account").click()
-        page.wait_for_url(self.url("/sites/ada/"))
+        page.wait_for_url(self.url("/studio/sites/ada/"))
 
         self.assert_author_of_ada(user)
 
     def test_the_form_opens_from_a_link_and_forgets_the_role(self):
         self.sign_in(self.admin)
         page = self.page
-        page.goto(self.url("/sites/ada/team/"))
+        page.goto(self.url("/studio/sites/ada/team/"))
         role = page.get_by_label("Role", exact=True)
         expect(role).to_be_hidden()
 
@@ -130,7 +130,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         self.sign_in(self.admin)
 
         page = self.page
-        page.goto(self.url("/sites/ada/team/"))
+        page.goto(self.url("/studio/sites/ada/team/"))
         page.get_by_role("button", name=f"Change the role of {author}").click()
         page.get_by_role("combobox", name=f"Role of {author}").select_option("editor")
         page.get_by_role("button", name="Save the role").click()
