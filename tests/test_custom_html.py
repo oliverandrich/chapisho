@@ -2,8 +2,10 @@
 """The block for HTML of one's own: what readers get, and who may write it."""
 
 import json
+import re
 from base64 import b64encode
 from hashlib import sha256
+from html import unescape
 from typing import Any
 
 from django.conf import settings
@@ -165,14 +167,59 @@ class RenderTest(SimpleTestCase):
         script = '<script>a("<p>")</script>'
         state = showing(block(CODE + script))
         page = content.render(state, {}, on_page=True)
-        self.assertIn(f"{HTML}{script}</div>", page)
+        self.assertIn(f"{HTML}{script}</div>", self.framed(page))
         self.assertNotIn("script", content.render(state, {}))
-        self.assertEqual(content.plain_text(page).strip(), "Strategy")
+        self.assertEqual(content.plain_text(page).split(), ["Strategy"])
 
         # It may build everything that readers see.
         alone = showing(block("<script>a()</script>"))
-        self.assertIn("a()", content.render(alone, {}, on_page=True))
+        self.assertIn("a()", self.framed(content.render(alone, {}, on_page=True)))
         self.assertFalse(content.is_empty(alone))
+
+    def framed(self, page: str) -> str:
+        """The document in the frame. Outside of it, the page holds no script."""
+
+        [frame] = content.CODE_FRAME.finditer(page)
+        self.assertNotIn("<script", page)
+        self.assertNotIn("allow-same-origin", page)
+        return unescape(frame["document"])
+
+    def test_code_with_a_script_never_stands_in_the_page_itself(self):
+        for code in (
+            "<script>a()</script>",
+            '<script type="application/json">{}</script>',
+            "<svg><script>a()</script></svg>",
+            "<SCRIPT>a()",
+        ):
+            with self.subTest(code):
+                self.framed(content.render(showing(block(code)), {}, on_page=True))
+
+        # Text that looks like the frame is no frame.
+        text = {"type": "text", "text": '<iframe srcdoc="<script>a()</script>"></iframe>'}
+        state = showing({"type": "paragraph", "children": [text]})
+        page = content.render(state, {}, on_page=True)
+        self.assertIsNone(content.CODE_FRAME.search(page))
+
+    def test_a_teaser_leaves_out_the_heading_of_a_block_with_a_script(self):
+        code = "<h2>Calculator</h2><p>Enter a value</p>"
+        for script in ("", "<script>a()</script>"):
+            with self.subTest(script):
+                page = content.render(showing(block(code + script)), {}, on_page=True)
+                self.assertEqual(content.teaser(page, 100).strip(), "Enter a value")
+
+    def test_the_frame_keeps_its_place_free(self):
+        code = "<script>a()</script>"
+        for fields, expected in (
+            ({}, []),
+            ({"height": 300}, ["height: 300px"]),
+            ({"height": 300, "narrowHeight": 480}, ["height: 300px", "height: 480px"]),
+            ({"height": -4}, []),
+            ({"height": 10**9}, ["height: 5000px"]),
+        ):
+            with self.subTest(fields):
+                page = content.render(showing(block(code) | fields), {}, on_page=True)
+                style = page.partition("<iframe")[0]
+                self.assertEqual(re.findall(r"height: \d+px", style), expected)
 
     def test_the_studio_shows_the_code_and_never_the_html(self):
         html = '<p hx-post="/delete/" hx-trigger="load">a</p>'
@@ -188,7 +235,7 @@ class RenderTest(SimpleTestCase):
         self.assertNotEqual(shown.key, wide.key)
 
     def test_what_is_no_block_of_the_editor(self):
-        for fields in ({"html": 1}, {"size": "huge"}, {"images": [1]}):
+        for fields in ({"html": 1}, {"size": "huge"}, {"images": [1]}, {"height": "a"}):
             with self.subTest(fields), self.assertRaises(content.ContentError):
                 content.render(showing(block() | fields), {})
         with self.assertRaises(content.TooLongError):
@@ -238,9 +285,10 @@ class BlogTest(WritingCase):
         entry = self.entry(content=showing(block(code)), slug="c")
         entry.publish(timezone.now())
         policy, page = self.policy(f"/{entry.address}/")
+        [frame] = content.CODE_FRAME.finditer(page)
         for shown in (custom_html.scoped(tricky), "a()\nb()"):
             with self.subTest(shown):
-                self.assertIn(shown, page)
+                self.assertIn(shown, unescape(frame["document"]))
                 digest = b64encode(sha256(shown.encode()).digest()).decode()
                 self.assertIn(f"'sha256-{digest}'", policy)
         self.assertNotIn("unsafe-inline", policy.split("script-src")[1].split(";")[0])
@@ -248,6 +296,17 @@ class BlogTest(WritingCase):
         other = self.entry(content=written("a"), slug="b")
         other.publish(timezone.now())
         self.assertNotIn("sha256", self.policy(f"/{other.address}/")[0])
+
+    def test_the_frame_has_the_stylesheets_of_the_theme(self):
+        Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
+        entry = self.entry(content=showing(block("<script>a()</script>")), slug="a")
+        entry.publish(timezone.now())
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                Site.objects.filter(pk=self.site.pk).update(theme=theme)
+                _policy, page = self.policy(f"/{entry.address}/")
+                [frame] = content.CODE_FRAME.finditer(page)
+                self.assertIn(f"themes/{theme}/theme.css", unescape(frame["document"]))
 
     def test_feeds_complete_every_address(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
@@ -324,6 +383,7 @@ class PreviewTest(WritingCase):
         response = self.client.get(reverse("code_frame", args=["ada"]))
         policy = response["Content-Security-Policy"]
         self.assertIn("sandbox allow-scripts", policy)
+        self.assertIn("themes/default/theme.css", response.text)
         self.assertNotIn("allow-same-origin", policy)
         self.assertIn("default-src 'none'", policy)
         self.assertIn("frame-ancestors 'self'", policy)

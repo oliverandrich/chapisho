@@ -650,6 +650,7 @@ class Renderer:
 
     def custom_html(self, node: dict, depth: int) -> SafeString:
         code, size = read_code(node), read_size(node)
+        height, narrow_height = read(node, "height", int, 0), read(node, "narrowHeight", int, 0)
         # Checked in any case, since the images count as used.
         for item in gallery_items(node):
             image_id(item)
@@ -660,6 +661,8 @@ class Renderer:
             return self.code({"language": "html", "children": [text]}, depth)
         if self.on_page:
             html = mark_safe(custom_html.for_page(code))
+            if custom_html.has_script(html):
+                html = custom_html.framed(html, height, narrow_height)
             return format_html('<div class="{}">{}</div>', sized("custom-html", size), html)
 
         html = mark_safe(custom_html.clean(code))
@@ -1106,6 +1109,8 @@ NO_SENTENCE = re.compile(
 OWN_CODE = re.compile(
     r"<style[^>]*>(?P<css>.*?)</style>|<script[^>]*>(?P<js>.*?)</script>", re.DOTALL
 )
+# The block for HTML with a script, as custom_html.framed() writes it. No text holds a "<".
+CODE_FRAME = re.compile(r'<iframe srcdoc="(?P<document>[^"]*)"')
 # The later ones come from a block for HTML.
 BLOCK_END = re.compile(
     r"</(?:p|h[1-6]|li|blockquote|pre|figure|div|section|article|header|footer|td|th|dt|dd|a"
@@ -1119,10 +1124,16 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
     return excerpt_of(plain_text(render(content, {})), length)
 
 
+def unframed(source: str) -> str:
+    """The HTML with the elements of its frames, which are the text of an attribute there."""
+
+    return CODE_FRAME.sub(lambda frame: f"{html.unescape(frame['document'])}<iframe", source)
+
+
 def plain_text(source: str) -> str:
     """The words of rendered content, without diagrams, captions, sources and series."""
 
-    source = SERIES.sub(" ", source)
+    source = SERIES.sub(" ", unframed(source))
     source = CAPTION.sub("", DIAGRAM.sub(" ", OWN_CODE.sub("", source)))
     return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
 
@@ -1134,7 +1145,7 @@ def teaser(source: str, length: int) -> str:
     other words alone.
     """
 
-    text = plain_text(NO_SENTENCE.sub(" ", source))
+    text = plain_text(NO_SENTENCE.sub(" ", unframed(source)))
     return excerpt_of(text if text.strip() else plain_text(source), length)
 
 

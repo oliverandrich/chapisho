@@ -1,0 +1,12 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<!DOCTYPE html>
+{% get_current_language as LANGUAGE_CODE %}<html lang="{{ LANGUAGE_CODE }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <base target="_top">
+        {{ stylesheets }}
+        <link rel="stylesheet" href="{% static 'css/html_block.css' %}">
+        {% if is_preview %}<script src="{% static 'js/code_frame.js' %}" defer></script>{% else %}<script src="{% static 'js/html_block.js' %}" defer></script>{% endif %}
+    </head>
+    <body><main><article class="entry"><div class="e-content"><div class="custom-html">{{ html }}</div></div></article></main></body>
+</html>

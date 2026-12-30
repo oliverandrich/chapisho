@@ -1,0 +1,37 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The document in the frame of a block for HTML. It has the elements of a page around the block, so
+   the rules of the theme apply. They must take no place here, whatever a theme says about them. */
+:where(html, body, body > main, body > main > .entry, .entry > .e-content) {
+  display: block !important;
+  float: none !important;
+  width: auto !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin: 0 !important;
+  border: 0 !important;
+  padding: 0 !important;
+  background: none !important;
+  box-shadow: none !important;
+}
+/* Holds the margins of what is inside, so its height is that of the block. */
+html > body {
+  display: flow-root !important;
+}
+/* On a page, the margins that a browser gives to the first and the last element join those of the
+   block. Without weight, the rule yields to any other. */
+:where(.custom-html > :nth-child(1 of :not(style, script))) {
+  margin-top: 0;
+}
+:where(.custom-html > :nth-last-child(1 of :not(style, script))) {
+  margin-bottom: 0;
+}
+/* The block itself has the width of the frame. The rest may come from its own CSS. */
+body > main > .entry > .e-content > .custom-html {
+  float: none !important;
+  width: auto !important;
+  max-width: none !important;
+  margin: 0 !important;
+}

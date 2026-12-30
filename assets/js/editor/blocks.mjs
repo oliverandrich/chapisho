@@ -21,12 +21,12 @@ import {
     stringValue,
     withField,
 } from "../../vendor/lexical/lexical.mjs";
-import { MAX_HEIGHT, onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
+import { onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
 import { data } from "./data.mjs";
 import { detailsButtons, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
 import { provider, readEmbed } from "./embed_code.mjs";
-import { measureFrame } from "./measure.mjs";
+import { CODE_SANDBOX, connect, measureCode, measureFrame } from "./measure.mjs";
 import {
     checkCode,
     drawDiagram,
@@ -1437,11 +1437,16 @@ export class DiagramNode extends Block {
     }
 }
 
+const hasScript = (code) => /<script\b/i.test(code);
+
 export class HtmlNode extends Block {
     __html = "";
     // The images of the media page in the HTML, so nobody deletes them as unused.
     __images = [];
     __size = "regular";
+    // Of the frame that the blog puts around code with a script.
+    __height = 0;
+    __narrowHeight = 0;
 
     $config() {
         return this.config("html", {
@@ -1450,12 +1455,14 @@ export class HtmlNode extends Block {
                 html: withField(stringValue(), { field: "__html" }),
                 images: withField(arrayValue(picture), { field: "__images" }),
                 size: withField(enumValue(SIZES), { field: "__size" }),
+                height: withField(numberValue(), { field: "__height" }),
+                narrowHeight: withField(numberValue(), { field: "__narrowHeight" }),
             }),
         });
     }
 
     build(dom, editor, key) {
-        const [sizes, markSize] = sizeButtons(dom, editor, key);
+        const [sizes, markSize] = sizeButtons(dom, editor, key, (size) => keepHeights(size));
         const field = codeField(
             editor,
             key,
@@ -1504,8 +1511,7 @@ export class HtmlNode extends Block {
             className:
                 "pointer-events-none block h-0 w-full group-[.selected]/block:pointer-events-auto",
             title: gettext("Preview"),
-            // The answer has the same policy, also for somebody who opens it alone.
-            sandbox: "allow-scripts",
+            sandbox: CODE_SANDBOX,
             tabIndex: -1,
             src: data.urls.codeFrame,
         });
@@ -1520,6 +1526,7 @@ export class HtmlNode extends Block {
                 onclick: () => {
                     isRunning = true;
                     reload();
+                    keepHeights();
                 },
             },
             gettext("Run JavaScript"),
@@ -1545,6 +1552,9 @@ export class HtmlNode extends Block {
         );
 
         let shown = "",
+            // The text that `answer` belongs to.
+            checked = "",
+            isOpened = false,
             timer = 0,
             answer = null,
             port = null,
@@ -1563,23 +1573,59 @@ export class HtmlNode extends Block {
             tell();
             preview.contentWindow?.location.replace(data.urls.codeFrame);
         };
-        // Moving the block loads the frame again, which then needs the code again. A channel ends
-        // with its block, unlike a listener of the window.
-        preview.addEventListener("load", () => {
-            const channel = new MessageChannel();
-            port = channel.port1;
-            port.onmessage = ({ data: { height, error } }) => {
-                if (height >= 0) setHeight(preview, Math.min(height, MAX_HEIGHT));
-                if (!error) return;
+        // Moving the block loads the frame again, which then needs the code again.
+        connect(
+            preview,
+            (newPort) => {
+                port = newPort;
+                draw();
+            },
+            {
+                onHeight: (pixels) => setHeight(preview, pixels),
+                onError: (error) => {
+                    failure = error;
+                    tell();
+                },
+            },
+        );
 
-                failure = error;
-                tell();
-            };
-            preview.contentWindow.postMessage("", "*", [channel.port2]);
-            draw();
-        });
+        /** Store how high the block is on the blog, so its page keeps the place free. Without a
+         * script, the block needs none. */
+        const keepHeights = async (size = dom.dataset.size) => {
+            const [text, wasRunning] = [shown, isRunning];
+            // The answer of the server is on its way, and check() measures it then.
+            if (hasScript(text) && text !== checked) return;
 
-        const check = async (text) => {
+            const code = { html: answer?.html ?? "", isRunning };
+            const found = hasScript(text)
+                ? await measureCode(data.urls.codeFrame, size, code)
+                : { height: 0, narrowHeight: 0 };
+            // A newer change or click measures again.
+            if (text !== shown || wasRunning !== isRunning) return;
+
+            const isNew = editor.getEditorState().read(() => {
+                const node = $getNodeByKey(key);
+                if (node?.__size !== size) return false;
+                // What a script builds is missing here, so a height from an earlier run is better.
+                if (hasScript(text) && !isRunning && node.__height) return false;
+                return (
+                    node.__height !== found.height || node.__narrowHeight !== found.narrowHeight
+                );
+            });
+            if (!isNew) return;
+
+            change(
+                editor,
+                key,
+                (node) => {
+                    node.__height = found.height;
+                    node.__narrowHeight = found.narrowHeight;
+                },
+                { tags: [HISTORY_MERGE_TAG] },
+            );
+        };
+
+        const check = async (text, isNew) => {
             const found = await checkCode(text);
             // Somebody went on writing, and a newer answer follows.
             if (text !== shown) return;
@@ -1589,7 +1635,10 @@ export class HtmlNode extends Block {
             if (isRunning) reload();
             else draw();
             dom.setAttribute("aria-busy", false);
-            if (found.isLost && dom.isConnected) timer = setTimeout(() => check(text), RETRY_PAUSE);
+            if (found.isLost && dom.isConnected) timer = setTimeout(() => check(text, isNew), RETRY_PAUSE);
+            else checked = text;
+            // Whoever only opens the page changes nothing.
+            if (isNew || isRunning) keepHeights();
         };
 
         return (node) => {
@@ -1597,8 +1646,10 @@ export class HtmlNode extends Block {
             markSize(node.__size);
             showCode(field, text, 11);
             dom.dataset.open = !text.trim();
-            run.hidden = !/<script\b/i.test(text);
+            run.hidden = !hasScript(text);
             result.hidden = !text.trim();
+            const wasOpened = isOpened;
+            isOpened = true;
             if (text === shown) return;
 
             const isFirst = !shown;
@@ -1609,7 +1660,7 @@ export class HtmlNode extends Block {
                 reload();
             }
             dom.setAttribute("aria-busy", true);
-            timer = setTimeout(() => check(text), isFirst ? 0 : DRAWING_PAUSE);
+            timer = setTimeout(() => check(text, wasOpened), isFirst ? 0 : DRAWING_PAUSE);
         };
     }
 }

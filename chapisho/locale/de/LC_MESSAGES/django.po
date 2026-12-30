@@ -2603,6 +2603,9 @@ msgid "New domain"
 msgstr "Neue Domain"
 
 #: chapisho/blog.py
+msgid "Interactive content"
+msgstr "Interaktiver Inhalt"
+
 msgid "Load content"
 msgstr "Inhalt laden"
 

@@ -11,6 +11,7 @@ from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import datetime
 from hashlib import sha256
+from html import unescape
 from http import HTTPStatus
 from itertools import groupby
 from typing import Any, cast
@@ -30,9 +31,9 @@ from django.utils.csp import CSP
 from django.utils.text import Truncator
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_http_methods, require_safe
-from markupsafe import Markup
+from markupsafe import Markup, escape
 
-from chapisho import cards, content, images, passwords, sharing, social, theme
+from chapisho import cards, content, custom_html, images, passwords, sharing, social, theme
 from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.middleware import (
@@ -75,6 +76,8 @@ MENTIONS_LENGTH = 200
 # the policy.
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
+LINK = re.compile(r"<link\b[^<>]*>", re.IGNORECASE)
+STYLESHEET = re.compile(r"""\brel\s*=\s*["']?stylesheet\b""", re.IGNORECASE)
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The code of a post, alone or behind its slug.
@@ -260,7 +263,8 @@ def head(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
     sources = image_credits(request, data) if is_public else Markup("")
-    return Markup("").join([metas, *links, sources, diagram_styles(data), embed_script(site, data)])
+    scripts = [embed_script(site, data), html_block_script(data)]
+    return Markup("").join([metas, *links, sources, diagram_styles(data), *scripts])
 
 
 def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -330,6 +334,13 @@ def embed_script(site: Site, data: dict[str, Any]) -> Markup:
     return script.format(static("js/frames.mjs"), static("js/embeds.mjs"), attributes)
 
 
+def html_block_script(data: dict[str, Any]) -> Markup:
+    if not is_shown("<iframe srcdoc=", data):
+        return Markup("")
+    script = Markup('<link rel="modulepreload" href="{}"><script type="module" src="{}"></script>')
+    return script.format(static("js/frames.mjs"), static("js/html_blocks.mjs"))
+
+
 def render(site: Site, template: str, data: dict[str, Any]) -> str:
     """The page in the theme of the site, or in the default theme if that one fails."""
 
@@ -381,12 +392,39 @@ def blog_page(
             # Other sites cannot load the image.
             card = None
         data["content_for_head"] = head(request, template, data, feeds, card)
-        html = render(site, template, data)
+        html = with_stylesheets(render(site, template, data))
 
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
     return with_sources(request, response, data)
+
+
+def stylesheets(html: str) -> str:
+    """The <link> elements of a page for its CSS, which a theme may name in any way."""
+
+    head = html.partition("<body")[0]
+    return "".join(link for link in LINK.findall(head) if STYLESHEET.search(link))
+
+
+def with_stylesheets(html: str) -> str:
+    """Give the frames of blocks for HTML the CSS of the page, so they look like the rest."""
+
+    if not content.CODE_FRAME.search(html):
+        return html
+
+    links = escape(stylesheets(html))
+    place = escape(custom_html.STYLESHEETS)
+    # The first one is that of the frame. Later ones are a text of the block.
+    return content.CODE_FRAME.sub(lambda frame: frame[0].replace(place, links, 1), html)
+
+
+def theme_stylesheets(site: Site) -> str:
+    """The same for the editor, from the smallest page of the theme."""
+
+    with localized(site):
+        data = {"site": site_data(site), "content_for_head": ""}
+        return stylesheets(render(site, "404", data))
 
 
 def with_sources(
@@ -403,7 +441,9 @@ def with_sources(
     if hosts := {host for html in shown for host in PLAYER.findall(html)}:
         additions["frame-src"] = [f"https://{host}" for host in sorted(hosts)]
     if any(CUSTOM_HTML in html for html in shown):
-        found = [match for html in shown for match in content.OWN_CODE.finditer(html)]
+        # A frame follows the policy of its page.
+        frames = [unescape(each[1]) for html in shown for each in content.CODE_FRAME.finditer(html)]
+        found = [match for html in [*shown, *frames] for match in content.OWN_CODE.finditer(html)]
         for directive, kind in (("style-src", "css"), ("script-src", "js")):
             codes = {match[kind] for match in found} - {None}
             additions[directive] = sorted(map(source_hash, codes))

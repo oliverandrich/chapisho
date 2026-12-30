@@ -49,6 +49,10 @@ async def serve_static(request: HttpRequest, path: str) -> HttpResponseBase:
     # heuristically, such as tailwind.css after a rebuild. A 304 keeps revalidation cheap.
     # mise run runserver passes --nostatic, so runserver leaves /static/ to this view.
     patch_cache_control(response, no_cache=True)
+    # As servestatic and Caddy do. The frame of a block for HTML has no origin, and loads the font
+    # of the theme only with this header.
+    response["Access-Control-Allow-Origin"] = "*"
+
     if isinstance(response, StreamingHttpResponse):
         content = response.streaming_content
         if isinstance(content, Iterable):

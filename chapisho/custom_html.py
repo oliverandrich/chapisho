@@ -3,16 +3,20 @@
 
 It may hold <style> and <script> elements. nh3 closes open elements and removes handlers,
 so a mistake stays within the block.
+Code with a script stands in a frame without an origin, so it reaches nothing outside of it.
 The studio never shows this HTML in its own pages, since htmx would follow its attributes.
 """
 
 import re
-from html import unescape
+from html import escape, unescape
 from html.parser import HTMLParser
 from urllib.parse import urlsplit
 
 import nh3
 from django.conf import settings
+from django.template.loader import render_to_string
+from django.utils.html import format_html
+from django.utils.safestring import SafeString, mark_safe
 from django.utils.translation import gettext as _
 
 # Characters of the code in a block.
@@ -179,6 +183,49 @@ def for_page(source: str) -> str:
     return "".join([*styles, html, *scripts])
 
 
+def has_script(source: str) -> bool:
+    """Whether what for_page() returned needs a frame. Even the word in a text is enough."""
+
+    return "<script" in source
+
+
+# As frames.mjs says it. A frame that needs more scrolls.
+MAX_HEIGHT = 5000
+# A form tells its script about a click only if it may be sent.
+# Without allow-same-origin, the frame has neither the cookies nor the rights of the page.
+SANDBOX = (
+    "allow-scripts allow-forms allow-modals allow-downloads allow-popups"
+    " allow-popups-to-escape-sandbox allow-top-navigation-by-user-activation"
+)
+# blog.py puts the stylesheets of the finished page here. In the frame, it is a comment.
+STYLESHEETS = "<!--stylesheets-->"
+
+
+def framed(html: str, height: int, narrow_height: int) -> SafeString:
+    """The frame with a document of its own. The heights are those that the editor measured."""
+
+    document = render_to_string(
+        "html_block.html", {"html": mark_safe(html), "stylesheets": mark_safe(STYLESHEETS)}
+    )
+    # CSS instead of attributes, since the page is on the screen before a script runs.
+    rules = "iframe { display: block; width: 100%; border: 0"
+    if height > 0:
+        rules += f"; height: {min(height, MAX_HEIGHT)}px"
+    rules += " }"
+    if narrow_height > 0:
+        narrow = min(narrow_height, MAX_HEIGHT)
+        rules += f"\n@media (width < 548px) {{ iframe {{ height: {narrow}px }} }}"
+    # content.CODE_FRAME reads the document again.
+    return format_html(
+        '<style>{}</style><iframe srcdoc="{}" sandbox="{}" title="{}" loading="lazy"></iframe>',
+        mark_safe(scoped(rules)),
+        # Django takes what a template returns for escaped already.
+        mark_safe(escape(document)),
+        SANDBOX,
+        _("Interactive content"),
+    )
+
+
 def _without_script_start(match: re.Match[str]) -> str:
     name, attributes, code = match.groups()
     if name == "script":
@@ -194,7 +241,7 @@ def without_script_tags(code: str) -> str:
 def is_empty(source: str) -> bool:
     """Whether readers see nothing. A script may build everything that they see."""
 
-    return not clean(source).strip() and "<script" not in for_page(source)
+    return not clean(source).strip() and not has_script(for_page(source))
 
 
 def scoped(css: str) -> str:

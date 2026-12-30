@@ -168,10 +168,17 @@ The editor sends the text to `draw_diagram()` in `writing.py` and shows the same
 `custom_html.py` holds the block for HTML of one's own, the node `html`, also with `<style>` and `<script>` elements. nh3 closes its elements and removes handlers.
 `for_page()` there keeps the code, for the page and the preview alone. `clean()` removes it, for feeds, Markdown and the search.
 Its CSS moves to the start of the block and holds for the block alone, through `@scope`. `with_sources()` in `blog.py` adds the hash of that CSS to the policy of the page.
-Its scripts run where and as somebody wrote them, admitted by their hashes too, and may reach the whole page. Nothing loads from other servers.
+A block with a script stands in a frame without an origin, as a `srcdoc` with a sandbox. The script reaches neither the page, nor cookies, nor the studio.
+Never add `allow-same-origin` to `SANDBOX` there. A blog may share its host with the studio, and a script would act for whoever is signed in.
+The frame follows the policy of its page, which admits its scripts and its CSS by their hashes. Nothing loads from other servers.
+`with_stylesheets()` in `blog.py` gives the frame the stylesheets of the finished page, so a theme needs nothing for it.
+`html_block.html` puts the elements of a page around the block, and `assets/css/html_block.css` takes their margins and backgrounds away.
+`assets/js/html_block.js` reports the height from the frame, and `html_blocks.mjs` applies it on the page.
 Only accounts with `Right.WRITE_CODE` add or change such code; `save()` in `writing.py` compares it. A signature lets an author undo a cut.
 Never put this HTML into a page of the studio, since htmx would follow its attributes. `content.render()` with `in_studio` shows the code.
-The editor shows the result in a sandboxed frame without an origin, `code_frame()` in `writing.py`. `assets/js/code_frame.js` runs there.
+The editor shows the result in a frame with the same document, `code_frame()` in `writing.py`. `assets/js/code_frame.js` runs there.
+The editor measures the height of a block with a script after a change and after "Run JavaScript", and the page keeps that place free.
+In Firefox, Playwright reads a frame as if somebody had clicked there, and a click may lead the page away. Tests of the sandbox let the page tell the result.
 The script runs there only after a click, since an endless loop could block the editor. A change loads the frame anew.
 Its `images` name the images of the media page in the HTML, so that they count as used.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.

@@ -33,6 +33,7 @@ from django.http import (
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.csp import CSP
+from django.utils.safestring import mark_safe
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_noop
 from django.views.decorators.cache import never_cache
@@ -54,7 +55,7 @@ from chapisho import (
     sharing,
     versions,
 )
-from chapisho.blog import entry_data, entry_path, link_title, series_box
+from chapisho.blog import entry_data, entry_path, link_title, series_box, theme_stylesheets
 from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
 from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
@@ -643,19 +644,22 @@ def check_code(request: HttpRequest, access: Access) -> JsonResponse:
 @csp_override(
     {
         # The code must not act with the rights of the account, so it belongs to no origin.
-        "sandbox": ["allow-scripts"],
+        "sandbox": ["allow-scripts", "allow-forms"],
         "default-src": [CSP.NONE],
         "script-src": [CSP.SELF, "blob:"],
         "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+        "font-src": [CSP.SELF],
         "img-src": [CSP.SELF, "data:"],
         "media-src": [CSP.SELF],
+        "form-action": [CSP.NONE],
         "frame-ancestors": [CSP.SELF],
     }
 )
 def code_frame(request: HttpRequest, access: Access) -> HttpResponse:
-    """An empty page, into which the editor puts the code of a block."""
+    """An empty page with the CSS of the theme, into which the editor puts the code of a block."""
 
-    return render(request, "studio/code_frame.html")
+    links = mark_safe(theme_stylesheets(access.site))
+    return render(request, "html_block.html", {"stylesheets": links, "is_preview": True})
 
 
 def entry_key(entry: Entry) -> str:

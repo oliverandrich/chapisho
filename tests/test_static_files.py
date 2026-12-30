@@ -30,6 +30,8 @@ class DebugStaticFilesTest(TestCase):
         # Last-Modified alone lets a browser reuse an old tailwind.css after a rebuild.
         response = await AsyncClient().get("/static/vendor/htmx/htmx.min.js")
         self.assertEqual(response.headers["Cache-Control"], "no-cache")
+        # The frame of a block for HTML has no origin, and shows the font of the theme.
+        self.assertEqual(response.headers["Access-Control-Allow-Origin"], "*")
 
     def test_outside_debug_django_serves_no_static_files(self):
         self.assertEqual(self.client.get("/static/vendor/htmx/htmx.min.js").status_code, 404)
