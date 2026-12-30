@@ -109,10 +109,8 @@ class LinksTest(LookCase):
 
     def test_an_unusable_link_says_why(self):
         foreign = Page.objects.create(site=self.other, title="Foreign", revision=1)
-        own = Page.objects.create(site=self.site, title="Own", revision=1)
         for fields, message in (
             ({}, "Choose a page or enter an address."),
-            ({"title": "A", "page": own.pk, "url": "/x/"}, "Choose a page or enter an address."),
             ({"url": "https://example.org"}, "This field is required."),
             ({"title": "A", "url": "javascript:alert(1)"}, "This is no address of a page."),
             ({"title": "A", "url": "java script:x"}, "This is no address of a page."),

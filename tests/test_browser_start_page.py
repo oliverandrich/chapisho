@@ -33,8 +33,15 @@ class StartPageTest(BrowserTestCase):
 
         self.page.get_by_role("link", name="Menus").click()
         self.page.locator("#menu").get_by_text("New link").click()
-        self.page.locator("#menu").get_by_label("Page").select_option("Latest posts")
-        self.page.locator("#menu").get_by_role("button", name="Add the link").click()
+        menu = self.page.locator("#menu")
+        address = menu.get_by_label("Address")
+        address.fill("no address")
+        for target in ("Archive", "Start", "Latest posts"):
+            menu.get_by_label("Page").select_option("Another address")
+            expect(address).to_be_visible()
+            menu.get_by_label("Page").select_option(target)
+            expect(address).to_be_hidden()
+        menu.get_by_role("button", name="Add the link").click()
         expect(self.page.locator("#menu-links")).to_contain_text("Blog")
 
         blog = f"http://ada.localhost:{urlsplit(self.url('/')).port}"

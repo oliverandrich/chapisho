@@ -15,7 +15,7 @@
         <header class="column flex flex-wrap items-baseline gap-x-8 gap-y-1 py-6 text-base font-medium text-strong sm:py-10">
             <a class="text-xl font-extrabold tracking-tight text-inherit no-underline hover:text-accent" href="/">{{ site.name }}</a>
             {% if site.menu.size > 0 %}
-                <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+                <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
             {% endif %}
         </header>
         <main class="flex-1">

@@ -345,7 +345,8 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
     link = {"title": "Example", "url": "https://example.org/"}
     icon_link = link | {"icon": "<svg></svg>", "is_profile": True}
     icon = {"src": "/media/sample.png", "width": 192, "height": 192}
-    links = {place: [icon_link if place == Link.Place.SOCIAL else link] for place in Link.Place}
+    item = link | {"is_current": True}
+    links = {place: [icon_link if place == Link.Place.SOCIAL else item] for place in Link.Place}
     frame = {
         "site": blog.site_data(site) | {"description": text, "icon": icon, **links},
         "content_for_head": Markup(""),

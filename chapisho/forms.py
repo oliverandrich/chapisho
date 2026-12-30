@@ -14,7 +14,7 @@ from django.core.files.uploadedfile import UploadedFile
 from django.core.validators import FileExtensionValidator
 from django.db.models import QuerySet
 from django.template.loader import render_to_string
-from django.utils import timezone
+from django.utils import timezone, translation
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
 from ithibati import conf
@@ -422,24 +422,33 @@ class MenuLinkForm(AddressForm):
         super().__init__(*args, instance=link, prefix=place, **kwargs)
 
 
+class GroupedSelect(forms.Select):
+    """Draws a line between the groups. Django gives each one a heading, or shows no border."""
+
+    template_name = "studio/_grouped_select.html"
+
+
 class TargetIterator(forms.models.ModelChoiceIterator):
     def __iter__(self):
         empty, *pages = super().__iter__()
-        return iter([empty, (TargetField.POSTS, _("Latest posts")), *pages])
+        groups = [list(TargetField.LISTS.items()), pages, [empty]]
+        return iter([("", group) for group in groups if group])
 
 
 class TargetField(PageField):
-    """A page of the site, or the list of its posts."""
+    """A page of the site, or a list of its posts."""
 
-    POSTS = "posts"
+    # By the name of the route.
+    LISTS = {"blog": _("Latest posts"), "archive": _("Archive")}  # noqa: RUF012
     iterator = TargetIterator
+    widget = GroupedSelect
 
     def clean(self, value: Any) -> Any:
-        return value if value == self.POSTS else super().clean(value)
+        return value if value in self.LISTS else super().clean(value)
 
 
 class LinkForm(MenuLinkForm):
-    """A link to a page of the site or to another address, but not to both."""
+    """A link to a page of the site or to another address."""
 
     class Meta:
         model = Link
@@ -452,20 +461,26 @@ class LinkForm(MenuLinkForm):
         pages = cast(PageField, self.fields["page"])
         pages.queryset = Page.objects.filter(site=site).written().order_by("title")
         pages.empty_label = _("Another address")
-        self.fields["url"].help_text = _("Only for a link to another address.")
         self.fields["title"].help_text = _("Leave it empty to use the title of the page.")
+
+    def clean_url(self) -> str:
+        # The form hides the address then, with whatever somebody has typed before.
+        return "" if self.cleaned_data.get("page") else super().clean_url()
 
     def clean(self) -> dict[str, Any]:
         data = super().clean() or self.cleaned_data
         if "url" in self.errors or "page" in self.errors:
             return data
 
-        if bool(data.get("page")) == bool(data.get("url")):
+        if not data.get("page") and not data.get("url"):
             raise ValidationError({"page": _("Choose a page or enter an address.")})
-        if data.get("page") == TargetField.POSTS:
-            # It leads to the start of the blog while the posts are there.
-            data["page"], data["url"] = None, list_url("blog", 1)
-            data["title"] = data.get("title") or "Blog"
+        if (name := data.get("page")) in TargetField.LISTS:
+            # That of the blog leads to its start while the posts are there.
+            data["page"], data["url"] = None, list_url(name, 1)
+            with translation.override(self.instance.site.language):
+                data["title"] = data.get("title") or (
+                    "Blog" if name == "blog" else str(TargetField.LISTS[name])
+                )
         if data.get("url") and not data.get("title") and "title" not in self.errors:
             raise ValidationError({"title": _("This field is required.")})
         return data

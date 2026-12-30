@@ -8,7 +8,12 @@
         {% csrf_token %}
         {% for error in form.non_field_errors %}<p class="error-message">{{ error }}</p>{% endfor %}
         {% for field in form %}
-            {% include "studio/_field.html" %}
+            {# The address of a link is that of the chosen page, if there is one. #}
+            {% if field.name == "url" and form.fields.page %}
+                <div class="not-group-has-[option[value='']:checked]:hidden">{% include "studio/_field.html" %}</div>
+            {% else %}
+                {% include "studio/_field.html" %}
+            {% endif %}
         {% endfor %}
         <div class="flex items-center gap-4">
             <button class="button-plain">{{ button }}</button>

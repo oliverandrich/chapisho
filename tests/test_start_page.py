@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """A page in place of the latest posts at the start of a blog."""
 
+import re
 from typing import Any
 from unittest import mock
 
@@ -8,7 +9,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
 
-from chapisho import mentions
+from chapisho import mentions, theme
 from chapisho.models import Domain, Link, Page, Site
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
@@ -39,9 +40,9 @@ class BlogTest(StartPageCase):
     def test_the_page_stands_at_the_start_and_the_posts_below_blog(self):
         self.assertEqual(self.get("/blog/")["Location"], "/")
         self.choose()
-        for theme in ("default", "plain"):
-            Site.objects.filter(pk=self.site.pk).update(theme=theme)
-            with self.subTest(theme):
+        for name in theme.names():
+            Site.objects.filter(pk=self.site.pk).update(theme=name)
+            with self.subTest(name):
                 start = self.get("/")
                 self.assertContains(start, "<p>Tea</p>", html=True)
                 self.assertContains(start, "<title>ada</title>", html=True)
@@ -180,17 +181,70 @@ class StudioTest(StartPageCase):
         self.assertContains(response, "/blog/")
         self.assertIsNone(self.start_page())
 
+    def test_a_menu_links_to_the_archive(self):
+        self.sign_in(Role.ADMIN)
+        url = reverse("add_link", args=["ada", "menu"])
+        for language, title, expected in (
+            ("en", "", "Archive"),
+            ("de", "", "Archiv"),
+            ("de", "Alles", "Alles"),
+        ):
+            with self.subTest(language=language, title=title):
+                Site.objects.filter(pk=self.site.pk).update(language=language)
+                self.client.post(url, {"menu-page": "archive", "menu-title": title})
+                link = Link.objects.latest("pk")
+                self.assertEqual((link.url, link.page, link.title), ("/archive/", None, expected))
+
+    def test_the_targets_of_a_link_stand_in_groups(self):
+        self.sign_in(Role.ADMIN)
+        html = self.client.get(reverse("menu_settings", args=["ada"])).text
+        [select] = re.findall(r'<select name="menu-page".*?</select>', html, re.DOTALL)
+        shown = re.findall(r"<hr>|(?<=>)[^<>]+(?=</option>)", select)
+        self.assertEqual(
+            shown, ["Latest posts", "Archive", "<hr>", "Welcome", "<hr>", "Another address"]
+        )
+
+        # Without a page, one line is enough.
+        Page.objects.all().delete()
+        html = self.client.get(reverse("menu_settings", args=["ada"])).text
+        [select] = re.findall(r'<select name="menu-page".*?</select>', html, re.DOTALL)
+        self.assertEqual(select.count("<hr>"), 1)
+
+    def test_the_menu_marks_the_present_page(self):
+        for address, title in (("/blog/", "Blog"), ("/archive/", "Archive")):
+            Link.objects.create(site=self.site, place="menu", url=address, title=title)
+        Link.objects.create(site=self.site, place="menu", page=self.page)
+
+        def marked(path: str) -> list[str]:
+            html = self.get(path).text
+            return re.findall(r'<a [^>]*aria-current="page"[^>]*>([^<]*)</a>', html)
+
+        for name in theme.names():
+            Site.objects.filter(pk=self.site.pk).update(theme=name, start_page=None)
+            with self.subTest(theme=name):
+                self.assertEqual(marked("/archive/"), ["Archive"])
+                self.assertEqual(marked(f"/{self.page.slug}/"), ["Welcome"])
+                # The posts are there while no page takes their place.
+                self.assertEqual(marked("/"), ["Blog"])
+                self.assertEqual(marked("/nothing/"), [])
+
+                self.choose()
+                self.assertEqual(marked("/"), ["Welcome"])
+                self.assertEqual(marked("/blog/"), ["Blog"])
+
     def test_a_menu_links_to_the_posts(self):
         self.sign_in(Role.ADMIN)
         url = reverse("add_link", args=["ada", "menu"])
         for title, expected in (("", "Blog"), ("News", "News")):
             with self.subTest(title):
-                self.client.post(url, {"menu-page": "posts", "menu-title": title})
+                self.client.post(url, {"menu-page": "blog", "menu-title": title})
                 link = Link.objects.latest("pk")
                 self.assertEqual((link.url, link.page, link.title), ("/blog/", None, expected))
-        both = {"menu-page": "posts", "menu-url": "https://a.example"}
-        self.assertEqual(self.client.post(url, both).status_code, 200)
-        self.assertEqual(Link.objects.count(), 2)
+        # The form hides the address then, so nobody would see what is wrong with it.
+        for typed in ("https://a.example", "no address"):
+            self.client.post(url, {"menu-page": "blog", "menu-url": typed})
+            self.assertEqual(Link.objects.latest("pk").url, "/blog/")
+        self.assertEqual(Link.objects.count(), 4)
 
         self.client.post(url, {"menu-page": self.page.pk})
         self.assertEqual(Link.objects.latest("pk").page, self.page)

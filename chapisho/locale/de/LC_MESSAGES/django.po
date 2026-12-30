@@ -1220,10 +1220,6 @@ msgid "Another address"
 msgstr "Andere Adresse"
 
 #: chapisho/forms.py
-msgid "Only for a link to another address."
-msgstr "Nur für einen Link zu einer anderen Adresse."
-
-#: chapisho/forms.py
 msgid "Leave it empty to use the title of the page."
 msgstr "Leer lassen, um den Titel der Seite zu verwenden."
 
@@ -3461,3 +3457,6 @@ msgstr "Vorheriges Bild"
 
 msgid "Next image"
 msgstr "Nächstes Bild"
+
+msgid "Archive"
+msgstr "Archiv"

@@ -121,6 +121,7 @@ Its templates are Liquid, since a theme may come from anybody. They get plain va
 Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
 The settings of a site hold its description, its icon and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
+`TargetField.LISTS` in `forms.py` holds the lists that a link can lead to, by the name of their route. Its `is_current` tells a theme that it leads to the present page.
 `site_icon.py` turns an uploaded image into `Site.icon`, a square PNG of 192 pixels that is none of the media.
 `head()` in `blog.py` names it as the icon of each page, so a theme needs nothing for that. A theme may show it as `site.icon`, with `src`, `width` and `height`.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.

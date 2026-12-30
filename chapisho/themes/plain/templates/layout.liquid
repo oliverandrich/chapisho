@@ -18,8 +18,8 @@
         </main>
         <footer>
             <nav aria-label="{{ 'menu' | t }}">
-                {% for item in site.menu %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
-                {% for item in site.footer %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
+                {% for item in site.menu %}<a href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
+                {% for item in site.footer %}<a href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a> {% endfor %}
                 {% if site.feed_url != blank %}<a href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}
             </nav>
             {% if site.social.size > 0 %}

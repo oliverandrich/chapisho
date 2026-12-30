@@ -1,0 +1,1 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<select name="{{ widget.name }}"{% include "django/forms/widgets/attrs.html" %}>{% for _name, options, _index in widget.optgroups %}{% if not forloop.first %}<hr>{% endif %}{% for option in options %}{% include option.template_name with widget=option %}{% endfor %}{% endfor %}</select>

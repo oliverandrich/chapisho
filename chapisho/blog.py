@@ -103,6 +103,8 @@ LINK = re.compile(r"<link\b[^<>]*>", re.IGNORECASE)
 STYLESHEET = re.compile(r"""\brel\s*=\s*["']?stylesheet\b""", re.IGNORECASE)
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
+# The end of the address of a later page in a list.
+NUMBERED = re.compile(r"page/\d+/$", re.ASCII)
 # The code of a post, alone or behind its slug.
 POST_ADDRESS = re.compile(
     rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}}|[a-z0-9]{{{SECRET_LENGTH}}})", re.IGNORECASE
@@ -128,9 +130,10 @@ def picture_data(picture: content.Picture) -> dict[str, Any]:
     return data
 
 
-def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
+def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[str, Any]:
     """What a theme gets about the site: its name, its icon and its links.
 
+    Those to `path` in the menu and the footer are marked as the present page.
     A reader who does not know the password of the site gets its name alone.
     """
 
@@ -152,10 +155,12 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
         if link.service:
             links[link.place].append(icon_link_data(link))
         elif link.page is None:
-            links[link.place].append({"title": link.title, "url": link.url})
+            shown = {"title": link.title, "url": link.url, "is_current": link.url == path}
+            links[link.place].append(shown)
         elif link.page.is_reachable:
             title = link.title or link.page.public_title or link.page.address
-            links[link.place].append({"title": title, "url": entry_path(link.page)})
+            url = entry_path(link.page)
+            links[link.place].append({"title": title, "url": url, "is_current": url == path})
 
     side = site_icon.SIDE
     icon = {"src": site.icon.url, "width": side, "height": side} if site.icon else None
@@ -484,7 +489,8 @@ def blog_page(
     with localized(site):
         # The link of a preview comes from the studio and shows the whole page.
         is_locked = passwords.is_locked(request, site) and "notice" not in data
-        data = {"site": site_data(site, is_locked=is_locked)} | data
+        path = menu_path(request, template, data)
+        data = {"site": site_data(site, is_locked=is_locked, path=path)} | data
         if site.password and not ("entry" in data and data["entry"]["is_unlisted"]):
             # Other sites cannot load the image.
             card = None
@@ -495,6 +501,19 @@ def blog_page(
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
     return with_sources(request, response, html, data)
+
+
+def menu_path(request: SiteRequest, template: str, data: dict[str, Any]) -> str:
+    """The address that a menu has for the page."""
+
+    if "entry" in data:
+        # A preview has another one.
+        return data["entry"]["url"]
+
+    path = NUMBERED.sub("", request.path)
+    is_start = template == "timeline" and path == reverse("home", urlconf=BLOG_URLCONF)
+    # The address of the posts in a menu, which leads to the start while they are there.
+    return list_url("blog", 1) if is_start else path
 
 
 def stylesheets(html: str) -> str:
