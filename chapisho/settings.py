@@ -421,6 +421,9 @@ PG_SSE = {
 # https://django-tailwind-cli.andrich.me/settings/
 TAILWIND_CLI_USE_DAISY_UI = False
 TAILWIND_CLI_SRC_CSS = "chapisho/styles/app.css"
+# One release, since theme_styles.py must know every rule of the CLI that loads a file. It also
+# keeps a server from asking GitHub during an upload. The tests check a newer one.
+TAILWIND_CLI_VERSION = "4.3.5"
 
 # AI bots that no site refuses. Some build link previews or serve Siri and Spotlight. Ordinary
 # search engines such as Sogou have the word spider in their user agent. People read in the app

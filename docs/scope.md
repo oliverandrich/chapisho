@@ -98,12 +98,13 @@ One account can hold a different role on each site.
 ## Themes
 
 - Each site picks its theme. Chapisho ships at least one.
-- Site admins can upload themes in a later step.
+- Site admins can upload themes as ZIP files, each for one site.
 - Uploaded templates are untrusted code. They must reach neither settings nor other sites' data.
 - Every theme therefore receives plain data, never model instances, from the first theme on.
 - Code with a known language gets classes for colors, such as `code-keyword`. The theme sets the colors.
 - Mermaid diagrams become an SVG on the server. A theme sets their colors with variables such as `--pele-fg`.
-- Themes bring compiled CSS. A server needs no Tailwind run for an uploaded theme.
+- A theme brings finished CSS or a `tailwind.css`, which the server compiles once, during the upload.
+- A theme holds no JavaScript.
 - Templates are written in [Liquid](https://shopify.github.io/liquid/), with a budget of steps per page.
 - A theme holds its texts as one JSON file per language. The language of the site applies.
 - A site has one language. Translations of a post are out of scope.

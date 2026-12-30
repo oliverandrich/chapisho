@@ -2662,8 +2662,28 @@ msgid "The files of a theme may have %(size)s at most."
 msgstr "Die Dateien eines Themes dürfen zusammen höchstens %(size)s groß sein."
 
 #, python-format
-msgid "The file %(name)s does not belong into a theme. It consists of theme.json and the folders templates, locales and assets, with styles, fonts and images."
-msgstr "Die Datei %(name)s gehört nicht in ein Theme. Es besteht aus theme.json und den Ordnern templates, locales und assets, mit CSS, Schriften und Bildern."
+msgid "The file %(name)s does not belong into a theme. It consists of theme.json, perhaps a tailwind.css, and the folders templates, locales and assets, with styles, fonts and images."
+msgstr "Die Datei %(name)s gehört nicht in ein Theme. Es besteht aus theme.json, bei Bedarf einer tailwind.css und den Ordnern templates, locales und assets, mit CSS, Schriften und Bildern."
+
+#, python-format
+msgid "%(name)s may have %(count)d characters at most."
+msgstr "%(name)s darf höchstens %(count)d Zeichen haben."
+
+#, python-format
+msgid "This rule is not allowed: %(rule)s. A theme may import tailwindcss and use its plugins typography, forms and aspect-ratio. Tailwind finds the templates by itself."
+msgstr "Diese Regel ist nicht erlaubt: %(rule)s. Ein Theme darf tailwindcss importieren und dessen Plugins typography, forms und aspect-ratio nutzen. Die Templates findet Tailwind von selbst."
+
+msgid "The result is too large."
+msgstr "Das Ergebnis ist zu groß."
+
+msgid "Tailwind takes too long."
+msgstr "Tailwind braucht zu lange."
+
+msgid "Tailwind failed."
+msgstr "Tailwind ist gescheitert."
+
+msgid "This server cannot compile Tailwind CSS, since its CLI is missing."
+msgstr "Dieser Server kann Tailwind CSS nicht kompilieren, weil die CLI fehlt."
 
 #, python-format
 msgid "A theme may hold no JavaScript, but there is %(name)s."

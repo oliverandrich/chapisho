@@ -5,6 +5,7 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import time
 from io import BytesIO
 from pathlib import Path
@@ -18,8 +19,9 @@ from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
+from django_tailwind_cli.config import get_config
 
-from chapisho import tasks, theme, theme_uploads
+from chapisho import tasks, theme, theme_styles, theme_uploads
 from chapisho.models import Mention, Page, Series, UploadedTheme
 from chapisho.passwords import make_password
 from tests.test_site_themes import SETTINGS, SiteThemeCase
@@ -264,6 +266,156 @@ class RefusalTest(UploadCase):
     def test_an_endless_page(self):
         endless = "{% for a in (1..9999999) %}x{% endfor %}"
         self.assert_refused(self.files() | {"templates/entry.liquid": endless}, "error-message")
+
+
+class TailwindTest(UploadCase):
+    """The CLI runs JavaScript and reads any file, unless check() refuses the rule."""
+
+    START = '@import "tailwindcss";\n'
+
+    def with_styles(self, css: str | bytes, **changes: Any) -> dict[str, bytes | str]:
+        layout = (theme.THEMES / "plain/templates/layout.liquid").read_text()
+        link = '<link rel="stylesheet" href="{{ \'tailwind.css\' | asset_url }}"></head>'
+        files = self.files(mark="<i class='mt-[5px] prose'></i>")
+        files["templates/layout.liquid"] = layout.replace("</head>", link)
+        return files | {"tailwind.css": css} | changes
+
+    def styles(self) -> str:
+        [theme_] = UploadedTheme.objects.all()
+        return (self.root / theme_.version / "assets/tailwind.css").read_text()
+
+    def test_the_upload_compiles_the_classes_of_the_templates(self):
+        css = self.START + ".own { @apply pt-[7px]; }"
+        self.assertRedirects(self.upload(self.with_styles(css)), SETTINGS)
+        self.choose("sea")
+        [address] = re.findall(r'href="(/theme/[^"]+/tailwind\.css)"', self.get().text)
+        self.assertEqual(self.get(address).text, self.styles())
+        for part in ("margin-top:5px", ".own{padding-top:7px}"):
+            self.assertIn(part, self.styles())
+        self.assertNotIn("@import", self.styles())
+
+    def test_the_plugins_of_the_cli(self):
+        uses = {
+            "typography": ("prose", "--tw-prose-body"),
+            "forms": ("form-input", ".form-input"),
+            "aspect-ratio": ("aspect-w-4 aspect-h-3", "--tw-aspect-w"),
+        }
+        for name, (classes, part) in uses.items():
+            for end in (";", " { }") if name != "aspect-ratio" else (";",):
+                with self.subTest(name=name, end=end):
+                    css = f"{self.START}@plugin '@tailwindcss/{name}'{end}"
+                    files = self.with_styles(css)
+                    files["templates/spare.liquid"] = f'<i class="{classes}"></i>'
+                    self.assertRedirects(self.upload(files), SETTINGS)
+                    self.assertIn(part, self.styles())
+                    UploadedTheme.objects.all().delete()
+
+    def test_the_usual_rules_are_admitted(self):
+        css = """
+            @layer theme, base, components, utilities;
+            @import "tailwindcss/theme.css" layer(theme) theme(static);
+            @import 'tailwindcss/utilities' layer(utilities) source(none);
+            @tailwind utilities;
+            @theme { --color-sea: #0f766e; }
+            @custom-variant dark (&:where(.dark, .dark *));
+            @utility wide { width: 90rem; }
+            @media (min-width: 40rem) { a { @apply text-sea; } }
+            @media screen and (min-aspect-ratio: 16/9) { a { color: red; } }
+            /* Written by ada@example.org */
+            @font-face { font-family: "Sea"; src: url("sea.woff2"); }
+        """
+        self.assertRedirects(self.upload(self.with_styles(css)), SETTINGS)
+
+    def test_what_loads_code_or_files(self):
+        for rule in (
+            '@plugin "./evil.js";',
+            '@plugin "@tailwindcss/typography/../../evil.js";',
+            '@plugin "daisyui";',
+            '@plu/* x */gin "./evil.js";',
+            '@/**/plugin "./evil.js";',
+            '@plugin/**/"./evil.js";',
+            '@plugin\n"./evil.js";',
+            '@plugin "@tailwindcss/forms" "./evil.js";',
+            'a { content: "/*"; } @plugin "./evil.js"; b { content: "*/"; }',
+            '@plu\\\ngin "./evil.js";',
+            '@config "./evil.js";',
+            '@source "/etc";',
+            '@source not "/etc";',
+            '@source inline("{1..99999999}");',
+            '@reference "/etc/passwd";',
+            '@import "/etc/passwd";',
+            '@import url("/etc/passwd");',
+            '@import "tailwindcss" source("/etc");',
+            '@import "tailwindcss" layer(a) source("/etc");',
+            '@import "tailwindcss/../../secret.css";',
+            '@import "https://example.org/a.css";',
+            '@tailwind utilities source("/etc");',
+            '@media source("/etc") { @tailwind utilities; }',
+            "@media print source('/etc') { @tailwind utilities; }",
+            '@media\nsource("/etc") { @tailwind utilities; }',
+            '@media sou/**/rce("/etc") { @tailwind utilities; }',
+            '@media /*{*/ source("/etc") { @tailwind utilities; }',
+            '@media "{" source("/etc") { @tailwind utilities; }',
+            '@layer a { @media source("/etc") { @tailwind utilities; } }',
+        ):
+            with self.subTest(rule), mock.patch.object(theme_styles, "run") as run:
+                self.assert_refused(self.with_styles(self.START + rule), "tailwind.css, line")
+                run.assert_not_called()
+
+    def test_no_new_rule_of_the_cli_loads_anything(self):
+        # Those that it names in its own code. After an update of the CLI, look at the new ones.
+        known = {
+            "apply", "charset", "config", "custom", "import", "keyframes", "layer", "media",
+            "plugin", "reference", "slot", "source", "supports", "tailwind", "theme",
+            "utility", "variant",
+        }  # fmt: skip
+        code = get_config().cli_path.read_bytes()
+        found = {each.decode() for each in re.findall(rb"`@([a-z]{4,})[` -]", code)}
+        self.assertIn("plugin", found)
+        self.assertEqual(found - known, set())
+
+    def test_the_ends_of_lines_hide_nothing(self):
+        for end in ("\r", "\r\n", "\n"):
+            with self.subTest(end), TemporaryDirectory() as folder:
+                found = Path(folder) / "found"
+                script = f"require('fs').writeFileSync('{found}', ''); module.exports = () => {{}}"
+                (Path(folder) / "evil.js").write_text(script)
+                css = f'{self.START}@plu{end}gin "{folder}/evil.js";'
+                self.assertRedirects(self.upload(self.with_styles(css)), SETTINGS)
+                self.assertFalse(found.exists())
+
+    def test_the_cli_knows_nothing_about_the_server(self):
+        real = subprocess.run
+        with mock.patch.object(subprocess, "run", side_effect=real) as run:
+            self.upload(self.with_styles(self.START))
+        options = run.call_args.kwargs
+        self.assertEqual(set(options["env"]), {"HOME", "TMPDIR", "NO_COLOR"})
+        self.assertFalse(options["cwd"].exists())
+        self.assertFalse(options["cwd"].is_relative_to(settings.BASE_DIR))
+
+    def test_errors(self):
+        for css, text in (
+            ("a { color: red;", "tailwind.css, line 1: Missing closing }"),
+            (f"{self.START}a {{ @apply nonsense; }}", "tailwind.css: Cannot apply unknown"),
+            (b"\xff", "tailwind.css: "),
+            ("a" * 200_001, "200000"),
+        ):
+            with self.subTest(css[:30]):
+                self.assert_refused(self.with_styles(css), text)
+        with mock.patch.object(theme_styles, "SECONDS", 0.001):
+            self.assert_refused(self.with_styles(self.START), "takes too long")
+        with mock.patch.object(theme_styles, "MAX_RESULT", 10):
+            self.assert_refused(self.with_styles(self.START), "too large")
+        with self.settings(TAILWIND_CLI_VERSION="4.0.1"):
+            self.assert_refused(self.with_styles(self.START), "CLI is missing")
+
+    def test_the_download_holds_the_source_alone(self):
+        self.upload(self.with_styles(self.START))
+        response = self.client.get(reverse("download_theme", args=["ada", "sea"]))
+        with ZipFile(BytesIO(response.content)) as archive:
+            names = archive.namelist()
+        self.assertIn("sea/tailwind.css", names)
+        self.assertNotIn("sea/assets/tailwind.css", names)
 
 
 class SampleTest(UploadCase):

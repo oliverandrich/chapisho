@@ -33,7 +33,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST, require_safe
 from markupsafe import Markup
 
-from chapisho import blog, content, site_themes, theme
+from chapisho import blog, content, site_themes, theme, theme_styles
 from chapisho.forms import UploadThemeForm
 from chapisho.models import Link, Post, Site, UploadedTheme
 from chapisho.rights import Access, Right, site_view
@@ -46,6 +46,8 @@ MAX_FILES = 300
 # The templates that blog.py asks for.
 PAGES = ("layout", "timeline", "entry", "archive", "series", "password", "404")
 SCRIPTS = (".cjs", ".js", ".mjs", ".ts")
+# What may lie beside the folders.
+NAMES = (theme.DECLARATION, theme_styles.SOURCE, "LICENSE")
 NOTES = (".md", ".txt")
 # A file system admits 255 characters.
 PART = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.@+-]{0,199}")
@@ -148,8 +150,9 @@ def unzip(archive: ZipFile) -> Files:
 
 def not_allowed(name: str) -> ValidationError:
     text = _(
-        "The file %(name)s does not belong into a theme. It consists of theme.json and the folders"
-        " templates, locales and assets, with styles, fonts and images."
+        "The file %(name)s does not belong into a theme. It consists of theme.json, perhaps a"
+        " tailwind.css, and the folders templates, locales and assets, with styles, fonts and"
+        " images."
     )
     return ValidationError(text % {"name": name})
 
@@ -164,7 +167,7 @@ def check_file(name: str) -> None:
 
     match parts:
         case [_file]:
-            is_known = name in (theme.DECLARATION, "LICENSE") or suffix in NOTES
+            is_known = name in NAMES or suffix in NOTES
         case ["templates", *_rest]:
             is_known = suffix == ".liquid"
         case ["locales", _file]:
@@ -227,6 +230,8 @@ def unpack(site: Site, files: Files, version: str) -> None:
             path = new / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(data)
+        # The layout names the result.
+        theme_styles.compile_styles(new)
         try_out(site, files, new, site_themes.address_of(version))
 
         if folder.exists():
@@ -375,6 +380,9 @@ def packed(name: str, folder: Path) -> bytes:
 
     files = {path.relative_to(folder): path.read_bytes() for path in sorted(folder.rglob("*"))
              if path.is_file()}  # fmt: skip
+    if Path(theme_styles.SOURCE) in files:
+        # The upload compiles it anew.
+        files.pop(Path(theme_styles.RESULT), None)
     if name in theme.names():
         declaration = Path(theme.DECLARATION)
         declared = {"settings": []} | json.loads(files.get(declaration, b"{}"))

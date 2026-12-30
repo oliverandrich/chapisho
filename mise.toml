@@ -67,6 +67,8 @@ description = "Run the test suite with coverage"
 # No --settings: manage.py already points at the project's settings, which is where TEST_RUNNER
 # lives. The justfile this replaced named a tests.settings module that never existed.
 run = [
+  # The tests of uploaded themes compile their CSS.
+  "uv run python manage.py tailwind build",
   "uv run python -m coverage run manage.py test --exclude-tag browser",
   "uv run python -m coverage report",
 ]
