@@ -1499,8 +1499,8 @@ msgid "Reactions"
 msgstr "Reaktionen"
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
-msgid "Other sites tell your blog when they link to a post or page. The first mention from a site waits for your approval. Later ones from there appear at once."
-msgstr "Andere Websites melden deinem Blog, wenn sie auf einen Beitrag oder eine Seite verlinken. Die erste Erwähnung einer Website wartet auf deine Freigabe. Weitere von dort erscheinen sofort."
+msgid "Here you find links from other sites and replies from Mastodon. The first reaction from a site or person waits for your approval. Later ones appear at once."
+msgstr "Hier findest du Links von anderen Websites und Antworten von Mastodon. Die erste Reaktion einer Website oder Person wartet auf deine Freigabe. Weitere erscheinen sofort."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 #, python-format
@@ -1508,8 +1508,8 @@ msgid "about “%(entry)s”"
 msgstr "zu „%(entry)s“"
 
 #: chapisho/templates/studio/_mentions.html
-msgid "Once you approve a mention, later ones from the same site appear at once. On Mastodon this holds for the person alone."
-msgstr "Gibst du eine Erwähnung frei, erscheinen weitere von dieser Website sofort. Bei Mastodon gilt das nur für die Person."
+msgid "Once you approve a reaction, later ones from the same site appear at once. On Mastodon this holds for the person alone."
+msgstr "Gibst du eine Reaktion frei, erscheinen weitere von dieser Website sofort. Bei Mastodon gilt das nur für die Person."
 
 #: chapisho/templates/studio/_mentions.html
 msgid "Show more"
@@ -1533,8 +1533,8 @@ msgstr "Löschen. Die andere Website kann sie erneut senden. Soll sie wegbleiben
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 #, python-format
-msgid "Readers see it now. New mentions from %(host)s appear at once."
-msgstr "Leser sehen sie jetzt. Neue Erwähnungen von %(host)s erscheinen sofort."
+msgid "Readers see it now. New reactions from %(host)s appear at once."
+msgstr "Leser sehen sie jetzt. Neue Reaktionen von %(host)s erscheinen sofort."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 msgid "Readers see it now."
@@ -1546,10 +1546,10 @@ msgstr "Ausgeblendet. Leser sehen sie nicht mehr."
 
 #: chapisho/templates/studio/overview.html
 #, python-format
-msgid "%(number)s webmention waits for approval"
-msgid_plural "%(number)s webmentions wait for approval"
-msgstr[0] "%(number)s Webmention wartet auf Freigabe"
-msgstr[1] "%(number)s Webmentions warten auf Freigabe"
+msgid "%(number)s reaction waits for approval"
+msgid_plural "%(number)s reactions wait for approval"
+msgstr[0] "%(number)s Reaktion wartet auf Freigabe"
+msgstr[1] "%(number)s Reaktionen warten auf Freigabe"
 
 #: chapisho/models.py chapisho/forms.py
 msgctxt "reference"
@@ -1910,20 +1910,20 @@ msgstr "blockierte Websites"
 
 #: chapisho/moderation.py
 #, python-format
-msgid "Blocked %(host)s. Its webmentions are deleted, and new ones are refused."
-msgstr "%(host)s ist blockiert. Die Webmentions von dort sind gelöscht, neue werden abgelehnt."
+msgid "Blocked %(host)s. Earlier reactions are deleted, and new ones are refused."
+msgstr "%(host)s ist blockiert. Bisherige Reaktionen sind gelöscht, neue werden abgelehnt."
 
 #: chapisho/moderation.py
 #, python-format
-msgid "%(host)s may send webmentions again."
-msgstr "%(host)s darf wieder Webmentions senden."
+msgid "The blog accepts reactions from %(host)s again."
+msgstr "Der Blog nimmt wieder Reaktionen von %(host)s an."
 
 #: chapisho/templates/studio/_mentions.html
 #, python-format
-msgid "This deletes %(number)s webmention from %(host)s and refuses new ones."
-msgid_plural "This deletes %(number)s webmentions from %(host)s and refuses new ones."
-msgstr[0] "Damit löschst du %(number)s Webmention von %(host)s, und neue werden abgelehnt."
-msgstr[1] "Damit löschst du %(number)s Webmentions von %(host)s, und neue werden abgelehnt."
+msgid "This deletes %(number)s reaction from %(host)s and refuses new ones."
+msgid_plural "This deletes %(number)s reactions from %(host)s and refuses new ones."
+msgstr[0] "Damit löschst du %(number)s Reaktion von %(host)s, und neue werden abgelehnt."
+msgstr[1] "Damit löschst du %(number)s Reaktionen von %(host)s, und neue werden abgelehnt."
 
 #: chapisho/templates/studio/_mentions.html
 msgid "Block the site"
@@ -1967,12 +1967,12 @@ msgid "Nothing waits for your approval."
 msgstr "Gerade wartet nichts auf deine Freigabe."
 
 #: chapisho/templates/studio/mentions.html
-msgid "Nothing here yet. You find the webmentions here that you approved or hid, and later ones from approved sites."
-msgstr "Hier ist noch nichts. Hier findest du die Webmentions, die du freigegeben oder ausgeblendet hast, und spätere von freigegebenen Websites."
+msgid "Nothing here yet. You find the reactions here that you approved or hid, and those that appeared at once."
+msgstr "Hier ist noch nichts. Hier findest du die Reaktionen, die du freigegeben oder ausgeblendet hast, und die, die sofort erschienen sind."
 
 #: chapisho/templates/studio/blocked_hosts.html
-msgid "No site is blocked. You can block one beside its webmentions."
-msgstr "Keine Website ist blockiert. Blockieren kannst du eine neben ihren Webmentions."
+msgid "No site is blocked. You can block one beside its reactions."
+msgstr "Keine Website ist blockiert. Blockieren kannst du eine neben ihren Reaktionen."
 
 #: chapisho/templatetags/studio.py chapisho/templates/studio/site_settings.html
 msgid "General"
@@ -2256,10 +2256,10 @@ msgstr ""
 
 #: chapisho/moderation.py
 #, python-format
-msgid "Readers see %(number)s webmention now."
-msgid_plural "Readers see %(number)s webmentions now."
-msgstr[0] "Leser sehen jetzt %(number)s Webmention."
-msgstr[1] "Leser sehen jetzt %(number)s Webmentions."
+msgid "Readers see %(number)s reaction now."
+msgid_plural "Readers see %(number)s reactions now."
+msgstr[0] "Leser sehen jetzt %(number)s Reaktion."
+msgstr[1] "Leser sehen jetzt %(number)s Reaktionen."
 
 #: chapisho/moderation.py
 #, python-format
@@ -2270,17 +2270,17 @@ msgstr[1] "%(number)s Webmentions bleiben ausgeblendet, weil ihre Seiten nicht m
 
 #: chapisho/moderation.py
 #, python-format
-msgid "%(number)s webmention is hidden."
-msgid_plural "%(number)s webmentions are hidden."
-msgstr[0] "%(number)s Webmention ist ausgeblendet."
-msgstr[1] "%(number)s Webmentions sind ausgeblendet."
+msgid "%(number)s reaction is hidden."
+msgid_plural "%(number)s reactions are hidden."
+msgstr[0] "%(number)s Reaktion ist ausgeblendet."
+msgstr[1] "%(number)s Reaktionen sind ausgeblendet."
 
 #: chapisho/moderation.py
 #, python-format
-msgid "%(number)s webmention is deleted."
-msgid_plural "%(number)s webmentions are deleted."
-msgstr[0] "%(number)s Webmention ist gelöscht."
-msgstr[1] "%(number)s Webmentions sind gelöscht."
+msgid "%(number)s reaction is deleted."
+msgid_plural "%(number)s reactions are deleted."
+msgstr[0] "%(number)s Reaktion ist gelöscht."
+msgstr[1] "%(number)s Reaktionen sind gelöscht."
 
 #: chapisho/templates/studio/_mention_actions.html
 msgid "The other sites may send them again; to keep them away, hide them."
@@ -2387,8 +2387,8 @@ msgid "Before: %(state)s"
 msgstr "Vorher: %(state)s"
 
 #: chapisho/templates/studio/_mentions.html
-msgid "Block the site. The blog then refuses its webmentions."
-msgstr "Website blockieren. Der Blog lehnt ihre Webmentions dann ab."
+msgid "Block the site. The blog then refuses all reactions from there."
+msgstr "Website blockieren. Der Blog lehnt dann alle Reaktionen von dort ab."
 
 #: chapisho/models.py
 msgid "While writing"
@@ -2811,16 +2811,6 @@ msgstr "Löschen. Es kommt nicht zurück."
 #, python-format
 msgid "Content warning: %(warning)s"
 msgstr "Inhaltswarnung: %(warning)s"
-
-#, python-format
-msgid "Blocked %(host)s. Their mentions are deleted, and no new ones appear."
-msgstr "%(host)s ist blockiert. Die Erwähnungen sind gelöscht, und neue erscheinen nicht."
-
-#, python-format
-msgid "This deletes %(number)s mention from %(person)s and refuses new ones."
-msgid_plural "This deletes %(number)s mentions from %(person)s and refuses new ones."
-msgstr[0] "Das löscht %(number)s Erwähnung von %(person)s und lehnt neue ab."
-msgstr[1] "Das löscht %(number)s Erwähnungen von %(person)s und lehnt neue ab."
 
 msgid "Deleted"
 msgstr "Gelöscht"

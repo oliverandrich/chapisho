@@ -78,7 +78,7 @@ class ReactionsTest(BrowserTestCase):
         row = page.get_by_role("listitem").filter(has_text="What a nice place!")
         expect(row).to_contain_text("@eve@other.example")
         row.get_by_role("button", name="Approve").click()
-        expect(page.get_by_text("New mentions from @eve@other.example")).to_be_visible()
+        expect(page.get_by_text("New reactions from @eve@other.example")).to_be_visible()
         for text in ("Next week.", "The butler did it."):
             row = page.get_by_role("listitem").filter(has_text=text)
             row.get_by_role("button", name="Approve").click()

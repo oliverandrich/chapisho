@@ -205,7 +205,7 @@ class WebmentionTest(BrowserTestCase):
             page.get_by_role("checkbox", name=f"Select eve{number}.example").check()
         expect(bar).to_contain_text("2 selected")
         bar.get_by_role("button", name="Approve").click()
-        expect(page.get_by_text("Readers see 2 webmentions now.")).to_be_visible()
+        expect(page.get_by_text("Readers see 2 reactions now.")).to_be_visible()
         expect(bar).to_be_hidden()
         self.assertEqual(Mention.objects.filter(status="shown").count(), 2)
 
@@ -213,7 +213,7 @@ class WebmentionTest(BrowserTestCase):
         bar.get_by_role("button", name="Select all").click()
         bar.get_by_role("button", name="Delete", exact=True).click()
         bar.get_by_role("button", name="Delete for good (2)").click()
-        expect(page.get_by_text("2 webmentions are deleted.")).to_be_visible()
+        expect(page.get_by_text("2 reactions are deleted.")).to_be_visible()
         self.assertFalse(Mention.objects.filter(status="waiting").exists())
 
         page.get_by_role("link", name="Checked", exact=True).click()
@@ -221,7 +221,7 @@ class WebmentionTest(BrowserTestCase):
         page.set_viewport_size({"width": 360, "height": 800})
         expect(bar.get_by_role("button", name="Delete", exact=True)).to_be_in_viewport(ratio=1)
         bar.get_by_role("button", name="Hide").click()
-        expect(page.get_by_text("1 webmention is hidden.")).to_be_visible()
+        expect(page.get_by_text("1 reaction is hidden.")).to_be_visible()
 
     def test_a_site_is_blocked_and_let_in_again(self):
         for path in ("a/", "b/"):
@@ -231,9 +231,7 @@ class WebmentionTest(BrowserTestCase):
         page = self.page
         page.goto(self.url("/sites/ada/mentions/"))
         page.get_by_role("button", name="Block the site").first.click()
-        expect(
-            page.get_by_text("This deletes 2 webmentions from eve.example").first
-        ).to_be_visible()
+        expect(page.get_by_text("This deletes 2 reactions from eve.example").first).to_be_visible()
         # Only one popover is open, and the buttons of the rows stand outside of it.
         page.locator(":popover-open").get_by_role("button", name="Block the site").click()
         expect(page.get_by_text("Blocked eve.example.")).to_be_visible()
@@ -241,5 +239,7 @@ class WebmentionTest(BrowserTestCase):
 
         page.get_by_role("link", name="Blocked sites").click()
         page.get_by_role("button", name="Lift the block").click()
-        expect(page.get_by_text("eve.example may send webmentions again.")).to_be_visible()
+        expect(
+            page.get_by_text("The blog accepts reactions from eve.example again.")
+        ).to_be_visible()
         expect(page.get_by_text("No site is blocked.")).to_be_visible()

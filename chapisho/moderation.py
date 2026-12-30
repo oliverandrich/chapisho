@@ -168,7 +168,7 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
             # A hidden one without an address is empty, since its page no longer links here.
             case "show" if mention.url:
                 same.update(status=Status.SHOWN)
-                message = _("Readers see it now. New mentions from %(host)s appear at once.")
+                message = _("Readers see it now. New reactions from %(host)s appear at once.")
                 # An approval says nothing about other people there. One of a favourite neither.
                 is_reply = mention.kind == Mention.Kind.REPLY
                 if not is_reply if mention.person else is_shared(mention.host):
@@ -183,12 +183,8 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
             case "block" if host := mention.person or blockable(mention.host):
                 block(access.site, host)
                 message = _(
-                    "Blocked %(host)s. Its webmentions are deleted, and new ones are refused."
+                    "Blocked %(host)s. Earlier reactions are deleted, and new ones are refused."
                 )
-                if mention.person:
-                    message = _(
-                        "Blocked %(host)s. Their mentions are deleted, and no new ones appear."
-                    )
                 messages.success(request, message % {"host": host})
             case _other:
                 return HttpResponseBadRequest()
@@ -208,8 +204,8 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
                 # One without an address is empty, since its page no longer links here.
                 number = found.exclude(url="").update(status=Status.SHOWN)
                 text = ngettext(
-                    "Readers see %(number)s webmention now.",
-                    "Readers see %(number)s webmentions now.",
+                    "Readers see %(number)s reaction now.",
+                    "Readers see %(number)s reactions now.",
                     number,
                 )
                 if empty := found.filter(url="").count():
@@ -223,13 +219,13 @@ def change_mentions(request: HttpRequest, access: Access) -> HttpResponse:
             case "hide":
                 number = found.update(status=Status.HIDDEN)
                 text = ngettext(
-                    "%(number)s webmention is hidden.", "%(number)s webmentions are hidden.", number
+                    "%(number)s reaction is hidden.", "%(number)s reactions are hidden.", number
                 )
             case "delete":
                 number = found.discard()
                 text = ngettext(
-                    "%(number)s webmention is deleted.",
-                    "%(number)s webmentions are deleted.",
+                    "%(number)s reaction is deleted.",
+                    "%(number)s reactions are deleted.",
                     number,
                 )
             case _other:
@@ -271,6 +267,6 @@ def blocked_hosts(request: HttpRequest, access: Access) -> HttpResponse:
 def lift_block(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     found = get_object_or_404(BlockedHost, site=access.site, pk=pk)
     found.delete()
-    message = _("%(host)s may send webmentions again.")
+    message = _("The blog accepts reactions from %(host)s again.")
     messages.success(request, message % {"host": found.host})
     return redirect(reverse("blocked_hosts", args=[access.site.slug], query=request.GET))

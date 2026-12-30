@@ -111,7 +111,7 @@ class ModerationTest(WritingCase):
         response = self.client.get("/sites/ada/")
         self.assertEqual(self.names(path="/sites/ada/"), ["M5", "M4", "M3", "M2", "M1"])
         self.assertContains(response, '<a href="/sites/ada/mentions/" class="button-link">')
-        self.assertContains(response, "6 webmentions wait for approval")
+        self.assertContains(response, "6 reactions wait for approval")
 
         address = f"/sites/ada/mentions/{first.pk}/"
         response = self.client.post(address, {"action": "show", "back": "site"})
@@ -174,7 +174,7 @@ class ModerationTest(WritingCase):
                 self.assertRedirects(response, path)
 
     def test_the_introduction_leaves_with_the_first_mention(self):
-        words = "Other sites tell your blog"
+        words = "links from other sites and replies from Mastodon"
         page = self.client.get("/sites/ada/mentions/")
         self.assertContains(page, words)
         # The filters replace this part, also after somebody decided on the last mention.
@@ -202,8 +202,8 @@ class ModerationTest(WritingCase):
         self.mention("Fay", site=self.other_site, post=foreign, host="eve.example")
 
         response = self.client.get("/sites/ada/mentions/")
-        self.assertContains(response, "deletes 2 webmentions from eve.example")
-        self.assertContains(response, "deletes 1 webmention from bobeve.example")
+        self.assertContains(response, "deletes 2 reactions from eve.example")
+        self.assertContains(response, "deletes 1 reaction from bobeve.example")
         address = f"/sites/ada/mentions/{first.pk}/?q=e"
         response = self.client.post(address, {"action": "block"}, follow=True)
         self.assertRedirects(response, "/sites/ada/mentions/?q=e")
@@ -221,7 +221,7 @@ class ModerationTest(WritingCase):
         self.mention("Town", host="town.gov.example")
 
         response = self.client.get("/sites/ada/mentions/")
-        self.assertContains(response, "deletes 2 webmentions from www.gov.example")
+        self.assertContains(response, "deletes 2 reactions from www.gov.example")
         self.change(first, "block")
 
         self.assertEqual(self.names(), ["Town"])
@@ -270,7 +270,7 @@ class ModerationTest(WritingCase):
     def test_the_decisions(self):
         mention = self.mention()
         for action, status, message in (
-            ("show", Status.SHOWN, "New mentions from eve.example appear at once."),
+            ("show", Status.SHOWN, "New reactions from eve.example appear at once."),
             ("hide", Status.HIDDEN, "Readers do not see it any more."),
             ("show", Status.SHOWN, "Readers see it now."),
         ):
@@ -291,8 +291,8 @@ class ModerationTest(WritingCase):
     def test_a_decision_about_several(self):
         first, second, other = (self.mention(name) for name in ("A", "B", "C"))
         for action, status, message in (
-            ("show", Status.SHOWN, "Readers see 2 webmentions now."),
-            ("hide", Status.HIDDEN, "2 webmentions are hidden."),
+            ("show", Status.SHOWN, "Readers see 2 reactions now."),
+            ("hide", Status.HIDDEN, "2 reactions are hidden."),
         ):
             with self.subTest(action):
                 response = self.change_selected(action, first, second)
@@ -303,7 +303,7 @@ class ModerationTest(WritingCase):
         self.assertEqual(self.client.get("/sites/ada/mentions/selected/").status_code, 405)
         self.assertEqual(self.change_selected("block", first).status_code, 400)
         response = self.change_selected("delete", first, second)
-        self.assertContains(response, "2 webmentions are deleted.")
+        self.assertContains(response, "2 reactions are deleted.")
         self.assertEqual(Mention.objects.get(), other)
 
     def test_a_decision_about_several_leads_back_to_the_same_list(self):
@@ -318,7 +318,7 @@ class ModerationTest(WritingCase):
         full = self.mention(status=Status.HIDDEN)
         empty = self.mention("Gone", Status.HIDDEN, url="", text="")
         response = self.change_selected("show", full, empty)
-        self.assertContains(response, "Readers see 1 webmention now.")
+        self.assertContains(response, "Readers see 1 reaction now.")
         self.assertContains(response, "1 webmention stays hidden")
         self.assertEqual(Mention.objects.get(status=Status.SHOWN), full)
 
@@ -350,7 +350,7 @@ class ModerationTest(WritingCase):
         mention = self.mention(host="bsky.brid.gy")
         response = self.client.get(self.change(mention, "show")["Location"])
         self.assertContains(response, "Readers see it now.")
-        self.assertNotContains(response, "New mentions from")
+        self.assertNotContains(response, "New reactions from")
 
     def test_mentions_of_another_site_and_unchecked_ones(self):
         for mention in (self.mention("A", site=self.other_site), self.mention("B", Status.NEW)):

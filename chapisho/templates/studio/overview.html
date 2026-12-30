@@ -30,7 +30,7 @@
             {% if section.mentions %}
                 {% include "studio/_mentions.html" with rows=section.mentions is_waiting=True back="site" %}
                 {% if section.waiting_mentions > section.mentions|length %}
-                    <p class="mt-2 mb-4"><a href="{% url 'mentions' site.slug %}" class="button-link">{% blocktranslate count number=section.waiting_mentions %}{{ number }} webmention waits for approval{% plural %}{{ number }} webmentions wait for approval{% endblocktranslate %}</a></p>
+                    <p class="mt-2 mb-4"><a href="{% url 'mentions' site.slug %}" class="button-link">{% blocktranslate count number=section.waiting_mentions %}{{ number }} reaction waits for approval{% plural %}{{ number }} reactions wait for approval{% endblocktranslate %}</a></p>
                 {% endif %}
             {% endif %}
             {% if section.rows %}{% include "studio/_entries.html" with rows=section.rows %}{% endif %}

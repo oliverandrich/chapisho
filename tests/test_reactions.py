@@ -387,7 +387,7 @@ class PersonTest(ReactionCase):
         self.server.reply("eve", "One")
         self.look()
         response = self.change(Mention.objects.get(), "show")
-        self.assertContains(response, f"New mentions from {EVE} appear at once.")
+        self.assertContains(response, f"New reactions from {EVE} appear at once.")
 
         self.server.reply("eve", "Two")
         self.server.reply("bob", "Three")
@@ -410,7 +410,7 @@ class PersonTest(ReactionCase):
         self.server.reply("bob", "Two")
         self.look()
         page = self.client.get(MENTIONS)
-        self.assertContains(page, f"deletes 2 mentions from {EVE}")
+        self.assertContains(page, f"deletes 2 reactions from {EVE}")
 
         eve = Mention.objects.get(kind=Kind.REPLY, person=EVE)
         self.assertContains(self.change(eve, "block"), f"Blocked {EVE}.")
