@@ -47,8 +47,8 @@ class ImageSizeTest(EditorCase):
         blocks = [{"type": "image", "image": small.pk, "size": size} for size in SIZES]
         post.content = showing(
             *blocks,
-            {"type": "image", "image": large.pk, "size": "wide"},
             {"type": "gallery", "images": [{"image": small.pk}]},
+            {"type": "image", "image": large.pk, "size": "wide"},
         )
         post.publish(timezone.now())
         port = urlsplit(self.live_server_url).port
@@ -56,16 +56,15 @@ class ImageSizeTest(EditorCase):
 
         figures = self.page.get_by_role("article").get_by_role("figure")
         expect(figures).to_have_count(6)
-        for number, name in enumerate(("cover", *SIZES)):
+        for number, name in enumerate(("cover", *SIZES, "gallery")):
             with self.subTest(name):
                 figure = figures.nth(number)
                 figure.scroll_into_view_if_needed()
                 self.assert_own_size(figure.locator("img"), figure)
 
-        # A large one fills its place, and a gallery sets the size of its images itself.
-        for number in (4, 5):
-            figure = figures.nth(number)
-            self.assertEqual(self.box(figure.locator("img"))[2], self.box(figure)[2])
+        # A large one fills its place.
+        figure = figures.last
+        self.assertEqual(self.box(figure.locator("img"))[2], self.box(figure)[2])
 
     def test_the_editor(self):
         small, large = self.image(300, 300), self.image(1600, 400)

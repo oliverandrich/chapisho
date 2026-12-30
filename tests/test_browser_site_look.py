@@ -4,6 +4,7 @@
 import json
 import re
 import shutil
+from collections import Counter
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -24,7 +25,7 @@ from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
 from tests.test_media import showing
 from tests.test_writing import written
-from tests.utils import image_file
+from tests.utils import image_file, stored_image
 
 
 # Of the text in an element to the background of another. The canvas turns any form of a color
@@ -504,6 +505,40 @@ class SiteLookTest(BrowserTestCase):
         self.assertEqual(page.locator("h1, figure").evaluate_all(widths), [720, 1020, 1020])
         tops = "(nodes) => new Set(nodes.map((node) => node.getBoundingClientRect().top)).size"
         self.assertEqual(page.locator(".gallery img").evaluate_all(tops), 1)
+
+    def test_a_gallery_shows_squares_and_leaves_no_image_alone(self):
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        sizes = ((800, 400), (300, 900), (500, 500))
+        shown = [
+            stored_image(self.site, admin, image_file(size, red=number * 40)).pk
+            for number, size in enumerate(sizes)
+        ]
+        places = """(nodes) => nodes.map((node) => {
+            const { top, width, height } = node.getBoundingClientRect();
+            return [Math.round(top), Math.round(width), Math.round(height)];
+        })"""
+        # How many images stand in each row.
+        cases = {
+            2: ([2], [2]),
+            3: ([3], [3]),
+            4: ([4], [2, 2]),
+            5: ([3, 2], [3, 2]),
+            7: ([4, 3], [3, 3, 1]),
+        }
+        for number, expected in cases.items():
+            items = [{"image": shown[place % 3]} for place in range(number)]
+            post = Post(site=self.site, kind="photo")
+            post.content = showing({"type": "gallery", "images": items})
+            post.publish()
+            for width, rows in zip((1200, 390), expected, strict=True):
+                with self.subTest(images=number, width=width):
+                    self.page.set_viewport_size({"width": width, "height": 800})
+                    self.page.goto(f"{self.blog}/{post.address}/")
+                    found = self.page.locator(".gallery img").evaluate_all(places)
+                    self.assertEqual(list(Counter(top for top, *_ in found).values()), rows)
+                    for _top, wide, high in found:
+                        self.assertAlmostEqual(wide, high, delta=1)
 
     def test_the_preview_follows_the_choices(self):
         admin = baker.make(User)
