@@ -1216,10 +1216,6 @@ msgid "links"
 msgstr "Links"
 
 #: chapisho/forms.py
-msgid "Such as a photo of you or a logo. It stands in a circle above the latest posts."
-msgstr "Zum Beispiel ein Foto von dir oder ein Logo. Es steht rund über den neuesten Beiträgen."
-
-#: chapisho/forms.py
 msgid "Another address"
 msgstr "Andere Adresse"
 
@@ -1238,14 +1234,6 @@ msgstr "Das ist keine Adresse einer Seite."
 #: chapisho/forms.py
 msgid "Choose a page or enter an address."
 msgstr "Wähle eine Seite oder gib eine Adresse ein."
-
-#: chapisho/media.py chapisho/templates/studio/look_settings.html
-msgid "Picture of the site"
-msgstr "Bild der Site"
-
-#: chapisho/templates/studio/look_settings.html
-msgid "Remove the picture"
-msgstr "Bild entfernen"
 
 #: chapisho/templates/studio/_links.html
 msgid "These links stand at the top of every page of the blog."
@@ -2570,14 +2558,6 @@ msgstr "Foto ändern"
 msgid "Upload a photo"
 msgstr "Foto hochladen"
 
-#: chapisho/templates/studio/look_settings.html
-msgid "Change the picture"
-msgstr "Bild ändern"
-
-#: chapisho/templates/studio/look_settings.html
-msgid "Upload a picture"
-msgstr "Bild hochladen"
-
 #: chapisho/templates/studio/_round_picture.html
 msgid "Click the circle or drop an image on it."
 msgstr "Klick auf den Kreis oder zieh ein Bild darauf."
@@ -3435,3 +3415,30 @@ msgstr "Die Datei %(name)s ist ein Programm, das auf dem Server laufen würde. N
 
 msgid "A plugin cannot be loaded. It has a mistake, or it needs a package that is not part of its file."
 msgstr "Ein Plugin lässt sich nicht laden. Es enthält einen Fehler oder braucht ein Paket, das nicht in seiner Datei steckt."
+
+msgid "icon"
+msgstr "Icon"
+
+msgid "A square logo or a photo of you. Browsers show it in the tab, and feed readers beside your posts. Some themes show it on the blog too."
+msgstr "Ein quadratisches Logo oder ein Foto von dir. Browser zeigen es im Tab, Feedreader neben deinen Beiträgen. Manche Themes zeigen es auch im Blog."
+
+msgid "Icon of the blog"
+msgstr "Icon des Blogs"
+
+msgid "Change the icon"
+msgstr "Icon ändern"
+
+msgid "Upload an icon"
+msgstr "Icon hochladen"
+
+msgid "Remove the icon"
+msgstr "Icon entfernen"
+
+msgid "In the tab of a browser"
+msgstr "Im Tab eines Browsers"
+
+msgid "Click the square or drop an image on it."
+msgstr "Klick auf das Quadrat oder zieh ein Bild darauf."
+
+msgid "Tap the square to choose an image."
+msgstr "Tippe auf das Quadrat, um ein Bild auszuwählen."

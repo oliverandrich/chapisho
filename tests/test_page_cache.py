@@ -265,8 +265,8 @@ class DroppedTest(PageCacheCase):
             lambda: self.studio("add_link", "menu", **{"menu-page": page.pk}),
             lambda: self.studio("move_link", first.pk, direction="down"),
             lambda: self.studio("delete_link", second.pk),
-            lambda: self.studio("change_picture", picture=image_file()),
-            lambda: self.studio("remove_picture"),
+            lambda: self.studio("change_icon", icon=image_file((200, 200))),
+            lambda: self.studio("remove_icon"),
         ]
         for number, step in enumerate(steps):
             with self.subTest(number):

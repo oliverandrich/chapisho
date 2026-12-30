@@ -173,14 +173,19 @@ class SiteLookTest(BrowserTestCase):
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
 
-        page.get_by_role("link", name="Look").click()
+        # The text that nobody saved yet stays.
+        page.get_by_label("Name", exact=True).fill("Unsaved")
         photo: FilePayload = {
             "name": "me.jpg",
             "mimeType": "image/jpeg",
             "buffer": image_file((600, 400)).read(),
         }
-        page.locator("#picture input[type=file]").set_input_files(photo)
-        expect(page.get_by_role("button", name="Remove the picture")).to_be_visible()
+        icon = page.get_by_role("region", name="Icon of the blog")
+        icon.locator("input[type=file]").set_input_files(photo)
+        expect(page.get_by_role("button", name="Remove the icon")).to_be_visible()
+        expect(icon.locator("[data-tab] img")).to_have_js_property("naturalWidth", 192)
+        expect(page.locator("#site-switcher img")).to_have_js_property("naturalWidth", 192)
+        expect(page.get_by_label("Name", exact=True)).to_have_value("Unsaved")
 
         page.get_by_role("link", name="Menus").click()
         social = page.get_by_role("region", name="Social media")

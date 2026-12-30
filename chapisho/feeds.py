@@ -73,6 +73,17 @@ class Item:
     avatar: str
 
 
+@dataclass(frozen=True)
+class About:
+    """The feed itself. Every address is complete, and that of the icon may be empty."""
+
+    title: str
+    language: str
+    home: str
+    url: str
+    icon: str
+
+
 def post_id(post: Post) -> str:
     """The same for good, even if the address or the domain changes. Readers know it as read."""
 
@@ -148,16 +159,28 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
 
 
 class FullAtomFeed(Atom1Feed):
-    """Django's feed has a place for a summary alone."""
+    """Django's feed has a place for a summary alone, and none for an icon."""
+
+    def add_root_elements(self, handler):
+        super().add_root_elements(handler)
+        if self.feed["icon"]:
+            handler.addQuickElement("icon", self.feed["icon"])
 
     def add_item_elements(self, handler, item):
         super().add_item_elements(handler, item)
         handler.addQuickElement("content", item["html"], {"type": "html"})
 
 
-def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> HttpResponse:
+def atom(about: About, found: list[Item]) -> HttpResponse:
     feed = FullAtomFeed(
-        title, home, "", language=language, feed_url=url, feed_guid=url, author_name=title
+        about.title,
+        about.home,
+        "",
+        language=about.language,
+        feed_url=about.url,
+        feed_guid=about.url,
+        author_name=about.title,
+        icon=about.icon,
     )
     for item in found:
         feed.add_item(
@@ -177,7 +200,7 @@ def atom(title: str, language: str, home: str, url: str, found: list[Item]) -> H
     return HttpResponse(feed.writeString("utf-8"), content_type=feed.content_type)
 
 
-def json_feed(title: str, language: str, home: str, url: str, found: list[Item]) -> HttpResponse:
+def json_feed(about: About, found: list[Item]) -> HttpResponse:
     entries = []
     for item in found:
         entry = {
@@ -203,12 +226,14 @@ def json_feed(title: str, language: str, home: str, url: str, found: list[Item])
 
     feed = {
         "version": "https://jsonfeed.org/version/1.1",
-        "title": title,
-        "home_page_url": home,
-        "feed_url": url,
-        "language": language,
+        "title": about.title,
+        "home_page_url": about.home,
+        "feed_url": about.url,
+        "language": about.language,
         "items": entries,
     }
+    if about.icon:
+        feed |= {"icon": about.icon, "favicon": about.icon}
     return JsonResponse(feed, content_type="application/feed+json")
 
 
@@ -239,5 +264,6 @@ def feed(
     with translation.override(site.language):
         title = clean(feed_title(site, choice))
     urls = [request.build_absolute_uri(path) for path in (home, feed_url(form, choice))]
+    icon = request.build_absolute_uri(site.icon.url) if site.icon else ""
     write = atom if form == "atom" else json_feed
-    return write(title, site.language, *urls, found)
+    return write(About(title, site.language, *urls, icon), found)

@@ -180,9 +180,9 @@ class SharedImageTest(MetaCase):
         self.assertEqual(len(addresses), 4)
         self.assertEqual(self.meta(f"/{note.address}/")["og:image:alt"], "Just a thought")
 
-    def test_the_picture_of_the_site_is_not_used(self):
+    def test_the_icon_of_the_site_is_not_used(self):
         before = self.meta("/")["og:image"]
-        self.site.picture = self.upload("me.png")
+        self.site.icon = "sites/x.png"
         self.site.save()
         self.assertEqual(self.meta("/")["og:image"], before)
 

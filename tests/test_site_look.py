@@ -1,19 +1,22 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a site shows around its posts: the description, its picture, the menu and the footer."""
+"""What a site shows around its posts: the description, its icon, the menu and the footer."""
 
 import io
 import json
 import re
 from base64 import b64decode
+from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
 from unittest import mock
 
+from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 
-from chapisho import cards, images, sharing
+from chapisho import cards, sharing
 from chapisho.forms import SiteForm
 from chapisho.models import Image, Link, Membership, Page, Post, Site, Tag, User
 from tests.test_blog import BlogCase
@@ -161,72 +164,130 @@ class LinksTest(LookCase):
         self.assertEqual(self.client.post(f"{MENUS}other/").status_code, 404)
 
 
-class PictureTest(LookCase):
-    def upload(self, **options):
-        return self.post("change_picture", picture=image_file(**options))
+class IconTest(LookCase):
+    def upload(self, size: tuple[int, int] = (400, 300), kind: str = "JPEG", **options):
+        return self.post("change_icon", icon=image_file(size, kind, **options))
 
-    def test_the_start_page_shows_description_and_picture(self):
+    def address(self) -> str:
+        self.site.refresh_from_db()
+        return self.site.icon.url
+
+    def stored(self) -> Pillow.Image:
+        self.site.refresh_from_db()
+        return Pillow.open(io.BytesIO(self.site.icon.read()))
+
+    def test_every_page_names_it_whatever_the_theme_is(self):
+        self.published(title="Fog", slug="fog")
+        self.assertNotContains(self.get(), 'rel="icon"')
+        self.assertRedirects(self.upload(), SETTINGS)
+        address = self.address()
+        for name in ("default", "plain"):
+            Site.objects.filter(pk=self.site.pk).update(theme=name)
+            for path in ("/", "/archive/", "/missing/"):
+                with self.subTest(name=name, path=path):
+                    text = self.get(path).text
+                    self.assertIn(
+                        f'<link rel="icon" type="image/png" sizes="192x192" href="{address}">', text
+                    )
+                    self.assertIn(f'<link rel="apple-touch-icon" href="{address}">', text)
+
+    def test_browsers_that_ask_without_a_link(self):
+        self.assertEqual(self.get("/favicon.ico").status_code, 404)
+        self.upload()
+        response = self.get("/favicon.ico")
+        self.assertEqual((response.status_code, response["Location"]), (302, self.address()))
+
+    def test_a_blog_with_a_password_keeps_it(self):
+        self.upload()
+        self.site.password = make_password("sea")
+        self.site.save(update_fields=["password"])
+        self.assertNotContains(self.get(), self.address())
+        self.assertEqual(self.get("/favicon.ico").status_code, 404)
+
+    def test_the_feeds_and_the_studio_show_it(self):
+        self.published()
+        self.assertNotIn("icon", self.get("/feed.json").json())
+        self.assertNotContains(self.get("/feed.xml"), "<icon>")
+        self.upload()
+        full = f"http://ada.example{self.address()}"
+        feed = self.get("/feed.json").json()
+        self.assertEqual((feed["icon"], feed["favicon"]), (full, full))
+        self.assertContains(self.get("/feed.xml"), f"<icon>{full}</icon>")
+        self.assertContains(self.client.get(f"{SETTINGS}look/"), self.address())
+
+    def test_the_default_theme_shows_it_above_the_latest_posts(self):
         self.assertNotContains(self.get(), "intro")
+        self.upload()
+        self.assertContains(self.get(), f'<img src="{self.address()}"')
         description = json.dumps(document(paragraph("Coffee & cats")))
         data = {"name": "Ada", "description": description, "language": "en", "time_zone": "UTC"}
         self.client.post(SETTINGS, data)
-        self.assertRedirects(self.upload(), LOOK)
-        picture = Image.objects.get()
         self.assertContains(self.get(), "Coffee &amp; cats")
-        self.assertContains(self.get(), f'src="{picture.file.url}"')
-        self.assertContains(self.client.get(LOOK), picture.file.url)
 
         for day in range(11):
             self.published(title=f"P{day}")
         self.assertNotContains(self.get("/page/2/"), "intro")
 
-    def test_a_picture_alone_is_shown_too(self):
-        self.upload()
-        self.assertContains(self.get(), Image.objects.get().file.url)
-
-    def test_the_picture_stays_until_the_site_drops_it(self):
-        self.upload()
-        image = Image.objects.get()
-        self.assertContains(self.client.get("/studio/sites/ada/media/"), "In use")
-        self.post("delete_images", selected=image.pk)
-        self.assertTrue(Image.objects.exists())
-
-        self.assertRedirects(self.post("remove_picture"), LOOK)
-        self.assertNotContains(self.get(), image.file.url)
-        self.post("delete_images", selected=image.pk)
+    def test_it_is_a_small_square_without_metadata(self):
+        exif = Pillow.Exif()
+        exif[0x010F] = "Camera"
+        self.upload((800, 300), exif=exif)
+        icon = self.stored()
+        self.assertEqual((icon.format, icon.size), ("PNG", (192, 192)))
+        self.assertFalse(icon.getexif())
+        # None of the media.
         self.assertFalse(Image.objects.exists())
 
-    def test_a_refused_picture_keeps_the_old_one(self):
-        self.upload()
-        with mock.patch.object(images, "MAX_BYTES", 10):
-            response = self.upload()
-        self.assertContains(response, "larger than")
-        self.assertEqual(Image.objects.count(), 1)
-        self.assertContains(self.get(), Image.objects.get().file.url)
+    def test_a_logo_stays_transparent(self):
+        buffer = io.BytesIO()
+        logo = Pillow.new("RGBA", (300, 300), (0, 0, 0, 0))
+        logo.paste((200, 0, 0, 255), (100, 100, 200, 200))
+        logo.save(buffer, "PNG")
+        self.post("change_icon", icon=SimpleUploadedFile("logo.png", buffer.getvalue()))
+        icon = self.stored()
+        self.assertEqual(icon.getchannel("A").getpixel((0, 0)), 0)
+        self.assertEqual(icon.getpixel((96, 96)), (200, 0, 0, 255))
 
-    def test_the_button_without_a_file_changes_nothing(self):
+    def test_a_refused_one_keeps_the_old_one(self):
         self.upload()
-        self.assertContains(self.post("change_picture"), "This field is required.")
-        self.assertContains(self.get(), Image.objects.get().file.url)
+        before = self.address()
+        self.assertContains(self.upload((40, 30)), "at least 96 x 96")
+        self.assertContains(self.post("change_icon"), "This field is required.")
+        text = SimpleUploadedFile("a.png", b"text")
+        self.assertContains(self.post("change_icon", icon=text), "This is no image")
+        self.assertEqual(self.address(), before)
 
-    def test_the_settings_form_keeps_a_picture_chosen_meanwhile(self):
-        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+    def test_no_old_file_stays(self):
+        folder = Path(settings.MEDIA_ROOT)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.upload()
+        with self.captureOnCommitCallbacks(execute=True):
+            self.upload(red=90)
+        self.assertEqual([file for file in folder.rglob("*") if file.is_file()], [
+            folder / str(Site.objects.get(pk=self.site.pk).icon)
+        ])  # fmt: skip
+        with self.captureOnCommitCallbacks(execute=True):
+            self.assertRedirects(self.post("remove_icon"), SETTINGS)
+        self.assertEqual([file for file in folder.rglob("*") if file.is_file()], [])
+        self.assertNotContains(self.get(), 'rel="icon"')
+
+        self.upload()
+        with self.captureOnCommitCallbacks(execute=True):
+            Site.objects.get(slug="ada").delete()
+        self.assertEqual([file for file in folder.rglob("*") if file.is_file()], [])
+
+    def test_the_settings_form_keeps_one_chosen_meanwhile(self):
         is_valid = SiteForm.is_valid
 
         def chosen_before(form):
-            Site.objects.filter(pk=self.site.pk).update(picture=image)
+            Site.objects.filter(pk=self.site.pk).update(icon="sites/x.png")
             return is_valid(form)
 
         with mock.patch.object(SiteForm, "is_valid", chosen_before):
             data = {"name": "New", "language": "en", "time_zone": "UTC"}
             self.assertRedirects(self.client.post(SETTINGS, data), SETTINGS)
         self.site.refresh_from_db()
-        self.assertEqual((self.site.name, self.site.picture), ("New", image))
-
-    def test_a_deleted_site_takes_its_picture_along(self):
-        self.upload()
-        Site.objects.get(slug="ada").delete()
-        self.assertFalse(Image.objects.exists())
+        self.assertEqual((self.site.name, self.site.icon.name), ("New", "sites/x.png"))
 
 
 class ReadingTimeTest(LookCase):

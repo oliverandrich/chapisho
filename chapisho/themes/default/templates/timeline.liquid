@@ -4,20 +4,17 @@
         <h1>{{ tag.name }}</h1>
         {% if tag.description != blank and newer_url == blank %}<div class="lead">{{ tag.description }}</div>{% endif %}
     </div>
-{% elsif newer_url == blank %}{% if site.description != blank or site.picture %}
+{% elsif newer_url == blank %}{% if site.description != blank or site.icon %}
     <div class="intro">
-        {% if site.picture %}
-            <picture>
-                {% if site.picture.srcset != blank %}<source type="image/avif" srcset="{{ site.picture.srcset }}" sizes="72px">{% endif %}
-                <img src="{{ site.picture.src }}" width="72" height="72" alt="">
-            </picture>
+        {% if site.icon %}
+            <img src="{{ site.icon.src }}" width="72" height="72" alt="">
         {% endif %}
         {{ site.description }}
     </div>
 {% endif %}{% endif %}
 <div class="timeline h-feed">
 <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
-{% render 'author', name: site.name, photo: site.picture.src %}
+{% render 'author', name: site.name, photo: site.icon.src %}
 {% for post in posts %}
     <article class="{{ post.kind }} h-entry">
         <p class="date"><a class="u-url" href="{{ post.url }}"><time class="dt-published" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date }}</time></a></p>

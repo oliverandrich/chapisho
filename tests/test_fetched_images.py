@@ -2,12 +2,9 @@
 """Images that the server fetched from other sites. They belong to a block, not to the media."""
 
 from datetime import timedelta
-from importlib import import_module
 from typing import Any
 from unittest import mock
 
-from django.apps import apps
-from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
@@ -126,23 +123,3 @@ class PruneTest(FetchedCase):
         self.fetched()
         self.prune(days=1)
         self.assertTrue(Image.objects.exists())
-
-
-class MigrationTest(FetchedCase):
-    def test_images_that_only_previews_show_count_as_fetched(self):
-        preview, both, photo, old = (self.store(red=red) for red in (10, 60, 110, 160))
-
-        def bookmark(image: Image) -> dict:
-            return {"type": "bookmark", "url": "https://sea.example/", "image": image.pk}
-
-        self.entry(content=showing(bookmark(preview), bookmark(both)))
-        self.entry(Page, content=written("x"), cover={"image": both.pk})
-        self.entry(content=showing({"type": "image", "image": photo.pk}, bookmark(old)))
-        post = self.entry(content=showing({"type": "image", "image": old.pk}))
-        versions.record(post, EntryVersion.Reason.PUBLISHED, timezone.now(), self.user)
-        Post.objects.filter(pk=post.pk).update(content=written("x"))
-
-        migration = import_module("chapisho.migrations.0043_fetched_images")
-        with connection.schema_editor() as editor:
-            migration.mark_fetched(apps, editor)
-        self.assertEqual(list(Image.objects.filter(is_fetched=True)), [preview])

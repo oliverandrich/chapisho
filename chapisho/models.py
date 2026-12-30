@@ -276,6 +276,12 @@ class Described(models.Model):
         return " ".join(plain_text(self.description_html).split())
 
 
+def icon_path(site: Site, name: str) -> str:
+    """A new path each time, since browsers keep an icon for long."""
+
+    return f"sites/{secrets.token_urlsafe(16)}.png"
+
+
 class Site(Described):
     """A blog with domains, people and content of its own."""
 
@@ -305,14 +311,8 @@ class Site(Described):
     name = models.CharField(_("name"), max_length=100)
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
-    picture = models.ForeignKey(
-        "Image",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        verbose_name=_("picture"),
-    )
+    # site_icon.py makes it a square.
+    icon = models.FileField(_("icon"), upload_to=icon_path, blank=True)
     # Without one, the blog starts with the latest posts, as it does while nobody can open the page.
     start_page = models.ForeignKey(
         "Page",

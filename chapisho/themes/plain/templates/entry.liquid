@@ -17,6 +17,6 @@
         <p class="date"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% for tag in entry.tags %} · <a href="{{ tag.url }}" class="p-category" rel="tag">{{ tag.name }}</a>{% endfor %}</p>
     {% endif %}
     <a class="u-url" href="{{ entry.url }}" hidden></a>
-    {% if entry.author %}{% render 'person', about: entry.author %}{% else %}{% render 'author', name: site.name, photo: site.picture.src %}{% endif %}
+    {% if entry.author %}{% render 'person', about: entry.author %}{% else %}{% render 'author', name: site.name, photo: site.icon.src %}{% endif %}
 </article>
 {% render 'mentions', found: mentions %}

@@ -43,7 +43,6 @@ SEARCHED = ["name", "alt", "credit"]
 USES = [("used", gettext_lazy("Used images")), ("unused", gettext_lazy("Unused images"))]
 # The settings pages that choose an image for the site, and what they use it for.
 SITE_USES = {
-    "look_settings": gettext_lazy("Picture of the site"),
     "card_settings": gettext_lazy("Background of the preview images"),
 }
 
@@ -134,8 +133,6 @@ def shown_by_site(site: Site) -> dict[int, list[str]]:
     """The images that the site itself uses, each with the pages of SITE_USES that choose it."""
 
     found = defaultdict(list)
-    if site.picture_id:
-        found[site.picture_id].append("look_settings")
     if site.uses_background and site.card_background_id:
         found[site.card_background_id].append("card_settings")
     return found

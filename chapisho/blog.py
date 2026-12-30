@@ -40,6 +40,7 @@ from chapisho import (
     images,
     passwords,
     sharing,
+    site_icon,
     site_themes,
     social,
     theme,
@@ -121,7 +122,7 @@ def picture_data(picture: content.Picture) -> dict[str, Any]:
 
 
 def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
-    """What a theme gets about the site: its name, its picture and its links.
+    """What a theme gets about the site: its name, its icon and its links.
 
     A reader who does not know the password of the site gets its name alone.
     """
@@ -131,7 +132,7 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
         "name": site.name,
         "description": "",
         "language": site.language,
-        "picture": None,
+        "icon": None,
         # A blog with a password has no feeds.
         "feed_url": "" if site.password else feed_url("atom"),
         **links,
@@ -149,8 +150,9 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
             title = link.title or link.page.public_title or link.page.address
             links[link.place].append({"title": title, "url": entry_path(link.page)})
 
-    picture = picture_data(images.picture(site.picture)) if site.picture else None
-    return data | links | {"description": Markup(site.description_html), "picture": picture}
+    side = site_icon.SIDE
+    icon = {"src": site.icon.url, "width": side, "height": side} if site.icon else None
+    return data | links | {"description": Markup(site.description_html), "icon": icon}
 
 
 # Every post, those of one kind or those of one tag.
@@ -258,6 +260,15 @@ def head(
 
     site = request.current_site
     link = '<link rel="alternate" type="{}" title="{}" href="{}">'
+    icon = data["site"]["icon"]
+    icons = [
+        Markup(tag).format(icon["src"])
+        for tag in (
+            '<link rel="icon" type="image/png" sizes="192x192" href="{}">',
+            '<link rel="apple-touch-icon" href="{}">',
+        )
+        if icon
+    ]
     links = [
         Markup(link).format(kind, feed_title(site, choice), feed_url(form, choice))
         for choice in (() if site.password else (None, *feeds))
@@ -279,7 +290,7 @@ def head(
         )
     sources = image_credits(request, data) if is_public else Markup("")
     scripts = [embed_script(site, data), html_block_script(data)]
-    return Markup("").join([metas, *links, sources, diagram_styles(data), *scripts])
+    return Markup("").join([metas, *icons, *links, sources, diagram_styles(data), *scripts])
 
 
 def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:

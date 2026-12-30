@@ -90,7 +90,7 @@ class FolderTest(WritingCase):
     def test_images_move_also_those_in_use(self):
         self.sign_in(Role.EDITOR)
         used, other, stays = self.image("a"), self.image("b"), self.image("c")
-        self.site.picture = used
+        self.site.card_background, self.site.card_style = used, "background"
         self.site.save()
         elsewhere = self.image("d", site=self.other_site)
         selected = [used.pk, other.pk, elsewhere.pk]

@@ -147,15 +147,11 @@ class ImageDetailsTest(WritingCase):
         for role in (Role.EDITOR, Role.ADMIN):
             image = self.image(uploaded_by=self.sign_in(role))
             Site.objects.filter(pk=self.site.pk).update(
-                picture=image, card_background=image, card_style=Site.CardStyle.BACKGROUND
+                card_background=image, card_style=Site.CardStyle.BACKGROUND
             )
             page = self.client.get(self.address(image))
-            for name, text in (
-                ("look_settings", "Picture of the site"),
-                ("card_settings", "Background of the preview images"),
-            ):
-                with self.subTest(role, text=text):
-                    self.assertContains(page, text)
-                    # Editors cannot change the site.
-                    link = f'<a href="{reverse(name, args=["ada"])}" class="text-accent'
-                    self.assertEqual(link in page.content.decode(), role == Role.ADMIN)
+            with self.subTest(role):
+                self.assertContains(page, "Background of the preview images")
+                # Editors cannot change the site.
+                link = f'<a href="{reverse("card_settings", args=["ada"])}" class="text-accent'
+                self.assertEqual(link in page.content.decode(), role == Role.ADMIN)

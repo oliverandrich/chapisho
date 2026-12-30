@@ -22,6 +22,7 @@ OPEN = {"robots", "preview", "theme_preview", "theme_asset"}
 CLOSED = {
     *("atom", "kind_atom", "tag_atom", "json", "kind_json", "tag_json"),
     *("sitemap", "llms", "entry_markdown", "webmention", "site_card", "tag_card"),
+    "favicon",
 }
 # Open for posts that only their link reaches, with a password of their own or without one.
 FOR_UNLISTED = {"entry", "entry_card"}

@@ -65,14 +65,13 @@ class MediaTest(WritingCase):
     def test_the_filter_knows_every_use(self):
         self.sign_in(Role.EDITOR)
         self.image(name="unused")
-        shown = {name: self.image(name=name) for name in ("a", "b", "c", "d", "e", "f", "g")}
+        shown = {name: self.image(name=name) for name in ("a", "b", "c", "d", "e", "g")}
         self.entry(content=single(shown["a"]))
         gallery = showing({"type": "gallery", "images": [{"image": shown["b"].pk}]})
         self.entry(Page, content=gallery)
         self.entry(content=written("x"), public_content=single(shown["c"]))
         self.entry(cover={"image": shown["d"].pk})
         self.entry(card_image=shown["e"])
-        self.site.picture = shown["f"]
         self.site.card_background = shown["g"]
         self.site.card_style = "background"
         self.site.save()
@@ -225,7 +224,7 @@ class MediaTest(WritingCase):
         self.image(name="unused")
         for title in ("One", "Two"):
             self.entry(title=title, content=single(image))
-        self.site.picture = image
+        self.site.card_background, self.site.card_style = image, "background"
         self.site.save()
 
         for view in ("large", "small", "list"):

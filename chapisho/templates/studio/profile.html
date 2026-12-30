@@ -15,7 +15,7 @@
             {% if photo_url %}{% translate "Change the photo" as choose %}{% else %}{% translate "Upload a photo" as choose %}{% endif %}
             {% translate "Delete" as remove %}
             {% translate "Delete the photo" as remove_label %}
-            {% include "studio/_round_picture.html" with field=photo_form.photo src=photo_url is_person=True %}
+            {% include "studio/_picture_input.html" with field=photo_form.photo src=photo_url is_person=True %}
         </section>
 
         <form id="about" method="post" action="{% url 'profile' %}" hx-target="#about" hx-select="#about" class="mt-8 flex flex-col gap-4" novalidate>

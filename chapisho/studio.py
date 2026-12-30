@@ -6,7 +6,7 @@ from base64 import b64encode
 from copy import copy
 from dataclasses import replace
 from functools import partial
-from typing import cast
+from typing import Any, cast
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -26,7 +26,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 from ithibati.confirmation import confirmation_required
 
-from chapisho import cards, images, mastodon, page_cache, sharing, site_themes, theme
+from chapisho import cards, images, mastodon, page_cache, sharing, site_icon, site_themes, theme
 from chapisho.forms import (
     AccessForm,
     AuthorsForm,
@@ -38,7 +38,7 @@ from chapisho.forms import (
     DomainForm,
     FramesForm,
     LinkForm,
-    PictureForm,
+    IconForm,
     SiteForm,
     SocialLinkForm,
     StartPageForm,
@@ -194,8 +194,38 @@ def change_site(
 
 @site_view(Right.CHANGE_SITE)
 def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
-    may_delete = access.may(Right.DELETE_SITE)
-    return change_site(request, access, "site_settings", SiteForm, may_delete=may_delete)
+    context = general_context(access, IconForm())
+    return change_site(request, access, "site_settings", SiteForm, **context)
+
+
+def general_context(access: Access, icon_form: IconForm) -> dict[str, Any]:
+    icon = access.site.icon
+    return {
+        "may_delete": access.may(Right.DELETE_SITE),
+        "icon_form": icon_form,
+        "icon_url": icon.url if icon else "",
+    }
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_icon(request: HttpRequest, access: Access) -> HttpResponse:
+    form = IconForm(request.POST, request.FILES)
+    if form.is_valid():
+        site_icon.change(access.site, form.cleaned_data["icon"])
+        messages.success(request, _("Saved."))
+        return redirect("site_settings", site=access.site.slug)
+
+    context = general_context(access, form) | {"form": SiteForm(instance=access.site)}
+    return settings_page(request, access, "site_settings", context)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def remove_icon(request: HttpRequest, access: Access) -> HttpResponse:
+    site_icon.change(access.site, None)
+    messages.success(request, _("Deleted."))
+    return redirect("site_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_SITE)
@@ -251,7 +281,6 @@ def themes_of(site: Site) -> list[dict[str, str | bool]]:
 def look_page(
     request: HttpRequest,
     access: Access,
-    picture_form: PictureForm | None = None,
     start_form: StartPageForm | None = None,
     theme_form: ThemeForm | None = None,
     upload_form: UploadThemeForm | None = None,
@@ -264,8 +293,6 @@ def look_page(
         "covers_form": CoversForm(instance=site),
         "authors_form": AuthorsForm(instance=site),
         "frames_form": FramesForm(instance=site),
-        "picture_form": picture_form or PictureForm(),
-        "picture": images.picture(site.picture) if site.picture else None,
         "theme_form": theme_form or form_of_theme(site),
         "theme_colors": THEME_COLORS,
         "themes": themes_of(site),
@@ -346,35 +373,6 @@ def change_look(request: HttpRequest, access: Access, form_class: type[ModelForm
     if form.is_valid():
         return saved(request, access, "look_settings", form)
     return look_page(request, access)
-
-
-@site_view(Right.CHANGE_SITE)
-@require_POST
-def change_picture(request: HttpRequest, access: Access) -> HttpResponse:
-    """Shows an uploaded picture. The old one stays among the media."""
-
-    form = PictureForm(request.POST, request.FILES)
-    if form.is_valid():
-        try:
-            picture = images.store(access, form.cleaned_data["picture"])
-        except ValidationError as error:
-            form.add_error("picture", error)
-        else:
-            site = Site.objects.filter(pk=access.site.pk)
-            site.update(picture=picture)
-            site.renew_pages()
-            return redirect("look_settings", site=access.site.slug)
-
-    return look_page(request, access, form)
-
-
-@site_view(Right.CHANGE_SITE)
-@require_POST
-def remove_picture(request: HttpRequest, access: Access) -> HttpResponse:
-    site = Site.objects.filter(pk=access.site.pk)
-    site.update(picture=None)
-    site.renew_pages()
-    return redirect("look_settings", site=access.site.slug)
 
 
 @site_view(Right.CHANGE_SITE)

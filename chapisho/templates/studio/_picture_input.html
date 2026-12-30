@@ -1,11 +1,11 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A picture in a circle, which is also its button. The file input lies over it, so the browser takes a click and a dropped file. #}
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A photo in a circle or the icon of a site, which is also its button. The file input lies over it, so the browser takes a click and a dropped file. #}
 <div data-drop-area hx-sync:inherited="closest [data-drop-area]:drop" class="group flex items-start gap-5">
     <form method="post" action="{{ change_url }}" enctype="multipart/form-data" hx-trigger="change, submit" title="{{ choose }}" class="relative flex-none [&.htmx-request]:pointer-events-none" novalidate>
         {% csrf_token %}
         {{ field }}
-        <label data-circle for="{{ field.id_for_label }}" class="relative block size-24 rounded-full outline-offset-4 group-data-over:outline-2 group-data-over:outline-dashed group-data-over:outline-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
+        <label data-picture for="{{ field.id_for_label }}" class="relative block size-24 {% if is_person %}rounded-full{% else %}rounded-2xl{% endif %} outline-offset-4 group-data-over:outline-2 group-data-over:outline-dashed group-data-over:outline-accent peer-focus-visible:outline-2 peer-focus-visible:outline-accent">
             <span class="sr-only">{{ choose }}</span>
-            <span class="block size-full overflow-hidden rounded-full bg-zinc-200 text-zinc-500 in-[.htmx-request]:animate-pulse dark:bg-zinc-800 dark:text-zinc-400">
+            <span class="block size-full overflow-hidden {% if is_person %}rounded-full{% else %}rounded-2xl{% endif %} bg-zinc-200 text-zinc-500 in-[.htmx-request]:animate-pulse dark:bg-zinc-800 dark:text-zinc-400">
                 {% if src %}
                     <img src="{{ src }}" alt="" width="96" height="96" class="size-full object-cover">
                 {% elif is_person %}
@@ -20,8 +20,8 @@
         </label>
     </form>
     <div class="flex min-w-0 flex-1 flex-col items-start gap-1 pt-4 text-sm">
-        <p class="pointer-coarse:hidden">{% translate "Click the circle or drop an image on it." %}</p>
-        <p class="hidden pointer-coarse:block">{% translate "Tap the circle to choose an image." %}</p>
+        <p class="pointer-coarse:hidden">{% if is_person %}{% translate "Click the circle or drop an image on it." %}{% else %}{% translate "Click the square or drop an image on it." %}{% endif %}</p>
+        <p class="hidden pointer-coarse:block">{% if is_person %}{% translate "Tap the circle to choose an image." %}{% else %}{% translate "Tap the square to choose an image." %}{% endif %}</p>
         {% if field.help_text %}<p id="{{ field.id_for_label }}_helptext" class="text-muted">{{ field.help_text }}</p>{% endif %}
         {% if src %}
             <form method="post" action="{{ remove_url }}">

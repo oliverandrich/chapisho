@@ -2,9 +2,8 @@
 """Other sites read posts through microformats, such as after a webmention."""
 
 import mf2py
-from model_bakery import baker
 
-from chapisho.models import Image, Page, Tag
+from chapisho.models import Page, Tag
 from tests.test_blog import DAY, BlogCase
 
 HOME = "http://ada.example/"
@@ -19,9 +18,7 @@ class MicroformatsTest(BlogCase):
         return item
 
     def test_both_themes_describe_an_entry(self):
-        self.site.picture = baker.make(
-            Image, site=self.site, file="images/x.jpg", width=4, height=3
-        )
+        self.site.icon = "sites/x.png"
         post = self.published(title="Beach", text="Salt and wind")
         post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
 
@@ -40,7 +37,7 @@ class MicroformatsTest(BlogCase):
                 (author,) = found["author"]
                 self.assertEqual(
                     author["properties"],
-                    {"name": ["ada"], "url": [HOME], "photo": [f"{HOME}media/images/x.jpg"]},
+                    {"name": ["ada"], "url": [HOME], "photo": [f"{HOME}media/sites/x.png"]},
                 )
 
     def test_a_note_has_no_name_and_a_page_no_date(self):

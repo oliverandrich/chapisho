@@ -51,6 +51,8 @@ studio_urlpatterns = [
     path("sites/<slug:site>/", overview.overview, name="site"),
     path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),
     path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),
+    path("sites/<slug:site>/settings/icon/", studio.change_icon, name="change_icon"),
+    path("sites/<slug:site>/settings/icon/remove/", studio.remove_icon, name="remove_icon"),
     path("sites/<slug:site>/settings/access/", studio.access_settings, name="access_settings"),
     path("sites/<slug:site>/settings/writing/", studio.writing_settings, name="writing_settings"),
     path("sites/<slug:site>/settings/look/", studio.look_settings, name="look_settings"),
@@ -60,12 +62,6 @@ studio_urlpatterns = [
     path("sites/<slug:site>/settings/look/covers/", studio.change_covers, name="change_covers"),
     path("sites/<slug:site>/settings/look/authors/", studio.change_authors, name="change_authors"),
     path("sites/<slug:site>/settings/look/frames/", studio.change_frames, name="change_frames"),
-    path("sites/<slug:site>/settings/look/picture/", studio.change_picture, name="change_picture"),
-    path(
-        "sites/<slug:site>/settings/look/picture/remove/",
-        studio.remove_picture,
-        name="remove_picture",
-    ),
     path(
         "sites/<slug:site>/settings/look/themes/<slug:name>/",
         studio.choose_theme,

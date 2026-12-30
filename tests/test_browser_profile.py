@@ -51,7 +51,7 @@ class ProfileTest(BrowserTestCase):
         page.set_viewport_size({"width": 390, "height": 640})
         page.goto(self.url("/studio/profile/"))
         section = page.get_by_role("region", name="Your photo")
-        circle = section.locator("[data-circle]")
+        circle = section.locator("[data-picture]")
         photo = section.locator("img")
         expect(photo).to_have_count(0)
         expect(section).to_contain_text("drop an image on it")
@@ -95,7 +95,7 @@ class ProfileTest(BrowserTestCase):
         page = self.page
         page.goto(self.url("/studio/profile/"))
         section = page.get_by_role("region", name="Your photo")
-        circle = section.locator("[data-circle]")
+        circle = section.locator("[data-picture]")
 
         # Beside the circle, the browser would leave the page and open the file.
         beside = page.get_by_role("heading", name="Your links")

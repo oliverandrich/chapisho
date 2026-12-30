@@ -10,7 +10,7 @@ The project package is the directory named after the project.
 It is itself the one Django app in `INSTALLED_APPS`.
 `<package>.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
 `profile.py` serves the profile of an account at `/studio/profile/`: `photo`, `name`, `bio` and the `ProfileLink` rows.
-`_round_picture.html` shows its photo and the picture of a site.
+`_picture_input.html` shows its photo and the icon of a site.
 `DropAreaInput` lies unseen over a picture in an element with `data-drop-area`, so the browser takes a click and a dropped file.
 `assets/js/drop_area.mjs` only marks that area and refuses a file beside it. The page for preview images uses both too.
 A form that saves itself has `hx-trigger="change, submit"` and `hx-sync="this:drop"`, which drops a second request until the answer is there.
@@ -119,8 +119,10 @@ Its templates are Liquid, since a theme may come from anybody. They get plain va
 `site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
 `Site.shows_covers` turns cover images on. `Entry.shown_content` puts the cover before the text.
 Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
-The settings of a site hold its description, its picture and its `Link`s in the menu and the footer.
+The settings of a site hold its description, its icon and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
+`site_icon.py` turns an uploaded image into `Site.icon`, a square PNG of 192 pixels that is none of the media.
+`head()` in `blog.py` names it as the icon of each page, so a theme needs nothing for that. A theme may show it as `site.icon`, with `src`, `width` and `height`.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
 Its font, Mulish, lies in its assets. A blog loads no font from another server, which would learn about the readers.
 Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/embeds.mjs`.

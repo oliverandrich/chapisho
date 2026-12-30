@@ -20,7 +20,7 @@ from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import cards, content, images, passwords, social, theme
+from chapisho import site_icon, cards, content, images, passwords, social, theme
 from chapisho.blog import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
@@ -244,15 +244,6 @@ class DropAreaInput(forms.FileInput):
         super().__init__(attrs={"accept": accept, "autocomplete": "off", "class": classes})
 
 
-class PictureForm(forms.Form):
-    picture = forms.FileField(
-        widget=DropAreaInput,
-        help_text=_(
-            "Such as a photo of you or a logo. It stands in a circle above the latest posts."
-        ),
-    )
-
-
 class UploadThemeForm(forms.Form):
     theme_file = forms.FileField(
         widget=DropAreaInput("rounded-xl", ".zip,application/zip"),
@@ -302,6 +293,22 @@ class PhotoForm(forms.Form):
         cleaned = clean_image(self.cleaned_data["photo"], self.MIN_SIDE, self.MIN_SIDE)
         square = cards.cropped(cleaned.file.read(), (self.SIDE, self.SIDE))
         return ContentFile(cards.jpeg(square))
+
+
+class IconForm(forms.Form):
+    MIN_SIDE = 96
+
+    icon = forms.FileField(
+        widget=DropAreaInput("rounded-2xl"),
+        help_text=_(
+            "A square logo or a photo of you. Browsers show it in the tab, and feed readers"
+            " beside your posts. Some themes show it on the blog too."
+        ),
+    )
+
+    def clean_icon(self) -> ContentFile:
+        cleaned = clean_image(self.cleaned_data["icon"], self.MIN_SIDE, self.MIN_SIDE)
+        return ContentFile(site_icon.square(cleaned.file.read()))
 
 
 class ProfileForm(forms.ModelForm):

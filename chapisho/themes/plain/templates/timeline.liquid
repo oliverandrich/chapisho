@@ -7,7 +7,7 @@
 {% endif %}
 <div class="h-feed">
 <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>
-{% render 'author', name: site.name, photo: site.picture.src %}
+{% render 'author', name: site.name, photo: site.icon.src %}
 {% for post in posts %}
     <article class="h-entry">
         {% if post.kind == 'link' %}<h2>{% render 'link', post: post %}</h2>{% elsif post.title != blank %}<h2 class="p-name"><a href="{{ post.url }}">{{ post.title }}</a></h2>{% endif %}

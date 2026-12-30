@@ -16,8 +16,8 @@
         <aside id="sidebar" popover class="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-64 flex-col border-r border-zinc-200 bg-zinc-50 p-3 text-inherit open:flex backdrop:bg-black/40 lg:flex dark:border-zinc-800 dark:bg-zinc-900">
             <a href="{% url 'home' %}" class="mb-3 self-start rounded-md p-2">{% include "_wordmark.html" with class="h-7" only %}</a>
             {% if frame.site %}
-                <button type="button" popovertarget="sites" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
-                    {% include "studio/_site_mark.html" with name=frame.site.name %}
+                <button id="site-switcher" type="button" popovertarget="sites" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left hover:bg-zinc-200/60 dark:hover:bg-zinc-800">
+                    {% include "studio/_site_mark.html" with site=frame.site only %}
                     <span class="min-w-0 flex-1 truncate font-semibold">{{ frame.site.name }}</span>
                     {% lucide "chevrons-up-down" size=18 class="shrink-0 text-zinc-400" aria_hidden="true" %}
                 </button>
@@ -26,7 +26,7 @@
                         {% for other in frame.sites %}
                             <li>
                                 <a href="{% url 'site' other.slug %}" class="flex items-center gap-3 rounded-lg p-2 text-sm hover:popup-active" {% if other == frame.site %}aria-current="true"{% endif %}>
-                                    {% include "studio/_site_mark.html" with name=other.name %}
+                                    {% include "studio/_site_mark.html" with site=other only %}
                                     <span class="min-w-0 flex-1 truncate">{{ other.name }}</span>
                                     {% if other == frame.site %}{% lucide "check" size=18 class="shrink-0 text-accent" aria_hidden="true" %}{% endif %}
                                 </a>

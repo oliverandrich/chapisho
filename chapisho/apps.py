@@ -25,6 +25,7 @@ class ProjectConfig(AppConfig):
             page_files,
             photo,
             schedules,
+            site_icon,
             versions,
         )
 
@@ -53,6 +54,7 @@ class ProjectConfig(AppConfig):
         file = models.Image._meta.get_field("file")
         picture_processed.connect(images.mark_processed, sender=file)
         post_delete.connect(images.delete_files, sender=models.Image)
+        post_delete.connect(site_icon.delete_with_site, sender=models.Site)
         post_delete.connect(avatars.delete_file, sender=models.Avatar)
         post_delete.connect(photo.delete_with_account, sender=models.User)
 
