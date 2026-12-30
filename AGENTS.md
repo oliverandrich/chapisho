@@ -198,7 +198,8 @@ Replies wait for an approval, which holds for the person alone. A `BlockedHost` 
 `Mention.source` holds numbers of the server only. `discard()` empties the row and keeps it, or the next look would bring the reply back.
 Change a mention that readers see inside `dropping_entries()`, if its row may be new.
 `mention_data()` in `blog.py` gives a theme the replies in the order of the conversation, each with its `depth` and the name of whom it answers in `to`.
-`mentions.mastodon` holds the address of the status and the numbers of favourites and boosts. Readers see no names of these people.
+`mentions.networks` holds the name of each network, the address of the post there and the numbers of `likes` and `reposts`. Readers see no names of these people.
+`Mention.origin` tells where a reaction comes from. A theme gets it as `on` in each reply, the name of the network or the host of a webmention.
 A change of a `MastodonStatus` that adds or removes its address needs `dropping_entries()`, since the page links to it.
 `avatars.py` keeps a square copy of the picture of each person with a reply, as an `Avatar`. It goes within minutes after the last reply.
 `status_text.py` composes the text, for the server and for the preview in the details panel.

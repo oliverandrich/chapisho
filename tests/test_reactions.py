@@ -459,7 +459,7 @@ class PersonTest(ReactionCase):
                 self.server.react("favourite", name)
             self.look()
             data = blog.mention_data(Post.objects.get(pk=self.post.pk))
-        self.assertEqual((len(data["replies"]), data["mastodon"]["favourites"]), (1, 3))
+        self.assertEqual((len(data["replies"]), data["networks"][0]["likes"]), (1, 3))
 
     def test_another_account_begins_anew(self):
         self.assertEqual(self.account_now().notified_id, "0")
@@ -554,13 +554,13 @@ class DisplayTest(ReactionCase):
         self.look()
         found = self.found_data()
         url = f"https://{HOST}/@ada/100"
-        self.assertEqual(found["mastodon"], {"url": url, "favourites": 2, "boosts": 1})
+        network = {"name": "Mastodon", "url": url, "likes": 2, "reposts": 1}
+        self.assertEqual(found["networks"], [network])
         self.assertEqual((found["likes"], found["reposts"]), ([], []))
         for theme in ("default", "plain"):
             with self.subTest(theme):
                 html = self.page(theme)
-                self.assertIn("2 likes", html)
-                self.assertIn("1 boost", html)
+                self.assertIn("2 likes, 1 share on Mastodon", html)
                 self.assertIn("Reply on Mastodon", html)
                 self.assertNotIn("Eve", html)
 
@@ -579,13 +579,13 @@ class DisplayTest(ReactionCase):
         self.look()
         self.act(self.post, "publish", shares_on_mastodon="on")
         self.assertEqual(self.status().problem, MastodonStatus.Problem.GONE)
-        self.assertIsNone(self.found_data()["mastodon"])
+        self.assertEqual(self.found_data()["networks"], [])
 
     def test_an_unlisted_post_loses_the_link(self):
         self.act(self.post, "publish", visibility="unlisted")
         post = Post.objects.get(pk=self.post.pk)
         self.assertTrue(post.is_unlisted)
-        self.assertIsNone(blog.mention_data(post)["mastodon"])
+        self.assertEqual(blog.mention_data(post)["networks"], [])
 
     def test_a_new_status_renews_the_page(self):
         post = self.draft(kind="note", title="")
@@ -607,6 +607,23 @@ class DisplayTest(ReactionCase):
                 self.assertIn("2 attachments on Mastodon", html)
                 self.assertIn("in reply to Eve", html)
                 self.assertNotIn(f"{HOST}/cache", html)
+
+    def test_a_reply_tells_where_it_comes_from(self):
+        self.server.reply("eve", "One")
+        self.show()
+        values = {"site": self.site, "post": self.post, "status": Status.SHOWN, "text": "Two"}
+        for name, host in (("Bob", "www.bob.example"), ("", "cleo.example")):
+            source = f"https://{host}/"
+            Mention.objects.create(source=source, url=source, host=host, author_name=name, **values)
+        found = {each["name"]: each["on"] for each in self.found_data()["replies"]}
+        # The host stands there as the name already.
+        self.assertEqual(found, {"Eve": "Mastodon", "Bob": "bob.example", "cleo.example": ""})
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                html = self.page(theme)
+                self.assertIn(">on Mastodon<", html)
+                self.assertIn(">on bob.example<", html)
+                self.assertNotIn("on cleo.example", html)
 
     def test_the_name_of_a_stranger_stays_text(self):
         sender = account("eve") | {"display_name": "<b>Eve</b>"}

@@ -1,24 +1,20 @@
 {
     "archive": "Archiv",
     "attachments": {
-        "one": "{count} Anhang auf Mastodon",
-        "other": "{count} Anhänge auf Mastodon"
+        "one": "{count} Anhang auf {name}",
+        "other": "{count} Anhänge auf {name}"
     },
     "author": "Autor*in",
     "blog": "Blog",
-    "boosts": {
-        "one": "{count} Mal geteilt",
-        "other": "{count} Mal geteilt"
-    },
-    "favourites": {
-        "one": "{count} Like",
-        "other": "{count} Likes"
-    },
     "footer": "Fußzeile",
     "in_answer_to": "als Antwort an {name}",
     "in_reply_to": "Antwort auf",
     "liked": "Gefällt mir:",
     "liked_by": "Gefällt",
+    "likes": {
+        "one": "{count} Like",
+        "other": "{count} Likes"
+    },
     "menu": "Menü",
     "minutes": {
         "one": "{count} Minute Lesezeit",
@@ -29,14 +25,18 @@
     "not_found": "Seite nicht gefunden",
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere Beiträge",
-    "on_mastodon": "auf Mastodon",
+    "on": "auf {name}",
     "open": "Öffnen",
     "password": "Passwort",
     "photo": "Foto",
     "protected": "Dieser Beitrag braucht ein Passwort",
     "protected_blog": "Dieses Blog braucht ein Passwort",
     "reactions": "Reaktionen",
-    "reply_on_mastodon": "Auf Mastodon antworten",
+    "reply_on": "Auf {name} antworten",
+    "reposts": {
+        "one": "{count} Mal geteilt",
+        "other": "{count} Mal geteilt"
+    },
     "shared": "Geteilt:",
     "shared_by": "Geteilt von",
     "social": "Social Media",

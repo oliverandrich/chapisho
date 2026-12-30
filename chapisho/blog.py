@@ -525,20 +525,19 @@ def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str
 
 
 def mention_data(entry: Entry) -> dict[str, Any]:
-    """The approved webmentions of a post or page. The words in them come from strangers."""
+    """The approved reactions to a post or page. The words in them come from strangers."""
 
     field = "post" if isinstance(entry, Post) else "page"
     shown = Mention.objects.filter(**{field: entry}, status=Mention.Status.SHOWN)
     names = {"likes": Mention.Kind.LIKE, "reposts": Mention.Kind.REPOST}
     # Each has a limit of its own, so that many of one kind leave room for the replies.
     replies = shown.exclude(kind__in=names.values())[:MENTIONS_LENGTH]
-    # Of those on Mastodon, readers see the number alone.
-    people = {
-        name: shown.filter(kind=kind, person="")[:MENTIONS_LENGTH] for name, kind in names.items()
-    }
+    # Of those on a network, readers see the number alone.
+    named = shown.filter(origin=Mention.Origin.WEBMENTION)
+    people = {name: named.filter(kind=kind)[:MENTIONS_LENGTH] for name, kind in names.items()}
     return {
         "replies": reply_data(entry, list(replies)),
-        "mastodon": status_data(entry, shown),
+        "networks": network_data(entry, shown),
         **{
             name: [{"name": each.author_name or each.host, "url": each.url} for each in found]
             for name, found in people.items()
@@ -546,23 +545,26 @@ def mention_data(entry: Entry) -> dict[str, Any]:
     }
 
 
-def status_data(entry: Entry, shown: QuerySet[Mention]) -> dict[str, Any] | None:
-    """The status of a post on Mastodon, and how many people like and share it."""
+def network_data(entry: Entry, shown: QuerySet[Mention]) -> list[dict[str, Any]]:
+    """The networks that a post is on, and how many people like and share it there."""
 
     if not isinstance(entry, Post):
-        return None
+        return []
     found = MastodonStatus.objects.filter(post=entry).exclude(status_id="").exclude(url="")
     status = found.exclude(problem=MastodonStatus.Problem.GONE).first()
     if status is None:
-        return None
+        return []
 
     # Those of a former status are not on the page behind the link.
     people = shown.filter(source__startswith=f"{status.source}/")
-    return {
-        "url": status.url,
-        "favourites": people.filter(kind=Mention.Kind.LIKE).count(),
-        "boosts": people.filter(kind=Mention.Kind.REPOST).count(),
-    }
+    return [
+        {
+            "name": Mention.Origin.MASTODON.label,
+            "url": status.url,
+            "likes": people.filter(kind=Mention.Kind.LIKE).count(),
+            "reposts": people.filter(kind=Mention.Kind.REPOST).count(),
+        }
+    ]
 
 
 def reply_data(entry: Entry, replies: list[Mention]) -> list[dict[str, Any]]:
@@ -620,6 +622,7 @@ def reply_data(entry: Entry, replies: list[Mention]) -> list[dict[str, Any]]:
                 "is_own": reply.is_own,
                 "depth": depth,
                 "to": name_of(answered) if answered else "",
+                "on": place_of(reply),
             }
         )
     return data
@@ -627,6 +630,14 @@ def reply_data(entry: Entry, replies: list[Mention]) -> list[dict[str, Any]]:
 
 def name_of(mention: Mention) -> str:
     return mention.author_name or mention.person or mention.host
+
+
+def place_of(mention: Mention) -> str:
+    """The network of a reply, or the site that sent it unless its host is the name already."""
+
+    if mention.origin != Mention.Origin.WEBMENTION:
+        return mention.get_origin_display()
+    return mention.host.removeprefix("www.") if name_of(mention) != mention.host else ""
 
 
 def list_url(name: str, number: int, *args: str) -> str:

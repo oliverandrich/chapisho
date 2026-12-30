@@ -1,15 +1,15 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-{% if found.replies.size > 0 or found.likes.size > 0 or found.reposts.size > 0 or found.mastodon %}
+{% if found.replies.size > 0 or found.likes.size > 0 or found.reposts.size > 0 or found.networks.size > 0 %}
     <section class="mentions" aria-labelledby="mentions">
         <h2 id="mentions">{{ 'reactions' | t }}</h2>
-        {% if found.mastodon %}
-            <p class="mastodon">
-                {% if found.mastodon.favourites > 0 or found.mastodon.boosts > 0 %}
-                    <a href="{{ found.mastodon.url }}">{% if found.mastodon.favourites > 0 %}{{ 'favourites' | t: count: found.mastodon.favourites }}{% if found.mastodon.boosts > 0 %}, {% endif %}{% endif %}{% if found.mastodon.boosts > 0 %}{{ 'boosts' | t: count: found.mastodon.boosts }}{% endif %} {{ 'on_mastodon' | t }}</a>
+        {% for network in found.networks %}
+            <p class="network">
+                {% if network.likes > 0 or network.reposts > 0 %}
+                    <a href="{{ network.url }}">{% if network.likes > 0 %}{{ 'likes' | t: count: network.likes }}{% if network.reposts > 0 %}, {% endif %}{% endif %}{% if network.reposts > 0 %}{{ 'reposts' | t: count: network.reposts }}{% endif %} {{ 'on' | t: name: network.name }}</a>
                 {% endif %}
-                <a href="{{ found.mastodon.url }}">{{ 'reply_on_mastodon' | t }}</a>
+                <a href="{{ network.url }}">{{ 'reply_on' | t: name: network.name }}</a>
             </p>
-        {% endif %}
+        {% endfor %}
         {% if found.likes.size > 0 %}
             <p class="people">{{ 'liked_by' | t }} {% for each in found.likes %}<a href="{{ each.url }}" rel="nofollow ugc">{{ each.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
         {% endif %}
@@ -19,11 +19,11 @@
         {% for reply in found.replies %}
             <article class="{% if reply.depth > 1 %}deeper{% elsif reply.depth == 1 %}deep{% endif %}">
                 {% if reply.avatar != blank %}<img src="{{ reply.avatar }}" width="40" height="40" alt="" loading="lazy">{% endif %}
-                <p class="who"><a href="{{ reply.url }}" rel="nofollow ugc">{{ reply.name }}</a>{% if reply.is_own %} <span class="own">{{ 'author' | t }}</span>{% endif %}{% if reply.to != blank %} <span class="to">{{ 'in_answer_to' | t: name: reply.to }}</span>{% endif %} <time datetime="{{ reply.date | date: 'iso' }}">{{ reply.date | date }}</time></p>
+                <p class="who"><a href="{{ reply.url }}" rel="nofollow ugc">{{ reply.name }}</a>{% if reply.is_own %} <span class="own">{{ 'author' | t }}</span>{% endif %}{% if reply.to != blank %} <span class="to">{{ 'in_answer_to' | t: name: reply.to }}</span>{% endif %} <time datetime="{{ reply.date | date: 'iso' }}">{{ reply.date | date }}</time>{% if reply.on != blank %} <span class="on">{{ 'on' | t: name: reply.on }}</span>{% endif %}</p>
                 {% if reply.title != blank %}<h3>{{ reply.title }}</h3>{% endif %}
                 {% if reply.warning != blank %}<details><summary>{{ reply.warning }}</summary>{% endif %}
                 {% if reply.text != blank %}<p>{{ reply.text }}</p>{% endif %}
-                {% if reply.attachments > 0 %}<p class="attachments"><a href="{{ reply.url }}" rel="nofollow ugc">{{ 'attachments' | t: count: reply.attachments }}</a></p>{% endif %}
+                {% if reply.attachments > 0 %}<p class="attachments"><a href="{{ reply.url }}" rel="nofollow ugc">{{ 'attachments' | t: count: reply.attachments, name: reply.on }}</a></p>{% endif %}
                 {% if reply.warning != blank %}</details>{% endif %}
             </article>
         {% endfor %}

@@ -379,7 +379,7 @@ class Reactions:
 
         is_shown = values["is_own"] or values["kind"] != Kind.REPLY or trusts(site.pk, person)
         values |= {"status": Status.SHOWN if is_shown else Status.WAITING, "site": site}
-        values["target"] = self.start
+        values |= {"target": self.start, "origin": Mention.Origin.MASTODON}
 
         def store() -> None:
             # Another worker may have read it at the same time.

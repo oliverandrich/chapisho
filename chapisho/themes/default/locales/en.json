@@ -1,24 +1,20 @@
 {
     "archive": "Archive",
     "attachments": {
-        "one": "{count} attachment on Mastodon",
-        "other": "{count} attachments on Mastodon"
+        "one": "{count} attachment on {name}",
+        "other": "{count} attachments on {name}"
     },
     "author": "Author",
     "blog": "Blog",
-    "boosts": {
-        "one": "{count} boost",
-        "other": "{count} boosts"
-    },
-    "favourites": {
-        "one": "{count} like",
-        "other": "{count} likes"
-    },
     "footer": "Footer",
     "in_answer_to": "in reply to {name}",
     "in_reply_to": "In reply to",
     "liked": "Liked:",
     "liked_by": "Liked by",
+    "likes": {
+        "one": "{count} like",
+        "other": "{count} likes"
+    },
     "menu": "Menu",
     "minutes": {
         "one": "{count} minute read",
@@ -29,14 +25,18 @@
     "not_found": "Page not found",
     "nothing_yet": "Nothing here yet.",
     "older": "Older posts",
-    "on_mastodon": "on Mastodon",
+    "on": "on {name}",
     "open": "Open",
     "password": "Password",
     "photo": "Photo",
     "protected": "This post needs a password",
     "protected_blog": "This blog needs a password",
     "reactions": "Reactions",
-    "reply_on_mastodon": "Reply on Mastodon",
+    "reply_on": "Reply on {name}",
+    "reposts": {
+        "one": "{count} share",
+        "other": "{count} shares"
+    },
     "shared": "Shared:",
     "shared_by": "Shared by",
     "social": "Social media",

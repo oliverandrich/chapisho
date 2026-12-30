@@ -2814,3 +2814,19 @@ msgstr "Inhaltswarnung: %(warning)s"
 
 msgid "Deleted"
 msgstr "Gelöscht"
+
+#: chapisho/models.py
+msgid "Webmention"
+msgstr "Webmention"
+
+#: chapisho/models.py
+msgid "origin"
+msgstr "Herkunft"
+
+#: chapisho/moderation.py
+msgid "Origin"
+msgstr "Herkunft"
+
+#: chapisho/moderation.py
+msgid "Every origin"
+msgstr "Jede Herkunft"

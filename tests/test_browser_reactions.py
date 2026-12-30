@@ -77,6 +77,7 @@ class ReactionsTest(BrowserTestCase):
         expect(page.get_by_role("heading", name="Reactions to check")).to_be_visible()
         row = page.get_by_role("listitem").filter(has_text="What a nice place!")
         expect(row).to_contain_text("@eve@other.example")
+        expect(row).to_contain_text("Mastodon")
         row.get_by_role("button", name="Approve").click()
         expect(page.get_by_text("New reactions from @eve@other.example")).to_be_visible()
         for text in ("Next week.", "The butler did it."):
@@ -89,6 +90,7 @@ class ReactionsTest(BrowserTestCase):
         replies = found.get_by_role("article")
         expect(replies).to_have_count(4)
         expect(replies.nth(1)).to_contain_text("in reply to Eve")
+        expect(replies.nth(1)).to_contain_text("on Mastodon")
         expect(found).to_contain_text("1 like on Mastodon")
         link = found.get_by_role("link", name="Reply on Mastodon")
         expect(link).to_have_attribute("href", f"https://{HOST}/@ada/100")

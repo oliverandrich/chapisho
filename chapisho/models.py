@@ -1260,11 +1260,12 @@ class MentionQuerySet(models.QuerySet):
         Of one from Mastodon the number of the status stays, or the next look would bring it back.
         """
 
-        # Both conditions change with the update.
-        people = list(self.exclude(person="").values_list("pk", flat=True))
-        number, _models = self.filter(person="").delete()
+        webmentions = models.Q(origin=Mention.Origin.WEBMENTION)
+        # A condition may change with the update, such as one about the person.
+        others = list(self.exclude(webmentions).values_list("pk", flat=True))
+        number, _models = self.filter(webmentions).delete()
         names = ("person", "url", "author_name", "author_url", "title", "text", "warning", "host")
-        number += Mention.objects.filter(pk__in=people).update(
+        number += Mention.objects.filter(pk__in=others).update(
             **dict.fromkeys(names, ""), published_at=None, status=Mention.Status.DELETED
         )
         return number
@@ -1300,6 +1301,11 @@ class Mention(models.Model):
         # Only for one from Mastodon, which discard() empties.
         DELETED = "deleted", _("Deleted")
 
+    class Origin(models.TextChoices):
+        # The names that social.py knows, except for the first.
+        WEBMENTION = "webmention", _("Webmention")
+        MASTODON = "mastodon", "Mastodon"
+
     TEXT_LENGTH = 500
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="mentions")
@@ -1313,6 +1319,9 @@ class Mention(models.Model):
         _("status"), max_length=10, choices=Status.choices, default=Status.NEW
     )
 
+    origin = models.CharField(
+        _("origin"), max_length=10, choices=Origin.choices, default=Origin.WEBMENTION
+    )
     # What the other site sent. `target` is the address that its page links to.
     source = models.CharField(max_length=1000)
     target = models.CharField(max_length=1000)
@@ -1363,6 +1372,10 @@ class Mention(models.Model):
     @property
     def entry(self) -> Post | Page:
         return cast(Post | Page, self.post or self.page)
+
+    @property
+    def origin_icon(self) -> str:
+        return social.icon(self.origin)
 
 
 def avatar_path(avatar: Avatar, name: str) -> str:

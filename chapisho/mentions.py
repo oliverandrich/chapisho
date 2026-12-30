@@ -223,5 +223,7 @@ def is_copy(mention: Mention, found: Description, host: str) -> bool:
 def trusts(site: Site, host: str) -> bool:
     """Whether the site shows a mention from `host`, which somebody approved."""
 
-    shown = Mention.objects.filter(site=site, host=host, status=Mention.Status.SHOWN, person="")
+    shown = Mention.objects.filter(
+        site=site, host=host, status=Mention.Status.SHOWN, origin=Mention.Origin.WEBMENTION
+    )
     return not is_shared(host) and shown.exists()

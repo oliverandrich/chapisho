@@ -40,6 +40,7 @@
                         <p class="mt-1 wrap-anywhere">{{ mention.text }}</p>
                     {% endif %}
                     <p class="mt-1 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                        <span class="[&>svg]:mr-1.5 [&>svg]:inline [&>svg]:size-3.5 [&>svg]:align-[-0.125em]">{{ mention.origin_icon }}{{ mention.get_origin_display }}</span>
                         <span><a href="{{ entry_url }}" hx-boost="false" class="wrap-anywhere hover:underline">{% blocktranslate with entry=mention.entry.label %}about “{{ entry }}”{% endblocktranslate %}</a></span>
                         <time datetime="{{ mention.received_at|date:'c' }}">{{ mention.received_at|date:"SHORT_DATETIME_FORMAT" }}</time>
                     </p>

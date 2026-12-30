@@ -36,6 +36,20 @@ class ModerationTest(WritingCase):
     def change(self, mention: Mention, action: str):
         return self.client.post(f"/sites/ada/mentions/{mention.pk}/", {"action": action})
 
+    def test_the_list_shows_and_filters_the_origin(self):
+        self.mention("Eve")
+        self.mention("Bob", origin=Mention.Origin.MASTODON, person="@bob@other.example")
+        page = self.client.get("/sites/ada/mentions/").content.decode()
+        for name in ("Webmention", "Mastodon"):
+            self.assertRegex(page, rf"</svg>\s*{name}\s*</span>")
+        for query, expected in {
+            "?origin=webmention": ["Eve"],
+            "?origin=mastodon": ["Bob"],
+            "?origin=other": ["Bob", "Eve"],
+        }.items():
+            with self.subTest(query):
+                self.assertEqual(self.names(query), expected)
+
     def test_only_editors_decide(self):
         mention = self.mention()
         for role, status in ((Membership.Role.EDITOR, 200), (Membership.Role.AUTHOR, 403)):

@@ -31,11 +31,12 @@ nav a { display: inline-block; margin-right: 1rem; }
 /* What other sites say about it. */
 .mentions article { margin-bottom: 1.5rem; }
 .mentions article > * { margin-block: 0 0.25rem; }
-.mentions :is(time, .own, .to, .attachments) { font-size: 0.9rem; }
+.mentions :is(time, .own, .to, .on, .attachments) { font-size: 0.9rem; }
 .mentions .own::before { content: "("; }
 .mentions .own::after { content: ")"; }
-.mentions .mastodon a { margin-right: 1rem; }
-.mentions time { display: inline-block; }
+.mentions .network a { margin-right: 1rem; }
+.mentions :is(time, .on) { display: inline-block; }
+.mentions time:has(+ .on)::after { content: " ·"; }
 .mentions article { position: relative; }
 /* The pictures stand in a column of their own, if there are any. */
 .mentions:has(article > img) article { min-height: 40px; padding-left: 52px; }

@@ -140,10 +140,13 @@ def listing(
     found = found.containing(query)
     if kind := chosen(request, "kind", Mention.Kind.values):
         found = found.filter(kind=kind)
+    if origin := chosen(request, "origin", Mention.Origin.values):
+        found = found.filter(origin=origin)
 
     page = Paginator(found.with_entries(), PER_PAGE).get_page(request.GET.get("page"))
     kinds = ("kind", _("Kind"), kind, [("", _("Every kind")), *Mention.Kind.choices])
-    selects = [*selects, kinds]
+    origins = ("origin", _("Origin"), origin, [("", _("Every origin")), *Mention.Origin.choices])
+    selects = [*selects, kinds, origins]
     context |= {
         "query": query,
         "selects": selects,
