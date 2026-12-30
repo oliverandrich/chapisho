@@ -2879,3 +2879,12 @@ msgstr "Antworten"
 #: chapisho/templates/studio/_mentions.html
 msgid "It disappears from Mastodon too."
 msgstr "Sie verschwindet auch von Mastodon."
+
+#: chapisho/templatetags/studio.py
+msgctxt "navigation"
+msgid "Content"
+msgstr "Inhalte"
+
+#: chapisho/templatetags/studio.py
+msgid "Administration"
+msgstr "Administration"

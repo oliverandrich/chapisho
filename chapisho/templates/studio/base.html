@@ -43,24 +43,29 @@
             {% endif %}
 
             <nav class="mt-5 flex-1 overflow-y-auto" aria-label="{{ frame.site.name|default:"Chapisho" }}">
-                <ul class="flex flex-col gap-0.5">
-                    {% for item in frame.navigation %}
-                        <li>
-                            <a href="{{ item.url }}" class="nav-link flex items-center gap-3 px-3 py-2 font-medium" {% if item.children %}data-open{% elif item.url == frame.path %}aria-current="page"{% endif %}>
-                                {% lucide item.icon size=20 class="shrink-0 in-data-open:text-accent in-aria-[current=page]:text-accent" aria_hidden="true" %}
-                                {{ item.label }}
-                                {% if item.waiting %}<span class="ml-auto rounded-full bg-amber-100 px-2 text-xs/5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{{ item.waiting }}<span class="sr-only"> {% translate "waiting" %}</span></span>{% endif %}
-                            </a>
-                            {% if item.children %}
-                                <ul class="mt-0.5 flex flex-col gap-0.5">
-                                    {% for label, url in item.children %}
-                                        <li><a href="{{ url }}" class="nav-link block py-1.5 pr-3 pl-11 aria-[current=page]:font-medium" {% if url == frame.path %}aria-current="page"{% endif %}>{{ label }}</a></li>
-                                    {% endfor %}
-                                </ul>
-                            {% endif %}
-                        </li>
-                    {% endfor %}
-                </ul>
+                {% for group in frame.navigation %}
+                    <section class="not-first:mt-5"{% if group.title %} aria-labelledby="navigation-{{ forloop.counter }}"{% endif %}>
+                        {% if group.title %}<h2 id="navigation-{{ forloop.counter }}" class="mb-1 px-3 text-xs font-medium text-muted">{{ group.title }}</h2>{% endif %}
+                        <ul class="flex flex-col gap-0.5">
+                            {% for item in group.items %}
+                                <li>
+                                    <a href="{{ item.url }}" class="nav-link flex items-center gap-3 px-3 py-2 font-medium" {% if item.children %}data-open{% elif item.url == frame.path %}aria-current="page"{% endif %}>
+                                        {% lucide item.icon size=20 class="shrink-0 in-data-open:text-accent in-aria-[current=page]:text-accent" aria_hidden="true" %}
+                                        {{ item.label }}
+                                        {% if item.waiting %}<span class="ml-auto rounded-full bg-amber-100 px-2 text-xs/5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{{ item.waiting }}<span class="sr-only"> {% translate "waiting" %}</span></span>{% endif %}
+                                    </a>
+                                    {% if item.children %}
+                                        <ul class="mt-0.5 flex flex-col gap-0.5">
+                                            {% for label, url in item.children %}
+                                                <li><a href="{{ url }}" class="nav-link block py-1.5 pr-3 pl-11 aria-[current=page]:font-medium" {% if url == frame.path %}aria-current="page"{% endif %}>{{ label }}</a></li>
+                                            {% endfor %}
+                                        </ul>
+                                    {% endif %}
+                                </li>
+                            {% endfor %}
+                        </ul>
+                    </section>
+                {% endfor %}
             </nav>
 
             <button id="account-button" type="button" popovertarget="account" aria-label="{% translate 'Account' %}: {{ user.display_name }}" class="flex w-full cursor-pointer items-center gap-3 rounded-xl p-2 text-left text-sm hover:bg-zinc-200/60 dark:hover:bg-zinc-800">

@@ -7,6 +7,7 @@ from typing import cast
 from django import template
 from django.urls import reverse
 from django.utils.translation import gettext as _
+from django.utils.translation import pgettext
 
 from chapisho.models import Mention, Site, User
 from chapisho.rights import Access, Right, find_access
@@ -25,18 +26,35 @@ class NavigationItem:
     children: tuple[tuple[str, str], ...] = ()
 
 
-def navigation(access: Access, path: str) -> list[NavigationItem]:
+@dataclass(frozen=True)
+class NavigationGroup:
+    # Empty for a page that stands alone.
+    title: str
+    items: list[NavigationItem]
+
+
+def navigation(access: Access, path: str) -> list[NavigationGroup]:
     """The pages of a site that the account may open. `path` is the open one."""
 
-    pages = [
-        (None, _("Overview"), "house", "site"),
-        (Right.WRITE, _("Posts"), "square-pen", "posts"),
-        (Right.EDIT_OTHERS, _("Pages"), "file", "pages"),
-        (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
-        (Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions"),
-        (Right.WRITE, _("Media"), "images", "media"),
-        (Right.MANAGE_TEAM, _("Team"), "users", "team"),
-        (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
+    groups = [
+        ("", [(None, _("Overview"), "house", "site")]),
+        (
+            pgettext("navigation", "Content"),
+            [
+                (Right.WRITE, _("Posts"), "square-pen", "posts"),
+                (Right.EDIT_OTHERS, _("Pages"), "file", "pages"),
+                (Right.WRITE, _("Media"), "images", "media"),
+                (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
+            ],
+        ),
+        ("", [(Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions")]),
+        (
+            _("Administration"),
+            [
+                (Right.MANAGE_TEAM, _("Team"), "users", "team"),
+                (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
+            ],
+        ),
     ]
     below = {
         "mentions": [
@@ -60,18 +78,20 @@ def navigation(access: Access, path: str) -> list[NavigationItem]:
     def address(name: str) -> str:
         return reverse(name, args=[access.site.slug])
 
-    items = []
-    for right, label, icon, name in pages:
-        if right is None or access.may(right):
-            children = tuple((title, address(child)) for title, child in below.get(name, ()))
-            is_open = path in dict(children).values()
-            waiting = 0
-            if name == "mentions":
-                waiting = Mention.objects.filter(site=access.site).waiting().count()
-            items.append(
-                NavigationItem(label, icon, address(name), waiting, children if is_open else ())
-            )
-    return items
+    def item(label: str, icon: str, name: str) -> NavigationItem:
+        children = tuple((title, address(child)) for title, child in below.get(name, ()))
+        is_open = path in dict(children).values()
+        waiting = 0
+        if name == "mentions":
+            waiting = Mention.objects.filter(site=access.site).waiting().count()
+        return NavigationItem(label, icon, address(name), waiting, children if is_open else ())
+
+    found = []
+    for title, pages in groups:
+        items = [item(*page) for right, *page in pages if right is None or access.may(right)]
+        if items:
+            found.append(NavigationGroup(title, items))
+    return found
 
 
 @register.simple_tag(takes_context=True)

@@ -19,7 +19,9 @@ class OverviewTest(WritingCase):
         """The titles of the posts below each heading."""
 
         page = self.client.get(reverse("site", args=["ada"])).content.decode()
-        found = re.findall(r"<h2[^>]*>([^<]+)</h2>(.*?)</section>", page, re.DOTALL)
+        # The sidebar has headings too.
+        main = page[page.index("<main") :]
+        found = re.findall(r"<h2[^>]*>([^<]+)</h2>(.*?)</section>", main, re.DOTALL)
         return {title: re.findall(r">My ([^<]+)<", rows) for title, rows in found}
 
     def post(self, title: str, author: User | None = None, *, days: int | None = None, **fields):
