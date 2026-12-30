@@ -5,7 +5,7 @@ Conventions for this Django project. They apply to people and coding agents alik
 ## Layout
 
 The project uses the [single folder layout](https://noumenal.es/notes/django/single-folder-layout/).
-Models, views, admin, templates and commands live in the project package next to `settings.py`.
+Models, views, templates and commands live in the project package next to `settings.py`.
 The project package is the directory named after the project.
 It is itself the one Django app in `INSTALLED_APPS`.
 `<package>.User`, a subclass of `AbstractUser`, is `AUTH_USER_MODEL`; account fields go there.
@@ -25,7 +25,7 @@ Do not create apps by default.
 Run `mise run manage startapp <name>` only when a part needs its own models and boundary.
 A reusable app or a clearly separate domain justifies one. File size alone does not.
 
-- `<package>/`: settings, URLs, views, models, admin, templates, locale, management commands
+- `<package>/`: settings, URLs, views, models, templates, locale, management commands
 - `tests/`: the test suite
 - `assets/`: static source files; `assets/css/tailwind.css` is generated
 - `docker/`: Dockerfile and entrypoint for production
@@ -499,7 +499,7 @@ The default backend, `django_tasks_db.DatabaseBackend`, stores tasks for `mise r
 `TASKS_BACKEND=django.tasks.backends.immediate.ImmediateBackend` runs a task inside `enqueue()`.
 
 django-periodic-tasks schedules recurring tasks with cron expressions.
-The schedules are rows of its `ScheduledTask` model, edited in the admin.
+The schedules are rows of its `ScheduledTask` model. `administration.py` runs and pauses them, and changes their times.
 `mise run worker` runs a scheduler thread that enqueues each schedule when it is due.
 The scheduler checks every 15 seconds; `PERIODIC_TASKS_SCHEDULER_INTERVAL` changes that.
 `<package>/schedules.py` lists the default schedules, in `TIME_ZONE`.
@@ -589,7 +589,7 @@ Accounts sign in with passkeys only, through django-ithibati, the app `ithibati`
 Every password is unusable, and `PasskeyBackend` is the only authentication backend.
 `ITHIBATI["ORIGIN"]` is `SITE_URL`; passkeys are bound to its host.
 `manage.py claim` prints an invitation for the first account, which becomes a superuser.
-Later accounts join through an invitation from a site's team page; the admin adds none.
+Later accounts join through an invitation from a site's team page.
 `<package>/invitations.py` adds a site and a role to ithibati's invitation, as a `SiteInvitation`.
 A new account gets its role in the receiver of `invitation_accepted`; an existing one joins at `/studio/join/`.
 A link counts only while its sender may invite to the site; `authorized()` there checks it.
@@ -600,8 +600,14 @@ A withdrawn invitation stops working at once, but these deletions spare it until
 Accepted invitations stay as the record of who invited whom.
 `manage.py createsuperuser` refuses through `AccountManager`, since its account would have no passkey.
 `collectstatic` rewrites the imports of ithibati's `*.mjs` modules to hashed names.
-`ithibati.apps.AdminConfig` replaces `django.contrib.admin`; its site signs in with a passkey.
-A passkey sign-in counts as the confirmation that the admin and sensitive views ask for.
+`<package>/administration.py` holds the pages for superadmins alone: all accounts and the background tasks.
+Its views use `@administration_view(page)`, which asks for a passkey confirmation and renews it with each request.
+Nobody changes their own account there, so one superadmin always remains.
+A new task needs a title in `TASK_TITLES` there.
+The sidebar counts the failed tasks until somebody deletes them on the page of failures.
+`<package>/rhythms.py` turns the common times of a task into a cron expression and back.
+Django's admin has no URL. It stays installed without autodiscovery, since two packages import from it.
+A passkey sign-in counts as the confirmation that sensitive views ask for.
 `ACCOUNT_IDENTITY` is `username` (default) or `email`; settings.py refuses anything else.
 `User.USERNAME_FIELD` follows it. Choose it before the first account exists.
 `username` and `email` are both unique and nullable, so one migration serves either mode.

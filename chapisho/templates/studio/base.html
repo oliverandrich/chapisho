@@ -52,7 +52,7 @@
                                     <a href="{{ item.url }}" class="nav-link flex items-center gap-3 px-3 py-2 font-medium" {% if item.children %}data-open{% elif item.url == frame.path %}aria-current="page"{% endif %}>
                                         {% lucide item.icon size=20 class="shrink-0 in-data-open:text-accent in-aria-[current=page]:text-accent" aria_hidden="true" %}
                                         {{ item.label }}
-                                        {% if item.waiting %}<span class="ml-auto rounded-full bg-amber-100 px-2 text-xs/5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{{ item.waiting }}<span class="sr-only"> {% translate "waiting" %}</span></span>{% endif %}
+                                        {% if item.waiting %}<span class="ml-auto rounded-full bg-amber-100 px-2 text-xs/5 text-amber-800 dark:bg-amber-400/15 dark:text-amber-300">{{ item.waiting }}<span class="sr-only"> {{ item.counted }}</span></span>{% endif %}
                                     </a>
                                     {% if item.children %}
                                         <ul class="mt-0.5 flex flex-col gap-0.5">

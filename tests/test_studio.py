@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 from django.test import TestCase, override_settings
-from django.urls import get_resolver, reverse
-from ithibati.testing import sign_in_confirmed
+from django.urls import get_resolver
 from model_bakery import baker
 
 from chapisho.models import Domain, Membership, Site, User
@@ -40,7 +39,7 @@ class EntryTest(StudioCase):
     def test_an_account_without_a_site_gets_an_explanation(self):
         self.client.force_login(baker.make(User))
         self.assertContains(self.client.get("/studio/"), "You have no site yet")
-        self.assertNotContains(self.client.get("/studio/"), "/studio/admin/")
+        self.assertNotContains(self.client.get("/studio/"), "/studio/administration/")
 
     def test_the_first_superadmin_can_create_a_site(self):
         Site.objects.all().delete()
@@ -79,11 +78,6 @@ class OverviewTest(StudioCase):
                 response = self.client.get("/studio/sites/ada/", headers={"host": host})
                 self.assertContains(response, f'href="{address}"')
 
-    def test_only_staff_sees_the_technical_admin(self):
-        self.assertNotContains(self.client.get("/studio/sites/ada/"), reverse("admin:index"))
-        self.client.force_login(baker.make(User, is_superuser=True, is_staff=True))
-        self.assertContains(self.client.get("/studio/sites/ada/"), reverse("admin:index"))
-
 
 class EverySiteViewTest(StudioCase):
     def test_every_url_about_a_site_checks_the_rights(self):
@@ -108,21 +102,3 @@ class EverySiteViewTest(StudioCase):
             for _name, url in site_urls("bob"):
                 with self.subTest(method=method.__name__, url=url):
                     self.assertEqual(method(url).status_code, 404)
-
-
-class TechnicalAdminTest(TestCase):
-    def test_a_superadmin_creates_a_site_and_its_domain(self):
-        sign_in_confirmed(self.client, baker.make(User, is_superuser=True, is_staff=True))
-        data = {"name": "Ada", "slug": "ada", "language": "en", "time_zone": "UTC"}
-        response = self.client.post(reverse("admin:chapisho_site_add"), data)
-        self.assertRedirects(response, reverse("admin:chapisho_site_changelist"))
-
-        site = Site.objects.get()
-        url = reverse("admin:chapisho_domain_add")
-        for host, status in (("ada.example", 302), ("other.example", 200)):
-            # A site has one primary domain; the form says so instead of failing.
-            with self.subTest(host=host):
-                data = {"site": site.pk, "host": host, "is_primary": "on"}
-                self.assertEqual(self.client.post(url, data).status_code, status)
-
-        self.assertRedirects(self.client.get("/studio/"), "/studio/sites/ada/")

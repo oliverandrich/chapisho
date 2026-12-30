@@ -6,10 +6,9 @@ from pathlib import Path
 from unittest import mock
 
 from django.conf import settings
-from django.contrib import admin
 from django.core.exceptions import ValidationError
 from django.core.management import CommandError, call_command
-from django.test import RequestFactory, SimpleTestCase, TestCase, override_settings
+from django.test import SimpleTestCase, TestCase, override_settings
 from django.urls import reverse
 from environs import EnvError
 from ithibati.testing import sign_in_confirmed
@@ -87,11 +86,6 @@ class PagesTest(TestCase):
         with self.assertRaisesMessage(CommandError, "claim"):
             call_command("createsuperuser", interactive=False, **{field: identifier("boss")})
         self.assertFalse(User.objects.exists())
-
-    def test_the_admin_adds_no_accounts(self):
-        # Accounts join through an invitation; an added one would have no passkey.
-        model_admin = admin.site.get_model_admin(User)
-        self.assertFalse(model_admin.has_add_permission(RequestFactory().get("/")))
 
 
 class IdentifierTest(TestCase):

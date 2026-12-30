@@ -1,0 +1,68 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Regular tasks" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Regular tasks" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Chapisho runs these tasks by itself." %}</p>
+
+    <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        {% for row in rows %}
+            {% with title=row.title schedule=row.schedule form=row.form %}
+                <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+                    <div class="min-w-0 flex-1">
+                        {# It covers the row, so the other buttons lie above it. #}
+                        <button type="button" popovertarget="times-{{ schedule.pk }}" aria-label="{% blocktranslate %}Change the times of “{{ title }}”{% endblocktranslate %}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ title }}</button>
+                        <p class="text-sm text-zinc-600 tabular-nums dark:text-zinc-400">
+                            {{ row.rhythm }}
+                            · {% if schedule.last_run_at %}{% blocktranslate with date=schedule.last_run_at|date:"SHORT_DATETIME_FORMAT" %}Last {{ date }}{% endblocktranslate %}{% else %}{% translate "Not run yet" %}{% endif %}
+                            · {% if schedule.enabled %}{% blocktranslate with date=schedule.next_run_at|date:"SHORT_DATETIME_FORMAT" %}Next {{ date }}{% endblocktranslate %}{% else %}{% translate "Paused" %}{% endif %}
+                        </p>
+                    </div>
+                    <div class="relative z-1 -mr-2 flex flex-none">
+                        <form method="post" action="{% url 'run_task' schedule.pk %}">
+                            {% csrf_token %}
+                            {% blocktranslate asvar label %}Run “{{ title }}” now{% endblocktranslate %}
+                            <button title="{% translate 'Run now' %}" aria-label="{{ label }}" class="row-button">{% lucide "play" size=18 aria_hidden="true" %}</button>
+                        </form>
+                        <form method="post" action="{% url 'pause_task' schedule.pk %}">
+                            {% csrf_token %}
+                            {% if schedule.enabled %}
+                                {% blocktranslate asvar label %}Pause “{{ title }}”{% endblocktranslate %}
+                                <button name="pause" value="on" title="{% translate 'Pause' %}" aria-label="{{ label }}" class="row-button">{% lucide "pause" size=18 aria_hidden="true" %}</button>
+                            {% else %}
+                                {% blocktranslate asvar label %}Continue “{{ title }}”{% endblocktranslate %}
+                                <button title="{% translate 'Continue' %}" aria-label="{{ label }}" class="row-button">{% lucide "rotate-cw" size=18 aria_hidden="true" %}</button>
+                            {% endif %}
+                        </form>
+                    </div>
+                    <div id="times-{{ schedule.pk }}" popover class="popup-panel opens-right w-80 text-sm">
+                        {% if row.hint %}<p class="mb-3">{{ row.hint }}</p>{% endif %}
+                        <form method="post" action="{% url 'change_times' schedule.pk %}" class="group flex flex-col gap-3">
+                            {% csrf_token %}
+                            {% include "studio/_field.html" with field=form.rhythm %}
+                            <div class="not-group-has-[option[value=minutes]:checked]:hidden">{% include "studio/_field.html" with field=form.every %}</div>
+                            <div class="not-group-has-[option[value=hourly]:checked]:hidden">{% include "studio/_field.html" with field=form.minute %}</div>
+                            <div class="not-group-has-[option[value=weekly]:checked]:hidden">{% include "studio/_field.html" with field=form.weekday %}</div>
+                            <div class="hidden group-has-[option[value=daily]:checked]:block group-has-[option[value=weekly]:checked]:block">
+                                {% include "studio/_field.html" with field=form.time %}
+                                <p class="mt-1.5 text-muted">{% blocktranslate with zone=schedule.timezone %}Time zone: {{ zone }}{% endblocktranslate %}</p>
+                            </div>
+                            <div class="not-group-has-[option[value=custom]:checked]:hidden">{% include "studio/_field.html" with field=form.expression %}</div>
+                            <button class="button-plain self-start">{% translate "Save the times" %}</button>
+                        </form>
+                        {% if row.is_changed %}
+                            <form method="post" action="{% url 'change_times' schedule.pk %}" class="mt-3 border-t border-zinc-200 pt-3 dark:border-zinc-700">
+                                {% csrf_token %}
+                                <p>{% blocktranslate with rhythm=row.default %}Default: {{ rhythm }}{% endblocktranslate %}</p>
+                                <button name="reset" value="on" class="button-link mt-1">{% translate "Back to the default" %}</button>
+                            </form>
+                        {% elif row.default %}
+                            <p class="mt-3 text-muted">{% translate "These are the default times." %}</p>
+                        {% endif %}
+                    </div>
+                </li>
+            {% endwith %}
+        {% endfor %}
+    </ul>
+{% endblock page %}

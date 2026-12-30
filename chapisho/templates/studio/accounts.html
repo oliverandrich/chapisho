@@ -1,0 +1,65 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Accounts" %}{% endblock %}
+
+{% block page %}
+    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Accounts" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Everybody with an account here. A new person joins through an invitation on the team page of a site." %}</p>
+
+    <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        {% for account in accounts %}
+            {% with name=account.unique_name %}
+                <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 has-[button]:hover:bg-zinc-50 dark:has-[button]:hover:bg-zinc-900">
+                    {% include "studio/_avatar.html" with person=account size="size-8 text-sm" only %}
+                    <div class="min-w-0 flex-1">
+                        <p class="flex flex-wrap items-baseline gap-x-3">
+                            {% if account == user %}
+                                <span class="font-medium wrap-anywhere">{{ account.display_name }}</span>
+                            {% else %}
+                                {# It covers the row, so the other button lies above it. #}
+                                <button type="button" popovertarget="change-{{ account.pk }}" aria-label="{% blocktranslate %}Change the account of {{ name }}{% endblocktranslate %}" class="cursor-pointer text-left font-medium wrap-anywhere after:absolute after:inset-0">{{ account.display_name }}</button>
+                            {% endif %}
+                            {% if account.name %}<span class="text-sm text-muted wrap-anywhere">{{ account.get_username }}</span>{% endif %}
+                            {% if account.is_superuser %}<span class="badge" data-stage="published">{% translate "Superadmin" %}</span>{% endif %}
+                            {% if not account.is_active %}<span class="badge" data-stage="hidden">{% translate "Blocked" context "account" %}</span>{% endif %}
+                            {% if account == user %}<span class="text-sm text-zinc-600 dark:text-zinc-400">{% translate "You" %}</span>{% endif %}
+                        </p>
+                        <p class="text-sm text-zinc-600 dark:text-zinc-400">
+                            {% for membership in account.memberships.all %}{{ membership.site.name }} ({{ membership.get_role_display }}){% if not forloop.last %}, {% endif %}{% empty %}{% translate "In no team" %}{% endfor %}
+                            · {% if account.last_login %}{% blocktranslate with date=account.last_login|date:"SHORT_DATETIME_FORMAT" %}Signed in {{ date }}{% endblocktranslate %}{% else %}{% translate "Never signed in" %}{% endif %}
+                        </p>
+                    </div>
+                    {% if account != user %}
+                        {% blocktranslate asvar remove %}Delete the account of {{ name }}{% endblocktranslate %}
+                        <button type="button" popovertarget="delete-{{ account.pk }}" title="{{ remove }}" aria-label="{{ remove }}" data-removes class="row-button relative z-1 -mr-2 flex-none">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                        <div id="change-{{ account.pk }}" popover class="popup-panel opens-right text-sm">
+                            <form method="post" action="{% url 'change_account' account.pk %}" class="flex flex-col items-start gap-3">
+                                {% csrf_token %}
+                                {% if account.is_active %}
+                                    <p>{% translate "A blocked person is signed out at once and cannot sign in. Their posts stay." %}</p>
+                                    <button name="action" value="block" class="button-plain">{% translate "Block the account" %}</button>
+                                {% else %}
+                                    <button name="action" value="unblock" class="button-plain">{% translate "Unblock the account" %}</button>
+                                {% endif %}
+                                <hr class="w-full border-zinc-200 dark:border-zinc-700">
+                                {% if account.is_superuser %}
+                                    <button name="action" value="demote" class="button-plain">{% translate "Take the superadmin rights" %}</button>
+                                {% else %}
+                                    <p>{% translate "Superadmins may do everything on every site and manage all accounts." %}</p>
+                                    <button name="action" value="promote" class="button-plain">{% translate "Make a superadmin" %}</button>
+                                {% endif %}
+                            </form>
+                        </div>
+                        <div id="delete-{{ account.pk }}" popover class="popup-panel text-sm">
+                            <form method="post" action="{% url 'delete_account' account.pk %}">
+                                {% csrf_token %}
+                                <p>{% translate "The account goes for good. The posts of the person stay, without an author." %}</p>
+                                <button class="button-delete mt-3">{% translate "Delete the account" %}</button>
+                            </form>
+                        </div>
+                    {% endif %}
+                </li>
+            {% endwith %}
+        {% endfor %}
+    </ul>
+{% endblock page %}

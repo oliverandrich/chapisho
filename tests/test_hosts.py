@@ -38,7 +38,7 @@ class HostRoutingTest(HostCase):
         self.assertEqual(self.get("/studio/login/", host="studio.example").status_code, 200)
         for path in (
             "/studio/login/",
-            "/studio/admin/",
+            "/studio/administration/accounts/",
             "/studio/invite/",
             "/studio/account/passkeys/",
             "/studio/events/",
@@ -62,7 +62,7 @@ class HostRoutingTest(HostCase):
 
     def test_an_unknown_host_gets_nothing(self):
         for host in ("unknown.example", "studio.example.evil.example", "127.0.0.1:8000"):
-            for path in ("/", "/studio/login/", "/studio/admin/"):
+            for path in ("/", "/studio/login/", "/studio/administration/accounts/"):
                 with self.subTest(host=host, path=path):
                     self.assertEqual(self.get(path, host=host).status_code, 404)
 

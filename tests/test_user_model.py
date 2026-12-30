@@ -1,5 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-from django.contrib import admin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import AbstractUser
 from django.db import IntegrityError
@@ -16,9 +15,6 @@ class UserModelTest(SimpleTestCase):
         self.assertIs(get_user_model(), User)
         self.assertEqual(User._meta.label, f"{PACKAGE}.User")
         self.assertTrue(issubclass(User, AbstractUser))
-
-    def test_user_model_is_in_the_admin(self):
-        self.assertTrue(admin.site.is_registered(User))
 
 
 class UserEmailTest(TestCase):

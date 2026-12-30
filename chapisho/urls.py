@@ -7,11 +7,11 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.conf.urls.static import static
-from django.contrib import admin
 from django.urls import include, path, re_path
 from django.views.generic import RedirectView, TemplateView
 
 from chapisho import (
+    administration,
     bookmarks,
     embeds,
     folders,
@@ -316,8 +316,24 @@ studio_urlpatterns = [
     re_path(r"^invitations/", closed),
     # Sign-in, registration, passkeys and recovery codes; see django-ithibati's docs.
     path("", include("ithibati.urls")),
-    # Admin area
-    path("admin/", admin.site.urls),
+    path("administration/accounts/", administration.accounts, name="accounts"),
+    path("administration/accounts/<int:pk>/", administration.change_account, name="change_account"),
+    path(
+        "administration/accounts/<int:pk>/delete/",
+        administration.delete_account,
+        name="delete_account",
+    ),
+    path("administration/tasks/", administration.background_tasks, name="background_tasks"),
+    path("administration/tasks/<int:pk>/run/", administration.run_task, name="run_task"),
+    path("administration/tasks/<int:pk>/pause/", administration.pause_task, name="pause_task"),
+    path("administration/tasks/<int:pk>/times/", administration.change_times, name="change_times"),
+    path("administration/failures/", administration.task_failures, name="task_failures"),
+    path("administration/failures/delete/", administration.delete_failures, name="delete_failures"),
+    path(
+        "administration/failures/<uuid:pk>/delete/",
+        administration.delete_failure,
+        name="delete_failure",
+    ),
     path("events/", include("django_pg_sse.urls")),
     # Django browser reload
     path("__reload__/", include("django_browser_reload.urls")),

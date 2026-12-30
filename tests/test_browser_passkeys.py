@@ -39,12 +39,12 @@ class PasskeyTest(PasskeyBrowserTestCase):
         self.page.wait_for_url(self.url("/studio/"))
         self.assertEqual(self.logged_in_user(), user)
 
-    def test_a_passkey_sign_in_opens_the_admin(self):
+    def test_a_passkey_sign_in_opens_the_administration(self):
         # A passkey sign-in counts as the confirmation the admin asks for.
         self.holds_passkey_of(baker.make(User, is_staff=True, is_superuser=True))
-        self.page.goto(self.url("/studio/login/?next=/studio/admin/"))
-        self.page.wait_for_url(self.url("/studio/admin/"))
-        self.assertIn("Site administration", self.page.title())
+        self.page.goto(self.url("/studio/login/?next=/studio/administration/accounts/"))
+        self.page.wait_for_url(self.url("/studio/administration/accounts/"))
+        self.assertIn("Accounts", self.page.title())
 
     def test_the_sign_in_button_is_dimmed_until_the_autofill_options_arrive(self):
         held = []

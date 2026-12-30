@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The default schedules of the project's tasks. `migrate` creates any that are missing.
 
-They are database schedules, so the admin may edit or disable them.
-django-periodic-tasks makes code-defined schedules read-only in the admin.
+They are database schedules, so administration.py can pause them and change their times.
+django-periodic-tasks enables code-defined schedules again at each start.
 A deleted schedule returns with the next `migrate`; disable it instead.
 """
 

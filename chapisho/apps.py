@@ -42,12 +42,13 @@ class ProjectConfig(AppConfig):
         signed_out_everywhere.connect(events.signed_out_everywhere, dispatch_uid="close-streams")
 
         invitation_accepted.connect(invitations.give_role)
-        # Signals, since Django's admin changes memberships and sites too.
+        # Signals, since the deletion of an account or a site takes memberships along.
         post_save.connect(invitations.withdraw_unauthorized, sender=models.Membership)
         # After the deletion: until then the role still allows its holder to invite.
         post_delete.connect(invitations.withdraw_unauthorized, sender=models.Membership)
         pre_delete.connect(invitations.withdraw_addressed, sender=models.Membership)
         pre_delete.connect(invitations.withdraw_of_site, sender=models.Site)
+        pre_delete.connect(invitations.withdraw_of_deleted, sender=models.User)
 
         file = models.Image._meta.get_field("file")
         picture_processed.connect(images.mark_processed, sender=file)

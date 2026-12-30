@@ -8,6 +8,7 @@ from django import template
 from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.utils.translation import pgettext
+from django_tasks_db.models import DBTaskResult
 
 from chapisho.models import Mention, Site, User
 from chapisho.rights import Access, Right, find_access
@@ -24,6 +25,8 @@ class NavigationItem:
     waiting: int = 0
     # The pages below it, while one of them is open.
     children: tuple[tuple[str, str], ...] = ()
+    # What `waiting` counts, for screen readers.
+    counted: str = ""
 
 
 @dataclass(frozen=True)
@@ -50,7 +53,7 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         ),
         ("", [(Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions")]),
         (
-            _("Administration"),
+            pgettext("navigation", "Site administration"),
             [
                 (Right.MANAGE_TEAM, _("Team"), "users", "team"),
                 (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
@@ -85,7 +88,9 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         waiting = 0
         if name == "mentions":
             waiting = Mention.objects.filter(site=access.site).waiting().count()
-        return NavigationItem(label, icon, address(name), waiting, children if is_open else ())
+        return NavigationItem(
+            label, icon, address(name), waiting, children if is_open else (), _("waiting")
+        )
 
     found = []
     for title, pages in groups:
@@ -93,6 +98,27 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         if items:
             found.append(NavigationGroup(title, items))
     return found
+
+
+def global_navigation(path: str) -> NavigationGroup:
+    """What superadmins manage for all sites. See administration.py."""
+
+    tasks = reverse("background_tasks")
+    pages = ((_("Regular tasks"), tasks), (_("Failures"), reverse("task_failures")))
+    is_open = path in dict(pages).values()
+    failures = DBTaskResult.objects.all().failed().count()
+    items = [
+        NavigationItem(_("Accounts"), "contact-round", reverse("accounts")),
+        NavigationItem(
+            _("Background tasks"),
+            "list-checks",
+            tasks,
+            failures,
+            pages if is_open else (),
+            pgettext("after a number", "failures"),
+        ),
+    ]
+    return NavigationGroup(_("Global administration"), items)
 
 
 @register.simple_tag(takes_context=True)
@@ -110,9 +136,12 @@ def studio_frame(context) -> dict:
 
     # A refused form answers from an address of its own, which the navigation does not know.
     path = context.get("open_page", request.path)
+    groups = navigation(access, path) if access else []
+    if user.is_superuser:
+        groups.append(global_navigation(path))
     return {
         "path": path,
         "site": access.site if access else None,
         "sites": Site.objects.all().visible_to(user),
-        "navigation": navigation(access, path) if access else [],
+        "navigation": groups,
     }

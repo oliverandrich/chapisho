@@ -30,7 +30,7 @@ def titled_card(site: Site, title: str, seed: str, author: User | None = None) -
         if site.card_background:
             background = str(site.card_background.file.name)
         else:
-            # Somebody deleted the image in the admin.
+            # Somebody deleted the image outside the studio.
             style = Site.CardStyle.LINES
 
     return Card(

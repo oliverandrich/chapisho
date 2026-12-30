@@ -17,13 +17,6 @@
             {% translate "Email address" %}
         </a>
     {% endif %}
-    {% if user.is_staff %}
-        {# Not boosted: Django's admin brings its own page and scripts. #}
-        <a href="{% url 'admin:index' %}" hx-boost="false" class="menu-item">
-            {% lucide "shield-check" size=18 aria_hidden="true" %}
-            {% translate "Technical admin" %}
-        </a>
-    {% endif %}
     {# Not boosted: signing out changes the whole page. #}
     <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
         {% csrf_token %}

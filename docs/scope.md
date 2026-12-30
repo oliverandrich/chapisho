@@ -23,7 +23,7 @@ Items marked *open* need a decision before their step starts.
 - A blog may share that domain. The other blogs offer no studio.
 - A session stays signed in while writing. Only sensitive actions ask for the passkey again.
 - The strict Content Security Policy applies to every page.
-- Django's admin stays as technical access for superadmins, such as for tasks.
+- Superadmins manage all accounts and the background tasks in the studio. Django's admin has no page.
 - Passkeys are bound to one host, so the other domains offer no sign-in.
 - Drafts open on the blog's domain through a signed link that expires.
 

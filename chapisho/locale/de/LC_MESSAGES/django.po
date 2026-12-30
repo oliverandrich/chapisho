@@ -102,10 +102,6 @@ msgstr "Gib einen Domainnamen ein, keine IP-Adresse."
 msgid "Overview"
 msgstr "Übersicht"
 
-#: chapisho/templates/studio/_account_menu.html
-msgid "Technical admin"
-msgstr "Technische Verwaltung"
-
 #: chapisho/templates/studio/base.html
 msgid "Menu"
 msgstr "Menü"
@@ -2883,10 +2879,6 @@ msgctxt "navigation"
 msgid "Content"
 msgstr "Inhalte"
 
-#: chapisho/templatetags/studio.py
-msgid "Administration"
-msgstr "Administration"
-
 msgid "Show the box at the end of each post"
 msgstr "Kasten am Ende jedes Beitrags zeigen"
 
@@ -2961,3 +2953,339 @@ msgid "%(number)s series is deleted."
 msgid_plural "%(number)s series are deleted."
 msgstr[0] "%(number)s Serie ist gelöscht."
 msgstr[1] "%(number)s Serien sind gelöscht."
+
+msgctxt "navigation"
+msgid "Site administration"
+msgstr "Site-Administration"
+
+msgid "Global administration"
+msgstr "Globale Administration"
+
+msgid "Accounts"
+msgstr "Konten"
+
+msgid "Background tasks"
+msgstr "Hintergrundaufgaben"
+
+msgid "Everybody with an account here. A new person joins through an invitation on the team page of a site."
+msgstr "Alle, die hier ein Konto haben. Neue Personen kommen über eine Einladung auf der Teamseite einer Site dazu."
+
+#, python-format
+msgid "Change the account of %(name)s"
+msgstr "Konto von %(name)s ändern"
+
+#, python-format
+msgid "Delete the account of %(name)s"
+msgstr "Konto von %(name)s löschen"
+
+msgid "Superadmin"
+msgstr "Superadmin"
+
+msgid "In no team"
+msgstr "In keinem Team"
+
+#, python-format
+msgid "Signed in %(date)s"
+msgstr "Angemeldet am %(date)s"
+
+msgid "Never signed in"
+msgstr "Nie angemeldet"
+
+msgid "A blocked person is signed out at once and cannot sign in. Their posts stay."
+msgstr "Eine gesperrte Person wird sofort abgemeldet und kann sich nicht mehr anmelden. Ihre Beiträge bleiben."
+
+msgid "Block the account"
+msgstr "Konto sperren"
+
+msgid "Unblock the account"
+msgstr "Konto entsperren"
+
+msgid "Take the superadmin rights"
+msgstr "Superadmin-Rechte entziehen"
+
+msgid "Superadmins may do everything on every site and manage all accounts."
+msgstr "Superadmins dürfen auf jeder Site alles und verwalten alle Konten."
+
+msgid "Make a superadmin"
+msgstr "Zum Superadmin machen"
+
+msgid "The account goes for good. The posts of the person stay, without an author."
+msgstr "Das Konto ist danach endgültig weg. Die Beiträge der Person bleiben, ohne Autor*in."
+
+msgid "Delete the account"
+msgstr "Konto löschen"
+
+#, python-format
+msgid "%(name)s is blocked."
+msgstr "%(name)s ist gesperrt."
+
+#, python-format
+msgid "%(name)s can sign in again."
+msgstr "%(name)s kann sich wieder anmelden."
+
+#, python-format
+msgid "%(name)s is a superadmin now."
+msgstr "%(name)s ist jetzt Superadmin."
+
+#, python-format
+msgid "%(name)s is no superadmin any more."
+msgstr "%(name)s ist kein Superadmin mehr."
+
+#, python-format
+msgid "The account of %(name)s is deleted."
+msgstr "Das Konto von %(name)s ist gelöscht."
+
+msgid "Chapisho runs these tasks by itself."
+msgstr "Diese Aufgaben führt Chapisho von selbst aus."
+
+msgid "Failures"
+msgstr "Fehler"
+
+msgid "Regular tasks"
+msgstr "Regelmäßige Aufgaben"
+
+#, python-format
+msgid "Last %(date)s"
+msgstr "Zuletzt %(date)s"
+
+msgid "Not run yet"
+msgstr "Noch nicht gelaufen"
+
+#, python-format
+msgid "Next %(date)s"
+msgstr "Nächstes Mal %(date)s"
+
+msgid "Paused"
+msgstr "Pausiert"
+
+#, python-format
+msgid "Run “%(title)s” now"
+msgstr "„%(title)s“ jetzt ausführen"
+
+msgid "Run now"
+msgstr "Jetzt ausführen"
+
+#, python-format
+msgid "Pause “%(title)s”"
+msgstr "„%(title)s“ pausieren"
+
+msgid "Pause"
+msgstr "Pausieren"
+
+#, python-format
+msgid "Continue “%(title)s”"
+msgstr "„%(title)s“ fortsetzen"
+
+msgid "Continue"
+msgstr "Fortsetzen"
+
+#, python-format
+msgid "“%(title)s” could not be started."
+msgstr "„%(title)s“ ließ sich nicht starten."
+
+#, python-format
+msgid "“%(title)s” starts in a moment."
+msgstr "„%(title)s“ startet gleich."
+
+#, python-format
+msgid "“%(title)s” runs again."
+msgstr "„%(title)s“ läuft wieder."
+
+#, python-format
+msgid "“%(title)s” is paused."
+msgstr "„%(title)s“ ist pausiert."
+
+msgid "Find links to announce to other sites"
+msgstr "Neue Links für andere Websites suchen"
+
+msgid "Send a webmention"
+msgstr "Webmention senden"
+
+msgid "Load the picture of a person"
+msgstr "Bild einer Person laden"
+
+msgid "Share a post on Mastodon"
+msgstr "Beitrag auf Mastodon teilen"
+
+msgid "Find posts to share on Mastodon"
+msgstr "Beiträge für Mastodon suchen"
+
+msgid "Check a webmention"
+msgstr "Webmention prüfen"
+
+msgid "Update the pages of a blog"
+msgstr "Seiten eines Blogs aktualisieren"
+
+msgid "Collect reactions from Mastodon"
+msgstr "Reaktionen von Mastodon einsammeln"
+
+msgid "Look for reactions to a post"
+msgstr "Reaktionen auf einen Beitrag suchen"
+
+msgid "Read notifications from Mastodon"
+msgstr "Benachrichtigungen von Mastodon lesen"
+
+msgid "Load the title of a linked page"
+msgstr "Titel einer verlinkten Seite laden"
+
+msgid "Empty the trash"
+msgstr "Papierkorb leeren"
+
+msgid "End tasks that got stuck"
+msgstr "Hängengebliebene Aufgaben beenden"
+
+msgid "Prepare images to find duplicates"
+msgstr "Bilder für die Suche nach Duplikaten vorbereiten"
+
+msgid "Delete expired invitations"
+msgstr "Abgelaufene Einladungen löschen"
+
+msgid "Delete old preview images"
+msgstr "Alte Vorschaubilder löschen"
+
+msgid "Delete unused images of other sites"
+msgstr "Unbenutzte Bilder anderer Websites löschen"
+
+msgid "Delete files of former releases"
+msgstr "Dateien früherer Releases löschen"
+
+msgid "Delete old live updates"
+msgstr "Alte Live-Updates löschen"
+
+msgid "Delete old results of tasks"
+msgstr "Alte Ergebnisse von Aufgaben löschen"
+
+msgid "Delete unchecked webmentions"
+msgstr "Ungeprüfte Webmentions löschen"
+
+msgid "Delete empty drafts"
+msgstr "Leere Entwürfe löschen"
+
+msgid "Delete old versions from writing"
+msgstr "Alte Versionen vom Schreiben löschen"
+
+msgid "Update the pages of all blogs"
+msgstr "Seiten aller Blogs aktualisieren"
+
+msgid "Scale an image"
+msgstr "Bild skalieren"
+
+msgctxt "account"
+msgid "Blocked"
+msgstr "Gesperrt"
+
+msgid "Every few minutes"
+msgstr "Alle paar Minuten"
+
+msgid "Hourly"
+msgstr "Stündlich"
+
+msgid "Daily"
+msgstr "Täglich"
+
+msgid "Weekly"
+msgstr "Wöchentlich"
+
+msgid "Cron expression"
+msgstr "Cron-Ausdruck"
+
+msgid "Rhythm"
+msgstr "Rhythmus"
+
+msgid "Minutes between two runs"
+msgstr "Minuten zwischen zwei Läufen"
+
+msgid "Day"
+msgstr "Tag"
+
+msgid "Minute of the hour"
+msgstr "Minute der Stunde"
+
+msgid "Minute, hour, day, month and weekday, such as 0 3 1 * *"
+msgstr "Minute, Stunde, Tag, Monat und Wochentag, zum Beispiel 0 3 1 * *"
+
+msgid "This is no usable cron expression."
+msgstr "Das ist kein brauchbarer Cron-Ausdruck."
+
+#, python-format
+msgid "Hourly at minute %(minute)s"
+msgstr "Stündlich zur Minute %(minute)s"
+
+#, python-format
+msgid "Daily at %(time)s"
+msgstr "Täglich um %(time)s"
+
+#, python-format
+msgid "Weekly on %(day)s at %(time)s"
+msgstr "Wöchentlich am %(day)s um %(time)s"
+
+#, python-format
+msgid "Cron %(cron)s"
+msgstr "Cron %(cron)s"
+
+msgid "Shares planned posts on Mastodon. A slower rhythm delays them."
+msgstr "Teilt geplante Beiträge auf Mastodon. Läuft die Aufgabe seltener, kommen sie später."
+
+msgid "Replies and likes from Mastodon appear only after a run."
+msgstr "Antworten und Likes von Mastodon erscheinen erst nach einem Lauf."
+
+msgid "If Caddy serves the pages from files, planned posts appear only after a run."
+msgstr "Liefert Caddy die Seiten aus Dateien, erscheinen geplante Beiträge erst nach einem Lauf."
+
+#, python-format
+msgid "“%(title)s” has other times now."
+msgstr "„%(title)s“ hat jetzt andere Zeiten."
+
+#, python-format
+msgid "Change the times of “%(title)s”"
+msgstr "Zeiten von „%(title)s“ ändern"
+
+#, python-format
+msgid "Time zone: %(zone)s"
+msgstr "Zeitzone: %(zone)s"
+
+msgid "Save the times"
+msgstr "Zeiten speichern"
+
+#, python-format
+msgid "Default: %(rhythm)s"
+msgstr "Standard: %(rhythm)s"
+
+msgid "Back to the default"
+msgstr "Zurück zum Standard"
+
+msgid "These are the default times."
+msgstr "Das sind die Standardzeiten."
+
+msgid "Delete all"
+msgstr "Alle löschen"
+
+msgid "Only these entries go. The tasks run on."
+msgstr "Nur diese Einträge verschwinden. Die Aufgaben laufen weiter."
+
+msgid "Delete all failures"
+msgstr "Alle Fehler löschen"
+
+msgid "What went wrong in the background. Each entry disappears by itself after two weeks."
+msgstr "Was im Hintergrund schiefgegangen ist. Jeder Eintrag verschwindet nach zwei Wochen von selbst."
+
+#, python-format
+msgid "Delete the failure of “%(title)s”"
+msgstr "Fehler von „%(title)s“ löschen"
+
+msgid "No task has failed in the last two weeks."
+msgstr "In den letzten zwei Wochen ist keine Aufgabe fehlgeschlagen."
+
+#, python-format
+msgid "Every minute"
+msgid_plural "Every %(number)d minutes"
+msgstr[0] "Jede Minute"
+msgstr[1] "Alle %(number)d Minuten"
+
+msgctxt "of a day"
+msgid "Time"
+msgstr "Uhrzeit"
+
+msgctxt "after a number"
+msgid "failures"
+msgstr "Fehler"

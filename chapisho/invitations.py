@@ -107,6 +107,19 @@ def withdraw_unauthorized(sender, instance: Membership, *, created=False, **kwar
         withdraw(planned.exclude(pk__in=authorized(planned)))
 
 
+def withdraw_of_sender(user: User) -> None:
+    """Ends the invitations of an account that may no longer invite to their sites."""
+
+    planned = SiteInvitation.objects.all().usable().filter(invitation__invited_by=user)
+    withdraw(planned.exclude(pk__in=authorized(planned)))
+
+
+def withdraw_of_deleted(sender, instance: User, **kwargs) -> None:
+    """Ends all invitations of a deleted account, whose sender nobody could find afterwards."""
+
+    withdraw(SiteInvitation.objects.all().usable().filter(invitation__invited_by=instance))
+
+
 def withdraw_addressed(sender, instance: Membership, **kwargs) -> None:
     """Ends the invitations to the address of a removed member, who could return with them."""
 

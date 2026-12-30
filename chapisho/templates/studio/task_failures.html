@@ -1,0 +1,44 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Failures" %}{% endblock %}
+
+{% block page %}
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Failures" %}</h1>
+        {% if rows %}
+            <button type="button" popovertarget="delete-all" class="button-delete text-sm">{% translate "Delete all" %}</button>
+            <div id="delete-all" popover class="popup-panel text-sm">
+                <form method="post" action="{% url 'delete_failures' %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="until" value="{{ until }}">
+                    <p>{% translate "Only these entries go. The tasks run on." %}</p>
+                    <button class="button-delete mt-3">{% translate "Delete all failures" %}</button>
+                </form>
+            </div>
+        {% endif %}
+    </div>
+    {% if rows %}
+        <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "What went wrong in the background. Each entry disappears by itself after two weeks." %}</p>
+        <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            {% for title, result, error in rows %}
+                <li class="flex items-start gap-4 px-4 py-2">
+                    <details class="min-w-0 flex-1">
+                        <summary class="flex cursor-pointer flex-wrap items-baseline gap-x-3 marker:content-none [&::-webkit-details-marker]:hidden">
+                            <span class="font-medium">{{ title }}</span>
+                            <span class="text-sm text-muted tabular-nums">{{ result.finished_at|date:"SHORT_DATETIME_FORMAT" }}</span>
+                            <span class="w-full truncate text-sm text-red-700 dark:text-red-400">{{ error }}</span>
+                        </summary>
+                        <pre tabindex="0" class="mt-3 mb-2 max-h-96 overflow-auto rounded-lg bg-zinc-100 p-3 text-xs dark:bg-zinc-900">{{ result.traceback }}</pre>
+                    </details>
+                    {% url 'delete_failure' result.pk as url %}
+                    {% blocktranslate asvar label %}Delete the failure of “{{ title }}”{% endblocktranslate %}
+                    {% translate "Delete" as button_title %}
+                    <div class="-mr-2 flex-none">{% include "studio/_remove_button.html" with title=button_title %}</div>
+                </li>
+            {% endfor %}
+        </ul>
+        {% include "studio/_pages.html" %}
+    {% else %}
+        <p class="mt-8 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "No task has failed in the last two weeks." %}</p>
+    {% endif %}
+{% endblock page %}

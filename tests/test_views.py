@@ -3,9 +3,10 @@ from test_plus.test import TestCase
 
 
 class SmokeTest(TestCase):
-    def test_admin_login_leads_to_the_passkey_sign_in(self):
-        # ithibati's admin site signs in through its own page, with a passkey.
-        response = self.get("admin:login")
+    def test_the_administration_leads_to_the_passkey_sign_in(self):
+        response = self.get("accounts")
         self.assertRedirects(
-            response, "/studio/login/?next=/studio/admin/", fetch_redirect_response=False
+            response,
+            "/studio/login/?next=/studio/administration/accounts/",
+            fetch_redirect_response=False,
         )

@@ -2,9 +2,12 @@
 import io
 import os
 import runpy
+from importlib import import_module
+from pkgutil import iter_modules
 from unittest import mock
 
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.tasks import Task
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
 from environs import Env
 from PIL import Image as Pillow
@@ -113,3 +116,22 @@ def stored_image(site: Site, user: User, upload: SimpleUploadedFile) -> Image:
     """The image that an upload of an editor stores."""
 
     return images.store(Access(site, user.pk, Role.EDITOR), upload)
+
+
+def tasks_of_the_project() -> list[Task]:
+    """Every task that a module of the project package defines."""
+
+    package = import_module(PACKAGE)
+    modules = [
+        import_module(f"{PACKAGE}.{found.name}")
+        for found in iter_modules(package.__path__)
+        # These start a server or read the environment.
+        if found.name not in ("asgi", "settings", "wsgi")
+    ]
+    found = {
+        value.module_path: value
+        for module in modules
+        for value in vars(module).values()
+        if isinstance(value, Task) and value.module_path.startswith(f"{PACKAGE}.")
+    }
+    return list(found.values())

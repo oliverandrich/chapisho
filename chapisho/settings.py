@@ -119,8 +119,9 @@ INSTALLED_APPS = [
     # Before staticfiles, whose runserver is WSGI. Server-sent events stream only over ASGI.
     # Brings runprodserver too, for production.
     "django_granian_asgi",
-    # In place of django.contrib.admin: its site signs in with a passkey.
-    "ithibati.apps.AdminConfig",
+    # No page uses it. django-pictures imports a widget from it, and django-periodic-tasks reads
+    # each imported module, which fails for an admin that is not installed.
+    "django.contrib.admin.apps.SimpleAdminConfig",
     "django.contrib.auth",
     "django.contrib.contenttypes",
     "django.contrib.messages",

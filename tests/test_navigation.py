@@ -24,7 +24,7 @@ class NavigationTest(WritingCase):
             ("", ["Overview"]),
             ("Content", ["Posts", "Pages", "Media", "Tags", "Series"]),
             ("", ["Reactions"]),
-            ("Administration", ["Team", "Settings"]),
+            ("Site administration", ["Team", "Settings"]),
         ]
         self.assertEqual(self.groups(), expected)
 
