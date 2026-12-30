@@ -89,7 +89,13 @@ MENTIONS_LENGTH = 200
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
 # All that a blog loads, by head() and by the frames of blocks for HTML.
-SCRIPTS = ("js/embeds.mjs", "js/frames.mjs", "js/html_blocks.mjs", "js/html_block.js")
+SCRIPTS = (
+    "js/embeds.mjs",
+    "js/frames.mjs",
+    "js/html_blocks.mjs",
+    "js/html_block.js",
+    "js/lightbox.mjs",
+)
 # The colors that somebody chose for the theme.
 THEME_STYLE = Markup('<style id="theme-settings">')
 SETTINGS_STYLE = re.compile(rf"{THEME_STYLE}([^<]*)</style>")
@@ -290,7 +296,7 @@ def head(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
     sources = image_credits(request, data) if is_public else Markup("")
-    scripts = [embed_script(site, data), html_block_script(data)]
+    scripts = [embed_script(site, data), html_block_script(data), lightbox(data)]
     return Markup("").join([metas, *icons, *links, sources, diagram_styles(data), *scripts])
 
 
@@ -366,6 +372,37 @@ def html_block_script(data: dict[str, Any]) -> Markup:
         return Markup("")
     script = Markup('<link rel="modulepreload" href="{}"><script type="module" src="{}"></script>')
     return script.format(static("js/frames.mjs"), static("js/html_blocks.mjs"))
+
+
+def lightbox(data: dict[str, Any]) -> Markup:
+    """What shows the images of a post large, if the page has any."""
+
+    pictures = [picture for entry in shown_entries(data) for picture in entry["images"]]
+    # Lists show no covers.
+    if "entry" in data and data["entry"]["cover"]:
+        pictures.append(data["entry"]["cover"])
+    shown = {
+        picture["src"]: {"credit": picture["credit"], "url": picture["credit_url"]}
+        for picture in pictures
+    }
+    if not shown:
+        return Markup("")
+
+    # The addresses also find a cover, whose HTML is that of the theme.
+    texts = {
+        "images": json.dumps(shown, ensure_ascii=False),
+        "title": _("Images"),
+        "enlarge": _("Enlarge image"),
+        "previous": _("Previous image"),
+        "next": _("Next image"),
+        "close": _("Close"),
+    }
+    attributes = Markup("").join(
+        Markup(' data-{}="{}"').format(name, text) for name, text in texts.items()
+    )
+    return Markup(
+        '<link rel="stylesheet" href="{}"><script type="module" src="{}" data-lightbox{}></script>'
+    ).format(static("css/lightbox.css"), static("js/lightbox.mjs"), attributes)
 
 
 def theme_images(site: Site, found: theme.Theme, stored: object) -> dict[str, Any]:

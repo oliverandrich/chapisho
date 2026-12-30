@@ -326,6 +326,18 @@
   }
 }
 
+/* Chapisho shows the images of a post large and reads these variables. */
+@layer components {
+  .lightbox {
+    --lightbox-background: var(--color-zinc-950);
+    --lightbox-text: var(--color-zinc-100);
+    --lightbox-quiet: var(--color-zinc-400);
+    --lightbox-button: --alpha(var(--color-zinc-800) / 70%);
+    --lightbox-button-hover: var(--color-zinc-700);
+    --lightbox-radius: var(--radius-lg);
+  }
+}
+
 /* The page of another site as a card. */
 @layer components {
   .bookmark a {

@@ -3452,3 +3452,12 @@ msgstr "Bild ändern"
 #, python-format
 msgid "Remove %(name)s"
 msgstr "%(name)s entfernen"
+
+msgid "Enlarge image"
+msgstr "Bild vergrößern"
+
+msgid "Previous image"
+msgstr "Vorheriges Bild"
+
+msgid "Next image"
+msgstr "Nächstes Bild"

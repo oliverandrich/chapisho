@@ -96,7 +96,7 @@ class TimelineTest(BlogCase):
 
         # The host, the count, the posts, their tags, their images and the links of the site.
         with self.assertNumQueries(6):
-            self.assertContains(self.get(), "/media/images/x.jpg", 4)
+            self.assertContains(self.get(), '<img src="/media/images/x.jpg"', 4)
 
     def words(self, path: str) -> str:
         """The text of the only post in a list."""
@@ -193,6 +193,28 @@ class EntryPageTest(BlogCase):
         self.assertTrue(loads(f"/{note.address}/"))
         self.assertTrue(loads("/"))
         self.assertContains(self.get(), "Ein Klick lädt das Video von {name}.")
+        self.assertFalse(loads("/archive/"))
+
+    def test_only_pages_with_an_image_load_the_lightbox(self):
+        def loads(path: str) -> bool:
+            html = self.get(path).text
+            self.assertEqual("css/lightbox.css" in html, "js/lightbox.mjs" in html)
+            return "js/lightbox.mjs" in html
+
+        self.site.language = "de"
+        self.site.save()
+        plain = self.published()
+        self.assertFalse(loads(f"/{plain.address}/"))
+
+        image = Image.objects.create(
+            site=self.site, file="images/x.jpg", width=4, height=3, credit='Ada "<b>"'
+        )
+        note = Post(site=self.site, kind="note")
+        note.content = showing({"type": "image", "image": image.pk})
+        note.publish()
+        for path in (f"/{note.address}/", "/"):
+            self.assertTrue(loads(path))
+            self.assertContains(self.get(path), "Bild vergrößern")
         self.assertFalse(loads("/archive/"))
 
     def test_a_page_allows_only_the_servers_whose_videos_it_shows(self):

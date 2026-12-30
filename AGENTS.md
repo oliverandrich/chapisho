@@ -317,6 +317,10 @@ Readers see the credit after the caption, through `Renderer.caption()` or, for a
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
 The label "Alt text missing" lies on each image of the editor without a description, and opens the same dialog.
+`assets/js/lightbox.mjs` shows the images and the cover of a post large, in a `<dialog>`. `lightbox()` in `blog.py` loads it on pages with images, for every theme.
+It finds each image by its address, so the HTML of `content.py` and of a theme needs nothing for it. Images in links and in blocks for HTML stay out.
+In a list, `.h-entry` keeps the posts apart. The words come from the `<figcaption>`, and the credit from `lightbox()`, since the caption of a gallery names all of them together.
+A theme sets the variables `--lightbox-*` of `assets/css/lightbox.css`. Its rules stand in no layer, so those of a theme for the classes must do the same.
 `Site.requires_alt_texts`, on by default, refuses to publish or submit an entry with such an image, through `check_alt_texts()` in `publishing.py`.
 Only images that somebody placed count, not those that belong to a link. The settings page "Writing" holds the switch.
 Code that adds an image to a content locks its row through `images.lock_for_use()`, so no deletion comes between.

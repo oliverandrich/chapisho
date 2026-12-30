@@ -165,7 +165,13 @@ class UploadTest(UploadCase):
                 self.assertNotIn("'self'", scripts)
                 self.assertEqual(
                     {source.rpartition("/")[2] for source in scripts.split()},
-                    {"embeds.mjs", "frames.mjs", "html_block.js", "html_blocks.mjs"},
+                    {
+                        "embeds.mjs",
+                        "frames.mjs",
+                        "html_block.js",
+                        "html_blocks.mjs",
+                        "lightbox.mjs",
+                    },
                 )
                 for source in scripts.split():
                     self.assertTrue(source.startswith("http://ada.example/static/js/"), source)

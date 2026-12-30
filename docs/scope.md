@@ -103,6 +103,7 @@ One account can hold a different role on each site.
 - Every theme therefore receives plain data, never model instances, from the first theme on.
 - Code with a known language gets classes for colors, such as `code-keyword`. The theme sets the colors.
 - Mermaid diagrams become an SVG on the server. A theme sets their colors with variables such as `--pele-fg`.
+- A click on an image of a post shows it large, in every theme. A theme sets the look with variables such as `--lightbox-background`.
 - A theme brings finished CSS or a `tailwind.css`, which the server compiles once, during the upload.
 - A theme can ask for images of the site, such as a logo. The icon of the site belongs to every theme.
 - A theme holds no JavaScript for the browser.

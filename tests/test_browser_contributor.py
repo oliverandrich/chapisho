@@ -73,7 +73,7 @@ class ContributorToReaderTest(BrowserTestCase):
         credit("Jane Doe")
         port = urlsplit(self.live_server_url).port
         page.goto(f"http://ada.localhost:{port}/{Post.objects.get().address}/")
-        expect(page.get_by_role("img", name="The sea at noon")).to_be_visible()
+        expect(page.get_by_role("button", name="The sea at noon")).to_be_visible()
         expect(page.get_by_role("figure")).to_contain_text("At six · Jane Doe")
         link = page.get_by_role("link", name="Jane Doe")
         expect(link).to_have_attribute("href", "https://unsplash.example/@jane")
@@ -130,7 +130,7 @@ class ContributorToReaderTest(BrowserTestCase):
             self.page.get_by_role("link", name="Preview").click()
         preview = opened.value
         expect(preview.get_by_role("heading", name="Our summer")).to_be_visible()
-        image = preview.get_by_role("img", name="The sea at noon")
+        image = preview.get_by_role("button", name="The sea at noon")
         expect(image).to_have_js_property("complete", True)
         self.assertGreater(image.evaluate("(image) => image.naturalWidth"), 0)
         preview.close()
@@ -152,7 +152,7 @@ class ContributorToReaderTest(BrowserTestCase):
         blog = opened.value
         self.assertTrue(blog.url.endswith(f"/our-summer-{post.code}/"))
         expect(blog.get_by_text("We went to the sea.")).to_be_visible()
-        expect(blog.get_by_role("img", name="The sea at noon")).to_be_visible()
+        expect(blog.get_by_role("button", name="The sea at noon")).to_be_visible()
         blog.get_by_role("link", name="Ada", exact=True).click()
         expect(blog.get_by_role("heading", name="Our summer")).to_be_visible()
         blog.close()
