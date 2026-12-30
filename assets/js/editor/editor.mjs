@@ -50,6 +50,7 @@ import {
     $html,
     $image,
     $selectBlock,
+    $series,
     addPictures,
     BookmarkNode,
     DiagramNode,
@@ -58,6 +59,7 @@ import {
     HtmlNode,
     ImageNode,
     isBlock,
+    SeriesNode,
     setPicture,
     SocialPostNode,
     uploadInto,
@@ -92,6 +94,7 @@ const BLOCKS = [
     BookmarkNode,
     SocialPostNode,
     InfoboxNode,
+    SeriesNode,
 ];
 // The places of the menu for what a box and a quote may hold too.
 const EVERYWHERE = ["text", "box", "quote", "sourced quote"];
@@ -344,6 +347,17 @@ export function mountEditor(root, { state, kind, onChange }) {
                       icon: "code-xml",
                       run: (at) => $place(at, $html()),
                       after: inBlock("textarea"),
+                  },
+              ]
+            : []),
+        // A page belongs to no series.
+        ...(data.kind
+            ? [
+                  {
+                      label: gettext("Series"),
+                      words: ["series", "parts"],
+                      icon: "library",
+                      run: (at) => $place(at, $series()),
                   },
               ]
             : []),

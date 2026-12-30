@@ -1,0 +1,23 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# A tag or a series in its list, which counts the posts of each. #}
+<li class="relative flex items-center gap-3 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">
+    {# The link of the name covers the row, so the controls lie above it. #}
+    <div class="relative z-1 -mx-3 flex-none">{% include "studio/_select.html" with value=item.pk name=item.name only %}</div>
+    <div class="min-w-0 flex-1">
+        <p class="flex flex-wrap items-baseline gap-x-3">
+            <a href="{{ edit_url }}{% querystring %}" class="font-medium wrap-anywhere after:absolute after:inset-0">{{ item.name }}</a>
+            <span class="text-sm text-zinc-600 dark:text-zinc-400">{% blocktranslate count number=item.post_count %}{{ number }} post{% plural %}{{ number }} posts{% endblocktranslate %}</span>
+        </p>
+        {% if item.description %}<p class="truncate text-sm text-muted">{{ item.description }}</p>{% endif %}
+    </div>
+    {% blocktranslate asvar delete with name=item.name %}Delete {{ name }}{% endblocktranslate %}
+    <button type="button" popovertarget="delete-{{ item.pk }}" title="{{ delete }}" aria-label="{{ delete }}" data-removes class="row-button relative z-1 -mr-2 flex-none">
+        {% lucide "trash-2" size=18 aria_hidden="true" %}
+    </button>
+    <div id="delete-{{ item.pk }}" popover class="popup-panel text-sm">
+        <form method="post" action="{{ selection_url }}">
+            {% csrf_token %}
+            <p>{{ effect }}</p>
+            <button name="selected" value="{{ item.pk }}" class="button-delete mt-3">{% translate "Delete for good" %}</button>
+        </form>
+    </div>
+</li>

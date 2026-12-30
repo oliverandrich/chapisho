@@ -549,6 +549,59 @@ class Tag(models.Model):
         return self.name
 
 
+class Series(models.Model):
+    """Posts of one site that belong together, in an order of their own."""
+
+    NAME_LENGTH = 100
+    DESCRIPTION_LENGTH = 300
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="series")
+    name = models.CharField(_("name"), max_length=NAME_LENGTH)
+    slug = models.SlugField(_("address"), max_length=SLUG_LENGTH)
+    description = models.CharField(_("description"), max_length=DESCRIPTION_LENGTH, blank=True)
+    # Unless the text of a post holds the box itself.
+    shows_box = models.BooleanField(_("Show the box at the end of each post"), default=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name = _("series")
+        verbose_name_plural = _("series")
+        constraints = [
+            models.UniqueConstraint(
+                "site",
+                Lower("name"),
+                name="one_series_per_name",
+                violation_error_message=_("Another series has this name."),
+            ),
+            models.UniqueConstraint(fields=["site", "slug"], name="one_series_per_address"),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+def unused_slug(model: type[Tag | Series], site: Site, name: str) -> str:
+    base = make_slug(name, model._meta.model_name or "", site.language)
+    found = model.objects.filter(site=site, slug__startswith=base)
+    taken = set(found.values_list("slug", flat=True))
+    return number_until_free(base, taken.__contains__)
+
+
+def called_or_new[T: (Tag, Series)](model: type[T], site: Site, name: str) -> T:
+    """The tag or series with this name, which is a new one if the site has none.
+
+    The caller holds the lock of the site, or two requests could add the same name.
+    """
+
+    if found := called(model.objects.filter(site=site), name).first():
+        return found
+
+    new = model(site=site, name=name, slug=unused_slug(model, site, name))
+    new.full_clean()
+    new.save()
+    return new
+
+
 # Each word is a condition of its own, so a pasted page would make a huge query.
 SEARCH_WORDS = 10
 
@@ -618,6 +671,11 @@ class EntryQuerySet(models.QuerySet):
         """With the `date` that people look for: the publication, or else the last change."""
 
         return self.alias(date=Coalesce("published_at", "updated_at"))
+
+    def in_series(self):
+        """The parts of a series in their order."""
+
+        return self.order_by("series_position", "pk")
 
     def written(self):
         """Without those that somebody opened in the editor and left empty."""
@@ -962,6 +1020,11 @@ class Post(Entry):
     # Stands there instead of the words of the post.
     mastodon_text = models.TextField(blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
+    # Not part of a version, since a restoration would change the pages of other posts too.
+    series = models.ForeignKey(
+        Series, on_delete=models.SET_NULL, null=True, editable=False, related_name="parts"
+    )
+    series_position = models.PositiveIntegerField(default=0, editable=False)
 
     class Meta(Entry.Meta):
         verbose_name = _("post")
@@ -1054,25 +1117,25 @@ class Post(Entry):
 
         # Two posts that add the same new tag at once wait for each other here.
         Site.objects.select_for_update().get(pk=self.site_id)
-        tags = Tag.objects.filter(site=self.site_id)
+        cleaned = filter(None, map(clean_name, names))
+        self.tags.set([called_or_new(Tag, self.site, name) for name in cleaned])
 
-        chosen = []
-        for name in names:
-            name = clean_name(name)
-            if not name:
-                continue
+    @transaction.atomic
+    def set_series(self, series: Series | str | None) -> None:
+        """Move the post to the end of another series, without saving. A new name adds a series."""
 
-            tag = called(tags, name).first()
-            if tag is None:
-                base = make_slug(name, "tag", self.site.language)
-                taken = set(tags.filter(slug__startswith=base).values_list("slug", flat=True))
-                slug = number_until_free(base, taken.__contains__)
-                tag = Tag(site=self.site, name=name, slug=slug)
-                tag.full_clean()
-                tag.save()
-            chosen.append(tag)
+        # Two posts that become the last part at once wait for each other here.
+        Site.objects.select_for_update().get(pk=self.site_id)
+        if isinstance(series, str):
+            series = called_or_new(Series, self.site, clean_name(series))
+        if series == self.series:
+            return
 
-        self.tags.set(chosen)
+        self.series, self.series_position = series, 0
+        if series:
+            parts = Post.everything.filter(series=series)
+            last = parts.aggregate(last=models.Max("series_position"))["last"]
+            self.series_position = (last or 0) + 1
 
 
 class Page(Entry):

@@ -54,7 +54,7 @@ from chapisho import (
     sharing,
     versions,
 )
-from chapisho.blog import entry_data, entry_path, link_title
+from chapisho.blog import entry_data, entry_path, link_title, series_box
 from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
 from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, Site, Tag
@@ -138,6 +138,7 @@ EDITOR_TEXTS = [
     gettext_noop("Saved"),
     gettext_noop("Saving …"),
     gettext_noop("Sensitive images"),
+    gettext_noop("Series"),
     gettext_noop("Some images could not be loaded. The old post stays."),
     gettext_noop("Source"),
     gettext_noop("Start writing, or type / to insert a block"),
@@ -152,11 +153,13 @@ EDITOR_TEXTS = [
     gettext_noop("This image is too small."),
     gettext_noop("This image no longer exists."),
     gettext_noop("This link is not supported."),
+    gettext_noop("This post belongs to no series yet. Choose one in the details."),
     gettext_noop("Title"),
     gettext_noop("Title card"),
     gettext_noop("Title of the content"),
     gettext_noop("Title of the page"),
     gettext_noop("Turn into a link card"),
+    gettext_noop("Untitled"),
     gettext_noop("Upload"),
     gettext_noop("Upload an image"),
     gettext_noop("Wide"),
@@ -184,6 +187,7 @@ EDITOR_ICONS = [
     "images",
     "info",
     "italic",
+    "library",
     "link",
     "list",
     "list-ordered",
@@ -474,6 +478,7 @@ def editor_page(
         "mayCode": access.may(Right.WRITE_CODE),
         "shownCode": sign_code(entry),
         "tags": suggested_tags(access) if isinstance(entry, Post) else [],
+        "series": series_data(entry),
         "images": {
             number: images.block_data(picture) | {"isFixed": number not in own}
             for number, picture in shown.items()
@@ -529,6 +534,16 @@ def editor_page(
     # The editor measures the height of a frame, which may come from any site. The preview of a
     # block for HTML comes from the studio.
     return allow_frames(request, response, [CSP.SELF, "https:"])
+
+
+def series_data(entry: Entry) -> dict[str, Any] | None:
+    """The box that the editor shows, with the saved series."""
+
+    box = series_box(entry, is_public=False)
+    if box is None:
+        return None
+    parts = [{"title": part.title, "isCurrent": part.is_current} for part in box.parts]
+    return {"name": box.name, "parts": parts}
 
 
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:

@@ -90,6 +90,7 @@ One account can hold a different role on each site.
 - A video loads from its provider only after the reader clicks it.
 - The server fetches its preview image and title once, while the author writes.
 - Images and videos have three sizes: normal, wide and full width.
+- Posts can form a series with an order of its own. A box in each post lists the published parts.
 - Editors and admins can add a block with HTML of their own, also with CSS and JavaScript. Its CSS holds for the block alone.
 
 ## Themes

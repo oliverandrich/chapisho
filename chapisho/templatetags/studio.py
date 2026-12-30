@@ -45,6 +45,7 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
                 (Right.EDIT_OTHERS, _("Pages"), "file", "pages"),
                 (Right.WRITE, _("Media"), "images", "media"),
                 (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
+                (Right.EDIT_OTHERS, pgettext("several", "Series"), "library", "series"),
             ],
         ),
         ("", [(Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions")]),

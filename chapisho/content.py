@@ -8,7 +8,7 @@ admitted, every text is escaped, and an image is known by its number alone.
 import html
 import re
 import unicodedata
-from collections.abc import Callable, Iterator, Mapping
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
 from itertools import groupby
@@ -323,10 +323,35 @@ def element(tag: str, content: str) -> SafeString:
     return format_html("<{}>{}</{}>", mark_safe(tag), content, mark_safe(tag))
 
 
+class Part(NamedTuple):
+    """A post of a series, as the box of another one names it."""
+
+    title: str
+    url: str
+    is_current: bool = False
+
+
+@dataclass(frozen=True)
+class SeriesBox:
+    """The series of a post. The content stores the place of the box alone."""
+
+    name: str
+    url: str
+    # Whether a content without the box gets it as its last block.
+    is_at_end: bool
+    parts: Sequence[Part] = ()
+
+
 class Renderer:
     def __init__(
-        self, pictures: Mapping[int, Picture], *, on_page: bool = False, in_studio: bool = False
+        self,
+        pictures: Mapping[int, Picture],
+        *,
+        on_page: bool = False,
+        in_studio: bool = False,
+        series: SeriesBox | None = None,
     ):
+        self.series = series
         self.pictures = pictures
         self.in_studio = in_studio
         self.on_page = on_page
@@ -353,6 +378,7 @@ class Renderer:
             "bookmark": self.bookmark,
             "social-post": self.social_post,
             "infobox": self.infobox,
+            "series": self.series_box,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
             "text": self.text,
@@ -440,6 +466,29 @@ class Renderer:
         if not content:
             return content
         return format_html('<aside class="{}">{}</aside>', POSITIONS[position], content)
+
+    def series_box(self, node: dict, depth: int) -> SafeString:
+        """The parts of the series, or a link to it where no CSS of a theme applies."""
+
+        if self.in_studio:
+            return element("p", _("Box with the parts of the series"))
+        if self.series is None:
+            return mark_safe("")
+        if not self.on_page:
+            text = _("Series: {name}").replace("{name}", self.series.name)
+            return format_html('<p class="series"><a href="{}">{}</a></p>', self.series.url, text)
+
+        parts = (
+            format_html('<li aria-current="true">{}</li>', part.title or _("Untitled"))
+            if part.is_current
+            else format_html('<li><a href="{}">{}</a></li>', part.url, part.title or _("Untitled"))
+            for part in self.series.parts
+        )
+        return format_html(
+            '<nav class="series" aria-label="{}"><p>{} <a href="{}">{}</a></p><ol>{}</ol></nav>',
+            *(_("Series"), _("Series"), self.series.url, self.series.name),
+            join(parts),
+        )
 
     def code(self, node: dict, depth: int) -> SafeString:
         code = code_text(node)
@@ -830,16 +879,21 @@ def render(
     *,
     on_page: bool = False,
     in_studio: bool = False,
+    series: SeriesBox | None = None,
 ) -> SafeString:
     """The HTML of an editor state. Raises ContentError for anything else.
 
     `on_page` adds what only the CSS of a theme can show: the classes for colors in code, and the
     drawings of diagrams. Elsewhere, such as in feeds, the text of a diagram stands as code.
     `in_studio` shows the code of a block for HTML instead of its result, which htmx would read.
+    `series` fills the box of a post. Lists leave it out, so nothing shows there.
     """
 
-    renderer = Renderer(pictures, on_page=on_page, in_studio=in_studio)
-    return renderer.render(root_nodes(content), renderer.blocks, 0)
+    nodes = root_nodes(content)
+    if series and series.is_at_end and all(node.get("type") != "series" for node in nodes):
+        nodes = [*nodes, {"type": "series"}]
+    renderer = Renderer(pictures, on_page=on_page, in_studio=in_studio, series=series)
+    return renderer.render(nodes, renderer.blocks, 0)
 
 
 @dataclass
@@ -1033,6 +1087,7 @@ EXCERPT_LENGTH = 100
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
+SERIES = re.compile(r"""<(nav|p) class="series".*?</\1>""", re.DOTALL)
 # A heading, a video, whose text is its title, a card for another page, the post of somebody else,
 # or a box beside the text.
 NO_SENTENCE = re.compile(
@@ -1058,8 +1113,9 @@ def excerpt(content: Any, length: int = EXCERPT_LENGTH) -> str:
 
 
 def plain_text(source: str) -> str:
-    """The words of rendered content, without diagrams, captions and the sources of quotes."""
+    """The words of rendered content, without diagrams, captions, sources and series."""
 
+    source = SERIES.sub(" ", source)
     source = CAPTION.sub("", DIAGRAM.sub(" ", OWN_CODE.sub("", source)))
     return html.unescape(strip_tags(BLOCK_END.sub(" ", source)))
 

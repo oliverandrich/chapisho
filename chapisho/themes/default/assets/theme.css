@@ -79,6 +79,13 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .archive li { display: flex; justify-content: space-between; gap: 1.5rem; border-top: 1px solid var(--line); padding-block: 0.65rem; }
 .archive li a { min-width: 0; color: var(--strong); text-decoration: none; overflow-wrap: anywhere; }
 .archive li a:hover { color: var(--accent); }
+.archive .lead { margin: 0.75rem 0 2rem; }
+.archive .parts { counter-reset: part; }
+.archive .parts li { display: grid; grid-template-columns: 1.75rem minmax(0, 1fr) auto; gap: 0 0.5rem; }
+.archive .parts li::before { counter-increment: part; content: counter(part) "."; color: var(--quiet); }
+.archive .parts a { font-weight: 600; }
+.archive .parts p { grid-column: 2; margin: 0; font-size: 0.9375rem; overflow-wrap: anywhere; }
+.archive ol { margin: 0; padding: 0; list-style: none; }
 .archive time { flex-shrink: 0; color: var(--quiet); font-size: 0.875rem; }
 @media (width < 640px) {
   header.bar { padding-block: 1.5rem; }
@@ -96,7 +103,7 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .entry > .e-content > * { margin-inline: var(--text); }
 .entry > .e-content > .wide { margin-inline: var(--wide); }
 .entry > .e-content > .full { margin-inline: 0; }
-.entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .custom-html) { clear: both; }
+.entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .series, .custom-html) { clear: both; }
 .entry > .date { margin-bottom: 0.5rem; }
 .entry .minutes { color: var(--quiet); font-weight: 400; }
 .entry .minutes::before { content: "·"; margin-inline: 0.6em; }
@@ -169,6 +176,14 @@ blockquote > :last-child { margin-bottom: 0; }
 .infobox > h3 + * { margin-top: 0; }
 .infobox > :first-child { margin-top: 0; }
 .infobox > :last-child { margin-bottom: 0; }
+/* The box with the parts of a series. */
+.series { border: 1px solid var(--line); border-radius: 12px; background: var(--soft); padding: 1.1rem 1.35rem; font-size: 0.95em; }
+.series p, .series ol { margin: 0; }
+.series p { color: var(--quiet); }
+.series p a { color: var(--strong); font-weight: 700; text-decoration: none; }
+.series p a:hover { color: var(--accent); }
+.series ol { margin-top: 0.5em; }
+.series [aria-current] { color: var(--strong); font-weight: 600; }
 @media (min-width: 48rem) {
   .entry > .e-content > .left { float: left; width: 300px; margin: 0.4rem 2rem 1.4rem var(--wide); }
   .entry > .e-content > .right { float: right; width: 300px; margin: 0.4rem var(--wide) 1.4rem 2rem; }

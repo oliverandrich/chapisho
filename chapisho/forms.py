@@ -34,6 +34,7 @@ from chapisho.models import (
     Page,
     Post,
     ProfileLink,
+    Series,
     Site,
     Tag,
     User,
@@ -553,6 +554,20 @@ class TagForm(NameForm):
         }
 
 
+class SeriesForm(NameForm):
+    taken = _("Another series has this name.")
+
+    class Meta:
+        model = Series
+        fields = ("name", "description", "shows_box")
+        field_classes = {"description": LineField}  # noqa: RUF012
+        widgets = {"description": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
+        help_texts = {  # noqa: RUF012
+            "description": _("The page of the series can show it, and so can search engines."),
+            "shows_box": _("A post that holds the box in its text shows it only there."),
+        }
+
+
 def details_version(entry: Entry) -> str:
     """A key of the stored details. It changes when somebody else changes one of them."""
 
@@ -561,7 +576,7 @@ def details_version(entry: Entry) -> str:
     of_post = (
         (
             *(entry.reference, entry.reference_kind, entry.is_unlisted, entry.password),
-            *(entry.shares_on_mastodon, entry.mastodon_text),
+            *(entry.shares_on_mastodon, entry.mastodon_text, entry.series_id),
         )
         if isinstance(entry, Post)
         else ()
@@ -654,6 +669,17 @@ class LinkPostForm(forms.Form):
     )
 
 
+class NewSeriesForm(SeriesForm):
+    """A series that has no posts yet. The page of the series offers the rest."""
+
+    class Meta(SeriesForm.Meta):
+        fields = ("name", "description")
+
+
+# The choice that asks for a name.
+NEW_SERIES = "new"
+
+
 class DetailsForm(forms.Form):
     """The address, the tags and the date of an entry. The editor saves its text."""
 
@@ -672,6 +698,20 @@ class DetailsForm(forms.Form):
         # The browser would restore names that nobody saved.
         widget=forms.TextInput(attrs={"autocomplete": "off"}),
         help_text=_("Enter or a comma adds a tag."),
+    )
+    series = forms.ChoiceField(
+        label=_("Series"),
+        required=False,
+        help_text=_(
+            "Usually a box with all parts stands at the end. To put it elsewhere, type /series"
+            " in the text."
+        ),
+    )
+    new_series = LineField(
+        label=_("Name of the new series"),
+        max_length=Series.NAME_LENGTH,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
     )
     published_at = PublicationDateField(
         label=_("Publication date"),
@@ -766,6 +806,7 @@ class DetailsForm(forms.Form):
         }
         if isinstance(entry, Post):
             initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
+            initial["series"] = entry.series_id or ""
             initial["reference"] = entry.reference
             initial["reference_kind"] = entry.reference_kind
             initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
@@ -781,9 +822,13 @@ class DetailsForm(forms.Form):
         if entry.status == Entry.Status.PUBLISHED:
             self.fields["slug"].help_text = _("Clear it to make a new one from the title.")
         if not isinstance(entry, Post):
-            for name in ("tags", "reference", "reference_kind", *access):
+            for name in ("tags", "series", "new_series", "reference", "reference_kind", *access):
                 del self.fields[name]
-        elif entry.kind == Post.Kind.LINK:
+        else:
+            known = Series.objects.filter(site=entry.site_id).values_list("pk", "name")
+            choices = [("", _("No series")), *known, (NEW_SERIES, _("New series …"))]
+            cast(forms.ChoiceField, self.fields["series"]).choices = choices
+        if isinstance(entry, Post) and entry.kind == Post.Kind.LINK:
             self.fields["reference"].required = True
             # A link always shares its page.
             del self.fields["reference_kind"]
@@ -814,6 +859,19 @@ class DetailsForm(forms.Form):
             # Nobody expects an old post there because of a small correction.
             is_new = not self.entry.is_reachable
             self.initial["shares_on_mastodon"] = account.shares_by_default and is_new
+
+    def clean(self) -> dict[str, Any]:
+        """`series` becomes the chosen one, the name of a new one or None."""
+
+        cleaned = super().clean() or self.cleaned_data
+        if "series" in cleaned:
+            chosen, name = cleaned["series"], cleaned.get("new_series")
+            if chosen == NEW_SERIES and name == "":
+                self.add_error("new_series", _("A new series needs a name."))
+            is_known = chosen and chosen != NEW_SERIES
+            known = Series.objects.filter(pk=chosen).first() if is_known else None
+            cleaned["series"] = name if chosen == NEW_SERIES else known
+        return cleaned
 
     def clean_tags(self) -> list[str]:
         names = [name.strip() for name in self.cleaned_data["tags"].split(",")]

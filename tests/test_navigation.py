@@ -22,7 +22,7 @@ class NavigationTest(WritingCase):
         self.sign_in(Role.ADMIN)
         expected = [
             ("", ["Overview"]),
-            ("Content", ["Posts", "Pages", "Media", "Tags"]),
+            ("Content", ["Posts", "Pages", "Media", "Tags", "Series"]),
             ("", ["Reactions"]),
             ("Administration", ["Team", "Settings"]),
         ]

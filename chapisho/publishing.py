@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 from chapisho import content, crossposting, page_cache, passwords, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected
-from chapisho.models import Entry, Image, Post
+from chapisho.models import Entry, Image, Post, Site
 from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import (
@@ -119,6 +119,11 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     is_first = entry.status != Status.PUBLISHED
     if isinstance(entry, Post):
         entry.set_tags(details["tags"])
+        former = entry.series_id
+        entry.set_series(details["series"])
+        if former and former != entry.series_id:
+            # Saving the post renews its new series alone.
+            page_cache.renew_entries(Post.objects.filter(series=former))
     if details["slug"] or action == "publish":
         entry.take_address(details["slug"])
     elif is_first:
@@ -167,6 +172,16 @@ def trash_message(number: int) -> str:
     return text % {"number": number}
 
 
+def lock_site(access: Access) -> None:
+    """Take this lock before those of the entries.
+
+    A change also touches the other parts of a series. Two of them that are saved at once would
+    otherwise wait for each other.
+    """
+
+    Site.objects.select_for_update().get(pk=access.site.pk)
+
+
 @entry_view
 @require_POST
 @transaction.atomic
@@ -177,6 +192,7 @@ def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> 
     if action not in {"trash", "restore", "delete"}:
         return HttpResponseBadRequest("Unknown action.")
 
+    lock_site(access)
     listed = entries(access, model) if action == "trash" else access.trashed(model)
     found = listed.filter(pk__in=selected(request)).select_for_update(of=("self",))
     chosen = [entry for entry in found if access.may_edit(entry)]
@@ -222,6 +238,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
         # The login returns here with GET, and so does the address bar after a refused form.
         return redirect(edit_url)
 
+    lock_site(access)
     entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
     action = request.POST.get("action", "")
     if action not in {"save", "submit", "draft", "publish", "trash"}:

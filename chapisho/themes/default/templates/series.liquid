@@ -1,0 +1,13 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<div class="archive">
+    <h1>{{ series.name }}</h1>
+    {% if series.description != blank %}<p class="lead">{{ series.description }}</p>{% endif %}
+    <ol class="parts">
+        {% for part in parts %}
+            <li>
+                <a href="{{ part.url }}">{% if part.title != blank %}{{ part.title }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time datetime="{{ part.date | date: 'iso' }}">{{ part.date | date: 'short' }}</time>
+                {% if part.lead != blank %}<p>{{ part.lead }}</p>{% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+</div>

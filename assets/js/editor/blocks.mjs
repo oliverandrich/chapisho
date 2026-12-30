@@ -1614,6 +1614,41 @@ export class HtmlNode extends Block {
     }
 }
 
+/** The place of the box with the parts of a series. The studio knows the series of the post. */
+export class SeriesNode extends Block {
+    $config() {
+        return this.config("series", { extends: DecoratorNode, json: nodeSchema()({}) });
+    }
+
+    build(dom, editor, key) {
+        const parts = (data.series?.parts ?? []).map(({ title, isCurrent }) =>
+            el("li", { className: isCurrent ? "font-semibold" : "" }, title || gettext("Untitled")),
+        );
+        const content = data.series
+            ? [
+                  el(
+                      "p",
+                      {},
+                      `${gettext("Series")} `,
+                      el("span", { className: "font-semibold" }, data.series.name),
+                  ),
+                  el("ol", { className: "mt-2 list-decimal pl-6" }, ...parts),
+              ]
+            : [
+                  el(
+                      "p",
+                      { className: "text-muted" },
+                      gettext("This post belongs to no series yet. Choose one in the details."),
+                  ),
+              ];
+        dom.append(
+            bar(editor, key),
+            el("div", { className: `block-frame rounded-lg px-5 py-4 ${SOFT}` }, ...content),
+        );
+        return () => {};
+    }
+}
+
 /** Note the images whose address is in the HTML, also after an undo or a paste. */
 function $noteImages(node) {
     // Nobody can tell whether an unknown one is still there.
@@ -1635,6 +1670,7 @@ function $withLink(block, url) {
 export const $bookmark = (url = "") => $withLink(new BookmarkNode(), url);
 export const $diagram = () => $applyNodeReplacement(new DiagramNode());
 export const $html = () => $applyNodeReplacement(new HtmlNode());
+export const $series = () => $applyNodeReplacement(new SeriesNode());
 export const $image = () => $applyNodeReplacement(new ImageNode());
 export const $gallery = () => $applyNodeReplacement(new GalleryNode());
 export const $embed = (url = "") => $withLink(new EmbedNode(), url);

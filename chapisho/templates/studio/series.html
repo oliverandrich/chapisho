@@ -1,0 +1,45 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{{ title }}{% endblock %}
+
+{# No rows to select, so no bar needs room. #}
+{% block room_above %}lg:pt-8{% endblock %}
+
+{% block page %}
+    <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-inherit">
+        {% lucide "arrow-left" size=16 aria_hidden="true" %}
+        {% translate "Series" context "several" %}
+    </a>
+    <h1 class="mt-2 text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">{{ title }}</h1>
+    {% if public_url %}<p class="mt-1 text-sm wrap-anywhere"><a href="{{ public_url }}" target="_blank" rel="noopener" class="text-accent hover:underline">{{ public_url }}</a></p>{% endif %}
+    <form method="post" class="mt-8 flex max-w-xl flex-col gap-5" novalidate>
+        {% csrf_token %}
+        {% include "studio/_field.html" with field=form.name %}
+        {% include "studio/_field.html" with field=form.description %}
+        <div>
+            <label class="flex cursor-pointer items-center gap-3 text-sm font-medium">
+                <input type="checkbox" id="{{ form.shows_box.id_for_label }}" name="shows_box" aria-describedby="{{ form.shows_box.id_for_label }}_helptext"{% if form.shows_box.value %} checked{% endif %} class="size-4 shrink-0 accent-accent">
+                {{ form.shows_box.label }}
+            </label>
+            <p id="{{ form.shows_box.id_for_label }}_helptext" class="mt-1 pl-7 text-sm text-zinc-600 dark:text-zinc-400">{{ form.shows_box.help_text }}</p>
+        </div>
+        <div><button class="button-main">{% translate "Save changes" %}</button></div>
+    </form>
+
+    {# A move swaps the list alone, so what somebody types above stays. #}
+    <section id="parts" hx-target:inherited="#parts" hx-select:inherited="#parts" hx-swap:inherited="outerHTML" class="mt-12 max-w-xl" aria-labelledby="parts-heading">
+        <h2 id="parts-heading" class="text-lg font-semibold">{% translate "Posts of the series" %}</h2>
+        <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "Readers see the published ones in this order." %}</p>
+        <ol class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for part in parts %}
+            {% url 'move_part' site.slug series.pk part.pk as move_url %}
+            <li class="flex items-center gap-4 px-4 py-2">
+                <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere">
+                    <a href="{% url 'edit_post' site.slug part.pk %}" hx-boost="false" class="font-medium hover:underline">{{ part.label }}</a>
+                    {% include "studio/_state.html" with entry=part %}
+                </div>
+                {% include "studio/_move_buttons.html" with item=part.label %}
+            </li>
+        {% endfor %}</ol>
+        {% if not parts %}<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">{% translate "No post yet. Choose the series in the details of a post." %}</p>{% endif %}
+    </section>
+{% endblock page %}

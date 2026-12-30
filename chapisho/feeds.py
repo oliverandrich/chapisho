@@ -24,6 +24,7 @@ from chapisho.blog import (
     feed_url,
     list_url,
     localized,
+    series_of,
 )
 from chapisho.middleware import SiteRequest
 from chapisho.models import Post, Tag
@@ -114,7 +115,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
     for post, shown in zip(posts, contents, strict=True):
         url = request.build_absolute_uri(entry_path(post))
         with localized(request.current_site):
-            html = content.render(shown, pictures)
+            html = content.render(shown, pictures, series=series_of(post))
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
         html = TAG.sub(lambda tag, starts=starts: with_full_urls(tag[0], starts), html)
         name = post.public_title or content.excerpt_of(content.plain_text(html), 80)
@@ -229,7 +230,7 @@ def feed(
         posts = posts.filter(tags=choice)
 
     newest = posts.defer("content").order_by("-published_at", "-pk")
-    newest = newest.select_related("site", "author").prefetch_related("tags")
+    newest = newest.select_related("site", "author", "series").prefetch_related("tags")
     found = items(request, list(newest[:LENGTH]))
     if slug and not found:
         # The name of the tag may belong to a draft alone.

@@ -16,8 +16,8 @@ from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 
-from chapisho import images, theme
-from chapisho.blog import blog_page, entry_data, home_data, unlisted
+from chapisho import images, passwords, theme
+from chapisho.blog import blog_page, entry_data, home_data, series_box, unlisted
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, User
 from chapisho.rights import Access, Right, find_access, site_view
@@ -64,7 +64,9 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
         raise Http404
 
     pictures = images.pictures(site, entry.shown_content)
-    data = entry_data(entry, pictures, is_public=False)
+    # The link opens this text alone, not the titles of the others on a locked blog.
+    box = None if passwords.is_locked(request, site) else series_box(entry, is_public=False)
+    data = entry_data(entry, pictures, is_public=False, series=box)
     with translation.override(site.language):
         notice = _("Preview. Everyone with this link can read the text for a week.")
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))

@@ -71,6 +71,12 @@ class PageFilesCase(PageCacheCase):
     def update(self) -> None:
         page_files.update(self.site.pk)
 
+    def without_worker(self):
+        """The task waits in the queue, as it does while the worker has other work."""
+
+        backend = "django.tasks.backends.dummy.DummyBackend"
+        return override_settings(TASKS={"default": {"BACKEND": backend}})
+
     def names(self) -> set[str]:
         folder = self.root / HOST
         return {str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()} - {
@@ -447,12 +453,6 @@ class AtOnceTest(PageFilesCase):
         self.other = self.published(title="Other", slug="other")
         self.update()
         self.post_pk = self.post.pk
-
-    def without_worker(self):
-        """The task waits in the queue, as it does while the worker has other work."""
-
-        backend = "django.tasks.backends.dummy.DummyBackend"
-        return override_settings(TASKS={"default": {"BACKEND": backend}})
 
     def change(self, entry: Any, **fields: Any) -> None:
         with self.captureOnCommitCallbacks(execute=True):

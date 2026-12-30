@@ -2,12 +2,25 @@
 """A blog that only people with its password can read."""
 
 from django.contrib.auth.hashers import check_password, make_password
+from django.core import signing
 from django.test import Client
 from django.urls import URLPattern, get_resolver, reverse
+from model_bakery import baker
 
-from chapisho import passwords, site_password
+from chapisho import passwords, preview, site_password
 from chapisho.middleware import BLOG_URLCONF
-from chapisho.models import Domain, HourlyCount, Link, Mention, Page, Post, Site, Tag
+from chapisho.models import (
+    Domain,
+    HourlyCount,
+    Link,
+    Membership,
+    Mention,
+    Page,
+    Post,
+    Site,
+    Tag,
+    User,
+)
 from tests.test_announcing import EVE, AnnouncingCase
 from tests.test_blog import BlogCase
 from tests.test_writing import Role, WritingCase
@@ -146,7 +159,7 @@ class MachineTest(LockedCase):
         # The files have no names.
         names = {each.name for each in patterns if isinstance(each, URLPattern) and each.name}
         lists = {"home", "blog", "tag", "archive"}
-        self.assertEqual(names - known, lists | {f"{name}_page" for name in lists})
+        self.assertEqual(names - known, {"series"} | lists | {f"{name}_page" for name in lists})
 
 
 class UnlistedTest(LockedCase):
@@ -159,6 +172,24 @@ class UnlistedTest(LockedCase):
             self.assertNotContains(response, text)
         path = response.text.split('property="og:image" content="')[1].split('"')[0]
         self.assertEqual(self.get(path.removeprefix("http://ada.example")).status_code, 200)
+
+    def test_the_box_of_a_series_would_name_protected_posts(self):
+        post, public = self.unlisted(), Post.objects.get(is_unlisted=False)
+        for each in (post, public):
+            each.set_series("Garden")
+            each.save()
+        self.assertNotContains(self.get(f"/{post.address}/"), "Garden")
+
+        editor = baker.make(User)
+        baker.make(Membership, user=editor, site=self.site, role=Role.EDITOR)
+        token = signing.dumps(["post", post.pk, editor.pk], salt=preview.SALT)
+        shown = self.get(f"/preview/{token}/")
+        self.assertContains(shown, "rainy words")
+        self.assertNotContains(shown, "Garden")
+
+        self.enter("/")
+        for path in (f"/{post.address}/", f"/preview/{token}/"):
+            self.assertContains(self.get(path), 'class="series"')
 
     def test_its_own_password_is_the_only_one(self):
         post = self.unlisted("rain")

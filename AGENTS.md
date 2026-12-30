@@ -45,7 +45,7 @@ Only `HealthMiddleware` may precede it.
 In `DEBUG` and in the tests it is off. `tests/test_page_cache.py` turns it on.
 A saved or deleted post drops its own page and all lists, through `Site.lists_version`. Everything else drops the site, through `Site.pages_version`.
 Signals do both. `update()` and `bulk_update()` send none, so call `renew_entries()` or `renew_pages()` after them.
-A theme must therefore show nothing about other posts on the page of a post.
+A theme must therefore show nothing about other posts on the page of a post. The box of a series is the exception, which `content.py` renders.
 `<package>/page_files.py` writes the same pages as files below `PAGES_ROOT`, which Caddy serves. Without that setting it does nothing.
 Only the worker writes them, after each change and once a minute. It compares `wanted_pages()` with the manifest of the present version.
 A key there changes with everything that its page shows. A new list or feed belongs into `list_paths()`, and its address into the labels of `docker/caddy.yaml`.
@@ -245,6 +245,11 @@ Its title is a name for the studio, so themes show no heading if `entry.is_start
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
 A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.
+`<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and `Post.set_series()` adds it at the end.
+The content stores the place of the box alone, as the node `series`. `series_box()` in `blog.py` finds the parts that readers can open.
+`content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.
+Each part shows the others, so `renew_entries()` renews all parts of a series. A post that changes its series needs it for the former one too.
+Versions do not hold the series, since a restoration would change the pages of other posts.
 `<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
 `public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.

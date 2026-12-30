@@ -8,7 +8,7 @@ from base64 import b64encode
 from collections import defaultdict
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from dataclasses import asdict
+from dataclasses import asdict, replace
 from datetime import datetime
 from hashlib import sha256
 from http import HTTPStatus
@@ -19,7 +19,7 @@ from zoneinfo import ZoneInfo
 from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
-from django.db.models import QuerySet
+from django.db.models import Q, QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.templatetags.static import static
@@ -49,6 +49,7 @@ from chapisho.models import (
     Post,
     ProfileLink,
     SentMention,
+    Series,
     Site,
     Tag,
     User,
@@ -158,14 +159,15 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
     """What search engines and other sites show about a page."""
 
     site, entry = data["site"], data.get("entry")
+    subject = data.get("tag") or data.get("series") or {}
     # Without the query, which others add to count clicks.
     url = request.build_absolute_uri(request.path)
     tags = {
         "og:url": url,
         "og:site_name": site["name"],
         "og:type": "website",
-        "og:title": data["tag"]["name"] if "tag" in data else site["name"],
-        "description": data.get("tag", {}).get("description") or site["tagline"],
+        "og:title": subject.get("name") or site["name"],
+        "description": subject.get("description") or site["tagline"],
     }
     if entry:
         tags["description"] = entry["description"]
@@ -426,10 +428,49 @@ def tag_data(tag: Tag) -> dict[str, str]:
     }
 
 
+def series_of(entry: Entry) -> content.SeriesBox | None:
+    """The series of a post, without its parts."""
+
+    if not isinstance(entry, Post) or entry.series is None:
+        return None
+    series = entry.series
+    return content.SeriesBox(series.name, list_url("series", 1, series.slug), series.shows_box)
+
+
+def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | None:
+    """The same with the public parts. The working copy sees itself among them in any case."""
+
+    series = series_of(entry)
+    if series is None:
+        return None
+
+    found = Post.objects.filter(series=cast(Post, entry).series_id)
+    shown = Q(pk__in=found.public().values("pk"))
+    if not is_public:
+        shown |= Q(pk=entry.pk)
+    parts = [
+        content.Part(
+            entry.label if post == entry and not is_public else name_of_post(post),
+            entry_path(post),
+            is_current=post == entry,
+        )
+        for post in found.filter(shown).in_series().defer("content")
+    ]
+    # The page of the series does not exist either then.
+    return replace(series, parts=parts) if parts else None
+
+
 def entry_data(
-    entry: Entry, pictures: dict[int, content.Picture], *, is_public: bool = True
+    entry: Entry,
+    pictures: dict[int, content.Picture],
+    *,
+    is_public: bool = True,
+    series: content.SeriesBox | None = None,
 ) -> dict[str, Any]:
-    """What a theme gets about a post or page: the version of its readers or the working copy."""
+    """What a theme gets about a post or page: the version of its readers or the working copy.
+
+    Only the page of a post passes its `series`, since lists leave the box out.
+    """
 
     if is_public:
         title, state, excerpt = entry.public_title, entry.public_content, entry.public_excerpt
@@ -437,7 +478,7 @@ def entry_data(
     else:
         title, state, excerpt, cover = entry.title, entry.content, entry.excerpt, entry.cover
     with localized(entry.site):
-        html = content.render(state, pictures, on_page=True)
+        html = content.render(state, pictures, on_page=True, series=series)
     text = content.plain_text(html)
     is_unlisted = isinstance(entry, Post) and entry.is_unlisted
     # The page of a tag does not show an unlisted post, and may not exist without it.
@@ -516,6 +557,16 @@ def author_data(entry: Entry) -> dict[str, Any] | None:
         "photo": author.photo.url if author.photo else "",
         "links": links,
     }
+
+
+def page_data(request: SiteRequest, entry: Entry) -> dict[str, Any]:
+    """The same for the page of its own."""
+
+    site = request.current_site
+    pictures = images.pictures(site, entry.public_shown_content)
+    # An unlisted post stays open on a locked blog, but the titles of the others do not.
+    series = None if passwords.is_locked(request, site) else series_box(entry)
+    return entry_data(entry, pictures, series=series)
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
@@ -764,12 +815,33 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
     return blog_page(request, "archive", {"years": years} | urls, card=sharing.site_card(site))
 
 
+@require_safe
+def series(request: SiteRequest, slug: str) -> HttpResponse:
+    """The parts of a series in their order."""
+
+    found = get_object_or_404(Series, site=request.current_site, slug=slug)
+    parts = Post.objects.filter(series=found).public().in_series().defer("content")
+    if not parts:
+        # Its name may belong to a draft alone.
+        raise Http404
+
+    data = {
+        "series": {"name": found.name, "description": found.description},
+        "parts": [archive_data(post) | {"lead": post.public_excerpt} for post in parts],
+    }
+    return blog_page(request, "series", data, card=sharing.site_card(request.current_site))
+
+
+def name_of_post(post: Post) -> str:
+    """Notes have no title, and photos may have no words at all."""
+
+    return post.public_title or content.excerpt(post.public_content, 80) or post.reference_name
+
+
 def archive_data(post: Post) -> dict[str, Any]:
-    # Notes have no title, and photos may have no words at all.
-    title = post.public_title or content.excerpt(post.public_content, 80) or post.reference_name
     return {
         "kind": post.kind,
-        "title": title,
+        "title": name_of_post(post),
         "url": entry_path(post),
         "date": post.published_at,
     }
@@ -836,7 +908,7 @@ def entry_page(request: SiteRequest, found: Entry) -> HttpResponse:
         # The form was still open when the post lost its password.
         return redirect(entry_path(found))
 
-    data = {"entry": public_data(request, [found])[0], "mentions": mention_data(found)}
+    data = {"entry": page_data(request, found), "mentions": mention_data(found)}
     # The image would show the title to everybody.
     card = None if is_protected else sharing.entry_card(request.current_site, found)
     response = blog_page(request, "entry", data, card=card)

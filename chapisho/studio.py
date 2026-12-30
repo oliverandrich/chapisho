@@ -387,10 +387,14 @@ def save_moved[T: (Link, ProfileLink)](links: list[T], link: T, direction: str |
     if link not in links:
         return
 
-    place = links.index(link)
-    links.remove(link)
-    links.insert(max(place - 1, 0) if direction == "up" else place + 1, link)
+    move_by_one(links, link, direction)
     save_order(links)
+
+
+def move_by_one[T](items: list[T], item: T, direction: str | None) -> None:
+    place = items.index(item)
+    items.remove(item)
+    items.insert(max(place - 1, 0) if direction == "up" else place + 1, item)
 
 
 @site_view(Right.CHANGE_SITE)

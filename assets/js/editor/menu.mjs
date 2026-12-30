@@ -119,7 +119,7 @@ export function registerMenu(editor, shell, items) {
                         id: `block-menu-${index}`,
                         role: "option",
                         className:
-                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-1 aria-selected:popup-active pointer-coarse:py-2",
+                            "group flex cursor-pointer items-center gap-3 rounded-lg px-3 py-0.75 aria-selected:popup-active pointer-coarse:py-2",
                         onclick: () => choose(index),
                         onmousemove: () => {
                             if (active !== index) mark(index);

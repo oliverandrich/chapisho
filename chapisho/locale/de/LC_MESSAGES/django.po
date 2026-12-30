@@ -1271,8 +1271,8 @@ msgstr "Nicht veröffentlicht, daher zeigt das Blog sie nicht"
 
 #: chapisho/templates/studio/_links.html
 #, python-format
-msgid "Move %(link)s up"
-msgstr "%(link)s nach oben schieben"
+msgid "Move %(item)s up"
+msgstr "%(item)s nach oben schieben"
 
 #: chapisho/templates/studio/_links.html
 msgid "Up"
@@ -1280,8 +1280,8 @@ msgstr "Nach oben"
 
 #: chapisho/templates/studio/_links.html
 #, python-format
-msgid "Move %(link)s down"
-msgstr "%(link)s nach unten schieben"
+msgid "Move %(item)s down"
+msgstr "%(item)s nach unten schieben"
 
 #: chapisho/templates/studio/_links.html
 msgid "Down"
@@ -2888,3 +2888,78 @@ msgstr "Inhalte"
 #: chapisho/templatetags/studio.py
 msgid "Administration"
 msgstr "Administration"
+
+msgid "Show the box at the end of each post"
+msgstr "Kasten am Ende jedes Beitrags zeigen"
+
+msgid "series"
+msgstr "Serie"
+
+msgid "Another series has this name."
+msgstr "Eine andere Serie heißt schon so."
+
+msgid "Box with the parts of the series"
+msgstr "Kasten mit den Teilen der Serie"
+
+msgid "Series: {name}"
+msgstr "Serie: {name}"
+
+msgid "Series"
+msgstr "Serie"
+
+msgctxt "several"
+msgid "Series"
+msgstr "Serien"
+
+msgid "The page of the series can show it, and so can search engines."
+msgstr "Die Seite der Serie kann sie zeigen, Suchmaschinen ebenso."
+
+msgid "A post that holds the box in its text shows it only there."
+msgstr "Ein Beitrag mit dem Kasten im Text zeigt ihn nur dort."
+
+msgid "Usually a box with all parts stands at the end. To put it elsewhere, type /series in the text."
+msgstr "Normalerweise steht am Ende ein Kasten mit allen Teilen. Mit /Serie im Text setzt du ihn an eine andere Stelle."
+
+msgid "Name of the new series"
+msgstr "Name der neuen Serie"
+
+msgid "No series"
+msgstr "Keine Serie"
+
+msgid "New series …"
+msgstr "Neue Serie …"
+
+msgid "A new series needs a name."
+msgstr "Eine neue Serie braucht einen Namen."
+
+msgid "This post belongs to no series yet. Choose one in the details."
+msgstr "Dieser Beitrag gehört noch zu keiner Serie. Wähle eine in den Details."
+
+msgid "The posts stay and lose these series."
+msgstr "Die Beiträge bleiben und verlieren diese Serien."
+
+msgid "The posts stay and lose this series."
+msgstr "Die Beiträge bleiben und verlieren diese Serie."
+
+msgid "A series joins posts in an order of their own."
+msgstr "Eine Serie verbindet Beiträge in einer eigenen Reihenfolge."
+
+msgid "New series"
+msgstr "Neue Serie"
+
+msgid "Add the series"
+msgstr "Serie hinzufügen"
+
+msgid "No post yet. Choose the series in the details of a post."
+msgstr "Noch kein Beitrag. Wähle die Serie in den Details eines Beitrags."
+
+msgid "Posts of the series"
+msgstr "Beiträge der Serie"
+
+msgid "Readers see the published ones in this order."
+msgstr "Leser*innen sehen die veröffentlichten in dieser Reihenfolge."
+
+msgid "%(number)s series is deleted."
+msgid_plural "%(number)s series are deleted."
+msgstr[0] "%(number)s Serie ist gelöscht."
+msgstr[1] "%(number)s Serien sind gelöscht."

@@ -17,6 +17,7 @@ import os
 import re
 import shutil
 import time
+from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager, suppress
 from contextvars import copy_context
@@ -41,7 +42,7 @@ from django.utils.html import format_html
 
 from chapisho import blog
 from chapisho.middleware import BLOG_URLCONF
-from chapisho.models import Page, Post, Site, Tag
+from chapisho.models import Page, Post, Series, Site, Tag
 from chapisho.page_cache import OF_ENTRY, release
 
 logger = structlog.get_logger(__name__)
@@ -170,9 +171,9 @@ def withdraw(site_pk: int) -> None:
     if files.keys() <= wanted.keys():
         return
 
-    # The lists and the feeds may name it too.
-    for path in files:
-        if path not in wanted or resolve(path, BLOG_URLCONF).url_name not in OF_ENTRY:
+    # The lists, the feeds and the other parts of its series may name it too.
+    for path, state in files.items():
+        if wanted.get(path) != state or resolve(path, BLOG_URLCONF).url_name not in OF_ENTRY:
             (version / file_name(path)).unlink(missing_ok=True)
         if path not in wanted and (card := manifest["cards"].get(path)):
             # It shows the title.
@@ -208,18 +209,25 @@ def wanted_pages(site: Site, host: str) -> dict[str, str]:
 
     pages = list(Page.objects.filter(site=site).public().order_by("pk"))
     posts = Post.objects.filter(site=site).reachable().filter(password="").order_by("pk")
-    posts = list(posts.only("pk", "slug", "code", "secret", "is_unlisted", "page_version", "site"))
+    names = ("pk", "slug", "code", "secret", "is_unlisted", "page_version", "series", "site")
+    posts = list(posts.only(*names))
     start = blog.start_page(site)
 
     # A page that is due may appear in each menu.
     everywhere = (release(), site.pages_version, host, [page.pk for page in pages])
     in_lists = [post.pk for post in posts if not post.is_unlisted]
     listed = key(everywhere, site.lists_version, in_lists)
+    # A part that is due appears in the box of all others.
+    parts = defaultdict(list)
+    for post in posts:
+        if post.series_id and not post.is_unlisted:
+            parts[post.series_id].append(post.pk)
     has_markdown = site.ai_bots == Site.AIBots.SUPPORT
 
     found = dict.fromkeys(list_paths(site, len(in_lists), has_start_page=start is not None), listed)
     for entry in (*pages, *posts):
-        own = key(everywhere, entry.page_version)
+        in_box = parts.get(entry.series_id) if isinstance(entry, Post) else None
+        own = key(everywhere, entry.page_version, in_box)
         if start is None or entry != start:
             found[address("entry", entry.address)] = own
         if has_markdown and not (isinstance(entry, Post) and entry.is_unlisted):
@@ -257,6 +265,8 @@ def list_paths(site: Site, number: int, *, has_start_page: bool) -> list[str]:
     for slug, tagged in tags.values_list("slug", "number"):
         paths += pages("tag", tagged, blog.PER_PAGE, slug)
         paths += [address("tag_atom", slug), address("tag_json", slug)]
+    series = Series.objects.filter(parts__in=posts).distinct()
+    paths += [address("series", slug) for slug in series.values_list("slug", flat=True)]
     return paths
 
 

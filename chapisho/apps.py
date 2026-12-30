@@ -55,7 +55,8 @@ class ProjectConfig(AppConfig):
         post_delete.connect(avatars.delete_file, sender=models.Avatar)
         post_delete.connect(photo.delete_with_account, sender=models.User)
 
-        shown = (models.Site, models.Domain, models.Link, models.Tag, models.ProfileLink)
+        shown = (models.Site, models.Domain, models.Link, models.Tag, models.Series)
+        shown = (*shown, models.ProfileLink)
         for model in (*shown, models.Post, models.Page, models.Image, models.User):
             post_save.connect(page_cache.renew, sender=model)
         for model in (*shown, models.Post, models.Page):

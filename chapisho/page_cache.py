@@ -198,6 +198,11 @@ def renew_entries(entries: Iterable[Entry]) -> None:
     found = list(entries)
     posts = [entry for entry in found if isinstance(entry, Post)]
     pages = [entry for entry in found if not isinstance(entry, Post)]
+    # Each part of a series names the others.
+    numbers = {post.series_id for post in posts} - {None}
+    if numbers:
+        others = Post.objects.filter(series__in=numbers).exclude(pk__in=[post.pk for post in posts])
+        posts += others.only("pk", "site", "code", "secret")
     if posts:
         renew_versions(posts)
         Site.objects.filter(pk__in={post.site_id for post in posts}).renew_lists()

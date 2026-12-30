@@ -15,6 +15,7 @@ urlpatterns = [
     path("blog/page/<int:number>/", blog.latest, name="blog_page"),
     path("tag/<slug:slug>/", blog.tag, name="tag"),
     path("tag/<slug:slug>/page/<int:number>/", blog.tag, name="tag_page"),
+    path("series/<slug:slug>/", blog.series, name="series"),
     *(
         route
         for form, ending in (("atom", "xml"), ("json", "json"))

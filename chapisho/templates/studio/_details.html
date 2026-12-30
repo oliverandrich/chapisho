@@ -29,6 +29,10 @@
             {% include "studio/_field.html" with field=form.slug ending=entry.ending %}
             {% if is_post %}
                 <div class="border-t border-zinc-200 pt-5 dark:border-zinc-800">{% include "studio/_field.html" with field=form.tags %}</div>
+                <div class="group flex flex-col gap-5">
+                    {% include "studio/_field.html" with field=form.series %}
+                    <div class="not-group-has-[option[value=new]:checked]:hidden">{% include "studio/_field.html" with field=form.new_series %}</div>
+                </div>
             {% endif %}
             {# card.mjs fills it once the panel opens. #}
             <section id="card" class="group border-t border-zinc-200 pt-5 dark:border-zinc-800" aria-labelledby="card-heading">
