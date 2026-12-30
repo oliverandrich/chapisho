@@ -172,6 +172,18 @@ card = mountCard(document.querySelector("#card"), {
     save: () => saving.flush(),
     uploadEnded,
 });
+
+// The closed section names the choice. Pages have no series.
+const series = document.querySelector("#series");
+function showSeries() {
+    const { value, selectedOptions } = form.elements.series;
+    series.querySelector("[data-chosen]").textContent =
+        value === "new" ? form.elements.new_series.value : value && selectedOptions[0].text;
+}
+series?.addEventListener("input", showSeries);
+// A refused form may hold another choice than the post.
+if (series) showSeries();
+
 const mastodon = document.querySelector("#mastodon");
 /** Show what other sites will show of the text. htmx loads the status for Mastodon. */
 const showExamples = async () => {

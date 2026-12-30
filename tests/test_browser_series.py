@@ -33,15 +33,31 @@ class SeriesTest(EditorCase):
         )
         self.open(post)
         page.get_by_role("button", name="Details").click()
+        # Few posts belong to a series, so the choice waits behind a line that opens it.
+        choice = page.get_by_label("Series", exact=True)
+        expect(choice).to_be_hidden()
+        line = details.locator("summary").filter(has_text="Series")
+        expect(line).to_have_text("Series", use_inner_text=True)
+        line.click()
         name = page.get_by_label("Name of the new series")
         expect(name).to_be_hidden()
-        page.get_by_label("Series", exact=True).select_option("New series …")
+        choice.select_option("New series …")
         expect(name).to_be_visible()
 
-        page.get_by_label("Series", exact=True).select_option("Walks")
+        # A refused form shows the error.
+        details.get_by_role("button", name="Save the details").click()
+        expect(page.get_by_text("A new series needs a name.")).to_be_visible()
+
+        choice.select_option("Walks")
         expect(name).to_be_hidden()
+        # The closed line names the choice, also before it is saved.
+        expect(line).to_have_text("Series", use_inner_text=True)
+        line.click()
+        expect(line).to_have_text("Series: Walks", use_inner_text=True)
         details.get_by_role("button", name="Publish").click()
         expect(page.get_by_text("Published.", exact=True)).to_be_visible()
+        expect(line).to_have_text("Series: Walks", use_inner_text=True)
+        expect(choice).to_be_hidden()
 
         # The box moves from the end to the place that somebody chose.
         self.open(post)

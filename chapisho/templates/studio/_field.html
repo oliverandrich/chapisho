@@ -5,7 +5,8 @@
             <span id="{{ field.id_for_label }}_helptext" class="text-xs text-muted">{{ field.help_text }}</span>
         </div>
     {% else %}
-        <label for="{{ field.id_for_label }}" class="text-sm font-medium">{{ field.label }}</label>
+        {# A heading right above the field may say the same. #}
+        <label for="{{ field.id_for_label }}" class="{% if hides_label %}sr-only{% else %}text-sm font-medium{% endif %}">{{ field.label }}</label>
     {% endif %}
     {% if ending %}
         <div class="group flex items-center gap-1">
