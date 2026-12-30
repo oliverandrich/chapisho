@@ -40,7 +40,7 @@ class AccessTest(BrowserTestCase):
         expect(reader.get_by_text("For the family")).to_have_count(0)
         # The styles of the theme arrive without the password.
         button = reader.get_by_role("button", name="Open")
-        expect(button).to_have_css("border-radius", "999px")
+        expect(button).to_have_css("font-weight", "600")
 
         field = reader.get_by_label("Password")
         field.fill("sea")

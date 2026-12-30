@@ -40,7 +40,7 @@ class SettingsCase(SiteThemeCase):
         for style in found:
             digest = b64encode(sha256(style.encode()).digest()).decode()
             self.assertIn(f"'sha256-{digest}'", response["Content-Security-Policy"])
-            self.assertGreater(response.text.index(style), response.text.index("theme.css"))
+            self.assertGreater(response.text.index(style), response.text.index("tailwind.css"))
 
 
 class ThemeSettingsTest(SettingsCase):
@@ -177,7 +177,7 @@ class DeclarationTest(SettingsCase):
                 self.declare(declaration)
                 with self.assertLogs("chapisho", "ERROR"):
                     response = self.get()
-                self.assertContains(response, "/themes/default/theme")
+                self.assertContains(response, "/themes/default/tailwind")
                 with self.assertLogs("chapisho", "ERROR"):
                     self.assertEqual(self.client.get(SETTINGS).status_code, 200)
 

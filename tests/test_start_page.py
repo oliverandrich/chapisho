@@ -12,6 +12,7 @@ from chapisho import mentions
 from chapisho.models import Domain, Link, Page, Site
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
+from tests.utils import without_classes
 
 HOST = "ada.example"
 
@@ -89,7 +90,7 @@ class BlogTest(StartPageCase):
         self.choose()
         Link.objects.create(site=self.site, place="menu", page=self.page)
         Link.objects.create(site=self.site, place="menu", url="/blog/", title="Blog")
-        self.assertContains(self.get("/blog/"), '<a href="/">Welcome</a>', html=True)
+        self.assertIn('<a href="/">Welcome</a>', without_classes(self.get("/blog/").text))
 
         sitemap = self.get("/sitemap.xml").text
         self.assertEqual(sitemap.count(f"<loc>http://{HOST}/</loc>"), 1)

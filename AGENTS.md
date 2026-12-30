@@ -124,6 +124,12 @@ A link to a page appears on the blog only while readers can open the page.
 `site_icon.py` turns an uploaded image into `Site.icon`, a square PNG of 192 pixels that is none of the media.
 `head()` in `blog.py` names it as the icon of each page, so a theme needs nothing for that. A theme may show it as `site.icon`, with `src`, `width` and `height`.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
+Its styles are Tailwind CSS. `tailwind.css` beside its `theme.json` holds the colors and the rules with `@apply` for the HTML of `content.py`. The templates hold the classes of everything else.
+`mise run runserver` and `manage.py tailwind build` compile it to `assets/tailwind.css`, through `TAILWIND_CLI_CSS_MAP`. Git ignores the result.
+Prefer the scale and the palette of Tailwind to values of one's own. The colors use `light-dark()`, so no class needs the variant `dark`.
+A frame of an HTML block loads this CSS without any template, so the styles of `html` and `body` belong there.
+Below `.custom-html` it gives the elements the margins and sizes of the browser back, which Tailwind's preflight removes.
+Its download is the start for themes of other people, so its source must pass `check()` in `theme_styles.py`. The theme `plain` shows the way without Tailwind.
 Its font, Mulish, lies in its assets. A blog loads no font from another server, which would learn about the readers.
 Its layout shows `content_for_head`, where `head()` in `blog.py` adds what Chapisho needs, such as `assets/js/embeds.mjs`.
 That script puts the player in place of the preview image after a click, and keeps the title below it. Nothing loads from the provider before.

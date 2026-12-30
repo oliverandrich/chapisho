@@ -15,6 +15,7 @@ from tests.test_content import document, node
 from tests.test_blog import DAY, BlogCase
 from tests.test_media import showing
 from tests.test_writing import written
+from tests.utils import without_classes
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 
@@ -233,4 +234,4 @@ class ChoiceTest(FeedCase):
                 self.assertContains(response, link.format("ada", "/feed.xml"), status_code=status)
         self.assertContains(self.get(), link.format("ada – Notes", "/feed/notes.xml"))
         self.assertContains(self.get("/tag/sea/"), link.format("ada – Sea", "/tag/sea/feed.xml"))
-        self.assertContains(self.get("/"), '<a href="/feed.xml">Feed</a>')
+        self.assertIn('<a href="/feed.xml">Feed</a>', without_classes(self.get("/").text))

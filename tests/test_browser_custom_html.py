@@ -239,6 +239,28 @@ class CustomHtmlTest(EditorCase):
                 expect(frame.locator("body")).to_have_css("background-color", "rgba(0, 0, 0, 0)")
                 self.assert_fits(self.page.locator(".custom-html iframe"), frame)
 
+    def test_elements_keep_the_look_that_a_browser_gives_them(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        html = "<p>One</p><h2>Two</h2><ul><li>Three</li></ul><button>Four</button>"
+        html += '<svg><text font-size="30" opacity="0.3" y="30">Five</text></svg>'
+        for theme in FAMILIES:
+            with self.subTest(theme):
+                self.site.theme = theme
+                self.site.save()
+                post = self.holding(html)
+                post.slug = f"b-{theme}"
+                post.publish(timezone.now())
+                port = urlsplit(self.live_server_url).port
+                self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
+                block = self.page.locator(".custom-html")
+                expect(block.locator("h2")).not_to_have_css("margin-top", "0px")
+                expect(block.locator("ul")).to_have_css("list-style-type", "disc")
+                expect(block.locator("ul")).not_to_have_css("margin-top", "0px")
+                expect(block.get_by_role("button")).to_have_css("border-top-width", "2px")
+                # The attributes of a drawing count too.
+                expect(block.locator("text")).to_have_css("font-size", "30px")
+                expect(block.locator("text")).to_have_css("opacity", "0.3")
+
     def assert_fits(self, element: Locator, frame: FrameLocator) -> None:
         """The frame is as high as what it shows."""
 

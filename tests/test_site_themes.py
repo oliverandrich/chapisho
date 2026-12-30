@@ -49,10 +49,10 @@ class SiteThemeCase(BlogCase):
 
 class ChoiceTest(SiteThemeCase):
     def test_an_admin_chooses_a_theme_for_one_site(self):
-        self.assertContains(self.get(), "/themes/default/theme")
+        self.assertContains(self.get(), "/themes/default/tailwind")
         self.assertRedirects(self.choose("plain"), SETTINGS)
         self.assertContains(self.get(), "/themes/plain/theme")
-        self.assertContains(self.get(host="bob.example"), "/themes/default/theme")
+        self.assertContains(self.get(host="bob.example"), "/themes/default/tailwind")
 
     def test_only_an_installed_theme(self):
         self.assertEqual(self.choose("nothing").status_code, 404)
@@ -86,7 +86,7 @@ class ChoiceTest(SiteThemeCase):
                     response = self.get(path)
                     self.assertContains(response, text, status_code=response.status_code)
                     self.assertContains(
-                        response, f"/themes/{name}/theme", status_code=response.status_code
+                        response, f"/themes/{name}/", status_code=response.status_code
                     )
                     self.assertContains(response, "/feed.xml", status_code=response.status_code)
         self.site.refresh_from_db()
@@ -105,7 +105,7 @@ class PreviewTest(SiteThemeCase):
         self.assertNotContains(response, "og:")
         self.assertEqual(response["X-Robots-Tag"], "noindex, nofollow")
         self.assertIn("no-store", response["Cache-Control"])
-        self.assertContains(self.get(), "/themes/default/theme")
+        self.assertContains(self.get(), "/themes/default/tailwind")
 
     def test_the_link_ends_with_the_rights_of_its_creator(self):
         path = self.preview("plain")
@@ -146,7 +146,7 @@ class FailureTest(SiteThemeCase):
                 with self.assertLogs("chapisho.blog", "ERROR"):
                     response = self.get()
                 self.assertContains(response, "Beach")
-                self.assertContains(response, "/themes/default/theme")
+                self.assertContains(response, "/themes/default/tailwind")
                 self.site.refresh_from_db()
                 self.assertTrue(self.site.theme_error.startswith("timeline: "))
 

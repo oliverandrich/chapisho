@@ -1,11 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
+import re
 from datetime import UTC, datetime, timedelta
+from html import unescape
 from typing import Any
 from unittest import mock
 
 from django.conf import settings
 from django.test import TestCase, override_settings
 from django.utils import timezone
+from django.utils.html import strip_tags
 from model_bakery import baker
 
 from chapisho import blog
@@ -58,7 +61,7 @@ class TimelineTest(BlogCase):
             self.assertNotContains(response, text)
         self.assertContains(response, "Public")
 
-    def test_the_link_leads_to_the_post(self):
+    def test_the_linkleads_to_the_post(self):
         for title, slug in (("Hello", "hello"), ("", "")):
             with self.subTest(title):
                 post = self.published(title=title, slug=slug)
@@ -95,16 +98,21 @@ class TimelineTest(BlogCase):
         with self.assertNumQueries(6):
             self.assertContains(self.get(), "/media/images/x.jpg", 4)
 
+    def words(self, path: str) -> str:
+        """The text of the only post in a list."""
+
+        [post] = re.findall(r"<article.*?</article>", self.get(path).text, re.DOTALL)
+        return " ".join(unescape(strip_tags(post)).split())
+
     def test_the_line_below_a_text(self):
         reference = {"reference": "https://eve.example/", "reference_title": "Walk <1>"}
-        link = '<a class="p-category" href="/tag/sea/" rel="tag">Sea &amp; sun</a>'
-        answered = '<a class="u-in-reply-to" href="https://eve.example/">Walk &lt;1&gt;</a>'
-        answer = f"In reply to {answered}"
+        tag = "Sea & sun"
+        answer = "In reply to Walk <1>"
         cases: list[tuple[dict[str, Any], list[str]]] = [
-            ({"kind": "article"}, ["1 minute read", link]),
-            ({"kind": "article"} | reference, ["1 minute read", answer, link]),
-            ({"kind": "note", "title": ""}, [link]),
-            ({"kind": "link", "reference_kind": "repost"} | reference, [link]),
+            ({"kind": "article"}, ["1 minute read", tag]),
+            ({"kind": "article"} | reference, ["1 minute read", answer, tag]),
+            ({"kind": "note", "title": ""}, [tag]),
+            ({"kind": "link", "reference_kind": "repost"} | reference, [tag]),
         ]
         for fields, expected in cases:
             with self.subTest(fields):
@@ -112,14 +120,14 @@ class TimelineTest(BlogCase):
                 post.set_tags(["Sea & sun"])
                 Tag.objects.update(slug="sea")
                 for path in ("/", "/tag/sea/"):
-                    parts = "".join(f"<span>{part}</span>" for part in expected)
-                    self.assertInHTML(
-                        f'<p class="below">{parts}</p>', self.get(path).content.decode()
-                    )
+                    text = self.words(path)
+                    self.assertEqual(text.partition("Text ")[2], " ".join(expected))
+                    link = 'href="/tag/sea/" rel="tag">Sea &amp; sun</a>'
+                    self.assertContains(self.get(path), link)
                 post.delete()
 
         self.published(kind="note", title="")
-        self.assertNotContains(self.get(), 'class="below"')
+        self.assertTrue(self.words("/").endswith("Text"))
 
     def test_long_notes_fit_on_one_page(self):
         for _ in range(3):

@@ -133,7 +133,9 @@ class InstalledThemesTest(SimpleTestCase):
     def test_every_theme_is_complete(self):
         languages = {language for language, _name in settings.LANGUAGES}
         for name in names():
-            self.assertTrue(finders.find(f"themes/{name}/theme.css"))
+            # `manage.py tailwind build` writes that of the default theme.
+            style = "tailwind.css" if name == "default" else "theme.css"
+            self.assertTrue(finders.find(f"themes/{name}/{style}"))
             texts = load(name).texts
             self.assertLessEqual(languages, set(texts))
             self.assertLessEqual({"theme_name", "theme_description"}, set(texts["en"]))

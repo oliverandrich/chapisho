@@ -16,6 +16,7 @@ from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
 from tests.test_writing import WritingCase, written
+from tests.utils import without_classes
 
 
 class TagPageTest(BlogCase):
@@ -29,11 +30,10 @@ class TagPageTest(BlogCase):
         self.tagged("Travel", title="Mountain")
 
         response = self.get(f"/{post.address}/")
-        self.assertContains(
-            response, '<a href="/tag/sea-sun/" class="p-category" rel="tag">Sea &amp; Sun</a>'
-        )
+        link = '<a href="/tag/sea-sun/" rel="tag">Sea &amp; Sun</a>'
+        self.assertIn(link, without_classes(response.text))
         response = self.get("/tag/sea-sun/")
-        self.assertContains(response, "<h1>Sea &amp; Sun</h1>")
+        self.assertIn("<h1>Sea &amp; Sun</h1>", without_classes(response.text))
         self.assertContains(response, "<title>Sea &amp; Sun – ada</title>")
         self.assertContains(response, "Beach")
         self.assertNotContains(response, "Mountain")
@@ -118,7 +118,7 @@ class ArchiveTest(BlogCase):
                 post = Post(site=self.site, kind=kind, content=single(image))
                 post.publish()
                 link = f'<a href="/{post.address}/">{name}</a>'
-                self.assertContains(self.get("/archive/"), link)
+                self.assertIn(link, without_classes(self.get("/archive/").text))
                 self.assertContains(self.get(f"/{post.address}/"), "<title>ada</title>")
 
     def test_a_long_archive_has_pages(self):

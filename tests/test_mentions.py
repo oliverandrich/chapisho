@@ -424,7 +424,7 @@ class ShownTest(MentionCase):
         return self.get(f"/{self.post.address}/").content.decode()
 
     def test_readers_see_what_is_approved(self):
-        self.assertNotIn('class="mentions"', self.page())
+        self.assertNotIn('id="mentions"', self.page())
         for status in (Status.NEW, Status.WAITING, Status.HIDDEN):
             self.mention(f"Secret {status}", status=status)
         self.assertNotIn("Secret", self.page())
@@ -446,8 +446,8 @@ class ShownTest(MentionCase):
     def test_a_page_and_another_post(self):
         page = self.published(Page, title="About", slug="about")
         self.mention("Eve", post=None, page=page)
-        self.assertContains(self.get("/about/"), 'class="mentions"')
-        self.assertNotIn('class="mentions"', self.page())
+        self.assertContains(self.get("/about/"), 'id="mentions"')
+        self.assertNotIn('id="mentions"', self.page())
 
     def test_the_words_of_a_stranger_stay_text(self):
         self.mention("<b>Eve</b>", text="<script>alert(1)</script>", title="{{ site.name }}")

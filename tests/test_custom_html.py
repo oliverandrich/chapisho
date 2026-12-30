@@ -301,12 +301,12 @@ class BlogTest(WritingCase):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         entry = self.entry(content=showing(block("<script>a()</script>")), slug="a")
         entry.publish(timezone.now())
-        for theme in ("default", "plain"):
+        for theme, style in (("default", "tailwind.css"), ("plain", "theme.css")):
             with self.subTest(theme):
                 Site.objects.filter(pk=self.site.pk).update(theme=theme)
                 _policy, page = self.policy(f"/{entry.address}/")
                 [frame] = content.CODE_FRAME.finditer(page)
-                self.assertIn(f"themes/{theme}/theme.css", unescape(frame["document"]))
+                self.assertIn(f"themes/{theme}/{style}", unescape(frame["document"]))
 
     def test_feeds_complete_every_address(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
@@ -383,7 +383,7 @@ class PreviewTest(WritingCase):
         response = self.client.get(reverse("code_frame", args=["ada"]))
         policy = response["Content-Security-Policy"]
         self.assertIn("sandbox allow-scripts", policy)
-        self.assertIn("themes/default/theme.css", response.text)
+        self.assertIn("themes/default/tailwind.css", response.text)
         self.assertNotIn("allow-same-origin", policy)
         self.assertIn("default-src 'none'", policy)
         self.assertIn("frame-ancestors 'self'", policy)

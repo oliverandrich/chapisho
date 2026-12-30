@@ -1,11 +1,11 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-<div class="archive">
-    <h1>{{ 'archive' | t }}</h1>
+<div class="column mt-4 mb-10">
+    <h1 class="wrap-anywhere">{{ 'archive' | t }}</h1>
     {% for year in years %}
-        <h2>{{ year.year }}</h2>
-        <ul>
+        <h2 class="mt-10 mb-2 text-xl">{{ year.year }}</h2>
+        <ul class="list-none pl-0">
             {% for post in year.posts %}
-                <li><a href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'short' }}</time></li>
+                <li class="flex items-baseline justify-between gap-6 border-t border-line py-2.5"><a class="min-w-0 text-strong no-underline wrap-anywhere hover:text-accent" href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time class="flex-none text-sm text-quiet" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'short' }}</time></li>
             {% endfor %}
         </ul>
     {% else %}

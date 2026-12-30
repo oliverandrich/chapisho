@@ -20,7 +20,7 @@ class ShownTest(BlogCase):
         page = self.get(f"/{post.address}/")
         for name in ('name="description"', 'property="og:description"'):
             self.assertContains(page, f'<meta {name} content="Fog &amp; &lt;silence&gt;">')
-        self.assertContains(page, '<p class="lead p-summary">Fog &amp; &lt;silence&gt;</p>')
+        self.assertContains(page, ' p-summary">Fog &amp; &lt;silence&gt;</p>')
 
         self.assertEqual(self.get("/feed.json").json()["items"][0]["summary"], words)
         entry = ElementTree.fromstring(self.get("/feed.xml").content).find(f"{ATOM}entry")

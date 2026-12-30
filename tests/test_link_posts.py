@@ -13,6 +13,7 @@ from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase, Status
 from tests.test_writing import Role, written
+from tests.utils import without_classes
 
 URL = "https://eve.example/walk/"
 
@@ -111,7 +112,8 @@ class ShownLinkTest(BlogCase):
                     )
 
     def test_the_archive_leads_to_the_post(self):
-        self.assertContains(self.get("/archive/"), f'<a href="/{self.post.address}/">A &lt;walk')
+        archive = without_classes(self.get("/archive/").text)
+        self.assertIn(f'<a href="/{self.post.address}/">A &lt;walk', archive)
 
     def test_the_feeds_name_both_pages(self):
         for path in ("/feed.json", "/feed/links.json"):

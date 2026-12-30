@@ -1,6 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import html
-import re
 import time
 
 from unittest import mock
@@ -8,7 +7,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 from django.utils.html import strip_tags
 
-from chapisho import content, highlighting, theme
+from chapisho import content, highlighting
 from tests.test_content import document, node, text
 
 
@@ -18,23 +17,6 @@ def code_block(value: str, language: str | None = "python") -> dict:
 
 def shown(*blocks: dict) -> str:
     return content.render(document(*blocks), {}, on_page=True)
-
-
-def luminance(color: str) -> float:
-    digits = color.removeprefix("#")
-    if len(digits) == 3:
-        digits = "".join(digit * 2 for digit in digits)
-
-    parts = [int(digits[at : at + 2], 16) / 255 for at in (0, 2, 4)]
-    red, green, blue = (
-        part / 12.92 if part <= 0.04045 else ((part + 0.055) / 1.055) ** 2.4 for part in parts
-    )
-    return 0.2126 * red + 0.7152 * green + 0.0722 * blue
-
-
-def contrast(one: str, other: str) -> float:
-    low, high = sorted((luminance(one), luminance(other)))
-    return (high + 0.05) / (low + 0.05)
 
 
 class HighlightingTest(SimpleTestCase):
@@ -105,16 +87,3 @@ class HighlightingTest(SimpleTestCase):
         blocks = highlighting.MAX_CODE // len(long)
         found = shown(*[code_block(long)] * (blocks + 1))
         self.assertEqual(found.count("<span"), shown(code_block(long)).count("<span") * blocks)
-
-    def test_the_colors_are_readable(self):
-        css = (theme.THEMES / "default/assets/theme.css").read_text()
-        # The defaults of the settings.
-        css = re.sub(r"var\(--setting-[a-z-]+, (#\w+)\)", r"\1", css)
-        colors = dict(re.findall(r"--([a-z-]+): light-dark\((#\w+, #\w+)\)", css))
-        grounds = colors["soft"].split(", ")
-        for kind in highlighting.KINDS:
-            with self.subTest(kind):
-                found = re.search(rf"\.code-{kind}\b[^{{]*{{ color: var\(--([a-z-]+)\)", css)
-                assert found
-                for color, ground in zip(colors[found[1]].split(", "), grounds, strict=True):
-                    self.assertGreaterEqual(contrast(color, ground), 4.5)

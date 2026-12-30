@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import io
 import os
+import re
 import runpy
 from importlib import import_module
 from pkgutil import iter_modules
@@ -20,6 +21,12 @@ from chapisho.rights import Access, Role
 SETTINGS_MODULE = os.environ["DJANGO_SETTINGS_MODULE"]
 # The name of the project package, such as acme_shop.
 PACKAGE = SETTINGS_MODULE.rpartition(".")[0]
+
+
+def without_classes(html: str) -> str:
+    """A page without the classes, which belong to the look of a theme."""
+
+    return re.sub(r' class="[^"]*"', "", html)
 
 
 def evaluate_settings(**environ: str) -> dict:

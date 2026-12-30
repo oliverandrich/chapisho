@@ -36,7 +36,7 @@ class PreviewTest(WritingCase):
             self.assertNotContains(response, part)
 
     def test_the_link_shows_the_working_copy_without_a_login(self):
-        post = self.entry(author=self.sign_in(Role.AUTHOR), slug="hello", content=written("old"))
+        post = self.entry(author=self.sign_in(Role.AUTHOR), slug="hello", content=written("former"))
         post.publish(timezone.now())
         link = self.link(post)
         self.assertEqual(urlsplit(link).hostname, "ada.example")
@@ -45,7 +45,7 @@ class PreviewTest(WritingCase):
         response = self.read(link)
         self.assertContains(response, "&lt;New&gt;</h1>")
         self.assertContains(response, "newer")
-        self.assertNotContains(response, "old")
+        self.assertNotContains(response, "former")
 
     def test_nobody_stores_or_indexes_it(self):
         response = self.read(self.link(self.entry(author=self.sign_in(Role.AUTHOR))))

@@ -22,7 +22,7 @@ from chapisho.models import Image, Link, Membership, Page, Post, Site, Tag, User
 from tests.test_blog import BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
-from tests.utils import image_file
+from tests.utils import image_file, without_classes
 from model_bakery import baker
 from PIL import Image as Pillow
 
@@ -66,23 +66,13 @@ class LinksTest(LookCase):
         for path in ("/", "/about/", "/nothing/"):
             with self.subTest(path=path):
                 response = self.get(path)
-                self.assertContains(
-                    response,
-                    '<a href="https://code.example/?a=1&amp;b=2">Code</a>',
-                    html=True,
-                    status_code=response.status_code,
-                )
-                self.assertContains(
-                    response,
-                    '<a href="/imprint/">Legal</a>',
-                    html=True,
-                    status_code=response.status_code,
-                )
+                html = without_classes(response.text)
+                self.assertIn('<a href="https://code.example/?a=1&amp;b=2">Code</a>', html)
+                self.assertIn('<a href="/imprint/">Legal</a>', html)
 
-        self.assertContains(
-            self.get("/about/"), '<a href="/about/" aria-current="page">About me</a>'
-        )
-        self.assertContains(self.get("/"), '<a href="/about/">About me</a>')
+        about_page = without_classes(self.get("/about/").text)
+        self.assertIn('<a href="/about/" aria-current="page">About me</a>', about_page)
+        self.assertIn('<a href="/about/">About me</a>', without_classes(self.get("/").text))
         self.assertNotContains(self.get("/", host="bob.example"), "Code")
 
     def test_a_page_appears_only_while_readers_can_open_it(self):
@@ -93,7 +83,7 @@ class LinksTest(LookCase):
 
         page.slug = "plan"
         page.publish()
-        self.assertContains(self.get(), '<a href="/plan/">Secret plan</a>')
+        self.assertIn('<a href="/plan/">Secret plan</a>', without_classes(self.get().text))
 
         page.delete()
         self.assertFalse(Link.objects.exists())
@@ -216,9 +206,9 @@ class IconTest(LookCase):
         self.assertContains(self.client.get(f"{SETTINGS}look/"), self.address())
 
     def test_the_default_theme_shows_it_above_the_latest_posts(self):
-        self.assertNotContains(self.get(), "intro")
+        self.assertNotContains(self.get(), "<img")
         self.upload()
-        self.assertContains(self.get(), f'<img src="{self.address()}"')
+        self.assertIn(f'<img src="{self.address()}"', without_classes(self.get().text))
         description = json.dumps(document(paragraph("Coffee & cats")))
         data = {"name": "Ada", "description": description, "language": "en", "time_zone": "UTC"}
         self.client.post(SETTINGS, data)

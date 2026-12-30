@@ -6,6 +6,8 @@
 
 /* The scripts of the editor create most of its elements. */
 @source "../../assets/js/editor";
+/* The themes have styles of their own. */
+@source not "../themes";
 
 /* The accent marks the current place, links and the main button of a page.
    Red stays with errors. */

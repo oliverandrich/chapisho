@@ -6,6 +6,7 @@ from django.test import SimpleTestCase
 from chapisho import social, theme
 from chapisho.models import Link, Site
 from tests.test_site_look import MENUS, LookCase
+from tests.utils import without_classes
 
 
 class DetectionTest(SimpleTestCase):
@@ -106,7 +107,7 @@ class SocialMenuTest(LookCase):
         for name in theme.names():
             self.post("choose_theme", name)
             with self.subTest(theme=name):
-                page = self.get().content.decode()
+                page = without_classes(self.get().text)
                 self.assertIn(
                     '<a href="https://chaos.social/@ada" rel="me" title="Mastodon"'
                     f' aria-label="Mastodon">{social.icon("mastodon")}</a>',

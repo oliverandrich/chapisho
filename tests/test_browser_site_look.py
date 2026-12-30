@@ -18,13 +18,33 @@ from model_bakery import baker
 from playwright.sync_api import FilePayload, expect
 from playwright.sync_api import Page as BrowserPage
 
-from chapisho import theme
+from chapisho import highlighting, theme
 from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
 from tests.test_media import showing
 from tests.test_writing import written
 from tests.utils import image_file
+
+
+# Of the text in an element to the background of another. The canvas turns any form of a color
+# into numbers.
+CONTRAST = """(place, ground) => {
+    const canvas = document.createElement("canvas").getContext("2d");
+    const luminance = (color) => {
+        canvas.fillStyle = color;
+        canvas.fillRect(0, 0, 1, 1);
+        const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) =>
+            value / 255 <= 0.04045
+                ? value / 255 / 12.92
+                : ((value / 255 + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const text = luminance(getComputedStyle(place).color);
+    const back = luminance(getComputedStyle(document.querySelector(ground)).backgroundColor);
+    return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
+}"""
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
@@ -64,7 +84,7 @@ class SiteLookTest(BrowserTestCase):
 
         with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
             self.page.goto(f"{self.blog}/")
-            date = self.page.locator(".date")
+            date = self.page.locator("main time")
             expect(date).to_have_css("color", "rgb(190, 24, 93)")
             self.page.goto(look)
             color.fill("#ffff00")
@@ -82,28 +102,11 @@ class SiteLookTest(BrowserTestCase):
     def assert_readable(self, page: BrowserPage) -> None:
         """The date has the chosen yellow in a tone that fits the background."""
 
-        # The canvas turns any form of a color into numbers.
-        read = """(place) => {
-            const canvas = document.createElement("canvas").getContext("2d");
-            const luminance = (color) => {
-                canvas.fillStyle = color;
-                canvas.fillRect(0, 0, 1, 1);
-                const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) =>
-                    value / 255 <= 0.04045
-                        ? value / 255 / 12.92
-                        : ((value / 255 + 0.055) / 1.055) ** 2.4,
-                );
-                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-            };
-            const text = luminance(getComputedStyle(place).color);
-            const back = luminance(getComputedStyle(document.body).backgroundColor);
-            return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
-        }"""
-        date = page.locator(".date")
+        date = page.locator("main time")
         tones = set()
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme)
-            self.assertGreater(date.evaluate(read), 4.5, scheme)
+            self.assertGreater(date.evaluate(CONTRAST, "body"), 4.5, scheme)
             tones.add(date.evaluate("(place) => getComputedStyle(place).color"))
         self.assertEqual(len(tones), 2)
         self.assertNotIn("rgb(190, 24, 93)", tones)
@@ -267,7 +270,7 @@ class SiteLookTest(BrowserTestCase):
         self.assertGreaterEqual((profile.bounding_box() or {"width": 0})["width"], 40)
 
         # The photo is wider than high, and the circle cuts its sides off.
-        picture = page.locator(".intro img")
+        picture = page.locator("main img")
         self.assertTrue(picture.evaluate("(img) => img.decode().then(() => img.complete)"))
         self.assertEqual(picture.evaluate("(img) => [img.width, img.height]"), [72, 72])
 
@@ -388,6 +391,32 @@ class SiteLookTest(BrowserTestCase):
             with self.subTest(scheme=scheme):
                 self.assertEqual(found, [[True, "rgba(0, 0, 0, 0)"]] * 2)
 
+    def test_the_colors_are_readable(self):
+        post = Post(site=self.site, title="Code", slug="code")
+        code = {"type": "code", "language": "python", "children": [{"type": "text", "text": "a"}]}
+        post.content = showing(code)
+        post.publish()
+        self.page.goto(f"{self.blog}/{post.address}/")
+        self.page.locator("pre code").evaluate(
+            """(code, kinds) => {
+                for (const kind of kinds) {
+                    const part = document.createElement("span");
+                    part.className = `code-${kind}`;
+                    part.textContent = kind;
+                    code.append(part);
+                }
+            }""",
+            sorted(highlighting.KINDS),
+        )
+        for scheme in ("light", "dark"):
+            self.page.emulate_media(color_scheme=scheme)
+            for kind in highlighting.KINDS:
+                with self.subTest(scheme=scheme, kind=kind):
+                    part = self.page.locator(f".code-{kind}")
+                    self.assertGreaterEqual(part.evaluate(CONTRAST, "pre"), 4.5)
+            footer = self.page.locator("footer")
+            self.assertGreaterEqual(footer.evaluate(CONTRAST, "body"), 4.5)
+
     def test_wide_code_is_wider_than_the_text_and_fits_on_a_phone(self):
         code = {"type": "code", "children": [{"type": "text", "text": "x" * 300, "format": 0}]}
         post = Post(site=self.site, title="Code")
@@ -457,8 +486,8 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         for width, scheme, background in (
-            (390, "light", "rgb(255, 255, 255)"),
-            (1200, "dark", "rgb(24, 24, 27)"),
+            (390, "light", re.compile(r"^rgb\(255, 255, 255\)$")),
+            (1200, "dark", re.compile(r"^oklch\(0\.21 ")),
         ):
             page.set_viewport_size({"width": width, "height": 800})
             page.emulate_media(color_scheme=scheme)

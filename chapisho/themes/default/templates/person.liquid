@@ -1,11 +1,12 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
-<aside class="about p-author h-card" aria-label="{{ 'author' | t }}">
-    {% if about.photo != blank %}<img class="u-photo" src="{{ about.photo }}" width="80" height="80" alt="">{% endif %}
-    <div>
-        <p class="name p-name">{{ about.name }}</p>
-        {% if about.bio != blank %}<p class="p-note">{{ about.bio }}</p>{% endif %}
+<aside class="mt-8 flex items-start gap-5 border-t border-line pt-6 p-author h-card" aria-label="{{ 'author' | t }}">
+    {% if about.photo != blank %}<img class="size-20 flex-none rounded-full object-cover u-photo" src="{{ about.photo }}" width="80" height="80" alt="">{% endif %}
+    {%- # The photo is as high as the name, one line of text and the icons. -%}
+    <div class="self-center">
+        <p class="text-base/5.5 font-semibold text-strong p-name">{{ about.name }}</p>
+        {% if about.bio != blank %}<p class="mt-1 text-base/5.5 text-quiet p-note">{{ about.bio }}</p>{% endif %}
         {% if about.links.size > 0 %}
-            <p class="links">{% render 'icon_links', links: about.links %}</p>
+            <p class="mt-0.5 -mb-2.5 -ml-2.5 flex flex-wrap text-quiet">{% render 'icon_links', links: about.links %}</p>
         {% endif %}
     </div>
     <a class="u-url" href="/" hidden></a>

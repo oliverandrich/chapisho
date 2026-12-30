@@ -317,6 +317,7 @@ class TailwindTest(TailwindCase):
             @layer theme, base, components, utilities;
             @import "tailwindcss/theme.css" layer(theme) theme(static);
             @import 'tailwindcss/utilities' layer(utilities) source(none);
+            @source "./templates";
             @tailwind utilities;
             @theme { --color-sea: #0f766e; }
             @custom-variant dark (&:where(.dark, .dark *));
@@ -327,6 +328,18 @@ class TailwindTest(TailwindCase):
             @font-face { font-family: "Sea"; src: url("sea.woff2"); }
         """
         self.assertRedirects(self.upload(self.with_styles(css)), SETTINGS)
+
+    def test_the_default_theme_is_a_start_for_ones_own(self):
+        response = self.client.get(reverse("download_theme", args=["ada", "default"]))
+        with ZipFile(BytesIO(response.content)) as archive:
+            files = {
+                name.removeprefix("default/"): archive.read(name) for name in archive.namelist()
+            }
+        self.assertIn("tailwind.css", files)
+        self.assertNotIn("assets/tailwind.css", files)
+        self.assertRedirects(self.upload(files), SETTINGS)
+        built = (theme.THEMES / "default/assets/tailwind.css").read_text()
+        self.assertEqual(self.styles(), built)
 
     def test_what_loads_code_or_files(self):
         for rule in (
@@ -343,6 +356,9 @@ class TailwindTest(TailwindCase):
             '@config "./evil.js";',
             '@source "/etc";',
             '@source not "/etc";',
+            '@source "./templates/../../..";',
+            '@source "./templates" "/etc";',
+            '@source not "./templates";',
             '@source inline("{1..99999999}");',
             '@reference "/etc/passwd";',
             '@import "/etc/passwd";',
@@ -717,7 +733,7 @@ class PruneTest(UploadCase):
         self.choose("sea")
         shutil.rmtree(self.root)
         with self.assertLogs("chapisho", "ERROR"):
-            self.assertContains(self.get(), "/themes/default/theme")
+            self.assertContains(self.get(), "/themes/default/tailwind")
             self.assertEqual(self.client.get(SETTINGS).status_code, 200)
         # The same file again repairs it.
         self.upload(self.files())

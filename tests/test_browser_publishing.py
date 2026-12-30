@@ -268,7 +268,7 @@ class PublishingTest(EditorCase):
         article = self.page.get_by_role("article")
         expect(article).to_contain_text("Why I walk early")
         article.get_by_role("link", name="Morning").click()
-        expect(self.page.locator("h1 + .lead")).to_have_text("Why I walk early")
+        expect(self.page.locator("h1 + .p-summary")).to_have_text("Why I walk early")
 
     def test_the_end_of_an_excerpt_comes_into_sight(self):
         self.new_post()

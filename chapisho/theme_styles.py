@@ -40,6 +40,7 @@ ADMITTED = re.compile(
     @import\s+(["'])tailwindcss(?:/(?:preflight|theme|utilities)(?:\.css)?)?\1
         (?:\s+(?:important|layer\([\w.-]+\)|prefix\([a-z]+\)|source\(none\)|theme\([a-z\s]+\)))*\s*;
     | @plugin\s+(["'])@tailwindcss/(?:aspect-ratio|forms|typography)\2\s*[;{]
+    | @source\s+(["'])\./templates\3\s*;
     | @tailwind\s+utilities\s*;
     """,
     re.VERBOSE,

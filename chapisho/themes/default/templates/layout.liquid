@@ -7,25 +7,25 @@
         <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif series %}{{ series.name }} – {% elsif is_blog %}{{ 'blog' | t }} – {% elsif entry.is_start_page %}{% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
         <link rel="preload" as="font" type="font/woff2" href="{{ 'mulish/mulish-latin-wght-normal.woff2' | asset_url }}" crossorigin>
         <link rel="stylesheet" href="{{ 'mulish/mulish.css' | asset_url }}">
-        <link rel="stylesheet" href="{{ 'theme.css' | asset_url }}">
+        <link rel="stylesheet" href="{{ 'tailwind.css' | asset_url }}">
         {{ content_for_head }}
     </head>
-    <body>
-        {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
-        <header class="bar">
-            <a class="name" href="/">{{ site.name }}</a>
+    <body class="flex min-h-dvh flex-col">
+        {% if notice %}<p class="bg-soft px-4 py-2 text-center text-sm">{{ notice }}</p>{% endif %}
+        <header class="column flex flex-wrap items-baseline gap-x-8 gap-y-1 py-6 text-base font-medium text-strong sm:py-10">
+            <a class="text-xl font-extrabold tracking-tight text-inherit no-underline hover:text-accent" href="/">{{ site.name }}</a>
             {% if site.menu.size > 0 %}
-                <nav aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+                <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.url == entry.url %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
             {% endif %}
         </header>
-        <main>
+        <main class="flex-1">
 {{ content_for_layout }}
         </main>
-        <footer class="bar">
+        <footer class="column mt-16 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-t border-line pt-8 pb-12 text-sm text-quiet">
             <span>{{ site.name }}</span>
-            <nav aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a href="{{ item.url }}">{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a href="{{ site.feed_url }}">Feed</a>{% endif %}</nav>
+            <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent" href="{{ item.url }}">{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">Feed</a>{% endif %}</nav>
             {% if site.social.size > 0 %}
-                <nav class="social" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
+                <nav class="-ml-2.5 flex basis-full flex-wrap gap-x-1" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
             {% endif %}
         </footer>
     </body>

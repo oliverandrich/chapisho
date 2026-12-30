@@ -420,7 +420,15 @@ PG_SSE = {
 # django-tailwind-cli settings
 # https://django-tailwind-cli.andrich.me/settings/
 TAILWIND_CLI_USE_DAISY_UI = False
-TAILWIND_CLI_SRC_CSS = "chapisho/styles/app.css"
+TAILWIND_CLI_CSS_MAP = [
+    # The studio. base.html names it by "app".
+    ("chapisho/styles/app.css", "css/tailwind.css"),
+    # theme_styles.py compiles the uploaded themes.
+    (
+        "chapisho/themes/default/tailwind.css",
+        str(BASE_DIR / "chapisho/themes/default/assets/tailwind.css"),
+    ),
+]
 # One release, since theme_styles.py must know every rule of the CLI that loads a file. It also
 # keeps a server from asking GitHub during an upload. The tests check a newer one.
 TAILWIND_CLI_VERSION = "4.3.5"
