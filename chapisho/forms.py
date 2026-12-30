@@ -21,6 +21,7 @@ from ithibati.validators import AddressValidator
 
 from chapisho import cards, content, images, passwords, social
 from chapisho.blog import list_url
+from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
 from chapisho.models import (
     Domain,
@@ -64,7 +65,11 @@ class PageField(forms.ModelChoiceField):
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "tagline", "language", "time_zone")
+        fields = ("name", "description", "language", "time_zone")
+        field_classes = {"description": DescriptionField}  # noqa: RUF012
+        help_texts = {  # noqa: RUF012
+            "description": _("It stands above the latest posts, and search engines can show it.")
+        }
 
 
 class StartPageForm(forms.ModelForm):
@@ -547,8 +552,7 @@ class TagForm(NameForm):
     class Meta:
         model = Tag
         fields = ("name", "description")
-        field_classes = {"description": LineField}  # noqa: RUF012
-        widgets = {"description": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
+        field_classes = {"description": DescriptionField}  # noqa: RUF012
         help_texts = {  # noqa: RUF012
             "description": _("The page of the tag can show it, and so can search engines.")
         }
@@ -560,8 +564,7 @@ class SeriesForm(NameForm):
     class Meta:
         model = Series
         fields = ("name", "description", "shows_box")
-        field_classes = {"description": LineField}  # noqa: RUF012
-        widgets = {"description": forms.Textarea(attrs={"rows": 4})}  # noqa: RUF012
+        field_classes = {"description": DescriptionField}  # noqa: RUF012
         help_texts = {  # noqa: RUF012
             "description": _("The page of the series can show it, and so can search engines."),
             "shows_box": _("A post that holds the box in its text shows it only there."),

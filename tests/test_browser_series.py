@@ -83,9 +83,10 @@ class SeriesTest(EditorCase):
         page = self.page
         page.goto(self.url(f"/sites/ada/series/{Series.objects.get().pk}/"))
         description = page.get_by_label("Description")
-        description.fill("Not saved")
+        description.click()
+        page.keyboard.type("Not saved")
         page.get_by_role("button", name="Move Second up").click()
         parts = page.locator("#parts li a")
         expect(parts).to_have_text(["Second", "First"])
-        expect(description).to_have_value("Not saved")
+        expect(description).to_have_text("Not saved")
         expect(page).to_have_url(re.compile(r"/series/\d+/$"))

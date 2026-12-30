@@ -1,6 +1,6 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
 <h1>{{ series.name }}</h1>
-{% if series.description != blank %}<p class="lead">{{ series.description }}</p>{% endif %}
+{% if series.description != blank %}<div class="lead">{{ series.description }}</div>{% endif %}
 <ol class="parts">
     {% for part in parts %}
         <li>

@@ -117,7 +117,7 @@ Its templates are Liquid, since a theme may come from anybody. They get plain va
 `site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
 `Site.shows_covers` turns cover images on. `Entry.shown_content` puts the cover before the text.
 Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
-The settings of a site hold its tagline, its picture and its `Link`s in the menu and the footer.
+The settings of a site hold its description, its picture and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
 Its font, Mulish, lies in its assets. A blog loads no font from another server, which would learn about the readers.
@@ -244,7 +244,11 @@ Its title is a name for the studio, so themes show no heading if `entry.is_start
 `entry["address"]` stays the slug, for the card and the Markdown version.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.
-A theme gets `tag.description`, which may be empty. Search engines get it instead of the tagline of the site.
+A theme gets `tag.description` as HTML, which may be empty. Search engines get its words instead of those of the site.
+Site, tag and series inherit `description` from `Described`. It holds the JSON of the editor, with paragraphs, formats and links alone.
+`descriptions.py` holds its form field, and `assets/js/editor/description.mjs` its small editor, the element `<description-editor>`.
+The browser starts that element itself, also after a swap by htmx. Its box has no `id`, since htmx would copy its `style`.
+`TOOLBAR_TEXTS` and `TOOLBAR_ICONS` there list what the toolbar shows in both editors.
 `<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and `Post.set_series()` adds it at the end.
 The content stores the place of the box alone, as the node `series`. `series_box()` in `blog.py` finds the parts that readers can open.
 `content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.

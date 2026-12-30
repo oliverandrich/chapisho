@@ -896,6 +896,13 @@ def render(
     return renderer.render(nodes, renderer.blocks, 0)
 
 
+def render_description(state: Any) -> SafeString:
+    """The HTML of a description, which holds paragraphs alone. Raises ContentError otherwise."""
+
+    renderer = Renderer({})
+    return renderer.render(root_nodes(state), {"paragraph": renderer.paragraph}, 0)
+
+
 @dataclass
 class RenderedBlock:
     html: SafeString

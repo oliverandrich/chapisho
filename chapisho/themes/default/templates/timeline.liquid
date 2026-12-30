@@ -2,9 +2,9 @@
 {% if tag %}
     <div class="heading">
         <h1>{{ tag.name }}</h1>
-        {% if tag.description != blank and newer_url == blank %}<p class="lead">{{ tag.description }}</p>{% endif %}
+        {% if tag.description != blank and newer_url == blank %}<div class="lead">{{ tag.description }}</div>{% endif %}
     </div>
-{% elsif newer_url == blank %}{% if site.tagline != blank or site.picture %}
+{% elsif newer_url == blank %}{% if site.description != blank or site.picture %}
     <div class="intro">
         {% if site.picture %}
             <picture>
@@ -12,7 +12,7 @@
                 <img src="{{ site.picture.src }}" width="72" height="72" alt="">
             </picture>
         {% endif %}
-        {% if site.tagline != blank %}<p>{{ site.tagline }}</p>{% endif %}
+        {{ site.description }}
     </div>
 {% endif %}{% endif %}
 <div class="timeline h-feed">

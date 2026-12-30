@@ -91,6 +91,7 @@ One account can hold a different role on each site.
 - The server fetches its preview image and title once, while the author writes.
 - Images and videos have three sizes: normal, wide and full width.
 - Posts can form a series with an order of its own. A box in each post lists the published parts.
+- Sites, tags and series have a description with bold and italic text, links and paragraphs.
 - Editors and admins can add a block with HTML of their own, also with CSS and JavaScript. Its CSS holds for the block alone.
 
 ## Themes

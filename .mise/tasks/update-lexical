@@ -55,7 +55,7 @@ EXPORTS = {
     "@lexical/markdown": "TRANSFORMERS registerMarkdownShortcuts",
     "@lexical/rich-text": """
         $createHeadingNode $createQuoteNode $isHeadingNode $isQuoteNode DRAG_DROP_PASTE
-        QuoteContainerNode QuoteContainerReplacementExtension RichTextExtension
+        QuoteContainerNode QuoteContainerReplacementExtension registerRichText RichTextExtension
     """,
     "@lexical/selection": "$setBlocksType",
 }

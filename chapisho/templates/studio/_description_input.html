@@ -1,0 +1,8 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# The widget of DescriptionField. The script writes into the hidden field. #}
+{# The box itself has no id: htmx would copy the attributes of an element with the same one, also `style`, which the policy blocks. #}
+<description-editor id="{{ widget.attrs.id }}" class="relative block">
+    <textarea name="{{ widget.name }}" hidden>{{ widget.value|default:"" }}</textarea>
+    <div role="textbox" aria-multiline="true"{% for name, value in widget.attrs.items %}{% if name|slice:":5" == "aria-" %} {{ name }}="{{ value }}"{% endif %}{% endfor %} class="field-box min-h-28 leading-relaxed wrap-anywhere"></div>
+</description-editor>
+{{ data|json_script:"editor-data" }}
+<script type="module" src="{% static 'js/editor/description.mjs' %}"></script>

@@ -21,6 +21,8 @@ function close(place) {
     for (const control of place.querySelectorAll(CONTROLS)) {
         control.value = unused(control);
         control.removeAttribute("aria-invalid");
+        // The editor of a description shows what its field holds.
+        control.dispatchEvent(new Event("input"));
     }
     for (const error of place.querySelectorAll(".error-message")) error.remove();
     place.querySelector("summary").focus();

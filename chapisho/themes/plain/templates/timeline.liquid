@@ -1,7 +1,9 @@
 {%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
 {% if tag %}
     <h1>{{ tag.name }}</h1>
-    {% if tag.description != blank and newer_url == blank %}<p>{{ tag.description }}</p>{% endif %}
+    {% if newer_url == blank %}{{ tag.description }}{% endif %}
+{% elsif newer_url == blank %}
+    {{ site.description }}
 {% endif %}
 <div class="h-feed">
 <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% endif %}"></data>

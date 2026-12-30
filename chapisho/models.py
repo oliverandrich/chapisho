@@ -20,6 +20,7 @@ from django.db import models, transaction
 from django.db.models.functions import Coalesce, Lower
 from django.dispatch import Signal
 from django.utils import timezone
+from django.utils.safestring import SafeString
 from django.utils.text import slugify
 from django.utils.translation import gettext
 from django.utils.translation import gettext_lazy as _
@@ -35,6 +36,8 @@ from chapisho.content import (
     host_name,
     image_ids,
     is_empty,
+    plain_text,
+    render_description,
     search_text,
     with_cover,
 )
@@ -257,7 +260,24 @@ class SiteQuerySet(models.QuerySet):
         return slug
 
 
-class Site(models.Model):
+class Described(models.Model):
+    """What has a description with bold words and links, in the JSON of the editor."""
+
+    description = models.JSONField(_("description"), default=dict, blank=True)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def description_html(self) -> SafeString:
+        return render_description(self.description)
+
+    @property
+    def description_text(self) -> str:
+        return " ".join(plain_text(self.description_html).split())
+
+
+class Site(Described):
     """A blog with domains, people and content of its own."""
 
     class AIBots(models.TextChoices):
@@ -286,12 +306,6 @@ class Site(models.Model):
     name = models.CharField(_("name"), max_length=100)
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
-    tagline = models.CharField(
-        _("tagline"),
-        max_length=200,
-        blank=True,
-        help_text=_("A sentence about the blog. It stands above the latest posts."),
-    )
     picture = models.ForeignKey(
         "Image",
         on_delete=models.SET_NULL,
@@ -515,11 +529,10 @@ class SiteInvitation(models.Model):
         return f"{self.invitation}, {self.site}: {self.role}"
 
 
-class Tag(models.Model):
+class Tag(Described):
     """A subject of posts on one site."""
 
     NAME_LENGTH = 60
-    DESCRIPTION_LENGTH = 300
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="tags")
     name = models.CharField(
@@ -529,7 +542,6 @@ class Tag(models.Model):
         validators=[RegexValidator(",", _("A tag has no comma."), inverse_match=True)],
     )
     slug = models.SlugField(_("address"), max_length=SLUG_LENGTH)
-    description = models.CharField(_("description"), max_length=DESCRIPTION_LENGTH, blank=True)
 
     class Meta:
         ordering = ["name"]
@@ -549,16 +561,14 @@ class Tag(models.Model):
         return self.name
 
 
-class Series(models.Model):
+class Series(Described):
     """Posts of one site that belong together, in an order of their own."""
 
     NAME_LENGTH = 100
-    DESCRIPTION_LENGTH = 300
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="series")
     name = models.CharField(_("name"), max_length=NAME_LENGTH)
     slug = models.SlugField(_("address"), max_length=SLUG_LENGTH)
-    description = models.CharField(_("description"), max_length=DESCRIPTION_LENGTH, blank=True)
     # Unless the text of a post holds the box itself.
     shows_box = models.BooleanField(_("Show the box at the end of each post"), default=True)
 

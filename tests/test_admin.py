@@ -59,6 +59,14 @@ class SiteObjectsTest(TestCase):
         self.assertNotContains(self.client.get(url), 'id="add_id_site"')
         self.assertContains(self.client.get(reverse("admin:chapisho_tag_add")), 'id="add_id_site"')
 
+    def test_descriptions_are_written_in_the_studio_alone(self):
+        for item in (self.site, self.tag):
+            with self.subTest(item._meta.model_name):
+                self.change(item, name="Wind", slug="wind", description='{"a": 1}')
+                self.assertEqual(item.description, {})
+                url = reverse(f"admin:chapisho_{item._meta.model_name}_change", args=[item.pk])
+                self.assertNotContains(self.client.get(url), 'name="description"')
+
     def test_who_may_only_view_sees_the_page(self):
         viewer = baker.make(User, is_staff=True)
         viewer.user_permissions.set(

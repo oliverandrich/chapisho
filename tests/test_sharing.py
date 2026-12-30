@@ -10,6 +10,7 @@ from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
 from tests.test_blog import DAY, BlogCase
+from tests.test_content import document, paragraph
 from tests.test_media import showing
 from tests.test_writing import written
 
@@ -84,7 +85,7 @@ class MetaTest(MetaCase):
         self.assertEqual(meta["og:title"], "Just a thought")
 
     def test_lists_and_pages(self):
-        self.site.tagline = "Coffee & cats"
+        self.site.description = document(paragraph("Coffee & cats"))
         self.site.save()
         for number in range(11):
             self.published(title=f"P{number}")

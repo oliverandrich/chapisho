@@ -41,7 +41,8 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/sites/ada/settings/"))
-        page.get_by_label("Tagline").fill("Coffee, cats and code.")
+        page.get_by_label("Description").click()
+        page.keyboard.type("Coffee, cats and code.")
         page.get_by_role("button", name="Save changes").click()
         expect(page.get_by_role("status")).to_have_text("Saved.")
 

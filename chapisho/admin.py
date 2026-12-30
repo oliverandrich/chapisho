@@ -18,7 +18,7 @@ class SiteAdmin(admin.ModelAdmin):
     list_display = ("name", "slug", "language")
     # The studio offers the images of the site alone, and shows or explains the other choices.
     exclude = (
-        *("picture", "start_page", "ai_bots", "ai_assistants"),
+        *("description", "picture", "start_page", "ai_bots", "ai_assistants"),
         *("card_style", "card_palette", "card_label", "card_photo", "card_background"),
     )
     prepopulated_fields = {"slug": ("name",)}  # noqa: RUF012
@@ -59,6 +59,8 @@ class FixedSiteAdmin(admin.ModelAdmin):
 @admin.register(Tag)
 class TagAdmin(FixedSiteAdmin):
     list_display = ("name", "slug", "site")
+    # Its editor is in the studio.
+    exclude = ("description",)
     list_filter = ("site",)
 
 

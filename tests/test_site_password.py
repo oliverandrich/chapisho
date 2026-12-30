@@ -23,6 +23,7 @@ from chapisho.models import (
 )
 from tests.test_announcing import EVE, AnnouncingCase
 from tests.test_blog import BlogCase
+from tests.test_content import document, paragraph
 from tests.test_writing import Role, WritingCase
 
 PASSWORD = "fog & sea"
@@ -32,7 +33,8 @@ class LockedCase(BlogCase):
     @classmethod
     def setUpTestData(cls):
         super().setUpTestData()
-        cls.site.password, cls.site.tagline = make_password(PASSWORD), "Notes from the coast"
+        cls.site.password = make_password(PASSWORD)
+        cls.site.description = document(paragraph("Notes from the coast"))
         cls.site.ai_bots = Site.AIBots.SUPPORT
         cls.site.save()
         Link.objects.create(

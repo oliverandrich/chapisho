@@ -191,8 +191,8 @@ def overview(request: SiteRequest) -> HttpResponse:
     latest = Post.objects.filter(site=site).public().defer("content")
     posts = latest.order_by("-published_at", "-pk")[:LATEST]
     html = format_html("<h1>{}</h1>", site.name)
-    if site.tagline:
-        html += format_html("<blockquote><p>{}</p></blockquote>", site.tagline)
+    if site.description:
+        html += format_html("<blockquote>{}</blockquote>", site.description_html)
     html += section("Pages", list(pages)) + section("Posts", list(posts))
     return text_response(site, markdown(html), "text/plain")
 

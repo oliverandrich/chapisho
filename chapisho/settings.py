@@ -127,6 +127,8 @@ INSTALLED_APPS = [
     "django.contrib.sessions",
     "django.contrib.sitemaps",
     "django.contrib.staticfiles",
+    # For the templates of Django's own widgets, which FORM_RENDERER looks up among the others.
+    "django.forms",
 ]
 
 # Third-party apps
@@ -186,6 +188,10 @@ MIDDLEWARE = [
 # A string representing the full Python import path to your root URLconf.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#root-urlconf
 ROOT_URLCONF = "chapisho.urls"
+
+# So a widget can have a template of the project.
+# https://docs.djangoproject.com/en/6.1/ref/forms/renderers/#templatessetting
+FORM_RENDERER = "django.forms.renderers.TemplatesSetting"
 
 # A list containing the settings for all template engines to be used with Django.
 # https://docs.djangoproject.com/en/6.1/ref/settings/#templates
@@ -317,7 +323,7 @@ STORAGES = {
         "BACKEND": "django_static_bundle.storage.HashedStaticFilesStorage",
         "OPTIONS": {
             # One request instead of one per module. In DEBUG the browser loads the modules.
-            "bundle": ["js/editor/page.mjs"],
+            "bundle": ["js/editor/page.mjs", "js/editor/description.mjs"],
             "banner": (
                 "/*! Chapisho, AGPL-3.0-or-later. Contains Lexical, MIT License, "
                 "Copyright (c) Meta Platforms, Inc. and affiliates. */"

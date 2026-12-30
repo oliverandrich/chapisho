@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Series of posts: their parts, the box in a post, the page on the blog and those in the studio."""
 
+import json
 from datetime import timedelta
 from typing import Any, cast
 
@@ -11,6 +12,7 @@ from django.utils import timezone
 from chapisho.forms import details_version
 from chapisho.models import Image, Membership, Page, Post, Series, Site
 from tests.test_blog import DAY, BlogCase
+from tests.test_content import document, paragraph
 from tests.test_media import single
 from tests.test_page_files import PageFilesCase
 from tests.test_writing import WritingCase, written
@@ -143,7 +145,7 @@ class PageTest(SeriesCase):
     def test_the_page_lists_the_parts(self):
         self.part("One", date=DAY)
         self.part("Two", date=DAY - timedelta(days=1))
-        Series.objects.update(description="Along the coast")
+        Series.objects.update(description=document(paragraph("Along the coast")))
         for theme in ("default", "plain"):
             Site.objects.update(theme=theme)
             with self.subTest(theme):
@@ -265,11 +267,11 @@ class StudioTest(WritingCase):
     def test_a_new_series_starts_without_posts(self):
         self.sign_in(Role.EDITOR)
         add = "/sites/ada/series/new/"
-        data = {"name": " By  bike ", "description": "Two wheels"}
+        data = {"name": " By  bike ", "description": json.dumps(document(paragraph("Two wheels")))}
         self.assertContains(self.client.post(add, data, follow=True), "By bike")
         new = Series.objects.get(name="By bike")
         self.assertEqual(
-            (new.slug, new.description, new.shows_box), ("by-bike", "Two wheels", True)
+            (new.slug, new.description_text, new.shows_box), ("by-bike", "Two wheels", True)
         )
         self.assertContains(
             self.client.get(f"/sites/ada/series/{new.pk}/"), "Choose the series in the details"
@@ -280,9 +282,11 @@ class StudioTest(WritingCase):
             "": "This field is required.",
         }.items():
             with self.subTest(name):
-                response = self.client.post(add, {"name": name, "description": "Kept"})
+                response = self.client.post(
+                    add, {"name": name, "description": json.dumps(document(paragraph("Kept")))}
+                )
                 self.assertContains(response, message)
-                self.assertContains(response, "Kept</textarea>")
+                self.assertContains(response, "Kept")
         self.assertEqual(Series.objects.count(), 2)
 
         self.sign_in(Role.AUTHOR)
@@ -291,11 +295,11 @@ class StudioTest(WritingCase):
     def test_a_change_keeps_the_address(self):
         self.sign_in(Role.EDITOR)
         self.assertContains(self.client.get(self.address), "Two")
-        data = {"name": "Hikes", "description": "By the sea"}
+        data = {"name": "Hikes", "description": json.dumps(document(paragraph("By the sea")))}
         self.assertRedirects(self.client.post(self.address, data), "/sites/ada/series/")
         self.series.refresh_from_db()
         self.assertEqual((self.series.name, self.series.slug), ("Hikes", "walks"))
-        self.assertEqual(self.series.description, "By the sea")
+        self.assertEqual(self.series.description_text, "By the sea")
         self.assertFalse(self.series.shows_box)
 
     def test_the_parts_change_places(self):

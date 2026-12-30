@@ -13,6 +13,7 @@ footer { margin-top: 3rem; border-top: 1px solid; padding-top: 1rem; }
 nav a { display: inline-block; margin-right: 1rem; }
 .social { margin-top: 0.75rem; }
 .social a { padding: 0.5rem 0; line-height: 0; color: inherit; }
+.lead p { margin-block: 0.5em; }
 .lead { color: light-dark(#666, #aaa); font-size: 1.1875rem; }
 .date, .notice, .host, figcaption, small { font-size: 0.9rem; }
 .host { font-weight: normal; }

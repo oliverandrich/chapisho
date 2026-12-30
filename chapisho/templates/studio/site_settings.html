@@ -7,7 +7,7 @@
     <form method="post" action="{% url 'site_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}
         {% include "studio/_field.html" with field=form.name %}
-        {% include "studio/_field.html" with field=form.tagline %}
+        {% include "studio/_field.html" with field=form.description %}
         {% include "studio/_field.html" with field=form.language %}
         {% include "studio/_field.html" with field=form.time_zone %}
         <div><button class="button-main">{% translate "Save changes" %}</button></div>

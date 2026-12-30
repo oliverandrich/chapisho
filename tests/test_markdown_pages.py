@@ -8,7 +8,7 @@ from django.utils import timezone
 from chapisho.models import Image, Page, Post
 from tests.test_blog import DAY, BlogCase
 from tests.test_bots import BROWSER, GPTBOT, agent
-from tests.test_content import document, node, text
+from tests.test_content import document, node, paragraph, text
 from tests.test_writing import written
 
 ACCEPTS = {"accept": "text/markdown, text/html;q=0.8"}
@@ -162,7 +162,7 @@ class EntryTest(MarkdownCase):
 
 class OverviewTest(MarkdownCase):
     def test_it_lists_pages_and_the_latest_posts(self):
-        self.site.tagline = "Coffee & [cats]"
+        self.site.description = document(paragraph("Coffee & [cats]"))
         self.site.save()
         self.published(Page, title="About", slug="about")
         old = self.published(title="Old")

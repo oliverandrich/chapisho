@@ -1190,12 +1190,14 @@ msgid "New photo post"
 msgstr "Neuer Fotobeitrag"
 
 #: chapisho/models.py
-msgid "A sentence about the blog. It stands above the latest posts."
-msgstr "Ein Satz über das Blog. Er steht über den neuesten Beiträgen."
+msgid "It stands above the latest posts, and search engines can show it."
+msgstr "Sie steht über den neuesten Beiträgen, und Suchmaschinen können sie zeigen."
 
-#: chapisho/models.py
-msgid "tagline"
-msgstr "Untertitel"
+msgid "Please write at most %(number)s characters, with short links."
+msgstr "Bitte schreibe höchstens %(number)s Zeichen, mit kurzen Links."
+
+msgid "This text could not be saved. Please reload the page."
+msgstr "Dieser Text konnte nicht gespeichert werden. Bitte lade die Seite neu."
 
 #: chapisho/models.py
 msgid "picture"

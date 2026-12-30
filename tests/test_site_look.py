@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""What a site shows around its posts: the tagline, its picture, the menu and the footer."""
+"""What a site shows around its posts: the description, its picture, the menu and the footer."""
 
 import io
+import json
 import re
 from base64 import b64decode
 from tempfile import TemporaryDirectory
@@ -16,6 +17,7 @@ from chapisho import cards, images, sharing
 from chapisho.forms import SiteForm
 from chapisho.models import Image, Link, Membership, Page, Post, Site, Tag, User
 from tests.test_blog import BlogCase
+from tests.test_content import document, paragraph
 from tests.test_media import single
 from tests.utils import image_file
 from model_bakery import baker
@@ -163,9 +165,10 @@ class PictureTest(LookCase):
     def upload(self, **options):
         return self.post("change_picture", picture=image_file(**options))
 
-    def test_the_start_page_shows_tagline_and_picture(self):
+    def test_the_start_page_shows_description_and_picture(self):
         self.assertNotContains(self.get(), "intro")
-        data = {"name": "Ada", "tagline": "Coffee & cats", "language": "en", "time_zone": "UTC"}
+        description = json.dumps(document(paragraph("Coffee & cats")))
+        data = {"name": "Ada", "description": description, "language": "en", "time_zone": "UTC"}
         self.client.post(SETTINGS, data)
         self.assertRedirects(self.upload(), LOOK)
         picture = Image.objects.get()

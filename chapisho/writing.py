@@ -57,6 +57,7 @@ from chapisho import (
 from chapisho.blog import entry_data, entry_path, link_title, series_box
 from chapisho.forms import DetailsForm, LinkPostForm, details_version
 from chapisho.lists import chosen, filtered, search_words
+from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
 from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, Site, Tag
 from chapisho.policy import allow_frames
 from chapisho.references import title_at
@@ -72,15 +73,13 @@ TRASH = "trash"
 MAX_TAGS = 1000
 
 EDITOR_TEXTS = [
+    *TOOLBAR_TEXTS,
     gettext_noop("Add images"),
     gettext_noop("Alt text missing"),
     gettext_noop("An image is still uploading. Please try again in a moment."),
-    gettext_noop("Apply link"),
     gettext_noop("Automatic"),
     gettext_noop("Block"),
-    gettext_noop("Bold"),
     gettext_noop("Caption (optional)"),
-    gettext_noop("Code"),
     gettext_noop("Content"),
     gettext_noop("Delete block"),
     gettext_noop("Describe the diagram for people who cannot see it"),
@@ -91,7 +90,6 @@ EDITOR_TEXTS = [
     gettext_noop("Divider"),
     gettext_noop("Embed"),
     gettext_noop("Find a language"),
-    gettext_noop("Format text"),
     gettext_noop("From the media"),
     gettext_noop("Full width"),
     gettext_noop("Gallery"),
@@ -102,12 +100,9 @@ EDITOR_TEXTS = [
     gettext_noop("Insert"),
     gettext_noop("Insert a block"),
     gettext_noop("Insert image"),
-    gettext_noop("Italic"),
     gettext_noop("HTML, also with <style> and <script>"),
     gettext_noop("Language"),
     gettext_noop("Left"),
-    gettext_noop("Link"),
-    gettext_noop("Link address"),
     gettext_noop("Link card"),
     gettext_noop("Link to the page"),
     gettext_noop("Link to embed"),
@@ -125,13 +120,11 @@ EDITOR_TEXTS = [
     gettext_noop("Not saved yet. The next attempt follows in a moment."),
     gettext_noop("Numbered list"),
     gettext_noop("Paste a link or an embed code"),
-    gettext_noop("Paste or type a link"),
     gettext_noop("Paste the address of a page"),
     gettext_noop("Preview"),
     gettext_noop("Quote"),
     gettext_noop("Remove image"),
     gettext_noop("Remove images"),
-    gettext_noop("Remove link"),
     gettext_noop("Remove tag"),
     gettext_noop("Right"),
     gettext_noop("Run JavaScript"),
@@ -142,7 +135,6 @@ EDITOR_TEXTS = [
     gettext_noop("Some images could not be loaded. The old post stays."),
     gettext_noop("Source"),
     gettext_noop("Start writing, or type / to insert a block"),
-    gettext_noop("Strikethrough"),
     gettext_noop("Subheading"),
     gettext_noop("Suggestions"),
     gettext_noop("The post could not be loaded. The old text stays."),
@@ -172,12 +164,10 @@ EDITOR_TEXTS = [
 
 # Every icon of assets/js/editor, by its name in Lucide.
 EDITOR_ICONS = [
+    *TOOLBAR_ICONS,
     "arrow-down",
     "arrow-up",
-    "bold",
-    "check",
     "chevron-down",
-    "code",
     "code-xml",
     "heading",
     "heading-2",
@@ -186,9 +176,7 @@ EDITOR_ICONS = [
     "image-off",
     "images",
     "info",
-    "italic",
     "library",
-    "link",
     "list",
     "list-ordered",
     "minus",
@@ -201,9 +189,7 @@ EDITOR_ICONS = [
     "refresh-cw",
     "square",
     "square-play",
-    "strikethrough",
     "text-quote",
-    "trash-2",
     "user",
     "workflow",
     "x",

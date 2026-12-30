@@ -55,10 +55,12 @@ function $onlyLink(line) {
 }
 
 /** The toolbar over selected text. On touch screens CSS docks it to the lower edge.
- * `$toCard` puts a card for a page in place of a line. */
-export function registerToolbar(editor, shell, { $toCard }) {
+ * `$toCard` puts a card for a page in place of a line. Without it, the text has no blocks, and the
+ * bar no buttons for them. */
+export function registerToolbar(editor, shell, { $toCard } = {}) {
+    const hasBlocks = Boolean($toCard);
     const format = (name) => () => editor.dispatchCommand(FORMAT_TEXT_COMMAND, name);
-    const block = (kind, $create) => () =>
+    const toggle = (kind, $create) => () =>
         editor.update(() =>
             $setBlocksType($getSelection(), () =>
                 current().block === kind ? $createParagraphNode() : $create(),
@@ -75,16 +77,19 @@ export function registerToolbar(editor, shell, { $toCard }) {
             BUTTON,
         ),
         code: button(gettext("Code"), icon("code"), format("code"), BUTTON),
+        link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
+    };
+    const blocks = hasBlocks && {
         h2: button(
             gettext("Heading"),
             icon("heading-2"),
-            block("h2", () => $createHeadingNode("h2")),
+            toggle("h2", () => $createHeadingNode("h2")),
             BUTTON,
         ),
         h3: button(
             gettext("Subheading"),
             icon("heading-3"),
-            block("h3", () => $createHeadingNode("h3")),
+            toggle("h3", () => $createHeadingNode("h3")),
             BUTTON,
         ),
         quote: button(
@@ -93,7 +98,6 @@ export function registerToolbar(editor, shell, { $toCard }) {
             () => editor.update($toggleQuote),
             BUTTON,
         ),
-        link: button(gettext("Link"), icon("link"), () => openLink(), BUTTON),
         card: button(
             gettext("Turn into a link card"),
             icon("panel-right"),
@@ -114,12 +118,12 @@ export function registerToolbar(editor, shell, { $toCard }) {
                 "pointer-coarse:[&_button]:w-10 pointer-coarse:[&_button]:min-w-0! pointer-coarse:[&_button]:px-0!",
         },
         toolGroup(controls.bold, controls.italic, controls.strikethrough, controls.code),
-        toolGroup(controls.h2, controls.h3, controls.quote),
-        toolGroup(controls.link, controls.card),
+        ...(hasBlocks ? [toolGroup(blocks.h2, blocks.h3, blocks.quote)] : []),
+        toolGroup(controls.link, ...(hasBlocks ? [blocks.card] : [])),
     );
     const address = el("input", {
         type: "text",
-        className: "w-68 px-2.5 outline-none pointer-coarse:w-0 pointer-coarse:flex-1",
+        className: "w-68 border-0 bg-transparent px-2.5 outline-none pointer-coarse:w-0 pointer-coarse:flex-1",
         inputMode: "url",
         placeholder: gettext("Paste or type a link"),
         "aria-label": gettext("Link address"),
@@ -208,15 +212,19 @@ export function registerToolbar(editor, shell, { $toCard }) {
 
         for (const name of FORMATS)
             controls[name].setAttribute("aria-pressed", state[name]);
-        for (const name of ["h2", "h3", "quote"])
-            controls[name].setAttribute("aria-pressed", state.block === name);
-        // The headings of a box have one size, and a quote holds none.
-        controls.h2.hidden = Boolean(state.container);
-        controls[BOX_HEADING].hidden = $isQuoteNode(state.container);
-        controls.quote.hidden = $isInfobox(state.container);
         controls.link.setAttribute("aria-pressed", Boolean(state.link));
-        controls.card.hidden = !state.page;
+        if (hasBlocks) showBlocks(state);
         place();
+    }
+
+    function showBlocks({ block, container, page }) {
+        for (const name of ["h2", "h3", "quote"])
+            blocks[name].setAttribute("aria-pressed", block === name);
+        // The headings of a box have one size, and a quote holds none.
+        blocks.h2.hidden = Boolean(container);
+        blocks[BOX_HEADING].hidden = $isQuoteNode(container);
+        blocks.quote.hidden = $isInfobox(container);
+        blocks.card.hidden = !page;
     }
 
     function openLink() {
@@ -291,6 +299,7 @@ export function registerToolbar(editor, shell, { $toCard }) {
             document.removeEventListener("focusin", update);
             removeEventListener("resize", update);
             visualViewport.removeEventListener("resize", viewport);
+            bar.remove();
         },
     );
 }

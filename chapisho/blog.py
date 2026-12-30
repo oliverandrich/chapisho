@@ -105,7 +105,7 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
     links: dict[str, list[dict[str, Any]]] = {place.value: [] for place in Link.Place}
     data = {
         "name": site.name,
-        "tagline": "",
+        "description": "",
         "language": site.language,
         "picture": None,
         # A blog with a password has no feeds.
@@ -126,7 +126,7 @@ def site_data(site: Site, *, is_locked: bool = False) -> dict[str, Any]:
             links[link.place].append({"title": title, "url": entry_path(link.page)})
 
     picture = picture_data(images.picture(site.picture)) if site.picture else None
-    return data | links | {"tagline": site.tagline, "picture": picture}
+    return data | links | {"description": Markup(site.description_html), "picture": picture}
 
 
 # Every post, those of one kind or those of one tag.
@@ -167,7 +167,7 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         "og:site_name": site["name"],
         "og:type": "website",
         "og:title": subject.get("name") or site["name"],
-        "description": subject.get("description") or site["tagline"],
+        "description": short_text(subject.get("description") or site["description"]),
     }
     if entry:
         tags["description"] = entry["description"]
@@ -193,6 +193,12 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         if value
     ]
     return Markup("").join([Markup('<link rel="canonical" href="{}">').format(url), *metas])
+
+
+def short_text(html: str) -> str:
+    """The first words of a description, since search engines cut a longer one."""
+
+    return content.excerpt_of(content.plain_text(html), DESCRIPTION_LENGTH)
 
 
 def link_title(entry: dict[str, Any]) -> str:
@@ -424,7 +430,7 @@ def tag_data(tag: Tag) -> dict[str, str]:
     return {
         "name": tag.name,
         "url": list_url("tag", 1, tag.slug),
-        "description": tag.description,
+        "description": Markup(tag.description_html),
     }
 
 
@@ -826,7 +832,7 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
         raise Http404
 
     data = {
-        "series": {"name": found.name, "description": found.description},
+        "series": {"name": found.name, "description": Markup(found.description_html)},
         "parts": [archive_data(post) | {"lead": post.public_excerpt} for post in parts],
     }
     return blog_page(request, "series", data, card=sharing.site_card(request.current_site))
