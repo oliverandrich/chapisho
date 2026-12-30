@@ -2698,8 +2698,8 @@ msgstr "Verwerfen"
 msgid "It holds an invalid character."
 msgstr "Sie enthält ein ungültiges Zeichen."
 
-msgid "Settings of the theme"
-msgstr "Einstellungen des Themes"
+msgid "Settings of the active theme"
+msgstr "Einstellungen des aktiven Themes"
 
 msgid "Save the settings"
 msgstr "Einstellungen speichern"

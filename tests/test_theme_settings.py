@@ -93,7 +93,7 @@ class ThemeSettingsTest(SettingsCase):
 
     def test_the_page_names_the_settings_in_the_language_of_the_studio(self):
         response = self.client.get(SETTINGS, headers={"accept-language": "de"})
-        self.assertContains(response, "Einstellungen des Themes")
+        self.assertContains(response, "Einstellungen des aktiven Themes")
         self.assertContains(response, "Akzentfarbe")
 
     def test_a_preview_shows_values_that_nobody_saved(self):
