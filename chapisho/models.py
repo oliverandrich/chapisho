@@ -390,6 +390,8 @@ class Site(Described):
     password = models.CharField(max_length=128, blank=True, editable=False)
     # The name of a folder, chosen in the studio, which offers the installed ones.
     theme = models.CharField(max_length=50, default="default", editable=False)
+    # The values of the settings that each theme declares, by the name of the theme.
+    theme_settings = models.JSONField(default=dict, blank=True, editable=False)
     # The first failure of the theme since somebody chose it.
     theme_error = models.CharField(max_length=500, blank=True, editable=False)
     # They name the state of all pages, and that of the lists and feeds. Random ones, since save()

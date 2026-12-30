@@ -76,6 +76,9 @@ MENTIONS_LENGTH = 200
 # the policy.
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
+# The colors that somebody chose for the theme.
+THEME_STYLE = Markup('<style id="theme-settings">')
+SETTINGS_STYLE = re.compile(rf"{THEME_STYLE}([^<]*)</style>")
 LINK = re.compile(r"<link\b[^<>]*>", re.IGNORECASE)
 STYLESHEET = re.compile(r"""\brel\s*=\s*["']?stylesheet\b""", re.IGNORECASE)
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
@@ -341,11 +344,21 @@ def html_block_script(data: dict[str, Any]) -> Markup:
     return script.format(static("js/frames.mjs"), static("js/html_blocks.mjs"))
 
 
+def themed(site: Site, name: str, template: str, data: dict[str, Any]) -> str:
+    found = theme.load(name)
+    stored = site.theme_settings.get(name)
+    data = data | {"settings": found.values(stored)}
+    if style := found.style(stored):
+        # After the stylesheets of the theme, or it could not replace their values.
+        data["content_for_head"] += Markup("{}{}</style>").format(THEME_STYLE, Markup(style))
+    return found.render(template, data)
+
+
 def render(site: Site, template: str, data: dict[str, Any]) -> str:
     """The page in the theme of the site, or in the default theme if that one fails."""
 
     try:
-        return theme.load(site.theme).render(template, data)
+        return themed(site, site.theme, template, data)
     except Exception as error:
         # A theme may come from anybody, so its templates can cause any error.
         if site.theme == theme.DEFAULT:
@@ -353,11 +366,13 @@ def render(site: Site, template: str, data: dict[str, Any]) -> str:
 
         logger.exception("The theme %s of the site %s failed.", site.theme, site.slug)
         site.theme_error = content.UNSTORABLE.sub("", f"{template}: {error}")[:500]
-        # The filter leaves out a preview of another theme, and every failure after the first.
-        chosen = Site.objects.filter(pk=site.pk, theme=site.theme, theme_error="")
-        chosen.update(theme_error=site.theme_error)
+        # A preview may show another theme or values that nobody saved.
+        if "notice" not in data:
+            # The filter leaves out every failure after the first.
+            chosen = Site.objects.filter(pk=site.pk, theme=site.theme, theme_error="")
+            chosen.update(theme_error=site.theme_error)
 
-    return theme.load(theme.DEFAULT).render(template, data)
+    return themed(site, theme.DEFAULT, template, data)
 
 
 @contextmanager
@@ -397,14 +412,16 @@ def blog_page(
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
-    return with_sources(request, response, data)
+    return with_sources(request, response, html, data)
 
 
 def stylesheets(html: str) -> str:
-    """The <link> elements of a page for its CSS, which a theme may name in any way."""
+    """The CSS of a page: the <link> elements, in any form, and the colors."""
 
     head = html.partition("<body")[0]
-    return "".join(link for link in LINK.findall(head) if STYLESHEET.search(link))
+    links = "".join(link for link in LINK.findall(head) if STYLESHEET.search(link))
+    style = SETTINGS_STYLE.search(head)
+    return links + (style[0] if style else "")
 
 
 def with_stylesheets(html: str) -> str:
@@ -423,21 +440,23 @@ def theme_stylesheets(site: Site) -> str:
     """The same for the editor, from the smallest page of the theme."""
 
     with localized(site):
-        data = {"site": site_data(site), "content_for_head": ""}
+        data = {"site": site_data(site), "content_for_head": Markup("")}
         return stylesheets(render(site, "404", data))
 
 
 def with_sources(
-    request: SiteRequest, response: HttpResponse, data: dict[str, Any]
+    request: SiteRequest, response: HttpResponse, html: str, data: dict[str, Any]
 ) -> HttpResponse:
-    """Allow what the entries on the page need, and nothing else.
+    """Allow what the page needs, and nothing else.
 
-    These are the frames of servers, such as for PeerTube, and the CSS and scripts of
-    blocks for HTML.
+    These are the colors of the theme, the frames of servers, such as for PeerTube, and the CSS
+    and scripts of blocks for HTML.
     """
 
     shown = [each["content"] for each in shown_entries(data)]
-    additions = {}
+    additions: dict[str, list[str]] = {}
+    if style := SETTINGS_STYLE.search(html.partition("<body")[0]):
+        additions["style-src"] = [source_hash(style[1])]
     if hosts := {host for html in shown for host in PLAYER.findall(html)}:
         additions["frame-src"] = [f"https://{host}" for host in sorted(hosts)]
     if any(CUSTOM_HTML in html for html in shown):
@@ -446,7 +465,10 @@ def with_sources(
         found = [match for html in [*shown, *frames] for match in content.OWN_CODE.finditer(html)]
         for directive, kind in (("style-src", "css"), ("script-src", "js")):
             codes = {match[kind] for match in found} - {None}
-            additions[directive] = sorted(map(source_hash, codes))
+            additions[directive] = [
+                *additions.get(directive, []),
+                *sorted(map(source_hash, codes)),
+            ]
         # A hash does not work for attributes. They reach no more than the element they are on.
         additions["style-src-attr"] = [CSP.UNSAFE_INLINE]
     return extend(request, response, additions) if additions else response

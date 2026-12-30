@@ -74,6 +74,16 @@ studio_urlpatterns = [
         preview.open_theme_preview,
         name="preview_theme",
     ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/settings/",
+        studio.change_theme_settings,
+        name="change_theme_settings",
+    ),
+    path(
+        "sites/<slug:site>/settings/look/themes/<slug:name>/settings/preview/",
+        preview.link_theme_preview,
+        name="link_theme_preview",
+    ),
     path("sites/<slug:site>/settings/preview-images/", studio.card_settings, name="card_settings"),
     path(
         "sites/<slug:site>/settings/preview-images/example/",

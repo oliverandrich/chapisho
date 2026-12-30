@@ -7,7 +7,7 @@
   --quiet: light-dark(#6b6b75, #a1a1aa);
   --line: light-dark(#e4e4e7, #36363b);
   --soft: light-dark(#f7f7f8, #222226);
-  --accent: light-dark(#be185d, #f472b6);
+  --accent: light-dark(var(--setting-accent-light, #be185d), var(--setting-accent-dark, #f472b6));
   --code-string: light-dark(#166534, #86efac);
   --code-number: light-dark(#9a3412, #fdba74);
   --code-name: light-dark(#1d4ed8, #93c5fd);

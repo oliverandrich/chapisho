@@ -37,6 +37,8 @@
         "one": "{count} Mal geteilt",
         "other": "{count} Mal geteilt"
     },
+    "setting_accent": "Akzentfarbe",
+    "setting_accent_hint": "Für Links, Daten und Knöpfe. Das Blog macht sie dunkler oder heller, wo der Text sonst schwer zu lesen wäre.",
     "shared": "Geteilt:",
     "shared_by": "Geteilt von",
     "social": "Social Media",

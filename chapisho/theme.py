@@ -10,6 +10,7 @@ import logging
 import re
 from collections.abc import Callable, Collection, Mapping
 from contextvars import ContextVar
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, cast
@@ -41,6 +42,11 @@ THEMES = settings.BASE_DIR / "chapisho/themes"
 # It also takes over for a theme that fails.
 DEFAULT = "default"
 FALLBACK = "en"
+# As <input type="color"> sends it.
+COLOR = re.compile(r"#[0-9a-f]{6}")
+TONES = ("light", "dark")
+# It lists the settings of a theme, which may have none.
+DECLARATION = "theme.json"
 
 logger = logging.getLogger(__name__)
 
@@ -244,9 +250,85 @@ def date(_context: FilterContext, value: object, form: str = "long") -> str:
     return date_format(value, "SHORT_DATE_FORMAT" if form == "short" else "DATE_FORMAT")
 
 
+@dataclass(frozen=True)
+class Setting:
+    """Something about the looks of a theme that a site may change in the studio.
+
+    The locales of the theme hold its label as `setting_<key>`, the names of its choices as
+    `setting_<key>_<choice>`, and perhaps a sentence about it as `setting_<key>_hint`.
+    """
+
+    key: str
+    type: str
+    default: str | bool
+    choices: tuple[str, ...] = ()
+
+    def __post_init__(self):
+        if not NAME.fullmatch(self.key) or not all(map(NAME.fullmatch, self.choices)):
+            raise ValueError(f"The setting {self.key} has an unusable name.")
+        if self.type not in ("choice", "color", "switch") or not self.fits(self.default):
+            raise ValueError(f"The setting {self.key} has an unknown type or an unusable default.")
+
+    @property
+    def label_key(self) -> str:
+        return f"setting_{self.key}"
+
+    @property
+    def text_keys(self) -> list[str]:
+        return [self.label_key, *(self.choice_key(choice) for choice in self.choices)]
+
+    def choice_key(self, choice: str) -> str:
+        return f"{self.label_key}_{choice}"
+
+    def fits(self, value: object) -> bool:
+        if self.type == "switch":
+            return isinstance(value, bool)
+        if self.type == "color":
+            return isinstance(value, str) and COLOR.fullmatch(value) is not None
+        return value in self.choices
+
+
+def color_variables(key: str, color: str) -> str:
+    """A color as CSS variables, with a tone for a light background and one for a dark one.
+
+    The browser computes both. Their lightness gives them a contrast of 4.5 on white and on the
+    dark gray of the default theme, whatever the color is.
+    """
+
+    return (
+        f"--setting-{key}: {color}; "
+        f"--setting-{key}-light: oklch(from {color} min(l, 0.5) c h); "
+        f"--setting-{key}-dark: oklch(from {color} max(l, 0.74) c h);"
+    )
+
+
+def read_settings(path: Path) -> tuple[Setting, ...]:
+    """What theme.json declares. Raises ValueError, TypeError or KeyError for a faulty file."""
+
+    if not path.exists():
+        return ()
+
+    found = json.loads(path.read_text("utf-8"))["settings"]
+    if not isinstance(found, list):
+        raise TypeError("The settings of a theme are a list.")
+    settings_ = []
+    for each in found:
+        choices = each.get("choices", [])
+        if not isinstance(choices, list):
+            raise TypeError("The choices of a setting are a list.")
+        settings_.append(Setting(each["key"], each["type"], each["default"], tuple(choices)))
+    # With those that color_variables() adds.
+    names = [each.key for each in settings_]
+    names += [f"{each.key}-{tone}" for each in settings_ for tone in TONES if each.type == "color"]
+    if len(set(names)) != len(names):
+        raise ValueError("Two settings have the same key.")
+    return tuple(settings_)
+
+
 class Theme:
     def __init__(self, folder: Path):
         self.name = folder.name
+        self.settings = read_settings(folder / DECLARATION)
         self.texts: dict[str, dict[str, str | dict[str, str]]] = {
             path.stem: json.loads(path.read_text("utf-8"))
             for path in (folder / "locales").glob("*.json")
@@ -268,6 +350,33 @@ class Theme:
         }
         self.environment.tags = {name: tags[name] for name in TAGS} | {"for": PaidForTag}
         self.environment.filters = {name: paid(name, filters[name]) for name in filters}
+
+    def values(self, stored: object) -> dict[str, str | bool]:
+        """The value of each setting: the stored one if it still fits, or else the default."""
+
+        stored = stored if isinstance(stored, dict) else {}
+        return {
+            each.key: stored[each.key]
+            if each.key in stored and each.fits(stored[each.key])
+            else each.default
+            for each in self.settings
+        }
+
+    def style(self, stored: object) -> str:
+        """The CSS for the colors that a site changed. The theme has its own for the others."""
+
+        values = self.values(stored)
+        colors = [
+            color_variables(each.key, str(values[each.key]))
+            for each in self.settings
+            if each.type == "color" and values[each.key] != each.default
+        ]
+        return f":root {{ {' '.join(colors)} }}" if colors else ""
+
+    def hint(self, setting: Setting) -> str:
+        key = f"{setting.label_key}_hint"
+        text = self.text(key)
+        return "" if text == key else text
 
     def asset_url(self, _context: FilterContext, file: object) -> str:
         return static(f"themes/{self.name}/{file}")
@@ -328,6 +437,7 @@ def load(name: str) -> Theme:
     # A repaired theme works without a restart, in every process.
     folder = THEMES / name
     files = sorted(path for part in ("templates", "locales") for path in (folder / part).rglob("*"))
+    files += (folder / DECLARATION,) if (folder / DECLARATION).exists() else ()
     version = [(path, path.stat().st_mtime_ns, path.stat().st_size) for path in files]
     if folder not in loaded or loaded[folder][0] != version:
         loaded[folder] = version, Theme(folder)

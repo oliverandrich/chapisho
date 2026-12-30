@@ -10,23 +10,25 @@ from datetime import timedelta
 
 from django.core import signing
 from django.http import Http404, HttpRequest, HttpResponse
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import translation
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
+from django.views.decorators.http import require_POST
 
 from chapisho import images, passwords, theme
 from chapisho.blog import blog_page, entry_data, home_data, series_box, unlisted
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, User
 from chapisho.rights import Access, Right, find_access, site_view
-from chapisho.studio import blog_url
+from chapisho.studio import blog_url, submitted_theme_form
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)
 SALT = "chapisho.preview"
-THEME_SALT = "chapisho.preview.theme"
+# Another one than for the links without values.
+THEME_SALT = "chapisho.preview.theme.values"
 MODELS: dict[str, type[Entry]] = {"post": Post, "page": Page}
 
 
@@ -72,14 +74,30 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))
 
 
+def theme_preview_url(access: Access, name: str, values: dict | None = None) -> str | None:
+    """The link with `values` in place of the stored settings, or None without a domain."""
+
+    token = signing.dumps([access.site.pk, name, access.user_id, values], salt=THEME_SALT)
+    return blog_url(access.site, reverse("theme_preview", args=[token], urlconf=BLOG_URLCONF))
+
+
 @site_view(Right.CHANGE_SITE)
 @never_cache
 def open_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
-    token = signing.dumps([access.site.pk, name, access.user_id], salt=THEME_SALT)
-    url = blog_url(access.site, reverse("theme_preview", args=[token], urlconf=BLOG_URLCONF))
+    url = theme_preview_url(access, name)
     if url is None or name not in theme.names():
         raise Http404
     return redirect(url)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def link_theme_preview(request: HttpRequest, access: Access, name: str) -> HttpResponse:
+    """The link to a preview with the values in the form, which nobody has to save first."""
+
+    form = submitted_theme_form(request, name)
+    url = theme_preview_url(access, name, form.cleaned_data) if form.is_valid() else None
+    return render(request, "studio/_theme_preview.html", {"url": url})
 
 
 @never_cache
@@ -88,7 +106,7 @@ def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
 
     site = request.current_site
     try:
-        site_pk, name, user_pk = signing.loads(token, salt=THEME_SALT, max_age=LIFETIME)
+        site_pk, name, user_pk, values = signing.loads(token, salt=THEME_SALT, max_age=LIFETIME)
     except signing.BadSignature as error:
         raise Http404 from error
 
@@ -99,6 +117,8 @@ def theme_preview(request: SiteRequest, token: str) -> HttpResponse:
 
     # Only for this request.
     site.theme, site.theme_error = name, ""
+    if values is not None:
+        site.theme_settings = {name: values}
     with translation.override(site.language):
         notice = _("Preview of the theme. Its links lead to the blog as it is now.")
         failure = _("This theme does not work. The page shows the default theme instead.")

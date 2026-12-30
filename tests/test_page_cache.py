@@ -258,6 +258,7 @@ class DroppedTest(PageCacheCase):
         )
         steps = [
             lambda: self.studio("site_settings", **settings_of_site),
+            lambda: self.studio("change_theme_settings", "default", **{"theme-accent": "#0f766e"}),
             lambda: self.studio("choose_theme", "plain"),
             lambda: self.studio("change_authors", shows_authors="on"),
             lambda: self.studio("change_start_page", start_page=page.pk),

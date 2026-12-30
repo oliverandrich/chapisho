@@ -19,7 +19,7 @@ from django.utils.translation import gettext_lazy as _
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import cards, content, images, passwords, social
+from chapisho import cards, content, images, passwords, social, theme
 from chapisho.blog import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
@@ -128,6 +128,27 @@ class AccessForm(forms.ModelForm):
         if not self.errors:
             self.instance.password = passwords.changed(self.instance.password, details)
         return details
+
+
+class ThemeForm(forms.Form):
+    """The settings that a theme declares, in its own words."""
+
+    def __init__(self, found: theme.Theme, stored: object, data: Any = None):
+        super().__init__(data, initial=found.values(stored), prefix="theme")
+        self.has_defaults = self.initial == found.values(None)
+        for setting in found.settings:
+            if setting.type == "switch":
+                field = forms.BooleanField(required=False)
+            elif setting.type == "color":
+                widget = forms.ColorInput({"list": "theme-colors"})
+                # The field searches for the pattern, and CSS after a color would pass.
+                whole = rf"\A{theme.COLOR.pattern}\Z"
+                field = forms.RegexField(whole, widget=widget)
+            else:
+                names = [(each, found.text(setting.choice_key(each))) for each in setting.choices]
+                field = forms.ChoiceField(choices=names, widget=forms.RadioSelect)
+            field.label, field.help_text = found.text(setting.label_key), found.hint(setting)
+            self.fields[setting.key] = field
 
 
 class CoversForm(forms.ModelForm):

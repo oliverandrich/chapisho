@@ -1,0 +1,9 @@
+{
+    "settings": [
+        {
+            "key": "accent",
+            "type": "color",
+            "default": "#be185d"
+        }
+    ]
+}

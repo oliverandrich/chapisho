@@ -2603,6 +2603,15 @@ msgid "New domain"
 msgstr "Neue Domain"
 
 #: chapisho/blog.py
+msgid "Settings of the theme"
+msgstr "Einstellungen des Themes"
+
+msgid "Save the settings"
+msgstr "Einstellungen speichern"
+
+msgid "Back to the defaults"
+msgstr "Zurück zum Standard"
+
 msgid "Interactive content"
 msgstr "Interaktiver Inhalt"
 

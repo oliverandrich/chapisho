@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The studio, where people write and manage their sites."""
 
+import logging
 from base64 import b64encode
 from copy import copy
 from dataclasses import replace
@@ -40,10 +41,18 @@ from chapisho.forms import (
     SiteForm,
     SocialLinkForm,
     StartPageForm,
+    ThemeForm,
     WritingForm,
 )
 from chapisho.models import Domain, Link, MastodonAccount, Membership, ProfileLink, Site, User
 from chapisho.rights import Access, Right, site_view
+
+logger = logging.getLogger(__name__)
+
+# Suggestions for the colors of a theme.
+THEME_COLORS = (
+    "#be185d", "#b91c1c", "#c2410c", "#a16207", "#15803d", "#0f766e", "#1d4ed8", "#6d28d9",
+)  # fmt: skip
 
 LAST_SITE_KEY = "studio.last_site"
 
@@ -193,11 +202,33 @@ def ai_settings(request: HttpRequest, access: Access) -> HttpResponse:
     return change_site(request, access, "ai_settings", AIBotsForm)
 
 
+def form_of_theme(site: Site) -> ThemeForm | None:
+    """The settings of the chosen theme, or None for one that cannot be read."""
+
+    try:
+        found = theme.load(site.theme)
+    except Exception:
+        # The files of a theme may come from anybody, and the page still offers the others.
+        logger.exception("The settings of the theme %s cannot be read.", site.theme)
+        return None
+    return ThemeForm(found, site.theme_settings.get(site.theme))
+
+
+def submitted_theme_form(request: HttpRequest, name: str) -> ThemeForm:
+    try:
+        found = theme.load(name)
+    except Exception as error:
+        # It is gone or broken since the page with the form was loaded.
+        raise Http404 from error
+    return ThemeForm(found, None, request.POST)
+
+
 def look_page(
     request: HttpRequest,
     access: Access,
     picture_form: PictureForm | None = None,
     start_form: StartPageForm | None = None,
+    theme_form: ThemeForm | None = None,
 ) -> HttpResponse:
     site = access.site
     page = site.start_page
@@ -209,6 +240,8 @@ def look_page(
         "frames_form": FramesForm(instance=site),
         "picture_form": picture_form or PictureForm(),
         "picture": images.picture(site.picture) if site.picture else None,
+        "theme_form": theme_form or form_of_theme(site),
+        "theme_colors": THEME_COLORS,
         "themes": [theme.describe(name) for name in theme.names()],
         "has_domain": Domain.objects.filter(site=site).exists(),
     }
@@ -240,6 +273,27 @@ def choose_theme(request: HttpRequest, access: Access, name: str) -> HttpRespons
     site.update(theme=name, theme_error="")
     site.renew_pages()
     return redirect("look_settings", site=access.site.slug)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_theme_settings(request: HttpRequest, access: Access, name: str) -> HttpResponse:
+    """Stores the values for one theme, or forgets them with `reset`."""
+
+    form = submitted_theme_form(request, name)
+    is_reset = "reset" in request.POST
+    if not is_reset and not form.is_valid():
+        return look_page(request, access, theme_form=form)
+
+    with transaction.atomic():
+        # Another request may store the values of another theme.
+        site = Site.objects.select_for_update().get(pk=access.site.pk)
+        site.theme_settings.pop(name, None)
+        if not is_reset:
+            site.theme_settings[name] = form.cleaned_data
+        site.save(update_fields=["theme_settings"])
+    messages.success(request, _("Saved."))
+    return redirect("look_settings", site=site.slug)
 
 
 @site_view(Right.CHANGE_SITE)

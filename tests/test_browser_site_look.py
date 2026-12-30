@@ -5,9 +5,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
+from django.conf import settings
 from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, expect
+from playwright.sync_api import Page as BrowserPage
 
 from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
 from tests.browser import BrowserTestCase
@@ -30,6 +32,74 @@ class SiteLookTest(BrowserTestCase):
         self.site = Site.objects.create(name="Ada's Notes", slug="ada")
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         self.blog = f"http://ada.localhost:{urlsplit(self.live_server_url).port}"
+
+    def test_the_color_of_a_theme_with_a_preview(self):
+        post = Post(site=self.site, title="Fog", revision=1)
+        post.content = written("Text")
+        post.publish()
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=self.site, role="admin")
+        self.sign_in(admin)
+        look = self.url("/studio/sites/ada/settings/look/")
+        self.page.goto(look)
+        form = self.page.locator("#theme-settings")
+        color = form.get_by_label("Accent color")
+        link = form.get_by_role("link", name="Preview")
+        before = link.get_attribute("href")
+
+        color.fill("#ffff00")
+        expect(link).not_to_have_attribute("href", before or "")
+        with self.page.expect_popup() as opening:
+            link.click()
+        self.assert_readable(opening.value)
+        opening.value.close()
+
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            self.page.goto(f"{self.blog}/")
+            date = self.page.locator(".date")
+            expect(date).to_have_css("color", "rgb(190, 24, 93)")
+            self.page.goto(look)
+            color.fill("#ffff00")
+            form.get_by_role("button", name="Save the settings").click()
+            expect(self.page.get_by_role("status")).to_have_text("Saved.")
+            expect(color).to_have_value("#ffff00")
+            self.page.goto(f"{self.blog}/")
+            self.assert_readable(self.page)
+
+        self.page.goto(look)
+        form.get_by_role("button", name="Back to the defaults").click()
+        expect(color).to_have_value("#be185d")
+        expect(form.get_by_role("button", name="Back to the defaults")).to_have_count(0)
+
+    def assert_readable(self, page: BrowserPage) -> None:
+        """The date has the chosen yellow in a tone that fits the background."""
+
+        # The canvas turns any form of a color into numbers.
+        read = """(place) => {
+            const canvas = document.createElement("canvas").getContext("2d");
+            const luminance = (color) => {
+                canvas.fillStyle = color;
+                canvas.fillRect(0, 0, 1, 1);
+                const [r, g, b] = [...canvas.getImageData(0, 0, 1, 1).data].map((value) =>
+                    value / 255 <= 0.04045
+                        ? value / 255 / 12.92
+                        : ((value / 255 + 0.055) / 1.055) ** 2.4,
+                );
+                return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            };
+            const text = luminance(getComputedStyle(place).color);
+            const back = luminance(getComputedStyle(document.body).backgroundColor);
+            return (Math.max(text, back) + 0.05) / (Math.min(text, back) + 0.05);
+        }"""
+        date = page.locator(".date")
+        tones = set()
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme)
+            self.assertGreater(date.evaluate(read), 4.5, scheme)
+            tones.add(date.evaluate("(place) => getComputedStyle(place).color"))
+        self.assertEqual(len(tones), 2)
+        self.assertNotIn("rgb(190, 24, 93)", tones)
+        page.emulate_media(color_scheme="light")
 
     def test_an_admin_arranges_the_blog(self):
         about = Page(site=self.site, title="About me", slug="about", revision=1)

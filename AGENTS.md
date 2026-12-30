@@ -228,6 +228,11 @@ A theme marks its pages up with [microformats2](https://microformats.org/wiki/mi
 `Site.theme` names the folder. `render()` in `blog.py` shows the default theme if another one fails, and keeps the error for the studio.
 `locales/<language>.json` holds the texts of the theme for the filter `t`; English is the fallback.
 `theme_name` and `theme_description` there describe the theme in the studio.
+`theme.json` declares the settings of a theme, with a `key`, a `type` and a `default` each. `locales` hold their names, as `setting_<key>`, `setting_<key>_<choice>` and `setting_<key>_hint`.
+A setting is worth it only if two blogs with the same theme want it different. The layout, such as excerpts or whole texts in lists, belongs to the theme.
+`Site.theme_settings` stores the values by the name of the theme. `Theme.values()` falls back to the default for each one that does not fit.
+A color that somebody changed reaches the CSS as `--setting-<key>`, with a readable tone as `--setting-<key>-light` and `--setting-<key>-dark`, which the browser computes. The theme gives its default as the fallback of `var()`.
+Templates get them as `settings.<key>`, but a file of `render` only if it is passed on. The form on the page "Look" is a `ThemeForm`.
 Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.
 A filter that is new to `FILTERS` there must not multiply sizes; `tests/test_theme.py` holds the attacks.
 The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or the code alone.

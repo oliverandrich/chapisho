@@ -108,6 +108,8 @@ class HighlightingTest(SimpleTestCase):
 
     def test_the_colors_are_readable(self):
         css = (theme.THEMES / "default/assets/theme.css").read_text()
+        # The defaults of the settings.
+        css = re.sub(r"var\(--setting-[a-z-]+, (#\w+)\)", r"\1", css)
         colors = dict(re.findall(r"--([a-z-]+): light-dark\((#\w+, #\w+)\)", css))
         grounds = colors["soft"].split(", ")
         for kind in highlighting.KINDS:
