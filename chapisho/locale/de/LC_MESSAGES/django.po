@@ -3416,3 +3416,22 @@ msgstr "Uhrzeit"
 msgctxt "after a number"
 msgid "failures"
 msgstr "Fehler"
+
+msgid "Themes"
+msgstr "Themes"
+
+msgid "What holds for the uploaded themes of all blogs."
+msgstr "Was für die hochgeladenen Themes aller Blogs gilt."
+
+msgid "Themes may bring plugins for Tailwind"
+msgstr "Themes dürfen eigene Plugins für Tailwind mitbringen"
+
+msgid "A plugin is a program that runs on this server during the upload. It can read and change everything that Chapisho can: all blogs, the accounts and the keys. Only superadmins can upload such a theme. Choose only those whose code you trust."
+msgstr "Ein Plugin ist ein Programm, das beim Hochladen auf diesem Server läuft. Es kann alles lesen und ändern, was Chapisho kann: alle Blogs, die Konten und die Schlüssel. Nur Superadmins können ein solches Theme hochladen. Nimm nur solche, deren Code du vertraust."
+
+#, python-format
+msgid "The file %(name)s is a program that would run on the server. Only superadmins may upload such a theme, once the global administration allows it."
+msgstr "Die Datei %(name)s ist ein Programm, das auf dem Server laufen würde. Nur Superadmins dürfen ein solches Theme hochladen, sobald die globale Administration es erlaubt."
+
+msgid "A plugin cannot be loaded. It has a mistake, or it needs a package that is not part of its file."
+msgstr "Ein Plugin lässt sich nicht laden. Es enthält einen Fehler oder braucht ein Paket, das nicht in seiner Datei steckt."

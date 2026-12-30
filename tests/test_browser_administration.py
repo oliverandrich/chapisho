@@ -7,7 +7,7 @@ from django_tasks_db.models import DBTaskResult
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from chapisho.models import Site, User
+from chapisho.models import Installation, Site, User
 from chapisho.schedules import create_default_schedules
 from tests.browser import PasskeyBrowserTestCase
 
@@ -58,6 +58,20 @@ class AdministrationTest(PasskeyBrowserTestCase):
         # The form covers no button of the row.
         page.get_by_role("button", name="Run “Empty the trash” now").click()
         expect(page.get_by_text("starts in a moment")).to_be_visible()
+
+    def test_a_superadmin_admits_plugins_of_themes(self):
+        page = self.page
+        self.sign_in(self.boss)
+        page.goto(self.url("/studio/administration/accounts/"))
+        page.get_by_role("link", name="Themes").click()
+
+        switch = page.get_by_role("checkbox", name="Themes may bring plugins")
+        for is_on in (True, False):
+            with page.expect_response(lambda found: found.request.method == "GET"):
+                switch.set_checked(is_on)
+            page.reload()
+            expect(switch).to_be_checked(checked=is_on)
+            self.assertEqual(Installation.present().allows_theme_plugins, is_on)
 
     def test_a_superadmin_reads_and_deletes_failures(self):
         for error in ("ValueError: sea", "KeyError: 'fog'"):

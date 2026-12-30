@@ -25,6 +25,7 @@ from chapisho.blog import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
 from chapisho.models import (
+    Installation,
     Domain,
     Entry,
     Folder,
@@ -162,6 +163,12 @@ class AuthorsForm(forms.ModelForm):
     class Meta:
         model = Site
         fields = ("shows_authors",)
+
+
+class InstallationForm(forms.ModelForm):
+    class Meta:
+        model = Installation
+        fields = ("allows_theme_plugins",)
 
 
 class FramesForm(forms.ModelForm):

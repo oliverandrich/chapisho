@@ -3,12 +3,15 @@
 
 A plugin or a configuration is JavaScript, which the CLI would run with the rights of Chapisho.
 An import and a source may name any file of the server. check() therefore admits a fixed list of
-those rules. The CLI works on a copy of the theme, without the environment of Chapisho.
+those rules. A plugin of the theme's own is among them if it lies in the folder "plugins", which
+theme_uploads.py admits from superadmins alone. The CLI works on a copy of the theme, without the
+environment of Chapisho.
 """
 
 import re
 import shutil
 import subprocess
+from collections.abc import Collection
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,6 +22,7 @@ from django_tailwind_cli.config import get_config
 # In the folder of theme.json, and what it becomes.
 SOURCE = "tailwind.css"
 RESULT = "assets/tailwind.css"
+PLUGINS = "plugins"
 # Characters of the source, and bytes of the result.
 MAX_SOURCE = 200_000
 MAX_RESULT = 5 * 1024 * 1024
@@ -40,12 +44,13 @@ ADMITTED = re.compile(
     """,
     re.VERBOSE,
 )
+PLUGIN = re.compile(r"""@plugin\s+(["'])\./plugins/([^"']+)\1\s*[;{]""")
 COLORS = re.compile(r"\x1b\[[\d;]*m")
 MESSAGE = re.compile(r"Error: (?:\S*/tailwind\.css:(\d+):\d+: )?(.+)")
 
 
-def check(css: str) -> None:
-    """Raises ValidationError for a rule that could load anything but Tailwind itself.
+def check(css: str, plugins: Collection[str] = ()) -> None:
+    """Raises ValidationError for a rule that could load anything but Tailwind and `plugins`.
 
     It also finds one inside of a comment or a text, since the CLI may see their ends elsewhere.
     """
@@ -54,7 +59,11 @@ def check(css: str) -> None:
         text = _("%(name)s may have %(count)d characters at most.")
         raise ValidationError(text % {"name": SOURCE, "count": MAX_SOURCE})
 
-    found = [match for match in LOADS.finditer(css) if not ADMITTED.match(css, match.start())]
+    def is_admitted(start: int) -> bool:
+        plugin = PLUGIN.match(css, start)
+        return bool(ADMITTED.match(css, start) or (plugin and plugin[2] in plugins))
+
+    found = [match for match in LOADS.finditer(css) if not is_admitted(match.start())]
     found += [*SPLIT.finditer(css), *MEDIA.finditer(css)]
     if found:
         start = min(match.start() for match in found)
@@ -83,12 +92,15 @@ def compile_styles(folder: Path) -> None:
         css = source.read_text("utf-8-sig")
     except UnicodeDecodeError as error:
         raise failure(str(error)) from error
-    check(css)
+    plugins = folder / PLUGINS
+    check(css, [path.name for path in plugins.glob("*")])
 
     # Elsewhere, since the CLI skips files that git ignores, such as THEMES_ROOT in development.
     with TemporaryDirectory() as name:
         copy = Path(name) / "theme"
         shutil.copytree(folder / "templates", copy / "templates")
+        if plugins.exists():
+            shutil.copytree(plugins, copy / PLUGINS)
         (copy / SOURCE).write_text(css, "utf-8")
         run(copy)
         result = copy / "result.css"
@@ -117,6 +129,13 @@ def run(folder: Path) -> None:
 
     if done.returncode or not (folder / "result.css").exists():
         text = COLORS.sub("", done.stderr.decode(errors="replace"))
+        if "ResolveMessage" in text:
+            # The CLI then names a file of its own, whatever is wrong with the plugin.
+            text = _(
+                "A plugin cannot be loaded. It has a mistake, or it needs a package that is not"
+                " part of its file."
+            )
+            raise failure(text)
         found = MESSAGE.search(text)
         line, message = found.groups() if found else (None, _("Tailwind failed."))
         raise failure(message.strip()[:300], line)

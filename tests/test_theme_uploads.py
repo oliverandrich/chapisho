@@ -22,7 +22,7 @@ from django.urls import reverse
 from django_tailwind_cli.config import get_config
 
 from chapisho import tasks, theme, theme_styles, theme_uploads
-from chapisho.models import Mention, Page, Series, UploadedTheme
+from chapisho.models import Installation, Mention, Page, Series, UploadedTheme, User
 from chapisho.passwords import make_password
 from tests.test_site_themes import SETTINGS, SiteThemeCase
 
@@ -268,9 +268,7 @@ class RefusalTest(UploadCase):
         self.assert_refused(self.files() | {"templates/entry.liquid": endless}, "error-message")
 
 
-class TailwindTest(UploadCase):
-    """The CLI runs JavaScript and reads any file, unless check() refuses the rule."""
-
+class TailwindCase(UploadCase):
     START = '@import "tailwindcss";\n'
 
     def with_styles(self, css: str | bytes, **changes: Any) -> dict[str, bytes | str]:
@@ -283,6 +281,10 @@ class TailwindTest(UploadCase):
     def styles(self) -> str:
         [theme_] = UploadedTheme.objects.all()
         return (self.root / theme_.version / "assets/tailwind.css").read_text()
+
+
+class TailwindTest(TailwindCase):
+    """The CLI runs JavaScript and reads any file, unless check() refuses the rule."""
 
     def test_the_upload_compiles_the_classes_of_the_templates(self):
         css = self.START + ".own { @apply pt-[7px]; }"
@@ -416,6 +418,93 @@ class TailwindTest(UploadCase):
             names = archive.namelist()
         self.assertIn("sea/tailwind.css", names)
         self.assertNotIn("sea/assets/tailwind.css", names)
+
+
+class PluginTest(TailwindCase):
+    """A plugin of the theme's own is code that runs on the server."""
+
+    CODE = "module.exports = ({ addUtilities }) => addUtilities({ '.wave': { color: 'teal' } })"
+    RULE = '@plugin "./plugins/wave.js";'
+
+    def setUp(self):
+        super().setUp()
+        self.allow()
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+
+    def allow(self, *, allows: bool = True) -> None:
+        Installation.objects.update_or_create(pk=1, defaults={"allows_theme_plugins": allows})
+
+    def with_plugin(self, code: str = CODE, rule: str = RULE, name: str = "wave.js"):
+        files = self.with_styles(self.START + rule)
+        files["templates/spare.liquid"] = '<i class="wave"></i>'
+        return files | {f"plugins/{name}": code}
+
+    def test_a_superadmin_uploads_one(self):
+        for name in ("wave.js", "wave.cjs"):
+            with self.subTest(name):
+                files = self.with_plugin(rule=f"@plugin './plugins/{name}' {{ a: b; }}", name=name)
+                files[f"plugins/{name}"] = (
+                    "const plugin = require('tailwindcss/plugin');"
+                    f"{self.CODE.replace('= (', '= plugin.withOptions(() => (')})"
+                )
+                self.assertRedirects(self.upload(files), SETTINGS)
+                self.assertIn(".wave{color:teal}", self.styles())
+                UploadedTheme.objects.all().delete()
+
+    def test_nobody_else_and_not_without_the_switch(self):
+        text = "Only superadmins may upload such a theme"
+        with mock.patch.object(theme_styles, "run") as run:
+            User.objects.filter(pk=self.admin.pk).update(is_superuser=False)
+            self.assert_refused(self.with_plugin(), text)
+
+            User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+            self.allow(allows=False)
+            self.assert_refused(self.with_plugin(), text)
+            Installation.objects.all().delete()
+            self.assert_refused(self.with_plugin(), text)
+            run.assert_not_called()
+
+    def test_only_files_of_the_folder(self):
+        for rule in (
+            '@plugin "./plugins/other.js";',
+            '@plugin "./plugins/../plugins/wave.js";',
+            '@plugin "plugins/wave.js";',
+            '@plugin "/etc/wave.js";',
+            '@plugin "daisyui";',
+            '@config "./plugins/wave.js";',
+        ):
+            with self.subTest(rule), mock.patch.object(theme_styles, "run") as run:
+                self.assert_refused(self.with_plugin(rule=rule), "tailwind.css, line")
+                run.assert_not_called()
+        for name in ("wave.ts", "deep/wave.js", "wave.json"):
+            with self.subTest(name):
+                self.assert_refused(self.with_plugin(name=name), name)
+        self.assert_refused(self.files() | {"assets/wave.js": self.CODE}, "no JavaScript")
+
+    def test_errors(self):
+        for code, text in (
+            ("module.exports = () => { throw new Error('Boom') }", "tailwind.css: Boom"),
+            ("module.exports = (", "A plugin cannot be loaded"),
+            ("import x from 'lodash'; export default x", "A plugin cannot be loaded"),
+        ):
+            with self.subTest(code):
+                self.assert_refused(self.with_plugin(code), text)
+
+    def test_nobody_reads_the_plugin_from_the_blog(self):
+        self.upload(self.with_plugin())
+        self.choose("sea")
+        [theme_] = UploadedTheme.objects.all()
+        for path in ("plugins/wave.js", "../plugins/wave.js"):
+            self.assertEqual(self.get(f"/theme/{theme_.version}/{path}").status_code, 404)
+        response = self.client.get(reverse("download_theme", args=["ada", "sea"]))
+        with ZipFile(BytesIO(response.content)) as archive:
+            self.assertEqual(archive.read("sea/plugins/wave.js").decode(), self.CODE)
+
+    def test_a_theme_stays_after_the_switch_is_off(self):
+        self.upload(self.with_plugin())
+        self.choose("sea")
+        self.allow(allows=False)
+        self.assertContains(self.get(), "tailwind.css")
 
 
 class SampleTest(UploadCase):

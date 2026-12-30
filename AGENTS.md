@@ -242,6 +242,8 @@ The policy of a blog admits the scripts in `SCRIPTS` of `blog.py` alone. With al
 Data that a theme gets for the first time belongs into `sample_pages()` there too. `tests/test_theme_uploads.py` compares it with real pages. A new template belongs into `PAGES`.
 `theme_styles.py` compiles a `tailwind.css` beside `theme.json` to `assets/tailwind.css`, once, during the upload.
 A plugin is JavaScript that the CLI runs on the server, and a source or an import may name any file. `check()` there admits a fixed list of these rules.
+A theme may bring plugins of its own as files in the folder `plugins`, but only from a superadmin and while `Installation.allows_theme_plugins` is on. They run with the rights of Chapisho.
+`Installation` holds the settings for all sites in one row. Read it with `Installation.present()`; superadmins change it on the page "Themes" of the global administration.
 `TAILWIND_CLI_VERSION` names one release for that reason. After a change, `tests/test_theme_uploads.py` names the rules that are new in the CLI.
 The download of a theme of Chapisho gets another name in its `theme.json`, so that somebody can upload it again.
 Every page has a budget of steps in `theme.py`, which loops, templates and filters take from.

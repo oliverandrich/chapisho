@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The global administration: the accounts and the background tasks of the whole installation."""
+"""The global administration: accounts, background tasks and themes of the whole installation."""
 
 from collections.abc import Callable
 from functools import wraps
@@ -28,8 +28,9 @@ from django_pg_sse import close_streams
 from django_tasks_db.models import DBTaskResult
 from ithibati.confirmation import confirm, confirm_url, is_recent
 
+from chapisho.forms import InstallationForm
 from chapisho.invitations import withdraw_of_sender
-from chapisho.models import Membership, User
+from chapisho.models import Installation, Membership, User
 from chapisho.rhythms import RhythmForm, describe
 from chapisho.schedules import DEFAULT_SCHEDULES
 
@@ -301,3 +302,15 @@ def delete_failures(request: HttpRequest) -> HttpResponse:
 
     DBTaskResult.objects.all().failed().filter(finished_at__lte=until).delete()
     return redirect("task_failures")
+
+
+@administration_view("theme_plugins")
+def theme_plugins(request: HttpRequest) -> HttpResponse:
+    present = Installation.present()
+
+    if request.method == "POST":
+        InstallationForm(request.POST, instance=present).save()
+        return redirect("theme_plugins")
+
+    context = {"form": InstallationForm(instance=present)}
+    return render(request, "studio/theme_plugins.html", context)

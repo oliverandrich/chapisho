@@ -117,6 +117,7 @@ def global_navigation(path: str) -> NavigationGroup:
             pages if is_open else (),
             pgettext("after a number", "failures"),
         ),
+        NavigationItem(_("Themes"), "palette", reverse("theme_plugins")),
     ]
     return NavigationGroup(_("Global administration"), items)
 

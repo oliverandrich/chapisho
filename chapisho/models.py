@@ -1454,6 +1454,30 @@ def avatar_path(avatar: Avatar, name: str) -> str:
     return f"avatars/{secrets.token_urlsafe(16)}.jpg"
 
 
+class Installation(models.Model):
+    """The settings for all sites together, in one row."""
+
+    allows_theme_plugins = models.BooleanField(
+        _("Themes may bring plugins for Tailwind"),
+        default=False,
+        help_text=_(
+            "A plugin is a program that runs on this server during the upload. It can read and"
+            " change everything that Chapisho can: all blogs, the accounts and the keys. Only"
+            " superadmins can upload such a theme. Choose only those whose code you trust."
+        ),
+    )
+
+    class Meta:
+        constraints = [models.CheckConstraint(condition=models.Q(pk=1), name="one_installation")]
+
+    def __str__(self) -> str:
+        return "Installation"
+
+    @classmethod
+    def present(cls) -> Installation:
+        return cls.objects.first() or cls(pk=1)
+
+
 class UploadedTheme(models.Model):
     """A theme that somebody uploaded for a site. site_themes.py keeps the files of its versions."""
 

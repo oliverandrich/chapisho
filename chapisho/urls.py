@@ -367,6 +367,7 @@ studio_urlpatterns = [
     path("administration/tasks/<int:pk>/run/", administration.run_task, name="run_task"),
     path("administration/tasks/<int:pk>/pause/", administration.pause_task, name="pause_task"),
     path("administration/tasks/<int:pk>/times/", administration.change_times, name="change_times"),
+    path("administration/themes/", administration.theme_plugins, name="theme_plugins"),
     path("administration/failures/", administration.task_failures, name="task_failures"),
     path("administration/failures/delete/", administration.delete_failures, name="delete_failures"),
     path(

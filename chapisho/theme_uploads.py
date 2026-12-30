@@ -35,7 +35,7 @@ from markupsafe import Markup
 
 from chapisho import blog, content, site_themes, theme, theme_styles
 from chapisho.forms import UploadThemeForm
-from chapisho.models import Link, Post, Site, UploadedTheme
+from chapisho.models import Installation, Link, Post, Site, UploadedTheme
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import look_page
 
@@ -46,6 +46,7 @@ MAX_FILES = 300
 # The templates that blog.py asks for.
 PAGES = ("layout", "timeline", "entry", "archive", "series", "password", "404")
 SCRIPTS = (".cjs", ".js", ".mjs", ".ts")
+PLUGINS = (".cjs", ".js", ".mjs")
 # What may lie beside the folders.
 NAMES = (theme.DECLARATION, theme_styles.SOURCE, "LICENSE")
 NOTES = (".md", ".txt")
@@ -58,13 +59,21 @@ PLACE = re.compile(r"-> '(.+?)' (\d+):")
 type Files = dict[str, bytes]
 
 
-def store(site: Site, upload: UploadedFile) -> UploadedTheme:
+def store(site: Site, upload: UploadedFile, *, with_plugins: bool = False) -> UploadedTheme:
     """The theme in the ZIP file. Raises ValidationError for one that does not work.
 
     A version of the theme that the blog uses now waits until somebody takes it over.
     """
 
     files = read_zip(upload)
+    plugins = [name for name in files if name.startswith(f"{theme_styles.PLUGINS}/")]
+    if plugins and not with_plugins:
+        text = _(
+            "The file %(name)s is a program that would run on the server. Only superadmins may"
+            " upload such a theme, once the global administration allows it."
+        )
+        raise ValidationError(text % {"name": plugins[0]})
+
     name = read_name(files)
     version = version_of(site, files)
     unpack(site, files, version)
@@ -160,11 +169,6 @@ def not_allowed(name: str) -> ValidationError:
 def check_file(name: str) -> None:
     parts = name.split("/")
     suffix = PurePosixPath(name).suffix.lower()
-    if suffix in SCRIPTS:
-        raise ValidationError(
-            _("A theme may hold no JavaScript, but there is %(name)s.") % {"name": name}
-        )
-
     match parts:
         case [_file]:
             is_known = name in NAMES or suffix in NOTES
@@ -174,8 +178,14 @@ def check_file(name: str) -> None:
             is_known = suffix == ".json"
         case ["assets", *_rest]:
             is_known = suffix in site_themes.TYPES
+        case [theme_styles.PLUGINS, _file]:
+            is_known = suffix in PLUGINS
         case _:
             is_known = False
+    if suffix in SCRIPTS and not is_known:
+        raise ValidationError(
+            _("A theme may hold no JavaScript, but there is %(name)s.") % {"name": name}
+        )
     if not is_known or not all(PART.fullmatch(part) for part in parts):
         raise not_allowed(name)
 
@@ -402,7 +412,8 @@ def upload_theme(request: HttpRequest, access: Access) -> HttpResponse:
     form = UploadThemeForm(request.POST, request.FILES)
     if form.is_valid():
         try:
-            found = store(access.site, form.cleaned_data["theme_file"])
+            may_run = access.is_superadmin and Installation.present().allows_theme_plugins
+            found = store(access.site, form.cleaned_data["theme_file"], with_plugins=may_run)
         except ValidationError as error:
             form.add_error("theme_file", error)
         else:

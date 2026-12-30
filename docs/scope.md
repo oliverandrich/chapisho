@@ -104,7 +104,8 @@ One account can hold a different role on each site.
 - Code with a known language gets classes for colors, such as `code-keyword`. The theme sets the colors.
 - Mermaid diagrams become an SVG on the server. A theme sets their colors with variables such as `--pele-fg`.
 - A theme brings finished CSS or a `tailwind.css`, which the server compiles once, during the upload.
-- A theme holds no JavaScript.
+- A theme holds no JavaScript for the browser.
+- Superadmins can admit themes with plugins of their own for Tailwind, which they alone upload. A plugin runs on the server.
 - Templates are written in [Liquid](https://shopify.github.io/liquid/), with a budget of steps per page.
 - A theme holds its texts as one JSON file per language. The language of the site applies.
 - A site has one language. Translations of a post are out of scope.

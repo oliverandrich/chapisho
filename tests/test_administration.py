@@ -20,13 +20,14 @@ from model_bakery import baker
 
 from chapisho.administration import TASK_TITLES, error_line
 from chapisho.invitations import invite, open_invitations
-from chapisho.models import Membership, Post, Site, User
+from chapisho.models import Installation, Membership, Post, Site, User
 from chapisho.schedules import DEFAULT_SCHEDULES, create_default_schedules
 from tests.utils import tasks_of_the_project
 
 ACCOUNTS = "/studio/administration/accounts/"
 TASKS = "/studio/administration/tasks/"
 FAILURES = "/studio/administration/failures/"
+THEMES = "/studio/administration/themes/"
 
 
 class AdministrationCase(TestCase):
@@ -41,6 +42,20 @@ class AdministrationCase(TestCase):
         sign_in_confirmed(self.client, self.boss)
 
 
+class ThemesTest(AdministrationCase):
+    def test_the_switch_for_plugins(self):
+        self.assertFalse(Installation.present().allows_theme_plugins)
+        self.assertNotContains(self.client.get(THEMES), " checked")
+
+        self.assertRedirects(self.client.post(THEMES, {"allows_theme_plugins": "on"}), THEMES)
+        self.assertTrue(Installation.present().allows_theme_plugins)
+        self.assertContains(self.client.get(THEMES), " checked")
+
+        self.client.post(THEMES)
+        self.assertFalse(Installation.present().allows_theme_plugins)
+        self.assertEqual(Installation.objects.count(), 1)
+
+
 class AccessTest(AdministrationCase):
     def pages(self) -> list[tuple[str, str]]:
         schedule = ScheduledTask.objects.earliest("pk")
@@ -51,7 +66,9 @@ class AccessTest(AdministrationCase):
             ("post", f"{FAILURES}delete/"),
             ("post", f"{FAILURES}{uuid4()}/delete/"),
         ]
-        return [("get", ACCOUNTS), ("get", TASKS), *failures, *(("post", url) for url in changes)]
+        themes = [("get", THEMES), ("post", THEMES)]
+        pages = [("get", ACCOUNTS), ("get", TASKS), *themes, *failures]
+        return [*pages, *(("post", url) for url in changes)]
 
     def test_only_superadmins_get_in(self):
         sign_in_confirmed(self.client, self.person)
@@ -68,7 +85,8 @@ class AccessTest(AdministrationCase):
         for method, url in self.pages():
             with self.subTest(url=url):
                 # The way back has to be a page, which a form is not.
-                page = next(each for each in (ACCOUNTS, TASKS, FAILURES) if url.startswith(each))
+                pages = (ACCOUNTS, TASKS, FAILURES, THEMES)
+                page = next(each for each in pages if url.startswith(each))
                 self.assertRedirects(
                     getattr(self.client, method)(url),
                     f"/studio/account/confirm/?next={page}",
