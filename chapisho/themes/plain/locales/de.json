@@ -24,6 +24,8 @@
     "on": "auf {name}",
     "open": "Öffnen",
     "password": "Passwort",
+    "photo": "Foto",
+    "photos": "Fotos",
     "protected": "Dieser Beitrag braucht ein Passwort",
     "protected_blog": "Dieses Blog braucht ein Passwort",
     "reactions": "Reaktionen",
@@ -39,7 +41,6 @@
     "theme_name": "Pur",
     "to_the_start": "Zur Startseite",
     "too_many_attempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
-    "photo": "Foto",
     "untitled": "Ohne Titel",
     "wrong_password": "Das Passwort stimmt nicht."
 }

@@ -201,7 +201,8 @@ class StudioTest(StartPageCase):
         [select] = re.findall(r'<select name="menu-page".*?</select>', html, re.DOTALL)
         shown = re.findall(r"<hr>|(?<=>)[^<>]+(?=</option>)", select)
         self.assertEqual(
-            shown, ["Latest posts", "Archive", "<hr>", "Welcome", "<hr>", "Another address"]
+            shown,
+            ["Latest posts", "Archive", "Photos", "<hr>", "Welcome", "<hr>", "Another address"],
         )
 
         # Without a page, one line is enough.

@@ -44,7 +44,7 @@ MAX_UNPACKED = 30 * 1024 * 1024
 MAX_FILES = 300
 
 # The templates that blog.py asks for.
-PAGES = ("layout", "timeline", "entry", "archive", "series", "password", "404")
+PAGES = ("layout", "timeline", "entry", "archive", "photos", "series", "password", "404")
 SCRIPTS = (".cjs", ".js", ".mjs", ".ts")
 PLUGINS = (".cjs", ".js", ".mjs")
 # What may lie beside the folders.
@@ -386,6 +386,10 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
         items = [{key: each[key] for key in ("kind", "title", "url", "date")} for each in shown]
         years = [{"year": now.year, "posts": items}] if items else []
         yield "archive", frame | around | {"years": years}
+        photo = {"image": PICTURE, "title": "Example", "url": entry["url"], "date": now}
+        photos = [photo, photo | {"image": PICTURE | {"srcset": "", "alt": ""}}]
+        years = [{"year": now.year, "photos": photos}] if shown else []
+        yield "photos", frame | around | {"years": years}
 
     items = [{key: each[key] for key in ("kind", "title", "url", "date", "lead")} for each in posts]
     yield "series", frame | {"series": {"name": "Example", "description": text}, "parts": items}

@@ -639,6 +639,14 @@ def called[T: models.Model](found: models.QuerySet[T], name: str) -> models.Quer
 
 
 class EntryQuerySet(models.QuerySet):
+    def with_photos(self):
+        """The entries whose readers see an image or a gallery that somebody placed."""
+
+        shown = models.Q()
+        for kind in ("image", "gallery"):
+            shown |= models.Q(public_content__contains={"root": {"children": [{"type": kind}]}})
+        return self.filter(shown)
+
     def reachable(self):
         """What readers can open now. A published entry with a later date is scheduled."""
 
@@ -1149,7 +1157,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("archive", "blog", "media", "static", "studio", "webmention")
+    RESERVED = ("archive", "blog", "media", "photos", "static", "studio", "webmention")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")

@@ -1,0 +1,11 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<h1>{{ 'photos' | t }}</h1>
+{% for year in years %}
+    <h2>{{ year.year }}</h2>
+    <p class="photos">
+        {% for photo in year.photos %}<a href="{{ photo.url }}"><picture>{% if photo.image.srcset != blank %}<source type="image/avif" srcset="{{ photo.image.srcset }}" sizes="(min-width: 640px) 180px, 33vw">{% endif %}<img src="{{ photo.image.src }}" width="{{ photo.image.width }}" height="{{ photo.image.height }}" alt="{% if photo.image.alt != blank %}{{ photo.image.alt }}{% elsif photo.title != blank %}{{ photo.title }}{% else %}{{ 'photo' | t }}{% endif %}" loading="lazy"></picture></a>{% endfor %}
+    </p>
+{% else %}
+    <p>{{ 'nothing_yet' | t }}</p>
+{% endfor %}
+{% render 'pages', newer_url: newer_url, older_url: older_url %}

@@ -22,8 +22,19 @@ from django.urls import reverse
 from django_tailwind_cli.config import get_config
 
 from chapisho import tasks, theme, theme_styles, theme_uploads
-from chapisho.models import Installation, Mention, Page, Series, Site, UploadedTheme, User
+from chapisho.models import (
+    Image,
+    Installation,
+    Mention,
+    Page,
+    Post,
+    Series,
+    Site,
+    UploadedTheme,
+    User,
+)
 from chapisho.passwords import make_password
+from tests.test_media import single
 from tests.test_site_themes import SETTINGS, SiteThemeCase
 
 
@@ -592,6 +603,8 @@ class SampleTest(UploadCase):
             kind=Mention.Kind.REPLY, status=Mention.Status.SHOWN,
         )  # fmt: skip
         self.published(Page, title="About", slug="about")
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+        Post(site=self.site, kind="photo", content=single(image)).publish()
 
         seen: dict[str, Any] = {}
         real = theme.Theme.render
@@ -606,6 +619,7 @@ class SampleTest(UploadCase):
                 f"/{post.address}/",
                 "/about/",
                 "/archive/",
+                "/photos/",
                 "/series/coast/",
                 "/tag/sea/",
             )

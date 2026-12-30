@@ -79,6 +79,8 @@ logger = logging.getLogger(__name__)
 
 PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
+# Full rows of three and of four.
+PER_PHOTOS_PAGE = 60
 # For a post without a title.
 NAME_LENGTH = 80
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
@@ -889,7 +891,16 @@ def list_page(
 ) -> tuple[list[Post], dict[str, str | None]]:
     """The posts of one page of a list, newest first, and the paths of the pages next to it."""
 
-    paginator = Paginator(posts.defer("content").order_by("-published_at", "-pk"), per_page)
+    newest_first = posts.defer("content").order_by("-published_at", "-pk")
+    return part_of_list(newest_first, per_page, number, name, *args)
+
+
+def part_of_list[T](
+    items: Sequence[T] | QuerySet, per_page: int, number: int | None, name: str, *args: str
+) -> tuple[list[T], dict[str, str | None]]:
+    """The items of one page of a list, and the paths of the pages next to it."""
+
+    paginator = Paginator(items, per_page)
     try:
         page = paginator.page(1 if number is None else number)
     except EmptyPage as error:
@@ -990,15 +1001,63 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
     posts = Post.objects.filter(site=site).public()
     found, urls = list_page(posts, PER_ARCHIVE_PAGE, number, "archive")
 
-    def year(post: Post) -> int:
-        return timezone.localtime(post.published_at, ZoneInfo(site.time_zone)).year
-
     shown = first_images(site, found)
     years = [
         {"year": each, "posts": [archive_data(post, shown.get(post.pk)) for post in group]}
-        for each, group in groupby(found, year)
+        for each, group in groupby(found, lambda post: year_of(site, post))
     ]
     return blog_page(request, "archive", {"years": years} | urls, card=sharing.site_card(site))
+
+
+def year_of(site: Site, post: Post) -> int:
+    return timezone.localtime(post.published_at, ZoneInfo(site.time_zone)).year
+
+
+@require_safe
+def photos(request: SiteRequest, number: int | None = None) -> HttpResponse:
+    """All images of the public posts by year. Each one leads to its post."""
+
+    site = request.current_site
+    if number is None and Page.objects.filter(site=site, slug="photos").public().exists():
+        # A page may have got this address before it was reserved.
+        return entry(request, "photos")
+    if number == 1:
+        return short_redirect(list_url("photos", 1))
+
+    found, urls = part_of_list(photos_of(site), PER_PHOTOS_PAGE, number, "photos")
+    posts = Post.objects.defer("content").in_bulk({pk for _, pk in found})
+    shown = Image.objects.in_bulk({image for image, _ in found})
+    names = {pk: name_of_post(post, None) for pk, post in posts.items()}
+    years = [
+        {
+            "year": each,
+            "photos": [
+                {
+                    "image": picture_data(images.picture(shown[image])),
+                    "title": names[pk],
+                    "url": entry_path(posts[pk]),
+                    "date": posts[pk].published_at,
+                }
+                for image, pk in group
+            ],
+        }
+        for each, group in groupby(found, lambda photo: year_of(site, posts[photo[1]]))
+    ]
+    return blog_page(request, "photos", {"years": years} | urls, card=sharing.site_card(site))
+
+
+def photos_of(site: Site) -> list[tuple[int, int]]:
+    """The number of each image in the public posts, with that of the newest post showing it."""
+
+    posts = Post.objects.filter(site=site).public().with_photos()
+    contents = posts.order_by("-published_at", "-pk").values_list("pk", "public_content")
+    found: dict[int, int] = {}
+    for pk, state in contents:
+        for image in content.placed_image_ids(state):
+            found.setdefault(image, pk)
+
+    known = set(Image.objects.filter(site=site, pk__in=found).values_list("pk", flat=True))
+    return [(image, pk) for image, pk in found.items() if image in known]
 
 
 @require_safe

@@ -21,15 +21,18 @@ from collections import defaultdict
 from collections.abc import Generator, Iterable
 from contextlib import contextmanager, suppress
 from contextvars import copy_context
-from functools import cache, partial
+from functools import cache as remembered
+from functools import partial
 from hashlib import sha256
 from http import HTTPStatus
 from math import ceil
 from pathlib import Path
+from typing import cast
 from uuid import uuid4
 
 import structlog
 from django.conf import settings
+from django.core.cache import cache
 from django.core.handlers.base import BaseHandler
 from django.db import transaction
 from django.db.models import Count
@@ -224,7 +227,11 @@ def wanted_pages(site: Site, host: str) -> dict[str, str]:
             parts[post.series_id].append(post.pk)
     has_markdown = site.ai_bots == Site.AIBots.SUPPORT
 
-    found = dict.fromkeys(list_paths(site, len(in_lists), has_start_page=start is not None), listed)
+    # The worker comes each minute, and only a change of the lists needs a new look at the texts.
+    count = cache.get_or_set(f"photos:{listed}", lambda: len(blog.photos_of(site)), 24 * 60 * 60)
+    photos = cast(int, count)
+    lists = list_paths(site, len(in_lists), photos, has_start_page=start is not None)
+    found = dict.fromkeys(lists, listed)
     for entry in (*pages, *posts):
         in_box = parts.get(entry.series_id) if isinstance(entry, Post) else None
         own = key(everywhere, entry.page_version, in_box)
@@ -247,11 +254,11 @@ def address(name: str, *args: object) -> str:
     return reverse(name, args=args, urlconf=BLOG_URLCONF)
 
 
-def list_paths(site: Site, number: int, *, has_start_page: bool) -> list[str]:
-    """The lists and feeds of a blog with this number of posts in them."""
+def list_paths(site: Site, number: int, photos: int, *, has_start_page: bool) -> list[str]:
+    """The lists and feeds of a blog with this number of posts and photos in them."""
 
-    def pages(name: str, posts: int, per_page: int, *args: str) -> list[str]:
-        numbers = range(1, max(ceil(posts / per_page), 1) + 1)
+    def pages(name: str, items: int, per_page: int, *args: str) -> list[str]:
+        numbers = range(1, max(ceil(items / per_page), 1) + 1)
         return [blog.list_url(name, each, *args) for each in numbers]
 
     posts = Post.objects.filter(site=site).public()
@@ -261,6 +268,7 @@ def list_paths(site: Site, number: int, *, has_start_page: bool) -> list[str]:
         *(address(f"kind_{form}", kind) for form in ("atom", "json") for kind in Post.Kind.values),
         *pages("blog" if has_start_page else "home", number, blog.PER_PAGE),
         *pages("archive", number, blog.PER_ARCHIVE_PAGE),
+        *pages("photos", photos, blog.PER_PHOTOS_PAGE),
     ]
     for slug, tagged in tags.values_list("slug", "number"):
         paths += pages("tag", tagged, blog.PER_PAGE, slug)
@@ -358,7 +366,7 @@ def file_name(path: str) -> str:
     return f"{path[1:-3]}/index.md" if path.endswith(".md") else path[1:]
 
 
-@cache
+@remembered
 def handler() -> BaseHandler:
     found = BaseHandler()
     found.load_middleware()

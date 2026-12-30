@@ -953,16 +953,19 @@ def image_ids(content: Any) -> set[int]:
     return ids - {0}
 
 
-def placed_image_ids(content: Any) -> set[int]:
-    """The numbers of the images that somebody placed, without those that belong to a link."""
+def placed_image_ids(content: Any) -> list[int]:
+    """The numbers of the images that somebody placed, without those that belong to a link.
 
-    ids = set()
+    Each one stands there once, in the order of the content.
+    """
+
+    ids = []
     for node in root_nodes(content):
         if node.get("type") == "image":
-            ids.add(image_id(node))
+            ids.append(image_id(node))
         elif node.get("type") == "gallery":
-            ids.update(image_id(item) for item in gallery_items(node))
-    return ids - {0}
+            ids += [image_id(item) for item in gallery_items(node)]
+    return [number for number in dict.fromkeys(ids) if number]
 
 
 def shown_image_ids(content: Any) -> Iterator[tuple[int, str]]:

@@ -439,7 +439,11 @@ class TargetField(PageField):
     """A page of the site, or a list of its posts."""
 
     # By the name of the route.
-    LISTS = {"blog": _("Latest posts"), "archive": _("Archive")}  # noqa: RUF012
+    LISTS = {  # noqa: RUF012
+        "blog": _("Latest posts"),
+        "archive": _("Archive"),
+        "photos": _("Photos"),
+    }
     iterator = TargetIterator
     widget = GroupedSelect
 

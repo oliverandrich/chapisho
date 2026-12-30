@@ -76,6 +76,7 @@ class ChoiceTest(SiteThemeCase):
             f"/{post.address}/": "Sea",
             "/about/": "About",
             "/archive/": "Hello",
+            "/photos/": "Nothing here yet.",
             "/tag/sea/": "Hello",
             "/nothing/": "not found",
         }

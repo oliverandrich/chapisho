@@ -391,7 +391,8 @@ class CardsTest(PageFilesCase):
             self.update()
         enqueue.assert_called_once_with(self.site.pk)
         drawn = [name for name in self.names() if name.startswith("card/entry/p")]
-        self.assertEqual(len([name for name in self.names() if name.startswith("p")]), 3)
+        posts = [name for name in self.names() if re.match(r"p\d", name)]
+        self.assertEqual(len(posts), 3)
         self.assertLess(len(drawn), 3)
 
         # The next run goes on, without a new version.
