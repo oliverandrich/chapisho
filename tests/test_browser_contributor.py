@@ -146,7 +146,7 @@ class ContributorToReaderTest(BrowserTestCase):
         self.assertEqual((post.public_title, post.slug), ("Our summer", "our-summer"))
 
         # A reader finds it on the blog.
-        self.page.get_by_role("banner").get_by_role("button", name="Details").click()
+        self.open_details()
         with self.context.expect_page() as opened:
             self.page.get_by_role("link", name="Open on the blog").click()
         blog = opened.value

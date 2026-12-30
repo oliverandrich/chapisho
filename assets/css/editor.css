@@ -2,6 +2,43 @@
 
 /* The page of the editor. The layer lies below the classes of Tailwind, which therefore win. */
 @layer components {
+  /* The details stand beside the text if the window has room for the panel and the whole column.
+     The text stays in the middle of the window, and moves only as far as the panel would cover it.
+     The padding does that, so everything stays centered in what is left. No utility can tell how
+     far, because the distance depends on the widest block. */
+  .editor-page {
+    --panel: 24rem;
+    --column: 720px;
+    /* From this width on, nothing has to move. */
+    --room: calc(var(--column) + 2 * (var(--panel) + 24px));
+    transition: padding-right 0.2s;
+
+    > header,
+    .content > [data-size="full"] {
+      transition: margin-right 0.2s;
+    }
+    &:has(.content > [data-size="wide"], .content > aside:not([data-position="regular"])) {
+      --column: 1020px;
+    }
+    @media (min-width: 72rem) {
+      &:has(#details:popover-open) {
+        padding-right: clamp(0px, var(--room) - 100%, var(--panel));
+
+        /* These reach to the edge, so they end at the panel. Here, 100% is the width without the
+           padding, and the clamp() gives the same padding from it. */
+        > header,
+        .content > [data-size="full"] {
+          margin-right: calc(var(--panel) - clamp(0px, (var(--room) - 100%) / 2, var(--panel)));
+        }
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      &,
+      > header {
+        transition: none;
+      }
+    }
+  }
   .editor {
     ::placeholder {
       color: var(--color-muted);

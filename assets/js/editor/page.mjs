@@ -80,6 +80,10 @@ saving = startSaving({
         suggestion = slug;
         showAddress();
     },
+    stored: () => {
+        // The panel stays open while somebody writes.
+        if (details.matches(":popover-open")) showExamples();
+    },
     missing: (numbers) => {
         forget(numbers);
         redrawImages();
@@ -178,10 +182,8 @@ const showExamples = async () => {
 details.addEventListener("toggle", (event) => {
     if (event.newState === "open") showExamples();
 });
-// Somebody opened the panel before this script was there.
+// Somebody or panel.js opened the panel before this script was there.
 if (details.matches(":popover-open")) showExamples();
-
-if (details.hasAttribute("data-open")) details.showPopover();
 
 /** Whether an upload is unfinished, with a message about it. The text would lack the image. */
 function isUploading() {
@@ -233,8 +235,8 @@ form.addEventListener("submit", async (event) => {
 
     isSending = true;
     isSending = await sendDetails(event.submitter.value);
-    // The message is on the page behind the panel.
-    if (!isSending) details.hidePopover();
+    // In a narrow window, the message is on the page behind the panel.
+    if (!isSending && !matchMedia("(min-width: 72rem)").matches) details.hidePopover();
 });
 // The Back button may show this page again as it was left.
 addEventListener("pageshow", () => {

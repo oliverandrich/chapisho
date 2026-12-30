@@ -13,9 +13,6 @@ ATOM = "{http://www.w3.org/2005/Atom}"
 
 
 class ReadingTest(EditorCase):
-    def press_publish(self, name: str) -> None:
-        self.page.get_by_role("banner").get_by_role("button", name=name).click()
-
     def type(self, text: str) -> None:
         # A page after a form loads its scripts anew.
         expect(self.text).to_have_attribute("contenteditable", "true")
@@ -37,7 +34,7 @@ class ReadingTest(EditorCase):
         # Without an alt text, the site refuses the publication.
         self.text.get_by_role("button", name="Alt text missing").click()
         self.save_description("Waves")
-        self.press_publish("Publish")
+        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = self.page.get_by_role("complementary", name="Details")
         panel.get_by_label("Tags").fill("Travel")
         panel.get_by_role("button", name="Publish", exact=True).click()
@@ -89,7 +86,7 @@ class ReadingTest(EditorCase):
         expect(reader.get_by_role("article")).not_to_contain_text("gulls")
         self.assertNotIn("gulls", newest().findtext(f"{ATOM}content") or "")
 
-        self.press_publish("Update")
+        panel.get_by_role("button", name="Update").click()
         expect(self.page.locator("p[role=status]")).to_contain_text("Updated")
         reader.reload()
         expect(reader.get_by_role("article")).to_contain_text("and gulls")

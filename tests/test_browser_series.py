@@ -52,7 +52,7 @@ class SeriesTest(EditorCase):
         block.get_by_role("button", name="Move up").click()
         expect(block.get_by_role("listitem")).to_have_text(["First", "Second"])
         self.saved(post)
-        page.get_by_role("button", name="Details").click()
+        self.open_details()
         details.get_by_role("button", name="Update").click()
         expect(page.get_by_text("Updated. Readers see the new text.")).to_be_visible()
 

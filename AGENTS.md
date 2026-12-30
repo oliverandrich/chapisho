@@ -92,6 +92,9 @@ A save names the `revision` it started from; any other revision answers 409 and 
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
 `<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, trash.
 Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
+The panel is a popover of the type `manual`, so it stays open beside the text. `.editor-page` in `editor.css` moves the text only as far as the panel would cover it.
+Below 72rem, the panel lies above the text. `page.mjs` and `panel.js` use the same width.
+`panel.js` opens it again after a form or a reload, before the browser shows the page.
 `change_entries()` there moves the selected entries of a list into the trash, restores them or deletes them.
 `Entry.objects` leaves out the trash, and `Entry.everything` includes it. A relation such as `mention.post` includes it too.
 A restored entry is as it was, but a page gets a new address if another one took its own.

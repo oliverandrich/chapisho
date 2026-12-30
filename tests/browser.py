@@ -154,6 +154,14 @@ class BrowserTestCase(StaticLiveServerTestCase):
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
 
+    def open_details(self) -> None:
+        """Open the panel of the editor, unless it is still open after a form or a reload."""
+
+        # The page has opened it again by then.
+        self.page.wait_for_load_state()
+        if not self.page.get_by_role("complementary", name="Details").is_visible():
+            self.page.get_by_role("button", name="Details").click()
+
     def describe_image(self, part: Locator, text: str) -> None:
         """Describe an image of the editor in the dialog that a button in `part` opens."""
 

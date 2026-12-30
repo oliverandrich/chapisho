@@ -11,7 +11,6 @@ const problem = dialog.querySelector("[data-problem]");
 const several = dialog.querySelector("[data-several]");
 const insert = dialog.querySelector("[data-insert]");
 
-const home = dialog.parentElement;
 // The numbers of the chosen images, in the order of the clicks.
 let chosen = [];
 let options = {};
@@ -30,8 +29,6 @@ export function pickImages(picked, { isSeveral = false, refusal = () => "" } = {
     several.hidden = !isSeveral;
     search.value = "";
     list.replaceChildren();
-    // A dialog outside an open panel would close it.
-    (document.querySelector("[popover]:popover-open") ?? home).append(dialog);
     dialog.showModal();
     // On a phone, the keyboard would cover the images.
     if (matchMedia("(pointer: fine)").matches) search.focus();

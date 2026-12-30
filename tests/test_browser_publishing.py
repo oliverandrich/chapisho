@@ -26,11 +26,9 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = self.page.get_by_role("complementary", name="Details")
         panel.get_by_label("Tags").fill("Sea, Travel")
-        self.page.keyboard.press("Escape")
 
         # Nothing waits for the autosave between the last key and the button.
         self.write("last words")
-        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel.get_by_role("button", name="Publish", exact=True).click()
         expect(self.page.locator("p[role=status]")).to_have_text("Published.")
 
@@ -40,7 +38,7 @@ class PublishingTest(EditorCase):
 
         # The text returns with the page, and one press publishes the next change.
         self.write(" and more")
-        self.page.get_by_role("banner").get_by_role("button", name="Update").click()
+        panel.get_by_role("button", name="Update").click()
         expect(self.page.locator("p[role=status]")).to_contain_text("Updated")
         post.refresh_from_db()
         self.assertIn("and more", json.dumps(post.public_content))
@@ -49,7 +47,7 @@ class PublishingTest(EditorCase):
         post = self.new_post()
         Page.objects.create(site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         self.page.get_by_label("Address", exact=True).fill("taken")
         self.page.get_by_role("button", name="Save the details").click()
 
@@ -70,7 +68,7 @@ class PublishingTest(EditorCase):
         expect(page.locator("p[role=status]")).to_have_text("Published.")
 
         self.write(" and got lost")
-        page.get_by_role("banner").get_by_role("button", name="Update").click()
+        panel.get_by_role("button", name="Update").click()
         expect(page.locator("p[role=status]")).to_contain_text("Updated")
 
         page.get_by_role("link", name="Versions").click()
@@ -89,7 +87,7 @@ class PublishingTest(EditorCase):
         reader.goto(blog)
         expect(reader.get_by_text("and got lost")).to_be_visible()
 
-        page.get_by_role("banner").get_by_role("button", name="Update").click()
+        panel.get_by_role("button", name="Update").click()
         expect(page.locator("p[role=status]")).to_contain_text("Updated")
         reader.reload()
         expect(reader.get_by_text("We left in the morning")).to_be_visible()
@@ -122,7 +120,7 @@ class PublishingTest(EditorCase):
         expect(page.get_by_role("banner")).to_contain_text("Only with a password")
 
         # Only Chromium lets a test read the clipboard.
-        page.get_by_role("button", name="Details").click()
+        self.open_details()
         # The studio stores no password that it could show again.
         expect(password).to_have_value("")
         expect(panel).to_contain_text("A password is set.")
@@ -155,19 +153,26 @@ class PublishingTest(EditorCase):
         post = self.new_post()
         self.page.route("**/save/", lambda route: route.abort())
         self.write("Text")
-        self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
         panel = self.page.get_by_role("complementary", name="Details")
-        panel.get_by_role("button", name="Publish", exact=True).click()
-
-        expect(self.page.locator("#save-problem")).to_contain_text("Not saved yet")
-        expect(panel).to_be_hidden()
+        problem = self.page.locator("#save-problem")
+        # In a narrow window, the panel would cover the message.
+        for width, stays in ((1280, True), (800, False)):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({"width": width, "height": 720})
+                self.page.get_by_role("banner").get_by_role("button", name="Publish").click()
+                panel.get_by_role("button", name="Publish", exact=True).click()
+                expect(panel).to_be_visible(visible=stays)
+                expect(problem).to_contain_text("Not saved yet")
+                expect(problem).to_be_in_viewport()
+                if stays:
+                    panel.get_by_role("button", name="Close").click()
         post.refresh_from_db()
         self.assertEqual(post.status, "draft")
 
     def test_the_details_lead_to_the_trash(self):
         post = self.new_post()
         self.write("Text")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         self.page.get_by_role("button", name="Move to the trash").click()
         self.page.wait_for_url(self.url("/studio/sites/ada/posts/"))
         self.assertFalse(Post.objects.filter(pk=post.pk).exists())
@@ -175,7 +180,7 @@ class PublishingTest(EditorCase):
     def test_the_browser_draws_its_own_controls_dark(self):
         self.page.emulate_media(color_scheme="dark")
         self.new_post()
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
 
         # CanvasText is the browser's text colour in the scheme of the element.
         colour = self.page.get_by_label("Publication date").evaluate("""(field) => {
@@ -184,9 +189,6 @@ class PublishingTest(EditorCase):
         }""")
         # Firefox uses a white with a little blue.
         self.assertGreater(min(int(part) for part in re.findall(r"\d+", colour)), 240)
-
-    def open_details(self) -> None:
-        self.page.get_by_role("button", name="Details").click()
 
     def test_the_address_follows_the_title_until_somebody_changes_it(self):
         post = self.new_post()
@@ -209,12 +211,10 @@ class PublishingTest(EditorCase):
 
         self.open_details()
         address.fill("mine")
-        self.page.keyboard.press("Escape")
         title.fill("Hello again")
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         expect(address).to_have_value("mine")
 
-        self.open_details()
         address.fill("")
         panel.get_by_label("Tags").focus()
         expect(address).to_have_value("hello-again")
@@ -424,7 +424,6 @@ class PublishingTest(EditorCase):
         other = self.context.new_page()
         other.goto(self.url("/studio/sites/ada/posts/"))
         other.close()
-        self.open_details()
         expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
@@ -537,7 +536,6 @@ class PublishingTest(EditorCase):
         with self.page.expect_request(action):
             self.page.get_by_role("button", name="Move to the trash").click()
 
-        self.page.keyboard.press("Escape")
         self.text.click()
         self.page.keyboard.type("still here")
         self.assertIn("still here", self.saved(post))
@@ -545,7 +543,7 @@ class PublishingTest(EditorCase):
     def test_the_panel_shows_and_chooses_the_preview_image(self):
         post = self.new_post()
         self.page.get_by_label("Title").fill("Fog")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         example = section.get_by_role("img", name="Preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
@@ -578,7 +576,7 @@ class PublishingTest(EditorCase):
         self.assertIsNotNone(post.card_image)
 
         # The choice is still there, and can be taken back.
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         expect(chosen).to_have_attribute("aria-pressed", "true")
         section.get_by_role("button", name="Automatic").click()
         with self.page.expect_navigation():
@@ -601,7 +599,7 @@ class PublishingTest(EditorCase):
         self.write("Text")
         held: list[Route] = []
         self.page.route("**/images/", held.append)
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         self.upload_card(section)
         expect(section).to_have_attribute("aria-busy", "true")
@@ -609,7 +607,6 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
         held[0].continue_()
-        self.page.get_by_role("button", name="Details").click()
         chosen = section.get_by_role("button", name="Image 1")
         expect(chosen).to_have_attribute("aria-pressed", "true")
         # The hint goes with its reason.
@@ -623,7 +620,7 @@ class PublishingTest(EditorCase):
         post = self.new_post()
         Page.objects.create(site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         self.upload_card(section)
         chosen = section.get_by_role("button", name="Image 1")
@@ -643,22 +640,21 @@ class PublishingTest(EditorCase):
         # The panel may open before the scripts of the page are there.
         self.page.route("**/card.mjs", lambda route: (sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         chosen = section.get_by_role("button", name="Image 1")
         chosen.click()
-        self.page.keyboard.press("Escape")
 
         self.text.click()
         self.page.keyboard.press("ControlOrMeta+A")
         self.page.keyboard.press("Delete")
         expect(self.text.locator("img")).to_have_count(0)
-        self.page.get_by_role("button", name="Details").click()
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
         expect(chosen).to_have_attribute("aria-pressed", "true")
 
     def test_the_title_card_although_the_text_has_an_image(self):
         post = self.new_post()
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         card = section.get_by_role("button", name="Title card")
         expect(section.get_by_role("button", name="Automatic")).to_be_visible()
@@ -668,7 +664,7 @@ class PublishingTest(EditorCase):
         post.content = single(stored_image(self.site, self.user, image_file((900, 600))))
         post.save()
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         example = section.get_by_role("img", name="Preview image")
         expect(example).to_have_js_property("naturalWidth", 1200)
         photo = example.get_attribute("src") or ""
@@ -684,7 +680,7 @@ class PublishingTest(EditorCase):
                 post.refresh_from_db()
                 self.assertEqual(post.card_is_drawn, is_drawn)
                 self.assertEqual(post.card_image is not None, button == "Image 1")
-                self.page.get_by_role("button", name="Details").click()
+                self.open_details()
                 pressed = section.get_by_role("button", pressed=True)
                 expect(pressed).to_have_accessible_name(button)
 
@@ -692,7 +688,7 @@ class PublishingTest(EditorCase):
         post = self.new_post()
         self.page.get_by_label("Title").fill("A long title")
         self.write("The text begins here")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         section = self.page.get_by_role("region", name="When shared")
         link = section.get_by_role("figure")
         expect(link).to_contain_text("A long title")
@@ -728,7 +724,7 @@ class PublishingTest(EditorCase):
         self.assertEqual(post.status, "draft")
 
         # Texts that exist are not hidden.
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         expect(headline).to_have_value("Short")
         expect(headline).to_be_visible()
         headline.fill("")
@@ -737,7 +733,7 @@ class PublishingTest(EditorCase):
     def test_enter_in_a_field_of_the_details_does_not_publish(self):
         post = self.new_post()
         self.write("Text")
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         self.page.get_by_text("Change the texts").click()
         self.page.get_by_text("Reaction to another site").click()
         sent: list[str] = []
@@ -757,7 +753,7 @@ class PublishingTest(EditorCase):
 
     def test_the_field_for_tags_shows_its_focus(self):
         self.new_post()
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         tags = self.page.get_by_role("combobox", name="Tags")
         expect(tags.locator("..")).to_have_css("outline-style", "none")
         tags.focus()
@@ -765,8 +761,10 @@ class PublishingTest(EditorCase):
 
     def test_the_buttons_of_the_details_share_the_width(self):
         self.new_post()
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         bar = self.page.locator("[data-actions]")
+        # Playwright waits until the panel has come in.
+        bar.get_by_role("button", name="Publish").hover()
         publish, save = (
             bar.get_by_role("button", name=name).bounding_box()
             for name in ("Publish", "Save the details")

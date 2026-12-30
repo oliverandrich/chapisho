@@ -127,7 +127,8 @@ class EditorCase(BrowserTestCase):
 
     def insert(self, name: str) -> None:
         self.page.keyboard.type(f"/{name}")
-        expect(self.page.get_by_role("option").first).to_be_visible()
+        # The panel with the details may have a list of options too.
+        expect(self.page.get_by_role("option").locator("visible=true").first).to_be_visible()
         self.page.keyboard.press("Enter")
 
     def write_lines(self, *lines: str) -> None:

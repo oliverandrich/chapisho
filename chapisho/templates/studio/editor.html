@@ -9,7 +9,7 @@
 
 {% block content %}
     {# Not boosted: the way back is a page load, which asks before it drops unsaved changes. #}
-    <div hx-boost:inherited="false" class="min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+    <div hx-boost:inherited="false" class="editor-page group/page min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
         {# Enter in a field presses the first button of its form. A disabled one sends nothing. #}
         <button form="details-form" disabled hidden></button>
         <header class="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
@@ -30,16 +30,18 @@
             <button type="button" popovertarget="details" aria-label="{% translate 'Details' %}" class="cursor-pointer rounded-lg p-2 hover:bg-zinc-100 dark:hover:bg-zinc-800">
                 {% lucide "sliders-horizontal" size=20 aria_hidden="true" %}
             </button>
+            {# The panel has the same buttons to publish, but none to submit. #}
             {# Readers see the text at once, so the first publication asks for the details. #}
             {% if not may_publish and entry.status == "draft" %}
                 <button form="details-form" name="action" value="submit" class="button-main">{% translate "Submit for review" %}</button>
             {% elif may_publish and entry.status == "published" %}
-                <button form="details-form" name="action" value="publish" class="button-main">{% translate "Update" %}</button>
+                <button form="details-form" name="action" value="publish" class="button-main group-has-[#details:popover-open]/page:hidden">{% translate "Update" %}</button>
             {% elif may_publish %}
-                <button type="button" popovertarget="details" class="button-main">{% translate "Publish" %}</button>
+                <button type="button" popovertarget="details" class="button-main group-has-[#details:popover-open]/page:hidden">{% translate "Publish" %}</button>
             {% endif %}
         </header>
         {% include "studio/_details.html" %}
+        <script src="{% static 'js/editor/panel.js' %}"></script>
         {% include "studio/_picker.html" %}
         {% include "studio/_image_dialog.html" %}
         <div class="sticky top-14 z-20 mx-auto max-w-3xl px-4">

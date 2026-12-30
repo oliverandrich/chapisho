@@ -193,9 +193,12 @@ export function registerToolbar(editor, shell, { $toCard } = {}) {
 
         const box = range.getBoundingClientRect(),
             around = shell.getBoundingClientRect();
-        const left = Math.min(
-            Math.max(box.left + box.width / 2 - bar.offsetWidth / 2, 8),
-            innerWidth - bar.offsetWidth - 8,
+        // The panel with the details stays open beside the text.
+        const panel = document.querySelector("#details:popover-open");
+        const end = panel?.getBoundingClientRect().left ?? innerWidth;
+        const left = Math.max(
+            Math.min(box.left + box.width / 2 - bar.offsetWidth / 2, end - bar.offsetWidth - 8),
+            8,
         );
         const top = box.top - bar.offsetHeight - 10;
         bar.style.left = `${left - around.left}px`;

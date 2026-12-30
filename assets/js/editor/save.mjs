@@ -35,12 +35,13 @@ export async function formProblem() {
  *
  * show() receives the state for the page's header, problem() a message or "".
  * suggest() receives the address that the saved title gives.
+ * stored() runs once the server has everything.
  * missing() receives the numbers of added images that the server no longer has.
  * One request runs at a time. A state that got no answer goes out again unchanged,
  * so the server recognizes it if only the answer was lost.
  * isBusy() tells whether something unfinished, such as an upload, would be lost with the page.
  */
-export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
+export function startSaving({ read, show, problem, suggest, stored, missing, isBusy }) {
     let revision = data.revision;
     // The fields may hold more by now: people type before the scripts arrive.
     let saved = JSON.stringify({
@@ -112,7 +113,10 @@ export function startSaving({ read, show, problem, suggest, missing, isBusy }) {
             suggest(answer.slug);
             if (answer.missing) missing(answer.missing);
             if (isDirty()) plan(PAUSE);
-            else show(gettext("Saved"));
+            else {
+                show(gettext("Saved"));
+                stored();
+            }
         } else if (answer.status === 409) {
             stopped = true;
             show("");
