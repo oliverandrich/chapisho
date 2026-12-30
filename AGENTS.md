@@ -197,6 +197,10 @@ Every text follows the limits of Mastodon, also on a server that admits more.
 Replies wait for an approval, which holds for the person alone. A `BlockedHost` with an "@" in front is a person.
 `Mention.source` holds numbers of the server only. `discard()` empties the row and keeps it, or the next look would bring the reply back.
 Change a mention that readers see inside `dropping_entries()`, if its row may be new.
+`mention_data()` in `blog.py` gives a theme the replies in the order of the conversation, each with its `depth` and the name of whom it answers in `to`.
+`mentions.mastodon` holds the address of the status and the numbers of favourites and boosts. Readers see no names of these people.
+A change of a `MastodonStatus` that adds or removes its address needs `dropping_entries()`, since the page links to it.
+`avatars.py` keeps a square copy of the picture of each person with a reply, as an `Avatar`. It goes within minutes after the last reply.
 `status_text.py` composes the text, for the server and for the preview in the details panel.
 Tests of it never reach a real server: `Server` in `tests/test_crossposting.py` stands for one.
 `encryption.py` encrypts secrets that the app needs again, with a key from `SECRET_KEY`. After a change of it, `SECRET_KEY_FALLBACKS` or a new connection helps.

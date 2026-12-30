@@ -20,11 +20,20 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from chapisho import content, page_cache
+from chapisho.avatars import fetch_avatar, prune_avatars
 from chapisho.crossposting import ask
 from chapisho.mastodon import MastodonError, text_of
 from chapisho.mentions import host_of, is_blocked, is_usable
 from chapisho.microformats import parse
-from chapisho.models import BlockedHost, MastodonAccount, MastodonStatus, Mention, Post
+from chapisho.models import (
+    Avatar,
+    BlockedHost,
+    MastodonAccount,
+    MastodonStatus,
+    Mention,
+    Post,
+    status_source,
+)
 from chapisho.social_posts import parts_of, safe_address
 
 logger = structlog.get_logger(__name__)
@@ -62,6 +71,8 @@ MISREAD = (LookupError, TypeError, ValueError, AttributeError, MastodonError)
 
 @task(priority=-10)
 def collect_reactions() -> None:
+    prune_avatars()
+
     now = timezone.now()
     for account in MastodonAccount.objects.all():
         read_notifications.enqueue(account.pk)
@@ -164,12 +175,7 @@ def post_of(account: MastodonAccount, number: str) -> Post | None:
 
 
 def source_of(account: MastodonAccount, number: str) -> str:
-    """Identifies a status without a word about its author, so it may stay after a deletion.
-
-    It is no web address, since a webmention with the same source would replace the reply.
-    """
-
-    return f"mastodon:{account.server}/{number}"
+    return status_source(account.server, number)
 
 
 @task(priority=-10)
@@ -199,7 +205,8 @@ def look_at_status(pk: int) -> None:
     except MastodonError as error:
         if error.status == HTTPStatus.NOT_FOUND:
             # Somebody deleted it there. The replies of others are still theirs.
-            same.update(problem=MastodonStatus.Problem.GONE)
+            with page_cache.dropping_entries({status.post}):
+                same.update(problem=MastodonStatus.Problem.GONE)
             return
         failed(account, error)
         same.update(look_at=now + AFTER_FAILURE)
@@ -230,6 +237,8 @@ class Reactions:
         self.start = source_of(account, "")
         found = Mention.objects.filter(post=post, source__startswith=self.start)
         self.known = {mention.source: mention for mention in found}
+        avatars = Avatar.objects.filter(site=post.site_id)
+        self.avatars = dict(avatars.values_list("person", "address"))
 
     def compare_replies(self, thread: list[dict[str, Any]], number: str) -> None:
         shown = set()
@@ -303,16 +312,27 @@ class Reactions:
         is_first = parent == number or shared_post(self.account, parent) == self.post
         words = "".join(part["text"] for part in parts_of(parse(encoded(status), Message())))
         length = Mention.TEXT_LENGTH
-        values = self.author(status["account"]) | {
+        author = self.author(status["account"])
+        values = author | {
             "kind": Kind.REPLY,
             "url": web_address(status["url"] or status["uri"]),
             "answers": "" if is_first else source_of(self.account, parent),
             "text": content.fitting_line(ADDRESSED.sub("", words.strip()), length),
             "warning": content.fitting_line(status["spoiler_text"] or "", length),
+            "attachments": len(status.get("media_attachments") or []),
             "published_at": parse_datetime(status["created_at"]),
         }
-        self.save(source_of(self.account, text_of(status, "id")), values)
+        is_kept = self.save(source_of(self.account, text_of(status, "id")), values)
+        if is_kept:
+            self.keep_avatar(author["person"], status["account"].get("avatar_static"))
         return True
+
+    def keep_avatar(self, person: str, address: object) -> None:
+        found = safe_address(address) if isinstance(address, str) else ""
+        if found and self.avatars.get(person) != found:
+            # Once in a look, however many replies there are.
+            self.avatars[person] = found
+            fetch_avatar.enqueue(self.post.site_id, person, found)
 
     def author(self, person: dict[str, Any]) -> dict[str, Any]:
         name = person["display_name"]
@@ -328,31 +348,36 @@ class Reactions:
         username = text_of(person, "username")
         return {
             "person": f"@{handle}",
+            "is_own": handle == f"{self.account.username}@{self.account.server}".lower(),
             "author_name": content.fitting_line(name, 100) or content.fitting_line(username, 100),
             "author_url": address,
             "host": host_of(address),
         }
 
-    def save(self, source: str, values: dict[str, Any]) -> None:
+    def save(self, source: str, values: dict[str, Any]) -> bool:
+        """Returns whether the blog keeps it."""
+
         mention = self.known.get(source)
         if mention is None:
-            self.create(source, values)
-            return
+            return self.create(source, values)
+        if mention.status == Status.DELETED:
+            # What somebody deleted in the studio stays empty.
+            return False
         if all(getattr(mention, name) == value for name, value in values.items()):
-            return
+            return True
 
-        # What somebody deleted in the studio stays empty.
+        # The deletion may have come meanwhile.
         same = Mention.objects.filter(pk=mention.pk).exclude(status=Status.DELETED)
         self.write(lambda: same.update(**values), is_visible=mention.status == Status.SHOWN)
+        return True
 
-    def create(self, source: str, values: dict[str, Any]) -> None:
+    def create(self, source: str, values: dict[str, Any]) -> bool:
         site, person = self.post.site, values["person"]
         blocked = BlockedHost.objects.filter(site=site, host=person)
         if blocked.exists() or is_blocked(site, values["host"]):
-            return
+            return False
 
-        is_own = person == f"@{self.account.username}@{self.account.server}".lower()
-        is_shown = is_own or values["kind"] != Kind.REPLY or trusts(site.pk, person)
+        is_shown = values["is_own"] or values["kind"] != Kind.REPLY or trusts(site.pk, person)
         values |= {"status": Status.SHOWN if is_shown else Status.WAITING, "site": site}
         values["target"] = self.start
 
@@ -363,6 +388,7 @@ class Reactions:
             )
 
         self.write(store, is_visible=is_shown)
+        return True
 
     def write(self, change: Callable[[], Any], *, is_visible: bool) -> None:
         if not is_visible:

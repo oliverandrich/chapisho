@@ -27,6 +27,7 @@ from chapisho import encryption
 from chapisho.blog import entry_path
 from chapisho.mastodon import MastodonError, call, text_of
 from chapisho.models import Image, MastodonAccount, MastodonStatus, Post
+from chapisho.page_cache import dropping_entries
 from chapisho.social_posts import safe_address
 from chapisho.status_text import StatusText, compose
 from chapisho.studio import blog_url
@@ -92,7 +93,10 @@ def plan(post: Post) -> None:
         if status.problem:
             # The server forgets images that no status shows for a day.
             status.media = {}
-    status.due_at, status.tries, status.problem = timezone.now(), 0, ""
+    status.due_at, status.tries = timezone.now(), 0
+    if status.problem != Problem.GONE or not status.status_id:
+        # The page must not link to a status that is gone, whatever somebody saves.
+        status.problem = ""
     status.save()
     transaction.on_commit(partial(send_status.enqueue, status.pk))
 
@@ -161,7 +165,9 @@ def send_status(pk: int) -> None:
             # Nobody could repeat it, since the studio no longer shows the post.
             same.delete()
             return
-        unchanged.update(due_at=None, problem=problem or Problem.UNREACHABLE)
+        # The page links to no status that is gone.
+        with dropping_entries(page_of(status)):
+            unchanged.update(due_at=None, problem=problem or Problem.UNREACHABLE)
     else:
         unchanged.update(due_at=None, tries=0, problem="")
 
@@ -198,7 +204,15 @@ def remove(account: MastodonAccount | None, status: MastodonStatus) -> None:
     elif account and status.sent_at and timezone.now() < status.sent_at + ON_ITS_WAY:
         # Another worker may still store the number, without which nobody could delete it.
         raise MastodonError("The status may still appear.")
-    MastodonStatus.objects.filter(pk=status.pk).delete()
+    # An unlisted post keeps its page, which linked to the status.
+    with dropping_entries(page_of(status)):
+        MastodonStatus.objects.filter(pk=status.pk).delete()
+
+
+def page_of(status: MastodonStatus) -> set[Post]:
+    """The post whose page shows the status, or nothing after its deletion."""
+
+    return {status.post} if status.post else set()
 
 
 def bring_up_to_date(account: MastodonAccount, status: MastodonStatus) -> None:
@@ -223,6 +237,8 @@ def bring_up_to_date(account: MastodonAccount, status: MastodonStatus) -> None:
 
     media = upload_images(account, status, post, text.images)
     if status.status_id and status.text == text.text and set(media) == set(status.media):
+        if status.problem == Problem.GONE:
+            raise MastodonError("The status is gone.", HTTPStatus.NOT_FOUND)
         return
 
     data: dict[str, Any] = {
@@ -249,7 +265,10 @@ def bring_up_to_date(account: MastodonAccount, status: MastodonStatus) -> None:
     same.update(text=text.text, media=media, sent_at=timezone.now())
     headers = {"Idempotency-Key": str(status.key)}
     answer = ask(account, "/api/v1/statuses", data, headers=headers)
-    same.update(status_id=text_of(answer, "id"), url=address_of(answer))
+    number = text_of(answer, "id")
+    # The page of the post links to the status.
+    with dropping_entries({post}):
+        same.update(status_id=number, url=address_of(answer))
 
 
 def adopt(account: MastodonAccount, status: MastodonStatus) -> None:
@@ -286,7 +305,8 @@ def adopt(account: MastodonAccount, status: MastodonStatus) -> None:
         if len(status.media) != len(images):
             # plan() has forgotten its images, so the server gets everything again.
             status.text = ""
-        status.save(update_fields=["status_id", "url", "media", "text"])
+        with dropping_entries(page_of(status)):
+            status.save(update_fields=["status_id", "url", "media", "text"])
         return
 
 

@@ -33,7 +33,7 @@ def navigation(access: Access, path: str) -> list[NavigationItem]:
         (Right.WRITE, _("Posts"), "square-pen", "posts"),
         (Right.EDIT_OTHERS, _("Pages"), "file", "pages"),
         (Right.EDIT_OTHERS, _("Tags"), "tag", "tags"),
-        (Right.EDIT_OTHERS, _("Webmentions"), "messages-square", "mentions"),
+        (Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions"),
         (Right.WRITE, _("Media"), "images", "media"),
         (Right.MANAGE_TEAM, _("Team"), "users", "team"),
         (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),

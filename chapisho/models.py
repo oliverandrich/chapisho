@@ -1149,6 +1149,15 @@ class PageAddress(models.Model):
         return self.slug
 
 
+def status_source(server: str, number: str) -> str:
+    """Identifies a status without a word about its author, so it may stay after a deletion.
+
+    It is no web address, since a webmention with the same source would replace the reply.
+    """
+
+    return f"mastodon:{server}/{number}"
+
+
 class MastodonStatus(models.Model):
     """The status on Mastodon that shares a post. crossposting.py keeps it.
 
@@ -1188,6 +1197,10 @@ class MastodonStatus(models.Model):
 
     def __str__(self) -> str:
         return self.url or str(self.key)
+
+    @property
+    def source(self) -> str:
+        return status_source(self.server, self.status_id)
 
 
 class EntryVersion(models.Model):
@@ -1324,6 +1337,10 @@ class Mention(models.Model):
     person = models.CharField(max_length=253, blank=True, db_index=True)
     # The `source` of the reply that this one answers. Empty if it answers the post.
     answers = models.CharField(max_length=1000, blank=True)
+    # Whether the account of the blog wrote it.
+    is_own = models.BooleanField(default=False)
+    # Images and other files of a reply. The blog only links to them.
+    attachments = models.PositiveSmallIntegerField(default=0)
 
     objects = MentionQuerySet.as_manager()
 
@@ -1346,6 +1363,33 @@ class Mention(models.Model):
     @property
     def entry(self) -> Post | Page:
         return cast(Post | Page, self.post or self.page)
+
+
+def avatar_path(avatar: Avatar, name: str) -> str:
+    """A path that cannot be guessed and tells nothing about the person."""
+
+    return f"avatars/{secrets.token_urlsafe(16)}.jpg"
+
+
+class Avatar(models.Model):
+    """A copy of the picture of a person on Mastodon, so that readers load nothing from there.
+
+    avatars.py keeps it while the blog has a reply of this person.
+    """
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="avatars")
+    person = models.CharField(max_length=253)
+    # Where the copy comes from. A new picture has a new address.
+    address = models.TextField()
+    file = models.FileField(upload_to=avatar_path)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["site", "person"], name="one_avatar_per_person")
+        ]
+
+    def __str__(self) -> str:
+        return self.person
 
 
 class BlockedHost(models.Model):

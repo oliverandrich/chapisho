@@ -5,19 +5,21 @@ import json
 import logging
 import re
 from base64 import b64encode
+from collections import defaultdict
 from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict
 from datetime import datetime
 from hashlib import sha256
 from http import HTTPStatus
-from itertools import chain, groupby
+from itertools import groupby
 from typing import Any, cast
 from zoneinfo import ZoneInfo
 
 from django.contrib.sitemaps import Sitemap
 from django.contrib.sitemaps.views import sitemap as sitemap_view
 from django.core.paginator import EmptyPage, Paginator
+from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.templatetags.static import static
@@ -37,9 +39,11 @@ from chapisho.middleware import BLOG_URLCONF, SiteRequest, short_redirect
 from chapisho.models import (
     CODE_LENGTH,
     SECRET_LENGTH,
+    Avatar,
     Entry,
     EntryQuerySet,
     Link,
+    MastodonStatus,
     Mention,
     Page,
     Post,
@@ -520,31 +524,109 @@ def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str
     return [entry_data(entry, pictures) for entry in entries]
 
 
-def mention_data(entry: Entry) -> dict[str, list[dict[str, Any]]]:
+def mention_data(entry: Entry) -> dict[str, Any]:
     """The approved webmentions of a post or page. The words in them come from strangers."""
 
     field = "post" if isinstance(entry, Post) else "page"
     shown = Mention.objects.filter(**{field: entry}, status=Mention.Status.SHOWN)
-    data: dict[str, list[dict[str, Any]]] = {"replies": [], "likes": [], "reposts": []}
-    names = {Mention.Kind.LIKE: "likes", Mention.Kind.REPOST: "reposts"}
-    # Each has a limit of its own, so that many favourites leave room for the replies.
-    likes, reposts = (shown.filter(kind=kind)[:MENTIONS_LENGTH] for kind in names)
-    replies = shown.exclude(kind__in=names)[:MENTIONS_LENGTH]
-    for mention in chain(replies, likes, reposts):
-        data[names.get(Mention.Kind(mention.kind), "replies")].append(
+    names = {"likes": Mention.Kind.LIKE, "reposts": Mention.Kind.REPOST}
+    # Each has a limit of its own, so that many of one kind leave room for the replies.
+    replies = shown.exclude(kind__in=names.values())[:MENTIONS_LENGTH]
+    # Of those on Mastodon, readers see the number alone.
+    people = {
+        name: shown.filter(kind=kind, person="")[:MENTIONS_LENGTH] for name, kind in names.items()
+    }
+    return {
+        "replies": reply_data(entry, list(replies)),
+        "mastodon": status_data(entry, shown),
+        **{
+            name: [{"name": each.author_name or each.host, "url": each.url} for each in found]
+            for name, found in people.items()
+        },
+    }
+
+
+def status_data(entry: Entry, shown: QuerySet[Mention]) -> dict[str, Any] | None:
+    """The status of a post on Mastodon, and how many people like and share it."""
+
+    if not isinstance(entry, Post):
+        return None
+    found = MastodonStatus.objects.filter(post=entry).exclude(status_id="").exclude(url="")
+    status = found.exclude(problem=MastodonStatus.Problem.GONE).first()
+    if status is None:
+        return None
+
+    # Those of a former status are not on the page behind the link.
+    people = shown.filter(source__startswith=f"{status.source}/")
+    return {
+        "url": status.url,
+        "favourites": people.filter(kind=Mention.Kind.LIKE).count(),
+        "boosts": people.filter(kind=Mention.Kind.REPOST).count(),
+    }
+
+
+def reply_data(entry: Entry, replies: list[Mention]) -> list[dict[str, Any]]:
+    """The replies in the order of the conversation, each with its `depth` below the post.
+
+    Liquid has no recursion for a tree that is safe with the replies of strangers.
+    """
+
+    known = {reply.source: reply for reply in replies}
+    # Readers may not see a reply that another one answers.
+    parents = {}
+    if any(reply.answers for reply in replies):
+        parents = dict(entry.mentions.exclude(answers="").values_list("source", "answers"))  # ty: ignore[missing-attribute]
+
+    def above(reply: Mention) -> str:
+        """The next reply above that readers see."""
+
+        passed = {reply.source}
+        source = reply.answers
+        while source and source not in known:
+            if source in passed:
+                return ""
+            passed.add(source)
+            source = parents.get(source, "")
+        return source
+
+    below = defaultdict(list)
+    # The oldest first, since a conversation starts there.
+    for reply in sorted(replies, key=lambda reply: reply.published_at or reply.received_at):
+        below[above(reply)].append(reply)
+
+    people = {reply.person for reply in replies if reply.person}
+    avatars = Avatar.objects.filter(site=entry.site_id, person__in=people)
+    pictures = {avatar.person: avatar.file.url for avatar in avatars}
+
+    data = []
+    waiting = [(reply, 0) for reply in reversed(below.pop("", []))]
+    while waiting or below:
+        if not waiting:
+            # Replies that answer each other in a circle, which no server should send.
+            waiting = [(each, 0) for each in reversed(below.pop(next(iter(below))))]
+        reply, depth = waiting.pop()
+        waiting += [(each, depth + 1) for each in reversed(below.pop(reply.source, []))]
+        answered = known.get(reply.answers)
+        data.append(
             {
-                "name": mention.author_name or mention.person or mention.host,
-                "url": mention.url,
-                "title": mention.title,
-                "warning": mention.warning,
-                "text": mention.text,
-                "date": mention.published_at or mention.received_at,
+                "name": name_of(reply),
+                "url": reply.url,
+                "title": reply.title,
+                "warning": reply.warning,
+                "text": reply.text,
+                "date": reply.published_at or reply.received_at,
+                "avatar": pictures.get(reply.person, ""),
+                "attachments": reply.attachments,
+                "is_own": reply.is_own,
+                "depth": depth,
+                "to": name_of(answered) if answered else "",
             }
         )
-
-    # A conversation starts with its oldest reply.
-    data["replies"].sort(key=lambda reply: reply["date"])
     return data
+
+
+def name_of(mention: Mention) -> str:
+    return mention.author_name or mention.person or mention.host
 
 
 def list_url(name: str, number: int, *args: str) -> str:

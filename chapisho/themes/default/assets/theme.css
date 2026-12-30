@@ -138,10 +138,20 @@ footer.bar { justify-content: space-between; margin-top: 4rem; border-top: 1px s
 .mentions h3 { margin: 0; font-size: 1rem; font-weight: 600; letter-spacing: 0; }
 .mentions p { margin: 0; }
 .mentions .people { margin-bottom: 0.4rem; font-size: 0.9375rem; }
-.mentions article { margin-top: 1.5rem; }
+.mentions .mastodon { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; margin-bottom: 0.4rem; font-size: 0.9375rem; }
+.mentions article { position: relative; margin-top: 1.5rem; }
+/* The pictures stand in a column of their own, if there are any. */
+.mentions:has(article > img) article { min-height: 40px; padding-left: 54px; }
+.mentions article > img { position: absolute; top: 0.2rem; left: 0; width: 40px; height: 40px; border-radius: 50%; object-fit: cover; }
+/* Deeper ones stay in line, so that a phone has room for the words. */
+.mentions :is(.deep, .deeper) { margin-left: clamp(1rem, 6vw, 54px); }
+.mentions .own { margin-left: 0.3rem; border: 1px solid var(--line); border-radius: 999px; padding: 0.05rem 0.5rem; color: var(--quiet); font-size: 0.75rem; }
+.mentions .to { margin-left: 0.3rem; color: var(--quiet); font-size: 0.8125rem; }
+.mentions summary { cursor: pointer; }
+.mentions .attachments { font-size: 0.9375rem; }
 .mentions .who a { color: var(--strong); font-weight: 600; text-decoration: none; }
 .mentions .who a:hover { color: var(--accent); }
-.mentions time { margin-left: 0.4rem; color: var(--quiet); font-size: 0.8125rem; }
+.mentions time { display: inline-block; margin-left: 0.4rem; color: var(--quiet); font-size: 0.8125rem; }
 
 /* What the editor writes. */
 strong { color: var(--strong); }

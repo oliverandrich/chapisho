@@ -106,7 +106,7 @@ def mentions(request: HttpRequest, access: Access) -> HttpResponse:
 
     found = Mention.objects.filter(site=access.site)
     context = {
-        "title": _("Webmentions to check"),
+        "title": _("Reactions to check"),
         "back": "mentions",
         "is_waiting": True,
         "hides_status": True,
@@ -125,7 +125,7 @@ def decided_mentions(request: HttpRequest, access: Access) -> HttpResponse:
     if status := chosen(request, "status", dict(DECIDED)):
         found = found.filter(status=status)
     selects = [("status", _("Status"), status, [("", _("Every status")), *DECIDED])]
-    context = {"title": _("Checked webmentions"), "back": "decided_mentions"}
+    context = {"title": _("Checked reactions"), "back": "decided_mentions"}
     return listing(request, access, found, context, selects)
 
 

@@ -3,17 +3,21 @@
 
 from datetime import timedelta
 from email.message import Message
+from io import BytesIO
+from pathlib import Path
 from typing import Any
 from unittest import mock
 from urllib.parse import parse_qs
 
+from django.conf import settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image as Pillow
 
 from chapisho import blog, outbound, reactions
 from chapisho.mastodon import replace_account
 from chapisho.mentions import trusts
-from chapisho.models import BlockedHost, MastodonAccount, MastodonStatus, Mention, Post
+from chapisho.models import Avatar, BlockedHost, MastodonAccount, MastodonStatus, Mention, Post
 from tests.test_crossposting import HOST, Server, SharingCase
 from tests.test_writing import Role
 
@@ -32,6 +36,7 @@ def account(name: str) -> dict[str, Any]:
             "username": "ada",
             "display_name": "Ada",
             "url": f"https://{HOST}/@ada",
+            "avatar_static": f"https://{HOST}/cache/ada.png",
             "emojis": [],
         }
     return {
@@ -40,8 +45,15 @@ def account(name: str) -> dict[str, Any]:
         "username": name,
         "display_name": f"{name.title()} :cat:",
         "url": f"https://other.example/@{name}",
+        "avatar_static": f"https://{HOST}/cache/{name}.png",
         "emojis": [{"shortcode": "cat"}],
     }
+
+
+def png() -> bytes:
+    file = BytesIO()
+    Pillow.new("RGB", (60, 40), "red").save(file, "PNG")
+    return file.getvalue()
 
 
 class Mastodon(Server):
@@ -52,10 +64,16 @@ class Mastodon(Server):
         self.replies: dict[str, dict[str, Any]] = {}
         self.people: dict[str, list[str]] = {"favourited_by": [], "reblogged_by": []}
         self.notifications: list[dict[str, Any]] = []
+        self.picture = png()
+        # The addresses of the avatars that the worker asked for.
+        self.loaded: list[str] = []
 
     def request(self, url: str, *, token: str = "", **options: Any) -> outbound.Answer:
         if token:
             return super().request(url, token=token, **options)
+        if url.endswith(".png"):
+            self.loaded.append(url)
+            return outbound.Answer(url, 200 if self.picture else 404, Message(), self.picture)
         # The API answers a visitor too, but with no page.
         return outbound.Answer(url, 200, Message(), b"{}")
 
@@ -441,7 +459,7 @@ class PersonTest(ReactionCase):
                 self.server.react("favourite", name)
             self.look()
             data = blog.mention_data(Post.objects.get(pk=self.post.pk))
-        self.assertEqual([len(data[name]) for name in ("replies", "likes")], [1, 2])
+        self.assertEqual((len(data["replies"]), data["mastodon"]["favourites"]), (1, 3))
 
     def test_another_account_begins_anew(self):
         self.assertEqual(self.account_now().notified_id, "0")
@@ -472,3 +490,190 @@ class PersonTest(ReactionCase):
         covered = page[page.index("<details") : page.index("</details>")]
         self.assertIn("The end of a film", covered)
         self.assertIn("The butler", covered)
+
+
+class DisplayTest(ReactionCase):
+    def show(self) -> None:
+        self.look()
+        Mention.objects.filter(status=Status.WAITING).update(status=Status.SHOWN)
+
+    def found_data(self) -> dict[str, Any]:
+        return blog.mention_data(Post.objects.get(pk=self.post.pk))
+
+    def lines(self) -> list[tuple[str, int, str]]:
+        """The text of each reply, its depth and whom it answers."""
+
+        return [(each["text"], each["depth"], each["to"]) for each in self.found_data()["replies"]]
+
+    def page(self, theme: str = "default") -> str:
+        self.site.theme = theme
+        self.site.save()
+        address = f"/{Post.objects.get(pk=self.post.pk).address}/"
+        return self.client.get(address, headers={"host": "ada.example"}).content.decode()
+
+    def test_replies_stand_below_what_they_answer(self):
+        now = timezone.now()
+
+        def reply(name: str, text: str, minutes: int, **fields: Any) -> str:
+            date = (now + timedelta(minutes=minutes)).isoformat()
+            return self.server.reply(name, text, created_at=date, **fields)
+
+        first = reply("eve", "One", 1)
+        reply("bob", "Two", 2)
+        answer = reply("ada", "Thanks", 3, to=first)
+        reply("eve", "Welcome", 4, to=answer)
+        self.show()
+        expected = [("One", 0, ""), ("Thanks", 1, "Eve"), ("Welcome", 2, "Ada"), ("Two", 0, "")]
+        self.assertEqual(self.lines(), expected)
+        self.assertEqual(
+            [each["is_own"] for each in self.found_data()["replies"]][:2], [False, True]
+        )
+
+    def test_a_reply_below_a_hidden_one(self):
+        first = self.server.reply("eve", "One")
+        hidden = self.server.reply("bob", "Two", to=first)
+        self.server.reply("cleo", "Three", to=hidden)
+        self.show()
+        Mention.objects.filter(author_name="Bob").update(status=Status.HIDDEN)
+        # It answers somebody whom readers do not see, so the blog names nobody.
+        self.assertEqual(self.lines(), [("One", 0, ""), ("Three", 1, "")])
+
+    def test_replies_that_answer_each_other_are_shown(self):
+        for name, text in (("eve", "One"), ("bob", "Two"), ("cleo", "Three")):
+            self.server.reply(name, text)
+        self.show()
+        one, two, three = Mention.objects.order_by("pk")
+        for reply, answered in ((one, two), (two, one), (three, two)):
+            Mention.objects.filter(pk=reply.pk).update(answers=answered.source)
+        self.assertEqual(sorted(line[0] for line in self.lines()), ["One", "Three", "Two"])
+
+    def test_favourites_are_a_number_with_a_link(self):
+        self.server.react("favourite", "eve")
+        self.server.react("favourite", "bob")
+        self.server.react("reblog", "eve")
+        self.look()
+        found = self.found_data()
+        url = f"https://{HOST}/@ada/100"
+        self.assertEqual(found["mastodon"], {"url": url, "favourites": 2, "boosts": 1})
+        self.assertEqual((found["likes"], found["reposts"]), ([], []))
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                html = self.page(theme)
+                self.assertIn("2 likes", html)
+                self.assertIn("1 boost", html)
+                self.assertIn("Reply on Mastodon", html)
+                self.assertNotIn("Eve", html)
+
+    def test_no_link_to_a_status_that_is_gone(self):
+        self.server.react("favourite", "eve")
+        self.look()
+        self.assertIn(f"https://{HOST}/@ada/100", self.page())
+        version = Post.objects.get(pk=self.post.pk).page_version
+        del self.server.statuses["100"]
+        self.look()
+        self.assertNotIn(f"https://{HOST}/@ada/100", self.page())
+        self.assertNotEqual(Post.objects.get(pk=self.post.pk).page_version, version)
+
+    def test_a_saved_post_does_not_bring_the_link_back(self):
+        del self.server.statuses["100"]
+        self.look()
+        self.act(self.post, "publish", shares_on_mastodon="on")
+        self.assertEqual(self.status().problem, MastodonStatus.Problem.GONE)
+        self.assertIsNone(self.found_data()["mastodon"])
+
+    def test_an_unlisted_post_loses_the_link(self):
+        self.act(self.post, "publish", visibility="unlisted")
+        post = Post.objects.get(pk=self.post.pk)
+        self.assertTrue(post.is_unlisted)
+        self.assertIsNone(blog.mention_data(post)["mastodon"])
+
+    def test_a_new_status_renews_the_page(self):
+        post = self.draft(kind="note", title="")
+        self.act(post, "publish", shares_on_mastodon="")
+        version = Post.objects.get(pk=post.pk).page_version
+        Post.objects.filter(pk=post.pk).update(shares_on_mastodon=True)
+        self.run_schedule()
+        self.assertNotEqual(Post.objects.get(pk=post.pk).page_version, version)
+
+    def test_what_a_reply_looks_like(self):
+        first = self.server.reply("eve", "One", media_attachments=[{"id": "1"}, {"id": "2"}])
+        self.server.reply("ada", "Thanks", to=first)
+        self.show()
+        avatar = Avatar.objects.get(person=EVE)
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                html = self.page(theme)
+                self.assertIn(f'src="{avatar.file.url}"', html)
+                self.assertIn("2 attachments on Mastodon", html)
+                self.assertIn("in reply to Eve", html)
+                self.assertNotIn(f"{HOST}/cache", html)
+
+    def test_the_name_of_a_stranger_stays_text(self):
+        sender = account("eve") | {"display_name": "<b>Eve</b>"}
+        first = self.server.reply("eve", "One", account=sender)
+        self.server.reply("bob", "Two", to=first)
+        self.show()
+        for theme in ("default", "plain"):
+            with self.subTest(theme):
+                self.assertNotIn("<b>Eve", self.page(theme))
+
+
+class AvatarTest(ReactionCase):
+    def path(self) -> Path:
+        return Path(settings.MEDIA_ROOT) / str(Avatar.objects.get().file)
+
+    def test_a_reply_brings_a_square_copy(self):
+        self.server.reply("eve", "One")
+        self.look()
+        with Pillow.open(self.path()) as picture:
+            self.assertEqual((picture.size, picture.format), ((96, 96), "JPEG"))
+        self.look()
+        self.assertEqual(len(self.server.loaded), 1)
+
+    def test_a_new_picture_replaces_the_old_one(self):
+        number = self.server.reply("eve", "One")
+        self.look()
+        Mention.objects.update(status=Status.SHOWN)
+        version = Post.objects.get(pk=self.post.pk).page_version
+        former = self.path()
+        address = f"https://{HOST}/cache/new.png"
+        self.server.replies[number]["account"]["avatar_static"] = address
+        self.look()
+        self.assertEqual(Avatar.objects.get().address, address)
+        self.assertFalse(former.exists())
+        self.assertTrue(self.path().exists())
+        self.assertNotEqual(Post.objects.get(pk=self.post.pk).page_version, version)
+
+    def test_none_without_a_reply(self):
+        self.server.react("favourite", "eve")
+        BlockedHost.objects.create(site=self.site, host="@bob@other.example")
+        self.server.reply("bob", "One")
+        self.look()
+        self.assertEqual(self.server.loaded, [])
+
+    def test_a_broken_picture_is_left_out(self):
+        for picture in (b"", b"no image"):
+            self.server.picture = picture
+            self.server.reply("eve", "One")
+            self.look()
+        self.assertFalse(Avatar.objects.exists())
+        self.assertEqual(Mention.objects.count(), 2)
+
+        self.server.picture = png()
+        self.look()
+        self.assertTrue(Avatar.objects.exists())
+
+    def test_the_copy_goes_with_the_last_reply(self):
+        self.server.reply("eve", "One")
+        self.server.reply("eve", "Two")
+        self.look()
+        path = self.path()
+        first, second = Mention.objects.order_by("pk")
+        Mention.objects.filter(pk=first.pk).discard()
+        self.collect()
+        self.assertTrue(path.exists())
+        Mention.objects.filter(pk=second.pk).discard()
+        self.look()
+        self.assertFalse(Avatar.objects.exists())
+        self.assertFalse(path.exists())
+        self.assertEqual(len(self.server.loaded), 1)

@@ -1494,9 +1494,9 @@ msgstr "Webmention"
 msgid "webmentions"
 msgstr "Webmentions"
 
-#: chapisho/moderation.py chapisho/templates/studio/mentions.html
-msgid "Webmentions"
-msgstr "Webmentions"
+#: chapisho/templatetags/studio.py
+msgid "Reactions"
+msgstr "Reaktionen"
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 msgid "Other sites tell your blog when they link to a post or page. The first mention from a site waits for your approval. Later ones from there appear at once."
@@ -1943,12 +1943,12 @@ msgid "Lift the block"
 msgstr "Blockierung aufheben"
 
 #: chapisho/moderation.py
-msgid "Webmentions to check"
-msgstr "Webmentions zu prüfen"
+msgid "Reactions to check"
+msgstr "Reaktionen zu prüfen"
 
 #: chapisho/moderation.py
-msgid "Checked webmentions"
-msgstr "Geprüfte Webmentions"
+msgid "Checked reactions"
+msgstr "Geprüfte Reaktionen"
 
 #: chapisho/templatetags/studio.py
 msgid "To check"

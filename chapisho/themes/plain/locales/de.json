@@ -1,8 +1,21 @@
 {
     "archive": "Alle Beiträge",
+    "attachments": {
+        "one": "{count} Anhang auf Mastodon",
+        "other": "{count} Anhänge auf Mastodon"
+    },
     "author": "Autor*in",
     "blog": "Blog",
+    "boosts": {
+        "one": "{count} Mal geteilt",
+        "other": "{count} Mal geteilt"
+    },
+    "favourites": {
+        "one": "{count} Like",
+        "other": "{count} Likes"
+    },
     "feed": "Feed",
+    "in_answer_to": "als Antwort an {name}",
     "in_reply_to": "Antwort auf",
     "liked": "Gefällt mir:",
     "liked_by": "Gefällt",
@@ -12,11 +25,13 @@
     "not_found": "Seite nicht gefunden",
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere",
+    "on_mastodon": "auf Mastodon",
     "open": "Öffnen",
     "password": "Passwort",
     "protected": "Dieser Beitrag braucht ein Passwort",
     "protected_blog": "Dieses Blog braucht ein Passwort",
     "reactions": "Reaktionen",
+    "reply_on_mastodon": "Auf Mastodon antworten",
     "shared": "Geteilt:",
     "shared_by": "Geteilt von",
     "social": "Social Media",
