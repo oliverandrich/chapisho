@@ -9,6 +9,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from chapisho.blog import series_box
 from chapisho.forms import details_version
 from chapisho.models import Image, Membership, Page, Post, Series, Site
 from tests.test_blog import DAY, BlogCase
@@ -76,6 +77,19 @@ class BoxTest(SeriesCase):
         # An unlisted part leads to the others.
         self.assertIn(">One</a>", self.box(hidden))
         self.assertNotIn("Hidden", self.box(hidden))
+
+    def test_the_preview_of_a_new_photo_shows_the_box(self):
+        self.part("One")
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
+        draft = Post.objects.create(
+            site=self.site, kind=Post.Kind.PHOTO, title="Sea", content=single(image)
+        )
+        draft.set_series("Walks")
+        draft.save()
+
+        box = series_box(draft, is_public=False)
+        assert box is not None
+        self.assertEqual([part.title for part in box.parts], ["One", "Sea"])
 
     def test_the_box_stands_at_the_end_or_where_somebody_put_it(self):
         post = self.part("One")

@@ -13,7 +13,7 @@ from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase, Status
 from tests.test_writing import Role, written
-from tests.utils import without_classes
+from tests.utils import words_of_link
 
 URL = "https://eve.example/walk/"
 
@@ -112,8 +112,8 @@ class ShownLinkTest(BlogCase):
                     )
 
     def test_the_archive_leads_to_the_post(self):
-        archive = without_classes(self.get("/archive/").text)
-        self.assertIn(f'<a href="/{self.post.address}/">A &lt;walk', archive)
+        found = words_of_link(self.get("/archive/").text, f"/{self.post.address}/")
+        self.assertTrue(found.startswith("A <walk"), found)
 
     def test_the_feeds_name_both_pages(self):
         for path in ("/feed.json", "/feed/links.json"):

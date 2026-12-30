@@ -2,6 +2,7 @@
 """Tags on the blog and in the studio, and the archive of all posts."""
 
 import json
+import re
 from datetime import UTC, datetime, timedelta
 
 from django.db import connection
@@ -9,14 +10,15 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 from django.utils.html import escape
 
+from chapisho import theme as themes
 from chapisho.blog import PER_PAGE
 from chapisho.forms import details_version
-from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag
+from chapisho.models import Domain, Image, Membership, Page, Post, Series, Site, Tag
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
-from tests.test_media import single
+from tests.test_media import showing, single
 from tests.test_writing import WritingCase, written
-from tests.utils import without_classes
+from tests.utils import without_classes, words_of_link
 
 
 class TagPageTest(BlogCase):
@@ -117,9 +119,81 @@ class ArchiveTest(BlogCase):
             with self.subTest(kind=kind):
                 post = Post(site=self.site, kind=kind, content=single(image))
                 post.publish()
-                link = f'<a href="/{post.address}/">{name}</a>'
-                self.assertIn(link, without_classes(self.get("/archive/").text))
+                found = words_of_link(self.get("/archive/").text, f"/{post.address}/")
+                self.assertEqual(found, name)
                 self.assertContains(self.get(f"/{post.address}/"), "<title>ada</title>")
+
+    def test_a_photo_without_a_title_is_called_by_its_caption(self):
+        shown, other = (
+            Image.objects.create(
+                site=self.site, file=f"images/{name}.jpg", width=4, height=3, alt=f"The {name}"
+            )
+            for name in ("sea", "wood")
+        )
+        gallery = {"type": "gallery", "images": [{"image": shown.pk}, {"image": other.pk}]}
+        words = paragraph("Three walks in the fog")
+        series = Series.objects.create(site=self.site, name="Walks", slug="walks")
+        for blocks, title, name in (
+            ([gallery | {"caption": "Two <walks>"}, words], "", "Two <walks>"),
+            ([gallery, words], "", "Three walks in the fog"),
+            ([gallery], "", "The sea"),
+            ([gallery | {"caption": "Two walks"}], "Fog", "Fog"),
+        ):
+            with self.subTest(name):
+                Post.objects.all().delete()
+                post = Post(site=self.site, kind="photo", title=title, content=showing(*blocks))
+                post.series = series
+                post.publish()
+                for path in ("/archive/", "/series/walks/"):
+                    found = words_of_link(self.get(path).text, f"/{post.address}/")
+                    self.assertEqual(found, name)
+                article = Post(site=self.site, title="Part", content=written("a"), series=series)
+                article.publish()
+                found = words_of_link(self.get(f"/{article.address}/").text, f"/{post.address}/")
+                self.assertEqual(found, name)
+
+    def test_an_icon_names_the_kind_of_each_post(self):
+        icons = set()
+        for kind, label in Post.Kind.choices:
+            with self.subTest(kind=kind):
+                Post.objects.all().delete()
+                self.published(title="Fog", kind=kind)
+                [icon] = re.findall(r"<svg.*?</svg>", self.get("/archive/").text, re.DOTALL)
+                self.assertIn(f'role="img" aria-label="{label}"', icon)
+                icons.add(icon.partition(">")[2])
+        self.assertEqual(len(icons), len(Post.Kind))
+
+    def test_the_words_of_a_note_end_with_a_whole_word(self):
+        for text, name in (
+            ("Cinnamon rolls " * 9, "Cinnamon rolls " * 4 + "Cinnamon rolls…"),
+            ("x" * 90, "x" * 79 + "…"),
+        ):
+            with self.subTest(text):
+                self.published(title="", slug="", text=text, kind="note")
+                self.assertContains(self.get("/archive/"), f">{name}<")
+
+    def test_the_archive_shows_the_day_alone(self):
+        self.published(date=datetime(2024, 12, 30, tzinfo=UTC))
+        for name in themes.names():
+            for language, day in (("en", "Dec. 30"), ("de", "30. Dez.")):
+                with self.subTest(theme=name, language=language):
+                    Site.objects.filter(pk=self.site.pk).update(theme=name, language=language)
+                    self.assertContains(self.get("/archive/"), f">{day}</time>")
+
+    def test_the_images_of_the_archive_need_one_query(self):
+        def count() -> int:
+            with CaptureQueriesContext(connection) as queries:
+                self.get("/archive/")
+            return len(queries)
+
+        counts = []
+        for number in range(3):
+            image = Image.objects.create(
+                site=self.site, file=f"images/{number}.jpg", width=4, height=3
+            )
+            Post(site=self.site, kind="photo", content=single(image)).publish()
+            counts.append(count())
+        self.assertEqual(len(set(counts)), 1)
 
     def test_a_long_archive_has_pages(self):
         posts = [

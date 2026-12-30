@@ -20,7 +20,7 @@ from babel import Locale, UnknownLocaleError
 from django.conf import settings
 from django.templatetags.static import static
 from django.utils import timezone
-from django.utils.formats import date_format
+from django.utils.formats import date_format, get_format
 from django.utils.translation import get_language
 from liquid import (
     AbstractTag,
@@ -240,7 +240,10 @@ def plural_form(language: str, count: int) -> str:
 
 
 def date(_context: FilterContext, value: object, form: str = "long") -> str:
-    """A date in the language and the time zone of the site: long, short or iso."""
+    """A date in the language and the time zone of the site: long, short, day or iso.
+
+    "day" leaves out the year.
+    """
 
     if not isinstance(value, datetime):
         return ""
@@ -248,6 +251,9 @@ def date(_context: FilterContext, value: object, form: str = "long") -> str:
     value = timezone.localtime(value)
     if form == "iso":
         return value.isoformat(timespec="seconds")
+    if form == "day":
+        # Django knows the order for each language, but no format with a short month.
+        return date_format(value, get_format("MONTH_DAY_FORMAT").replace("F", "N"))
     return date_format(value, "SHORT_DATE_FORMAT" if form == "short" else "DATE_FORMAT")
 
 

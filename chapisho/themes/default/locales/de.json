@@ -1,5 +1,6 @@
 {
     "archive": "Archiv",
+    "article": "Artikel",
     "attachments": {
         "one": "{count} Anhang auf {name}",
         "other": "{count} Anhänge auf {name}"
@@ -15,6 +16,7 @@
         "one": "{count} Like",
         "other": "{count} Likes"
     },
+    "link": "Link",
     "menu": "Menü",
     "minutes": {
         "one": "{count} Minute Lesezeit",
@@ -23,6 +25,7 @@
     "more_posts": "Weitere Beiträge",
     "newer": "Neuere Beiträge",
     "not_found": "Seite nicht gefunden",
+    "note": "Notiz",
     "nothing_yet": "Hier ist noch nichts.",
     "older": "Ältere Beiträge",
     "on": "auf {name}",

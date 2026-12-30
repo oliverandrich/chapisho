@@ -6,7 +6,7 @@ import logging
 import re
 from base64 import b64encode
 from collections import defaultdict
-from collections.abc import Generator, Sequence
+from collections.abc import Generator, Iterable, Sequence
 from contextlib import contextmanager
 from dataclasses import asdict, replace
 from datetime import datetime
@@ -79,6 +79,8 @@ logger = logging.getLogger(__name__)
 
 PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
+# For a post without a title.
+NAME_LENGTH = 80
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 DESCRIPTION_LENGTH = 200
 # The newest ones below an entry.
@@ -627,13 +629,17 @@ def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | N
     shown = Q(pk__in=found.public().values("pk"))
     if not is_public:
         shown |= Q(pk=entry.pk)
+    posts = found.filter(shown).in_series().defer("content")
+    first = first_images(entry.site, posts)
     parts = [
         content.Part(
-            entry.label if post == entry and not is_public else name_of_post(post),
+            entry.label
+            if post == entry and not is_public
+            else name_of_post(post, first.get(post.pk)),
             entry_path(post),
             is_current=post == entry,
         )
-        for post in found.filter(shown).in_series().defer("content")
+        for post in posts
     ]
     # The page of the series does not exist either then.
     return replace(series, parts=parts) if parts else None
@@ -987,8 +993,9 @@ def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
     def year(post: Post) -> int:
         return timezone.localtime(post.published_at, ZoneInfo(site.time_zone)).year
 
+    shown = first_images(site, found)
     years = [
-        {"year": each, "posts": [archive_data(post) for post in group]}
+        {"year": each, "posts": [archive_data(post, shown.get(post.pk)) for post in group]}
         for each, group in groupby(found, year)
     ]
     return blog_page(request, "archive", {"years": years} | urls, card=sharing.site_card(site))
@@ -1004,23 +1011,47 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
         # Its name may belong to a draft alone.
         raise Http404
 
+    shown = first_images(request.current_site, parts)
     data = {
         "series": {"name": found.name, "description": Markup(found.description_html)},
-        "parts": [archive_data(post) | {"lead": post.public_excerpt} for post in parts],
+        "parts": [
+            archive_data(post, shown.get(post.pk)) | {"lead": post.public_excerpt} for post in parts
+        ],
     }
     return blog_page(request, "series", data, card=sharing.site_card(request.current_site))
 
 
-def name_of_post(post: Post) -> str:
-    """Notes have no title, and photos may have no words at all."""
+def first_images(site: Site, posts: Iterable[Post]) -> dict[int, content.Picture]:
+    """The first image of each photo, with the number of the post as key."""
 
-    return post.public_title or content.excerpt(post.public_content, 80) or post.reference_name
+    # The preview of a series holds a post that may never have been public.
+    photos = [post for post in posts if post.kind == Post.Kind.PHOTO and post.public_content]
+    pictures = images.pictures(site, *(post.public_content for post in photos))
+    shown = {post.pk: content.shown_images(post.public_content, pictures) for post in photos}
+    return {pk: first for pk, found in shown.items() if (first := next(found, None))}
 
 
-def archive_data(post: Post) -> dict[str, Any]:
+def name_of_post(post: Post, image: content.Picture | None) -> str:
+    """Notes have no title, and photos may have no words but those about their images."""
+
+    if post.public_title:
+        return post.public_title
+
+    names = (
+        content.first_caption(post.public_content) if post.kind == Post.Kind.PHOTO else "",
+        content.plain_text(content.render(post.public_content, {})),
+        image.alt if image else "",
+    )
+    name = next((name for name in names if name.strip()), "")
+    return content.whole_words(name, NAME_LENGTH) or post.reference_name
+
+
+def archive_data(post: Post, image: content.Picture | None) -> dict[str, Any]:
+    """What a theme gets of a post in the archive. `image` may name a photo without a title."""
+
     return {
         "kind": post.kind,
-        "title": name_of_post(post),
+        "title": name_of_post(post, image),
         "url": entry_path(post),
         "date": post.published_at,
     }

@@ -5,7 +5,13 @@
         <h2 class="mt-10 mb-2 text-xl">{{ year.year }}</h2>
         <ul class="list-none pl-0">
             {% for post in year.posts %}
-                <li class="flex items-baseline justify-between gap-6 border-t border-line py-2.5"><a class="min-w-0 text-strong no-underline wrap-anywhere hover:text-accent" href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time class="flex-none text-sm text-quiet" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'short' }}</time></li>
+                <li class="flex items-baseline justify-between gap-6 border-t border-line py-2.5">
+                    <a class="relative min-w-0 pl-8 text-strong no-underline wrap-anywhere hover:text-accent" href="{{ post.url }}">
+                        {% render 'kind_icon', kind: post.kind, class: 'absolute top-0 left-0 h-lh w-4.5 text-quiet' %}
+                        <span{% if post.kind == 'note' %} class="line-clamp-1"{% endif %}>{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</span>
+                    </a>
+                    <time class="flex-none text-sm text-quiet" datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'day' }}</time>
+                </li>
             {% endfor %}
         </ul>
     {% else %}

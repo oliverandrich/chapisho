@@ -3,6 +3,7 @@ import io
 import os
 import re
 import runpy
+from html import unescape
 from importlib import import_module
 from pkgutil import iter_modules
 from unittest import mock
@@ -10,6 +11,7 @@ from unittest import mock
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.tasks import Task
 from django.urls import URLPattern, URLResolver, get_resolver, reverse
+from django.utils.html import strip_tags
 from environs import Env
 from PIL import Image as Pillow
 
@@ -27,6 +29,13 @@ def without_classes(html: str) -> str:
     """A page without the classes, which belong to the look of a theme."""
 
     return re.sub(r' class="[^"]*"', "", html)
+
+
+def words_of_link(html: str, address: str) -> str:
+    """The text of the only link to `address`."""
+
+    [found] = re.findall(rf'<a [^>]*href="{re.escape(address)}"[^>]*>(.*?)</a>', html, re.DOTALL)
+    return " ".join(unescape(strip_tags(found)).split())
 
 
 def evaluate_settings(**environ: str) -> dict:

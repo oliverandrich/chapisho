@@ -117,6 +117,8 @@ The utility `entry-text` in `app.css` styles the HTML of `content.py` in the stu
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
 Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
 `site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
+`archive_data()` does so for the archive and for a series. `name_of_post()` names a post without a title: a photo by its caption, its words or the description of its first image.
+The filter `date` knows the forms `long`, `short`, `day` without the year, and `iso`.
 `Site.shows_covers` turns cover images on. `Entry.shown_content` puts the cover before the text.
 Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
 The settings of a site hold its description, its icon and its `Link`s in the menu and the footer.

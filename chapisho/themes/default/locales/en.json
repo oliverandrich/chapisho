@@ -1,5 +1,6 @@
 {
     "archive": "Archive",
+    "article": "Article",
     "attachments": {
         "one": "{count} attachment on {name}",
         "other": "{count} attachments on {name}"
@@ -15,6 +16,7 @@
         "one": "{count} like",
         "other": "{count} likes"
     },
+    "link": "Link",
     "menu": "Menu",
     "minutes": {
         "one": "{count} minute read",
@@ -23,6 +25,7 @@
     "more_posts": "More posts",
     "newer": "Newer posts",
     "not_found": "Page not found",
+    "note": "Note",
     "nothing_yet": "Nothing here yet.",
     "older": "Older posts",
     "on": "on {name}",

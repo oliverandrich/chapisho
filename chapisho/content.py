@@ -7,6 +7,7 @@ admitted, every text is escaped, and an image is known by its number alone.
 
 import html
 import re
+import textwrap
 import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
@@ -1159,3 +1160,21 @@ def excerpt_of(text: str, length: int) -> str:
     """The first words of a plain text."""
 
     return Truncator(" ".join(text.split())).chars(length)
+
+
+def whole_words(text: str, length: int) -> str:
+    """The same without a part of a word at the end, unless the first word is too long itself."""
+
+    found = textwrap.shorten(text, length, placeholder="…", break_on_hyphens=False)
+    return excerpt_of(text, length) if found == "…" else found
+
+
+def first_caption(content: Any) -> str:
+    """The first caption below an image or a gallery."""
+
+    captions = (
+        read(node, "caption", str, "").strip()
+        for node in root_nodes(content)
+        if node.get("type") in {"image", "gallery"}
+    )
+    return next(filter(None, captions), "")

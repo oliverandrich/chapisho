@@ -4,7 +4,7 @@
     <h2>{{ year.year }}</h2>
     <ul>
         {% for post in year.posts %}
-            <li><time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'short' }}</time> <a href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% else %}{{ 'untitled' | t }}{% endif %}</a></li>
+            <li><time datetime="{{ post.date | date: 'iso' }}">{{ post.date | date: 'day' }}</time> <a href="{{ post.url }}">{% if post.title != blank %}{{ post.title }}{% elsif post.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a></li>
         {% endfor %}
     </ul>
 {% else %}
