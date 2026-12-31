@@ -244,13 +244,20 @@ export function registerToolbar(editor, shell, { $toCard } = {}) {
 
     function applyLink(text) {
         const url = text && safeUrl(text);
+        if (text && !url) {
+            address.setCustomValidity(gettext("This is no address. One starts with https:// or mailto:, for example."));
+            address.reportValidity();
+            return;
+        }
+
         form.hidden = true;
         buttons.hidden = false;
         editor.focus(() => {
-            if (!text || url) editor.dispatchCommand(TOGGLE_LINK_COMMAND, url || null);
+            editor.dispatchCommand(TOGGLE_LINK_COMMAND, url || null);
         });
     }
 
+    address.addEventListener("input", () => address.setCustomValidity(""));
     address.addEventListener("keydown", (event) => {
         if (event.key === "Enter") {
             event.preventDefault();

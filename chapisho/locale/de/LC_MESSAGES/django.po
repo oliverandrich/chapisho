@@ -732,6 +732,10 @@ msgstr "Adresse des Links"
 msgid "Apply link"
 msgstr "Link übernehmen"
 
+#: chapisho/descriptions.py
+msgid "This is no address. One starts with https:// or mailto:, for example."
+msgstr "Das ist keine Adresse. Sie beginnt zum Beispiel mit https:// oder mailto:."
+
 #: chapisho/writing.py
 msgid "Remove link"
 msgstr "Link entfernen"

@@ -421,6 +421,32 @@ class WritingTest(EditorCase):
         self.page.keyboard.press("Enter")
         self.assertEqual(self.saved(post), '<p><a href="https://a.example">words</a></p>')
 
+    def test_an_address_that_is_none_stays_in_the_field(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("words")
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.get_by_role("button", name="Link", exact=True).click()
+        address = self.page.get_by_label("Link address")
+        hint = "(field) => field.validationMessage"
+        for text in ("no address", "tel:+491234"):
+            for button in (None, "Apply link"):
+                with self.subTest(text, button=button):
+                    address.fill(text)
+                    self.assertEqual(address.evaluate(hint), "")
+                    if button:
+                        self.page.get_by_role("button", name=button).click()
+                    else:
+                        address.press("Enter")
+                    expect(address).to_be_focused()
+                    expect(address).to_have_value(text)
+                    self.assertIn("This is no address.", address.evaluate(hint))
+
+        address.fill("a.example")
+        address.press("Enter")
+        expect(address).to_be_hidden()
+        self.assertEqual(self.saved(post), '<p><a href="https://a.example">words</a></p>')
+
     def test_the_depth_of_a_list_is_limited(self):
         post = self.new_post()
         self.text.click()

@@ -30,6 +30,7 @@ TOOLBAR_TEXTS = [
     gettext_noop("Link address"),
     gettext_noop("Paste or type a link"),
     gettext_noop("Remove link"),
+    gettext_noop("This is no address. One starts with https:// or mailto:, for example."),
     gettext_noop("Strikethrough"),
 ]
 TOOLBAR_ICONS = ["bold", "check", "code", "italic", "link", "strikethrough", "trash-2"]
