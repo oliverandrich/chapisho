@@ -9,6 +9,10 @@
 #   It goes into DATABASE_URL below unencoded, so @ / : # ? % would break it.
 name: chapisho
 
+# Docker's default driver keeps every line forever. This one keeps 100 MB of each container.
+x-logging: &logging
+  driver: local
+
 x-app: &app
   build:
     context: ..
@@ -17,6 +21,7 @@ x-app: &app
   # The smoke test points APP_ENV_FILE at throwaway settings.
   env_file: ${APP_ENV_FILE:-.env}
   restart: unless-stopped
+  logging: *logging
   environment:
     DATABASE_URL: postgres://chapisho:${POSTGRES_PASSWORD:?set it in docker/.env}@db:5432/chapisho
   # One named volume for every process: they share the uploads.
@@ -27,6 +32,7 @@ services:
   db:
     image: postgres:18
     restart: unless-stopped
+    logging: *logging
     environment:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in docker/.env}
       POSTGRES_USER: chapisho
