@@ -1,0 +1,459 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""Takes the pictures of the product site from a demo blog. Run with `mise run screenshots`.
+
+The test runner does not collect this module, since its name does not start with `test`.
+Every text, name and picture is invented here.
+Each view is taken in light and dark, as docs/assets/shots/<name>-<scheme>.webp.
+"""
+
+import io
+from datetime import timedelta
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from typing import Any
+from urllib.parse import urlsplit
+
+from django.conf import settings
+from django.core.files.base import ContentFile
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import override_settings
+from django.utils import timezone
+from PIL import Image as Pillow
+from playwright.sync_api import Page, ViewportSize, expect
+
+from chapisho import site_icon
+from chapisho.models import (
+    Domain,
+    EntryVersion,
+    Image,
+    Link,
+    Membership,
+    Mention,
+    Post,
+    Site,
+    Tag,
+    User,
+)
+from chapisho.versions import record
+from tests.browser import BrowserTestCase
+from tests.entries import make_entry, update_draft
+from tests.test_content import document, node, paragraph, text
+from tests.utils import stored_image
+
+SHOTS = Path(__file__).resolve().parents[1] / "docs" / "assets" / "shots"
+WIDE = ViewportSize(width=1440, height=900)
+# The site shows these pictures in half its width, so their text has to be larger.
+HALF = ViewportSize(width=960, height=600)
+DESK = ViewportSize(width=1200, height=750)
+PHONE = ViewportSize(width=390, height=844)
+
+# Pictures below the fold load lazily and stay incomplete. page.wait_for_function() would need
+# eval(), which the policy of a blog refuses.
+PICTURES_LOADED = """() => Promise.all([
+    document.fonts.ready,
+    ...[...document.images]
+        .filter((image) => image.checkVisibility()
+            && image.getBoundingClientRect().top < innerHeight)
+        .filter((image) => !image.complete)
+        .map((image) => new Promise((resolve) => image.addEventListener("load", resolve))),
+])"""
+
+
+def lighthouse(w: int, h: int) -> str:
+    return f"""<defs><linearGradient id="g" x2="0" y2="1"><stop stop-color="#27235c"/>
+      <stop offset=".6" stop-color="#c2477f"/><stop offset="1" stop-color="#f9b17a"/>
+      </linearGradient></defs><rect width="{w}" height="{h}" fill="url(#g)"/>
+      <path d="M{w * 0.7} {h * 0.3}L0 {h * 0.1}V{h * 0.38}Z" fill="#ffe8b8" opacity=".45"/>
+      <path d="M0 {h * 0.78}H{w}V{h}H0Z" fill="#1b1b45"/>
+      <path d="M{w * 0.5} {h * 0.82}Q{w * 0.7} {h * 0.66} {w} {h * 0.74}V{h}H{w * 0.4}Z"
+        fill="#0f0f2b"/>
+      <path d="M{w * 0.675} {h * 0.35}H{w * 0.725}L{w * 0.74} {h * 0.74}H{w * 0.66}Z"
+        fill="#fdf3e7"/>
+      <path d="M{w * 0.672} {h * 0.46}H{w * 0.728}L{w * 0.732} {h * 0.56}H{w * 0.668}Z"
+        fill="#c6005c"/>
+      <rect x="{w * 0.682}" y="{h * 0.27}" width="{w * 0.036}" height="{h * 0.08}" fill="#ffd166"/>
+      <path d="M{w * 0.675} {h * 0.27}L{w * 0.7} {h * 0.2}L{w * 0.725} {h * 0.27}Z"
+        fill="#0f0f2b"/>"""
+
+
+def mudflat(w: int, h: int) -> str:
+    pools = "".join(
+        f'<ellipse cx="{w * x}" cy="{h * y}" rx="{w * r}" ry="{h * r * 0.22}" fill="#cfe8ee"/>'
+        for x, y, r in ((0.2, 0.62, 0.13), (0.62, 0.7, 0.2), (0.32, 0.85, 0.24), (0.88, 0.9, 0.16))
+    )
+    return f"""<rect width="{w}" height="{h}" fill="#dfeef0"/>
+      <circle cx="{w * 0.28}" cy="{h * 0.26}" r="{h * 0.09}" fill="#fff"/>
+      <path d="M0 {h * 0.46}H{w}V{h}H0Z" fill="#8d9b8a"/>
+      <path d="M0 {h * 0.46}H{w}V{h * 0.5}H0Z" fill="#5f7f86"/>{pools}
+      <path d="M{w * 0.74} {h * 0.62}V{h * 0.36}M{w * 0.8} {h * 0.6}V{h * 0.38}
+        M{w * 0.86} {h * 0.58}V{h * 0.4}" stroke="#3a4640" stroke-width="{w * 0.008}"/>"""
+
+
+def boats(w: int, h: int) -> str:
+    fleet = "".join(
+        f'<path d="M{w * x} {h * y}h{w * 0.2}l-{w * 0.03} {h * 0.09}h-{w * 0.14}Z" fill="{c}"/>'
+        f'<path d="M{w * (x + 0.1)} {h * y}v-{h * 0.3}l{w * 0.08} {h * 0.25}Z" fill="#fff7ea"/>'
+        for x, y, c in ((0.08, 0.6, "#c6005c"), (0.4, 0.7, "#f2a33a"), (0.7, 0.58, "#23395b"))
+    )
+    return f"""<rect width="{w}" height="{h}" fill="#9ad1d4"/>
+      <path d="M0 {h * 0.6}Q{w * 0.25} {h * 0.56} {w * 0.5} {h * 0.6}T{w} {h * 0.6}V{h}H0Z"
+        fill="#2a7f8e"/>{fleet}
+      <path d="M0 {h * 0.84}Q{w * 0.25} {h * 0.79} {w * 0.5} {h * 0.84}T{w} {h * 0.84}V{h}H0Z"
+        fill="#1f6472"/>"""
+
+
+def huts(w: int, h: int) -> str:
+    row = "".join(
+        f'<path d="M{w * x} {h * 0.76}V{h * 0.46}L{w * (x + 0.085)} {h * 0.32}'
+        f'L{w * (x + 0.17)} {h * 0.46}V{h * 0.76}Z" fill="{c}"/>'
+        f'<rect x="{w * (x + 0.055)}" y="{h * 0.54}" width="{w * 0.06}" height="{h * 0.22}"'
+        ' fill="#fff7ea"/>'
+        for x, c in ((0.06, "#e4572e"), (0.29, "#f2c14e"), (0.52, "#3a7ca5"), (0.75, "#c6005c"))
+    )
+    return f"""<rect width="{w}" height="{h}" fill="#f7dcc4"/>
+      <path d="M0 {h * 0.72}H{w}V{h}H0Z" fill="#e2b98a"/>{row}"""
+
+
+def kettle(w: int, h: int) -> str:
+    x = w / 2
+    return f"""<rect width="{w}" height="{h}" fill="#24344d"/>
+      <path d="M0 {h * 0.78}H{w}V{h}H0Z" fill="#8a5a3b"/>
+      <path d="M{x - h * 0.24} {h * 0.78}Q{x - h * 0.28} {h * 0.42} {x} {h * 0.42}
+        T{x + h * 0.24} {h * 0.78}Z" fill="#f2a33a"/>
+      <path d="M{x + h * 0.2} {h * 0.62}L{x + h * 0.38} {h * 0.48}" stroke="#f2a33a"
+        stroke-width="{h * 0.06}"/>
+      <path d="M{x - h * 0.17} {h * 0.45}Q{x} {h * 0.18} {x + h * 0.17} {h * 0.45}" fill="none"
+        stroke="#fff7ea" stroke-width="{h * 0.03}"/>
+      <path d="M{x + h * 0.4} {h * 0.4}q{h * 0.06} -{h * 0.07} 0 -{h * 0.14}t0 -{h * 0.14}"
+        fill="none" stroke="#fff7ea" stroke-width="{h * 0.02}" stroke-linecap="round"/>"""
+
+
+def buoy(w: int, h: int) -> str:
+    return f"""<rect width="{w}" height="{h}" fill="#f3e9dc"/>
+      <path d="M0 {h * 0.66}Q{w * 0.25} {h * 0.6} {w * 0.5} {h * 0.66}T{w} {h * 0.66}V{h}H0Z"
+        fill="#3a7ca5"/>
+      <path d="M{w * 0.44} {h * 0.26}H{w * 0.56}L{w * 0.6} {h * 0.68}H{w * 0.4}Z" fill="#c6005c"/>
+      <path d="M{w * 0.427} {h * 0.4}H{w * 0.573}L{w * 0.584} {h * 0.52}H{w * 0.416}Z"
+        fill="#fff7ea"/><circle cx="{w * 0.5}" cy="{h * 0.21}" r="{h * 0.05}" fill="#23395b"/>
+      <path d="M0 {h * 0.74}Q{w * 0.25} {h * 0.69} {w * 0.5} {h * 0.74}T{w} {h * 0.74}V{h}H0Z"
+        fill="#2b6286"/>"""
+
+
+def moonrise(w: int, h: int) -> str:
+    glints = "".join(
+        f'<rect x="{w * (0.5 - r / 2)}" y="{h * y}" width="{w * r}" height="{h * 0.02}"'
+        f' rx="{h * 0.01}" fill="#ffe8b8"/>'
+        for y, r in ((0.66, 0.2), (0.73, 0.14), (0.8, 0.22), (0.88, 0.1))
+    )
+    return f"""<rect width="{w}" height="{h}" fill="#1d2b53"/>
+      <circle cx="{w * 0.5}" cy="{h * 0.4}" r="{h * 0.17}" fill="#ffe8b8"/>
+      <path d="M0 {h * 0.6}H{w}V{h}H0Z" fill="#111a36"/>{glints}"""
+
+
+def island(w: int, h: int) -> str:
+    return f"""<rect width="{w}" height="{h}" fill="#ffd9a0"/>
+      <circle cx="{w * 0.62}" cy="{h * 0.5}" r="{h * 0.16}" fill="#f0643c"/>
+      <path d="M{w * 0.2} {h * 0.62}Q{w * 0.45} {h * 0.34} {w * 0.8} {h * 0.62}Z" fill="#5b2a4e"/>
+      <path d="M0 {h * 0.62}H{w}V{h}H0Z" fill="#c2477f"/>
+      <path d="M0 {h * 0.78}H{w}V{h}H0Z" fill="#9c3268"/>"""
+
+
+def rope(w: int, h: int) -> str:
+    rings = "".join(
+        f'<circle cx="{w * 0.5}" cy="{h * 0.52}" r="{h * r}" fill="none" stroke="{c}"'
+        f' stroke-width="{h * 0.055}"/>'
+        for r, c in ((0.08, "#c98f4e"), (0.15, "#e8bd7d"), (0.22, "#c98f4e"), (0.29, "#e8bd7d"))
+    )
+    return f'<rect width="{w}" height="{h}" fill="#2a7f8e"/>{rings}'
+
+
+ALTS = {
+    lighthouse: "A lighthouse with a red band at dusk, its beam over the sea",
+    mudflat: "Mudflats at low tide with pools and three posts",
+    boats: "Three small sailing boats on a green sea",
+    huts: "Four coloured beach huts in a row",
+    kettle: "An orange kettle on a wooden table",
+    buoy: "A red and white buoy in calm water",
+    moonrise: "The moon above a dark sea",
+    island: "An island in front of the setting sun",
+    rope: "A coiled rope on a green deck",
+}
+
+
+@override_settings(ROOT_URLCONF="chapisho.urls")
+class Screenshots(BrowserTestCase):
+    def setUp(self):
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        media = override_settings(MEDIA_ROOT=directory.name)
+        media.enable()
+        self.addCleanup(media.disable)
+
+        super().setUp()
+        SHOTS.mkdir(parents=True, exist_ok=True)
+        self.robin = User.objects.create(username="robin", name="Robin Vale")
+        self.site = self.make_site("Low Tide", "tide")
+        self.canvas = self.browser.new_page()
+        self.pictures = {art: self.draw(art) for art in ALTS}
+        self.write_posts()
+
+        self.set_icon(self.site, lighthouse)
+        for name, art in (("Second Breakfast", kettle), ("Harbour Choir", buoy)):
+            site = Site.objects.create(name=name, slug=name.split()[0].lower())
+            Membership.objects.create(user=self.robin, site=site, role=Membership.Role.EDITOR)
+            self.set_icon(site, art)
+
+    def set_icon(self, site: Site, art: Any) -> None:
+        with self.pictures[art].file.open() as file:
+            site_icon.change(site, ContentFile(site_icon.square(file.read())))
+
+    def make_site(self, name: str, slug: str) -> Site:
+        words = "Walks, boats and weather from a small harbour town."
+        site = Site.objects.create(
+            name=name, slug=slug, shows_covers=True, description=document(paragraph(words))
+        )
+        Domain.objects.create(site=site, host=f"{slug}.localhost", is_primary=True)
+        Membership.objects.create(user=self.robin, site=site, role=Membership.Role.ADMIN)
+        lists = (("Posts", "/"), ("Photos", "/photos/"), ("Archive", "/archive/"))
+        for position, (title, url) in enumerate(lists):
+            Link.objects.create(site=site, place="menu", position=position, title=title, url=url)
+        return site
+
+    def draw(self, art: Any) -> Image:
+        w, h = 1600, 1000
+        self.canvas.set_viewport_size(ViewportSize(width=w, height=h))
+        self.canvas.set_content(
+            f'<body style="margin:0"><svg xmlns="http://www.w3.org/2000/svg" width="{w}" '
+            f'height="{h}" style="display:block">{art(w, h)}</svg>'
+        )
+        upload = SimpleUploadedFile(f"{art.__name__}.png", self.canvas.screenshot())
+
+        image = stored_image(self.site, self.robin, upload)
+        Image.objects.filter(pk=image.pk).update(alt=ALTS[art])
+        return image
+
+    def write_posts(self) -> None:
+        shown = {art: {"type": "image", "image": each.pk} for art, each in self.pictures.items()}
+        self.lamp = self.write(
+            "The lamp room is open on Sundays",
+            1,
+            paragraph(
+                "There are 142 steps, and somebody has numbered every tenth one in white paint. "
+                "At the top, Ida unlocks a small door and says what she says to everyone: "
+                "mind your head, then look left."
+            ),
+            node("heading", text("What the light does"), tag="h2"),
+            paragraph(
+                "It turns once every nine seconds. The lens weighs more than my car, and a child "
+                "could move it with one finger."
+            ),
+            node(
+                "infobox",
+                node("paragraph", text("Going there", 1)),
+                paragraph("Sundays from two to five, from Easter until October. Bring a jacket."),
+            ),
+            cover={"image": self.pictures[lighthouse].pk},
+            tags=("Walks",),
+        )
+        self.write(
+            "",
+            2,
+            paragraph("Fog until noon. The ferry sounded its horn, and a dog answered."),
+            kind=Post.Kind.NOTE,
+        )
+        self.write("Huts, repainted", 4, shown[huts], kind=Post.Kind.PHOTO, tags=("Town",))
+        self.write(
+            "What the mud keeps",
+            7,
+            paragraph(
+                "Twice a day the harbour empties, and for a few hours you can walk where the "
+                "boats were. I found a spoon, two marbles and most of a chair."
+            ),
+            cover={"image": self.pictures[mudflat].pk},
+            tags=("Walks",),
+        )
+        self.write("Regatta, slowly", 9, shown[boats], kind=Post.Kind.PHOTO, tags=("Boats",))
+        self.write(
+            "Tea for a north-easter",
+            12,
+            paragraph("Black, strong, and in the pot that does not drip."),
+            shown[kettle],
+            tags=("Town",),
+        )
+        for days, (title, art) in enumerate(
+            (("Number nine", buoy), ("Ten past six", moonrise), ("Out there", island)), start=15
+        ):
+            self.write(title, days, shown[art], kind=Post.Kind.PHOTO)
+        gallery = [{"image": self.pictures[art].pk} for art in (rope, lighthouse, mudflat)]
+        self.write(
+            "Three from the pier", 20, {"type": "gallery", "images": gallery}, tags=("Boats",)
+        )
+
+        self.waiting = make_entry(
+            Post,
+            site=self.site,
+            author=self.robin,
+            draft__title="A short history of our ferry",
+            draft__content=document(
+                paragraph(
+                    "The first ferry was a rowing boat, and its timetable was a bell on a post. "
+                    "If you rang it twice, you had a horse with you."
+                ),
+                paragraph(
+                    "Today it takes eleven minutes. The bell hangs in the ticket office, and "
+                    "nobody is allowed to ring it."
+                ),
+                node("paragraph"),
+            ),
+        )
+        self.waiting.draft.tags.set(Tag.objects.filter(name__in=("Boats", "Town")))
+
+    def write(
+        self,
+        title: str,
+        days: int,
+        *blocks: dict[str, Any],
+        kind: str = Post.Kind.ARTICLE,
+        tags: tuple[str, ...] = (),
+        **details: Any,
+    ) -> Post:
+        found = [
+            Tag.objects.get_or_create(site=self.site, name=name, slug=name.lower())[0]
+            for name in tags
+        ]
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.robin,
+            kind=kind,
+            published_at=timezone.now() - timedelta(days=days),
+            draft__title=title,
+            draft__content=document(*blocks),
+            # The studio leaves out what nobody has written in.
+            draft__revision=1,
+            **{f"draft__{name}": value for name, value in details.items()},
+        )
+        post.draft.tags.set(found)
+        post.publish()
+        update_draft(post, updated_at=post.published_at)
+        return post
+
+    def rewrite_lamp(self) -> None:
+        """A second draft of the published post, for the comparison."""
+
+        now = timezone.now()
+        reasons = EntryVersion.Reason
+        record(self.lamp, reasons.PUBLISHED, now - timedelta(days=1), self.robin)
+
+        draft = self.lamp.draft
+        draft.title = "The lamp room opens on Saturdays too"
+        blocks = draft.content["root"]["children"]
+        blocks[0] = paragraph(
+            "There are 142 steps, and somebody has numbered every tenth one in red paint. "
+            "At the top, Ida unlocks a small door and says what she says to everyone: "
+            "mind your head, then look left. Look right as well."
+        )
+        draft.save()
+        record(draft, reasons.WRITING, now - timedelta(hours=2), self.robin)
+
+    def add_reactions(self) -> None:
+        now = timezone.now()
+        replies = (
+            (
+                "Ida Brandt",
+                "ida",
+                "Tell them to bring good shoes. The last ten steps are steep.",
+            ),
+            ("Mateo Ruiz", "mateo", "Nine seconds! I have counted eight for thirty years."),
+        )
+        for number, (name, person, words) in enumerate(replies):
+            address = f"https://social.example/@{person}"
+            Mention.objects.create(
+                site=self.site,
+                post=self.lamp,
+                origin=Mention.Origin.MASTODON,
+                kind=Mention.Kind.REPLY,
+                status=Mention.Status.SHOWN,
+                source=f"{number + 1}",
+                url=f"{address}/{number + 1}",
+                host="social.example",
+                person=f"@{person}@social.example",
+                author_name=name,
+                author_url=address,
+                text=words,
+                published_at=now - timedelta(hours=9 - number * 4),
+            )
+        for number in range(3, 12):
+            Mention.objects.create(
+                site=self.site,
+                post=self.lamp,
+                origin=Mention.Origin.MASTODON,
+                kind=Mention.Kind.LIKE if number % 3 else Mention.Kind.REPOST,
+                status=Mention.Status.SHOWN,
+                source=f"{number}",
+                host="social.example",
+                person=f"@{number}@social.example",
+                published_at=now,
+            )
+
+    def shoot(self, page: Page, name: str) -> None:
+        for scheme in ("light", "dark"):
+            page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
+            page.evaluate(PICTURES_LOADED)
+            image = Pillow.open(io.BytesIO(page.screenshot(animations="disabled")))
+            image.convert("RGB").save(SHOTS / f"{name}-{scheme}.webp", quality=86, method=6)
+
+    def blog(self, path: str = "/") -> str:
+        port = urlsplit(self.live_server_url).port
+        return f"http://tide.localhost:{port}{path}"
+
+    def test_studio(self):
+        page = self.new_page(viewport=WIDE, device_scale_factor=2)
+        name = settings.SESSION_COOKIE_NAME
+        self.sign_in(self.robin)
+        value = self.client.cookies[name].value
+        page.context.add_cookies([{"name": name, "value": value, "url": self.live_server_url}])
+
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/")
+
+        page.set_viewport_size(DESK)
+        page.locator("#site-switcher").click()
+        expect(page.locator("#sites")).to_be_visible()
+        self.shoot(page, "blogs")
+
+        self.rewrite_lamp()
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{self.lamp.pk}/versions/")
+        page.get_by_role("navigation", name="All versions").get_by_role("link").first.click()
+        page.locator("a[href*='compare=before']").click()
+        page.wait_for_url("**compare=before*")
+        self.shoot(page, "versions")
+        page.set_viewport_size(WIDE)
+
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{self.waiting.pk}/")
+        page.get_by_role("banner").get_by_role("button", name="Details").click()
+        page.locator("#text p").last.click()
+        page.keyboard.type("/")
+        expect(page.get_by_role("listbox", name="Insert a block")).to_be_visible()
+        self.shoot(page, "editor")
+
+    def test_blog(self):
+        self.add_reactions()
+        page = self.new_page(viewport=HALF, device_scale_factor=3)
+        page.goto(self.blog())
+        self.shoot(page, "blog")
+        page.get_by_role("link", name="The lamp room is open on Sundays").first.click()
+        page.locator("#mentions").scroll_into_view_if_needed()
+        self.shoot(page, "reactions")
+
+        phone = self.new_page(viewport=PHONE, device_scale_factor=2)
+        phone.goto(self.blog())
+        self.shoot(phone, "phone-blog")
+        phone.goto(self.blog("/photos/"))
+        self.shoot(phone, "phone-photos")
+        phone.goto(self.blog())
+        phone.get_by_role("link", name="The lamp room is open on Sundays").first.click()
+        self.shoot(phone, "phone-post")
+
+        Site.objects.filter(pk=self.site.pk).update(theme="plain")
+        page.goto(self.blog())
+        self.shoot(page, "plain")

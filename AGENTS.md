@@ -574,6 +574,17 @@ Write views as sync functions unless they wait, such as a server-sent event stre
 The template builtins include `i18n`, `static` and `lucide`.
 Templates use them without `{% load %}`.
 
+## Product site
+
+`docs/` holds the site for chapisho.org, built with Zensical from `zensical.toml`.
+`mise run serve-docs` shows it locally, and `mise run build-docs` fails on any warning.
+`site-theme/home.html` is the landing page. `docs/assets/js/slash-menu.js` makes its contents a slash menu.
+A new section there belongs into `sections`, with the words that find it.
+The site loads nothing from other servers, so its fonts lie in `docs/assets/fonts`.
+`mise run screenshots` takes its pictures from the blog in `tests/screenshots.py`. Everything there is invented.
+Run it after a change that these pictures show.
+`.github/workflows/pages.yml` builds the site and publishes it on GitHub Pages.
+
 ## Management commands
 
 Write commands as django-click functions with `@command()` from `<package>/management/base.py`.

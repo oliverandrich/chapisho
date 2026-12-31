@@ -94,6 +94,21 @@ run = [
   "uv run ty check",
 ]
 
+[tasks."build-docs"]
+description = "Build the product site into site/, failing on any warning"
+run = "uv run --locked --only-group docs zensical build --clean --strict"
+
+[tasks."serve-docs"]
+description = "Serve the product site locally and rebuild it on change"
+run = "uv run --locked --only-group docs zensical serve"
+
+[tasks.screenshots]
+description = "Take the pictures of the product site from a demo blog, in Chromium"
+run = [
+  "uv run python manage.py tailwind build",
+  "uv run python manage.py test tests.screenshots",
+]
+
 [tasks.push]
 description = "Push commits and tags to remote"
 run = "git push && git push --tags"

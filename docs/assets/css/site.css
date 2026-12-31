@@ -1,0 +1,758 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The product site in Chapisho's colors; the values follow chapisho/styles/app.css. */
+
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-display: swap;
+  font-weight: 100 700;
+  src: url(../fonts/ibm-plex-sans-latin-ext-wght-normal.woff2) format("woff2");
+  unicode-range: U+0100-02BA, U+1E00-1E9F, U+20A0-20AB, U+20AD-20C0, U+2C60-2C7F, U+A720-A7FF;
+}
+@font-face {
+  font-family: "IBM Plex Sans";
+  font-display: swap;
+  font-weight: 100 700;
+  src: url(../fonts/ibm-plex-sans-latin-wght-normal.woff2) format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215;
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-display: swap;
+  font-weight: 400;
+  src: url(../fonts/ibm-plex-mono-latin-400-normal.woff2) format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono";
+  font-display: swap;
+  font-weight: 500;
+  src: url(../fonts/ibm-plex-mono-latin-500-normal.woff2) format("woff2");
+}
+
+:root {
+  --md-text-font: "IBM Plex Sans";
+  --md-code-font: "IBM Plex Mono";
+}
+
+body,
+[data-md-color-scheme="default"] {
+  --ground: #fafafa;
+  --surface: #fff;
+  --ink: #18181b;
+  --muted: #52525b;
+  --line: #e4e4e7;
+  --track: #d4d4d8;
+  --signal: #c6005c;
+  --signal-strong: #a3004c;
+  --on-ink: #fff;
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 24px 60px -24px rgb(0 0 0 / 0.25);
+  --md-primary-fg-color: var(--ink);
+  --md-primary-bg-color: var(--on-ink);
+  --md-accent-fg-color: var(--signal-strong);
+  --md-accent-fg-color--transparent: rgb(198 0 92 / 0.08);
+  --md-typeset-a-color: var(--ink);
+  --md-default-bg-color: var(--ground);
+}
+[data-md-color-scheme="slate"] {
+  --ground: #09090b;
+  --surface: #18181b;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #27272a;
+  --track: #3f3f46;
+  --signal: #fb64b6;
+  --signal-strong: #fb64b6;
+  --on-ink: #09090b;
+  --shadow: 0 0 0 1px #27272a, 0 24px 60px -24px #000;
+  --md-accent-fg-color--transparent: rgb(251 100 182 / 0.14);
+  --md-default-bg-color: var(--ground);
+  --md-default-fg-color: #f4f4f5;
+  --md-code-bg-color: #18181b;
+}
+
+[data-md-color-scheme="slate"] .only-light,
+[data-md-color-scheme="slate"] img[src$="#only-light"],
+[data-md-color-scheme="default"] .only-dark,
+[data-md-color-scheme="default"] img[src$="#only-dark"] {
+  display: none;
+}
+
+/* Links as in the app: ink with a pink underline. */
+.md-content .md-typeset a:not(.headerlink, .md-button, .md-content__button),
+.home p a:not(.button),
+.home li a,
+.home figcaption a {
+  color: var(--ink);
+  text-decoration: underline;
+  text-decoration-color: var(--signal);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 4px;
+}
+.md-content .md-typeset a:not(.headerlink, .md-button, .md-content__button):hover,
+.home p a:not(.button):hover,
+.home li a:hover,
+.home figcaption a:hover {
+  color: var(--signal-strong);
+}
+
+.dot {
+  display: inline-block;
+  width: 0.28em;
+  height: 0.28em;
+  margin-left: 0.12em;
+  border-radius: 50%;
+  background: var(--signal);
+  box-shadow: 0 0 0 0.1em color-mix(in srgb, var(--signal) 25%, transparent);
+}
+.wordmark {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: -0.025em;
+  color: var(--ink);
+  white-space: nowrap;
+}
+/* The wordmark already names the site. */
+@media (min-width: 76.25em) {
+  .md-header__topic:first-child {
+    visibility: hidden;
+  }
+}
+/* The phone menu's title holds the name as bare text beside the wordmark. */
+.md-nav--primary .md-nav__title[for="__drawer"] {
+  font-size: 0;
+}
+
+/* Documentation pages. */
+.md-typeset h1 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.md-typeset h2,
+.md-typeset h3 {
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.md-content .md-typeset img[src*="/shots/"] {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+/* The landing page. Sizes are in px, since the theme's root font size is not 16px. */
+body:has(.home) .md-main__inner {
+  max-width: none;
+  margin: 0;
+}
+.home {
+  flex: 1;
+  min-width: 0;
+  font-size: 18px;
+  line-height: 1.6;
+  color: var(--ink);
+}
+.home .wrap {
+  width: min(1180px, 100% - 48px);
+  margin-inline: auto;
+}
+.home section {
+  padding-block: clamp(64px, 9vw, 120px);
+  scroll-margin-top: 48px;
+}
+.home section + section {
+  border-top: 1px solid var(--line);
+}
+.home .hero {
+  padding-top: clamp(40px, 7vw, 96px);
+}
+.home h1,
+.home h2,
+.home h3 {
+  margin: 0;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.home h1 {
+  font-size: clamp(50px, 9.4vw, 124px);
+  font-weight: 700;
+  line-height: 0.98;
+  letter-spacing: -0.045em;
+}
+.home h2 {
+  font-size: clamp(32px, 4.4vw, 52px);
+  font-weight: 700;
+  line-height: 1.08;
+}
+.home h3 {
+  font-size: 21px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.home p {
+  margin: 18px 0 0;
+  text-wrap: pretty;
+}
+.home .text {
+  max-width: 600px;
+}
+.home .text > p:not(.actions),
+.home dd,
+.home .plain {
+  color: var(--muted);
+}
+.home .lead {
+  max-width: 620px;
+  margin-top: 32px;
+  font-size: clamp(18px, 1.7vw, 21px);
+  color: var(--muted);
+}
+.home h1 .dot {
+  margin-left: 0.17em;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+}
+
+.home .hero-grid {
+  display: grid;
+  gap: 48px;
+  margin-bottom: clamp(48px, 7vw, 88px);
+}
+.home .actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 32px;
+}
+.home .button {
+  padding: 11px 22px;
+  border: 1px solid var(--track);
+  border-radius: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+}
+.home .button:hover {
+  border-color: var(--ink);
+}
+.home .button.primary {
+  border-color: var(--ink);
+  color: var(--on-ink);
+  background: var(--ink);
+}
+.home .button.primary:hover {
+  opacity: 0.85;
+}
+.home :focus-visible {
+  outline: 3px solid var(--signal);
+  outline-offset: 3px;
+}
+
+.home .shot {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: var(--shadow);
+}
+.home .split {
+  display: grid;
+  gap: 48px;
+  align-items: center;
+}
+.home .split > * {
+  min-width: 0;
+}
+
+.home kbd {
+  padding: 1px 7px;
+  border: 1px solid var(--track);
+  border-radius: 5px;
+  font: 500 14px var(--md-code-font), monospace;
+  color: var(--ink);
+  background: var(--surface);
+}
+
+.home .phones {
+  display: grid;
+  grid-auto-columns: min(270px, 70vw);
+  grid-auto-flow: column;
+  gap: 28px;
+  margin: 56px -24px 0;
+  padding: 4px 24px 48px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+}
+.home .phones .shot {
+  border: 7px solid var(--ink);
+  border-radius: 38px;
+  scroll-snap-align: center;
+}
+[data-md-color-scheme="slate"] .home .phones .shot {
+  border-color: var(--track);
+}
+
+.home .facts {
+  display: grid;
+  margin: 48px 0 0;
+  border-top: 1px solid var(--line);
+}
+.home .facts > div {
+  display: grid;
+  gap: 4px 32px;
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+}
+.home dt {
+  font-weight: 600;
+}
+.home dd {
+  margin: 0;
+}
+
+.home .text > h3 {
+  margin-top: 48px;
+}
+.home .plain {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  font-size: 16px;
+}
+.home .plain li {
+  margin-top: 6px;
+}
+.home .plain li::marker {
+  color: var(--signal);
+}
+.home .terminal {
+  margin: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #18181b;
+  box-shadow: var(--shadow);
+}
+.home .terminal figcaption {
+  padding: 14px 24px;
+  border-bottom: 1px solid #3f3f46;
+  font-size: 14px;
+  color: #a1a1aa;
+}
+.home .terminal figcaption a {
+  color: #f4f4f5;
+}
+.home .terminal pre {
+  margin: 0;
+  padding: 24px;
+  overflow-x: auto;
+  font: 14px/1.75 var(--md-code-font), monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: #f4f4f5;
+}
+.home .terminal i {
+  font-style: normal;
+  color: #a1a1aa;
+}
+
+/* A phone shows the list out of the wide picture, large enough to read. */
+@media (max-width: 719px) {
+  .home .shot.big {
+    aspect-ratio: 4 / 5;
+    object-fit: cover;
+    object-position: 30% 0;
+  }
+}
+@media (min-width: 720px) {
+  .home .facts > div {
+    grid-template-columns: 240px 1fr;
+  }
+}
+@media (min-width: 980px) {
+  .home .hero-grid {
+    grid-template-columns: 1fr 330px;
+  }
+  .home .split {
+    grid-template-columns: 5fr 7fr;
+    gap: 72px;
+  }
+  .home .split.flip .text {
+    order: 2;
+  }
+  .home .split.flip {
+    grid-template-columns: 7fr 5fr;
+  }
+  .home .phones {
+    grid-auto-columns: 290px;
+    justify-content: center;
+    gap: 48px;
+  }
+  .home .phones .shot:nth-of-type(3),
+  .home .phones .shot:nth-of-type(4) {
+    margin-top: 44px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  html:has(.home) {
+    scroll-behavior: smooth;
+  }
+}
+
+/* The name as an entry of a dictionary, in place of a claim. */
+.home .entry {
+  margin-top: 28px;
+  font-size: clamp(18px, 1.9vw, 23px);
+  color: var(--muted);
+}
+.home .entry i {
+  color: var(--signal-strong);
+}
+.home .senses {
+  max-width: 640px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: sense;
+  font-size: clamp(19px, 2vw, 24px);
+  line-height: 1.45;
+}
+.home .senses li {
+  display: grid;
+  grid-template-columns: 1.6em 1fr;
+  margin-top: 10px;
+  counter-increment: sense;
+}
+.home .senses li::before {
+  content: counter(sense);
+  font-weight: 600;
+  color: var(--signal-strong);
+}
+
+.home .features {
+  display: grid;
+  gap: 36px 32px;
+  margin-top: clamp(56px, 8vw, 96px);
+  padding: 0;
+  list-style: none;
+}
+.home .features svg {
+  width: 26px;
+  height: 26px;
+  color: var(--signal-strong);
+}
+.home .features h3 {
+  margin-top: 10px;
+  font-size: 19px;
+}
+.home .features p {
+  margin-top: 6px;
+  font-size: 16px;
+  color: var(--muted);
+}
+
+/* The slash menu of the editor. In the hero it is the table of contents. */
+.slash {
+  box-sizing: border-box;
+  padding: 6px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: 16px;
+  color: var(--ink);
+}
+.home .hero .slash {
+  align-self: end;
+}
+.slash .line {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin: 0;
+  padding: 8px 12px 10px;
+  color: var(--muted);
+}
+.slash .line::before {
+  content: "/";
+  font: 500 18px var(--md-code-font), monospace;
+  color: var(--signal-strong);
+}
+/* The dialog holds this one field, and its caret shows the focus. */
+.home .slash input:focus-visible {
+  outline: 0;
+}
+.slash input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  font: inherit;
+  color: var(--ink);
+  background: none;
+}
+.slash input::placeholder {
+  color: var(--muted);
+}
+.slash a {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  padding: 8px 12px;
+  border-radius: 8px;
+  color: var(--ink);
+}
+.slash a[hidden] {
+  display: none;
+}
+.slash svg {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  color: var(--muted);
+}
+.slash a:hover,
+.slash a[aria-selected="true"] {
+  background: var(--md-accent-fg-color--transparent);
+}
+.slash a:hover svg,
+.slash a[aria-selected="true"] svg {
+  color: var(--signal-strong);
+}
+.slash .none {
+  margin: 0;
+  padding: 8px 12px;
+  color: var(--muted);
+}
+dialog.slash {
+  position: fixed;
+  top: 18vh;
+  width: min(420px, 100% - 32px);
+  margin: 0 auto;
+}
+dialog.slash::backdrop {
+  background: rgb(0 0 0 / 0.35);
+}
+.slash-button {
+  position: fixed;
+  z-index: 3;
+  right: 24px;
+  bottom: 24px;
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 9px 18px 9px 10px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  font-size: 15px;
+  color: var(--ink);
+  background: var(--surface);
+  box-shadow: 0 12px 40px -12px rgb(0 0 0 / 0.35);
+  cursor: pointer;
+}
+.slash-button[hidden] {
+  display: none;
+}
+
+/* One blog in two themes. */
+.home .pair {
+  display: grid;
+  gap: 24px;
+  margin-top: 56px;
+}
+@media (min-width: 600px) {
+  .home .features {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (min-width: 980px) {
+  .home .features {
+    grid-template-columns: repeat(4, 1fr);
+    gap: 48px 32px;
+  }
+  .home .pair {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* Fields of one ink. Each one sets the colors for everything inside. */
+.home .field {
+  position: relative;
+  border: 0;
+  background: var(--ground);
+  color: var(--ink);
+}
+.home .field + section {
+  border-top: 0;
+}
+.home .pink {
+  --ground: #c6005c;
+  --surface: #a8004e;
+  --ink: #fff;
+  --muted: #ffe3ef;
+  --line: #e0528f;
+  --track: #f08cb6;
+  --signal: #ffd166;
+  --signal-strong: #ffd166;
+  --on-ink: #a3004c;
+}
+.home .night {
+  --ground: #1d2b53;
+  --surface: #26376a;
+  --ink: #fff;
+  --muted: #cbd5f0;
+  --line: #3a4c86;
+  --track: #5a6da8;
+  --signal: #ffd166;
+  --signal-strong: #ffd166;
+  --on-ink: #1d2b53;
+}
+.home .sand {
+  --ground: #ffe1b3;
+  --surface: #fff3dd;
+  --ink: #2b1d2e;
+  --muted: #5c4350;
+  --line: #eec587;
+  --track: #d9a95f;
+}
+[data-md-color-scheme="slate"] .home .pink {
+  --ground: #8f0043;
+  --surface: #75003a;
+  --line: #b63a73;
+}
+[data-md-color-scheme="slate"] .home .night {
+  --ground: #141d3a;
+  --surface: #1d2950;
+  --line: #2c3a69;
+}
+[data-md-color-scheme="slate"] .home .sand {
+  --ground: #3d2a14;
+  --surface: #4d371d;
+  --ink: #fff3dd;
+  --muted: #e8cda5;
+  --line: #62482a;
+  --track: #7d5f3a;
+}
+.home .night .phones .shot,
+[data-md-color-scheme="slate"] .home .night .phones .shot {
+  border-color: #0c1330;
+}
+
+/* On its own color the wordmark is white throughout. */
+.home .hero h1 .dot {
+  --signal: #fff;
+}
+
+/* The first picture lies half on the field and half on the paper below. */
+.home .hero {
+  padding-bottom: 0;
+}
+.home .hero > .wrap {
+  position: relative;
+}
+.home .hero::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0;
+  height: clamp(120px, 22vw, 300px);
+  background: var(--md-default-bg-color);
+}
+.home .hero > .wrap:last-child {
+  z-index: 1;
+}
+.home .hero .shot {
+  display: block;
+}
+[data-md-color-scheme="default"] .home .hero .shot.only-dark,
+[data-md-color-scheme="slate"] .home .hero .shot.only-light {
+  display: none;
+}
+.home .hero .slash {
+  --surface: #fff;
+  --ink: #18181b;
+  --muted: #52525b;
+  --line: #fff;
+  --signal-strong: #a3004c;
+  z-index: 1;
+}
+[data-md-color-scheme="slate"] .home .hero .slash {
+  --surface: #18181b;
+  --ink: #f4f4f5;
+  --muted: #a1a1aa;
+  --line: #3f3f46;
+  --signal-strong: #fb64b6;
+}
+.home .inks {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.home .inks i {
+  position: absolute;
+  width: clamp(260px, 38vw, 560px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.home .inks i:nth-child(1) {
+  top: -14%;
+  right: -6%;
+  background: #f2643d;
+}
+.home .inks i:nth-child(2) {
+  top: 16%;
+  right: 9%;
+  background: #7c8fe0;
+  mix-blend-mode: multiply;
+}
+/* A halftone that fades before it reaches the words. */
+.home .inks i:nth-child(3) {
+  top: 0;
+  right: 0;
+  width: 48%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+  background: radial-gradient(circle, #ffd166 0 2.6px, transparent 3px) 0 0 / 14px 14px;
+  mask: linear-gradient(to left, rgb(0 0 0 / 0.75), transparent);
+}
+
+/* Each feature is stamped in one of the inks. */
+.home .features svg {
+  box-sizing: border-box;
+  width: 52px;
+  height: 52px;
+  padding: 13px;
+  border-radius: 50%;
+  color: #fff;
+  background: #c6005c;
+}
+.home .features li:nth-child(4n + 2) svg {
+  background: #1d2b53;
+}
+.home .features li:nth-child(4n + 3) svg {
+  color: #2b1d2e;
+  background: #ffb347;
+}
+.home .features li:nth-child(4n) svg {
+  background: #1f7a8c;
+}
+[data-md-color-scheme="slate"] .home .features li:nth-child(4n + 2) svg {
+  background: #3f57a6;
+}
+
+/* On a phone the words take the whole width, so the inks lie behind the contents below them. */
+@media (max-width: 979px) {
+  .home .inks i:nth-child(1) {
+    top: 34%;
+    right: -18%;
+  }
+  .home .inks i:nth-child(2) {
+    top: 48%;
+    right: 45%;
+  }
+  .home .inks i:nth-child(3) {
+    top: 34%;
+    width: 100%;
+    height: 66%;
+    mask: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+  }
+}

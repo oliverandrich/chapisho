@@ -1,0 +1,179 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}
+{% extends "main.html" %}
+
+{% macro shot(name, alt, width=2880, height=1800, class="") %}
+  {% for scheme in ["light", "dark"] %}
+    <img class="shot only-{{ scheme }} {{ class }}" src="{{ ('assets/shots/' ~ name ~ '-' ~ scheme ~ '.webp') | url }}"
+         alt="{{ alt }}" width="{{ width }}" height="{{ height }}" loading="lazy" decoding="async">
+  {% endfor %}
+{% endmacro %}
+
+{# Each section with its icon and the words that find it in the slash menu. #}
+{% set sections = [
+  ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
+  ("write", "Drafts and versions", "history", "writing editor rewrite compare update"),
+  ("kinds", "Articles, notes, photos, links", "shapes", "post kinds phone"),
+  ("themes", "Themes", "paintbrush", "design look tailwind liquid"),
+  ("replies", "Replies from elsewhere", "messages-square", "mastodon webmentions fediverse reactions"),
+  ("privacy", "What readers give away", "lock", "privacy cookies tracking passkeys"),
+  ("run", "Run your own", "server", "install docker postgresql caddy"),
+] %}
+
+{# `features` is a name of the theme. #}
+{% set abilities = [
+  ("square-pen", "An editor for blocks", "Type / for images, quotes, code, diagrams, videos and more. It saves by itself."),
+  ("history", "Drafts and versions", "Rework a published post unseen, compare versions, and bring one back."),
+  ("shapes", "Four kinds of posts", "Articles, notes, photos and links, each with a feed of its own."),
+  ("library", "Series, tags and search", "Posts in an order of your own, and a search that knows the forms of a word."),
+  ("paintbrush", "Themes", "Pick a color, or upload a theme of your own as a ZIP file."),
+  ("messages-square", "Mastodon and webmentions", "Share posts, collect the replies, and answer them from the studio."),
+  ("key-round", "Private, if you like", "Give a post to those with the link, or put a password in front of the whole blog."),
+  ("zap", "Finished pages", "Readers get stored pages. Caddy can serve them even while the app restarts."),
+] %}
+
+{% block htmltitle %}
+  <title>Chapisho – a self-hosted blog engine</title>
+{% endblock htmltitle %}
+
+{% block container %}
+<div class="home" data-md-component="content">
+  <a id="__skip" tabindex="-1"></a>
+
+  <section class="hero field pink" id="start">
+    {# Three inks printed over each other, as the name comes from printing. #}
+    <div class="inks" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="wrap hero-grid">
+      <div>
+        <h1>chapisho<span class="dot" aria-hidden="true"></span></h1>
+        <p class="entry">cha·pi·sho, <i>noun, Swahili</i>, plural <i>machapisho</i></p>
+        <ol class="senses">
+          <li>A publication.</li>
+          <li>A blog engine for your own server, for articles, notes, photos and links.</li>
+        </ol>
+        <p class="actions">
+          <a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a>
+          <a class="button" href="{{ 'guide/'|url }}">Read the guide</a>
+        </p>
+      </div>
+      <nav class="slash" aria-label="On this page">
+        <p class="line" data-hint>On this page</p>
+        {% for id, title, icon, words in sections %}
+          <a href="#{{ id }}" data-words="{{ words }}">{% include ".icons/lucide/" ~ icon ~ ".svg" %}{{ title }}</a>
+        {% endfor %}
+      </nav>
+    </div>
+    <div class="wrap">
+      {{ shot("editor", "A draft in Chapisho's editor with the slash menu open and the details beside it", class="big") }}
+    </div>
+  </section>
+
+  <section id="features">
+    <div class="wrap split">
+      <div class="text">
+        <h2>One installation. All your blogs.</h2>
+        <p>Your own blog, the one of your choir, and the one you write with friends: each has its own domain, language, theme and team. You update and back up one application.</p>
+        <p>One account is enough for all of them, with a role on each. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins invite the others.</p>
+      </div>
+      {{ shot("blogs", "Three blogs in the menu of the studio, above the posts of one of them") }}
+    </div>
+    <ul class="wrap features">
+      {% for icon, title, text in abilities %}
+        <li>{% include ".icons/lucide/" ~ icon ~ ".svg" %}<h3>{{ title }}</h3><p>{{ text }}</p></li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section id="write">
+    <div class="wrap split flip">
+      <div class="text">
+        <h2>Rewrite in peace</h2>
+        <p>Work on a published post for as long as you like. Readers see the new text when you press <em>Update</em>, and not a word before.</p>
+        <p>Every published version stays. Compare two of them word by word, and take an old one back.</p>
+        <p><a href="{{ 'guide/'|url }}">More about writing</a></p>
+      </div>
+      {{ shot("versions", "Two versions of a post compared, with new words in green and removed ones struck") }}
+    </div>
+  </section>
+
+  <section id="kinds" class="field night">
+    <div class="wrap">
+      <div class="text">
+        <h2>Not everything is an article</h2>
+        <p>A note needs no title, and a photo stands for itself. A link leads to the page you want to talk about. All photos meet again on a page of their own.</p>
+      </div>
+      <div class="phones">
+        {{ shot("phone-blog", "A blog on a phone with an article and a short note", 780, 1688) }}
+        {{ shot("phone-post", "An article on a phone with a cover image of a lighthouse", 780, 1688) }}
+        {{ shot("phone-photos", "The photos of a blog as a grid of squares", 780, 1688) }}
+      </div>
+    </div>
+  </section>
+
+  <section id="themes" class="field sand">
+    <div class="wrap">
+      <div class="text">
+        <h2>Themes</h2>
+        <p>One blog, two themes. Download the one you like better and make it yours. The templates are Liquid, and the server compiles Tailwind CSS during the upload.</p>
+      </div>
+      <div class="pair">
+        {{ shot("blog", "A blog in the default theme") }}
+        {{ shot("plain", "The same blog in the theme Plain, with a serif font and blue links") }}
+      </div>
+    </div>
+  </section>
+
+  <section id="replies">
+    <div class="wrap split flip">
+      <div class="text">
+        <h2>Replies from elsewhere</h2>
+        <p>There is no comment form. What people answer on Mastodon appears below the post, and so do the replies of other blogs.</p>
+        <p>The first reply of a person waits until you approve it.</p>
+      </div>
+      {{ shot("reactions", "Two replies from Mastodon below a post") }}
+    </div>
+  </section>
+
+  <section id="privacy">
+    <div class="wrap">
+      <div class="text">
+        <h2>What readers give away</h2>
+        <p>With the themes that come with Chapisho, a page loads from your server alone, until a reader asks for more.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Fonts and scripts</dt><dd>They come from your server. There is no analytics and no advertising.</dd></div>
+        <div><dt>Videos</dt><dd>YouTube and PeerTube show a preview image from your server. The player loads after a click.</dd></div>
+        <div><dt>Other embeds</dt><dd>Maps, charts and the like wait for a click too, unless you choose otherwise.</dd></div>
+        <div><dt>Posts from Mastodon, Bluesky and X</dt><dd>Chapisho stores a copy as a card, so reading it contacts nobody.</dd></div>
+        <div><dt>Sign-in</dt><dd>Passkeys only, for the people who write. There is no password to leak.</dd></div>
+        <div><dt>AI bots</dt><dd>You decide for each blog: ignore them, block them, or serve them Markdown.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section id="run" class="field pink">
+    <div class="wrap split">
+      <div class="text">
+        <h2>Run your own</h2>
+        <p>One container image and PostgreSQL. Put it behind Caddy, which fetches a certificate for each domain you add.</p>
+        <p class="actions"><a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a></p>
+        <h3>Before you start</h3>
+        <ul class="plain">
+          <li>There is no import from WordPress or Ghost yet.</li>
+          <li>Sharing works with Mastodon. Bluesky is planned.</li>
+          <li>Readers cannot subscribe by email. There are feeds.</li>
+        </ul>
+      </div>
+      <figure class="terminal">
+        <figcaption>The short version of <a href="{{ 'install/'|url }}">the installation</a></figcaption>
+<pre><code><i># set your domain and the secrets in docker/.env, then</i>
+docker compose -f docker/compose.yaml up --build --wait
+
+<i># prints the invitation for the first account</i>
+docker compose -f docker/compose.yaml exec web python manage.py claim</code></pre>
+      </figure>
+    </div>
+  </section>
+
+  <button type="button" class="slash-button" hidden><kbd>/</kbd> Jump to</button>
+</div>
+{% endblock container %}

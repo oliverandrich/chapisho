@@ -8,6 +8,11 @@ docker/Dockerfile
 .venv
 justfile
 tests
+# The product site.
+docs
+site
+site-theme
+zensical.toml
 # What a local installation wrote.
 logs
 media

@@ -66,6 +66,10 @@ dev = [
   "playwright>=1.65.2",
   "mf2py>=2.0.2",
 ]
+# The product site; `mise run build-docs` builds it from docs/.
+docs = [
+  "zensical==0.1.8",
+]
 
 [build-system]
 requires = ["hatchling", "hatch-vcs"]
@@ -80,6 +84,10 @@ fallback-version = "0.0.0"
 # The editable install keeps the version of its build; a new commit or tag builds it again.
 cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true } }]
 
+
+# Directories the license task checks besides the defaults; see .mise/tasks/license.
+[tool.license]
+extra-paths = ["docs/assets/css", "docs/assets/js", "site-theme", "zensical.toml"]
 
 [tool.ty.src]
 exclude = ["**/migrations"]
