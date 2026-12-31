@@ -344,7 +344,7 @@ Versions do not hold the series, since a restoration would change the pages of o
 `Entry.updated_at` dates the last change that readers saw, and `entry.draft.updated_at` the last one of the draft.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
 `html-to-markdown` turns the HTML of `content.py` into Markdown, so a new node type needs one renderer only.
-`<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support.
+`<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support. It names the author by the rule of `author_of()`.
 `AIBotMiddleware` in `<package>/bots.py` follows `Site.ai_bots`. Its bot list comes from django-bots, so update that package regularly.
 `EDITOR_TEXTS` in `writing.py` lists every text of the editor, so one catalogue holds all translations.
 `EDITOR_ICONS` names the Lucide icons that these scripts show. A test compares both lists with them.

@@ -4,8 +4,9 @@
 from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
+from model_bakery import baker
 
-from chapisho.models import Image, Page, Post, Site
+from chapisho.models import Image, Page, Post, Site, User
 from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_bots import BROWSER, GPTBOT, agent
@@ -54,6 +55,25 @@ class EntryTest(MarkdownCase):
             "Salt & wind\n",
         )
         self.assert_markdown(response)
+
+    def test_the_author(self):
+        ada = baker.make(User, username="login", name='Ada "Countess"', slug="ada")
+        post = self.published(author=ada)
+        page = self.published(Page, slug="about", author=ada)
+
+        def lines(entry: Post | Page) -> list[str]:
+            text = self.visit(f"/{entry.address}.md").content.decode()
+            return [line for line in text.splitlines() if line.startswith("author")]
+
+        self.assertEqual(lines(post), [])
+
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
+        self.assertEqual(lines(post), ['author: "Ada \\"Countess\\""'])
+        self.assertEqual(lines(page), [])
+
+        # The username is the login.
+        User.objects.filter(pk=ada.pk).update(name="")
+        self.assertEqual(lines(post), [])
 
     def updated(self, post: Post) -> str:
         post.refresh_from_db()

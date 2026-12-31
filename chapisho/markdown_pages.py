@@ -109,11 +109,13 @@ def require_support(site: Site) -> None:
 def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     site = request.current_site
     url = request.build_absolute_uri(blog.entry_path(entry))
+    author = blog.author_of(entry)
     # The title of a start page is a name for the studio, and HTML shows no heading either.
     heading = "" if entry.is_start_page else entry.title
     details = {
         "title": site.name if entry.is_start_page else entry.title,
         "description": entry.excerpt,
+        "author": author.name if author else "",
         "url": url,
         "site": site.name,
         "language": site.language,
