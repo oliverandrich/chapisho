@@ -3,7 +3,7 @@ from datetime import timedelta
 from unittest import mock
 
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError, connection, transaction
 from django.test import TestCase
 from django.utils import timezone
 from model_bakery import baker
@@ -200,6 +200,19 @@ class EntryTest(TestCase):
         for slug in ("a/b", "a b", "ü", "x" * 101):
             with self.subTest(slug), self.assertRaises(ValidationError):
                 post.take_address(slug)
+
+
+class PostTest(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        cls.site = Site.objects.create(name="one", slug="one")
+
+    def test_a_list_for_readers_can_use_an_index(self):
+        found = self.site.posts.public().order_by("-published_at", "-pk")[:10]
+        with connection.cursor() as cursor:
+            cursor.execute("SET LOCAL enable_seqscan = off")
+            cursor.execute("SET LOCAL enable_sort = off")
+        self.assertIn("post_in_lists", found.explain())
 
 
 class TagTest(TestCase):

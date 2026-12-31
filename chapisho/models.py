@@ -1164,6 +1164,15 @@ class Post(Entry):
     class Meta(Entry.Meta):
         verbose_name = _("post")
         verbose_name_plural = _("posts")
+        indexes = [
+            *Entry.Meta.indexes,
+            # Has the condition and the order of the lists for readers.
+            models.Index(
+                fields=["site", "-published_at", "-id"],
+                condition=models.Q(status="published", trashed_at__isnull=True, is_unlisted=False),
+                name="post_in_lists",
+            ),
+        ]
         constraints = [
             *Entry.Meta.constraints,
             models.UniqueConstraint(fields=["site", "code"], name="one_post_per_code"),
