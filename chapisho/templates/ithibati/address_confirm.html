@@ -29,7 +29,7 @@
                 <p>
                     {% blocktranslate with address=pending.address %}Identify your account by {{ address }} from now on?{% endblocktranslate %}
                 </p>
-                <button class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong">
+                <button class="button-main">
                     {% translate "Change the address" %}
                 </button>
             </form>
@@ -42,7 +42,7 @@
                 <p>{% translate "Sign in with the account that asked for the new address." %}</p>
                 <a href="{% url 'ithibati:login' %}?next={{ request.path|urlencode }}"
                    class="text-accent underline">{% translate "Sign in" %}</a>
-                <p class="text-sm text-gray-600 dark:text-gray-400">{% translate "This tab keeps the link meanwhile." %}</p>
+                <p class="text-muted text-sm">{% translate "This tab keeps the link meanwhile." %}</p>
             </div>
         {% endif %}
     </div>

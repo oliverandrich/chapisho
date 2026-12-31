@@ -8,8 +8,8 @@
 {% block card %}
     {% include "ithibati/_assets.html" %}
     <div>
-        <h1 class="text-2xl font-semibold">{% translate "Email address" %}</h1>
-        <p class="text-gray-600 dark:text-gray-400">{{ user.get_username }}</p>
+        <h1 class="page-title">{% translate "Email address" %}</h1>
+        <p class="text-muted">{{ user.get_username }}</p>
     </div>
     <p>
         {% translate "Your account is identified by this address. A new one takes effect once you follow the link sent there. Your passkeys and sessions stay." %}
@@ -26,17 +26,17 @@
                    maxlength="254"
                    value="{{ value }}"
                    placeholder="name@example.org"
-                   class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-gray-900">
+                   class="field-box">
         </label>
         {% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
         <div>
-            <button class="cursor-pointer rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-strong">
+            <button class="button-main">
                 {% translate "Send the link" %}
             </button>
         </div>
     </form>
     {% if pending %}
-        <p id="address-pending" class="text-sm text-gray-600 dark:text-gray-400">
+        <p id="address-pending" class="text-muted text-sm">
             {% blocktranslate with address=pending.address date=pending.expires_at|date:"SHORT_DATE_FORMAT" %}A link to {{ address }} is waiting to be followed until {{ date }}.{% endblocktranslate %}
         </p>
     {% endif %}

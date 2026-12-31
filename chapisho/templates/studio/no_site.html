@@ -14,6 +14,6 @@
     {% endif %}
     <form method="post" action="{% url 'ithibati:logout' %}" hx-boost="false">
         {% csrf_token %}
-        <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">{% translate "Sign out" %}</button>
+        <button class="button-plain">{% translate "Sign out" %}</button>
     </form>
 {% endblock card %}

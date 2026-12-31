@@ -24,7 +24,7 @@
             {# passkeys.mjs enables the button once a press works. #}
             <button type="button"
                     data-passkey-button
-                    class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong disabled:cursor-not-allowed disabled:opacity-50"
+                    class="button-main disabled:cursor-not-allowed disabled:opacity-50"
                     disabled>
                 {% translate "Confirm with a passkey" %}
             </button>
@@ -41,10 +41,10 @@
                        autocapitalize="none"
                        spellcheck="false"
                        required
-                       class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono dark:border-gray-600 dark:bg-gray-900">
+                       class="field-box font-mono">
             </label>
             {% for error in form.code.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
-            <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 text-center font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">
+            <button class="button-plain">
                 {% translate "Confirm" %}
             </button>
         </form>

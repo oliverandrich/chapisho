@@ -6,13 +6,13 @@
     </ol>
     <div class="flex gap-3">
         <button type="button"
-                class="flex-1 cursor-pointer rounded-md border border-gray-300 px-4 py-2 text-center font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700"
+                class="button-plain flex-1"
                 data-copy-codes
                 data-copied="{% translate "Copied" %}"
                 hidden>{% translate "Copy codes" %}</button>
         {% if continue_url %}
             {# A full page load: the account may be signed in now, which changes the whole page. #}
-            <a class="flex-1 rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+            <a class="button-main flex-1 text-center aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
                data-continue
                hx-boost="false"
                href="{{ continue_url }}">{% translate "Continue" %}</a>

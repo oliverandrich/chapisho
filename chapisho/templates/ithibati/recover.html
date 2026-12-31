@@ -24,10 +24,10 @@
                        autocapitalize="none"
                        spellcheck="false"
                        required
-                       class="w-full rounded-md border border-gray-300 bg-white px-3 py-2 font-mono dark:border-gray-600 dark:bg-gray-900">
+                       class="field-box font-mono">
             </label>
             {% for error in form.code.errors %}<p class="error-message">{{ error }}</p>{% endfor %}
-            <button class="cursor-pointer rounded-md bg-accent px-4 py-2 text-center font-medium text-on-accent hover:bg-accent-strong">
+            <button class="button-main">
                 {% translate "Sign in" %}
             </button>
         </form>

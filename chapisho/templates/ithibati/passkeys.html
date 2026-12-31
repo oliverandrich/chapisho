@@ -9,7 +9,7 @@
 {% block card %}
     {% include "ithibati/_assets.html" %}
     {% if error %}<p class="error-message" role="alert">{{ error }}</p>{% endif %}
-    <ul class="flex flex-col divide-y divide-gray-300 dark:divide-gray-600">
+    <ul class="flex flex-col divide-y divide-zinc-200 dark:divide-zinc-800">
         {% for passkey in passkeys %}
             <li class="flex flex-col gap-2 py-3">
                 <form method="post"
@@ -22,13 +22,13 @@
                            value="{{ passkey.label }}"
                            placeholder="{{ passkey }}"
                            maxlength="100"
-                           class="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-3 py-2 dark:border-gray-600 dark:bg-gray-900">
-                    <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">
+                           class="field-box min-w-0 flex-1">
+                    <button class="button-plain">
                         {% translate "Rename" %}
                     </button>
                 </form>
                 <div class="flex items-center justify-between gap-2">
-                    <span class="text-sm text-gray-600 dark:text-gray-400">
+                    <span class="text-muted text-sm">
                         {% blocktranslate with created=passkey.created_at|date:"SHORT_DATE_FORMAT" %}Added {{ created }}{% endblocktranslate %}
                         {% if passkey.last_used_at %}
                             · {% blocktranslate with used=passkey.last_used_at|date:"SHORT_DATE_FORMAT" %}last used {{ used }}{% endblocktranslate %}
@@ -37,7 +37,7 @@
                     <button type="button"
                             popovertarget="delete-{{ passkey.pk }}"
                             aria-label="{% blocktranslate with name=passkey.label|default:passkey %}Delete {{ name }}{% endblocktranslate %}"
-                            class="cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400">{% translate "Delete" %}</button>
+                            class="button-danger">{% translate "Delete" %}</button>
                     <div id="delete-{{ passkey.pk }}" popover class="popup-panel text-sm">
                         <form method="post" action="{% url 'ithibati:delete_passkey' passkey.pk %}">
                             {% csrf_token %}
@@ -59,7 +59,7 @@
         <div>
             <button type="button"
                     data-passkey-button
-                    class="cursor-pointer rounded-md bg-accent px-4 py-2 font-medium text-on-accent hover:bg-accent-strong">
+                    class="button-main">
                 {% translate "Add a passkey" %}
             </button>
         </div>
@@ -69,9 +69,9 @@
     {# Not boosted: it ends this session too, which changes the whole page. #}
     <form method="post" action="{% url 'ithibati:end_sessions' %}" hx-boost="false" class="flex flex-col items-start gap-2">
         {% csrf_token %}
-        <button class="cursor-pointer rounded-md border border-gray-300 px-4 py-2 font-medium hover:bg-gray-200 dark:border-gray-600 dark:hover:bg-gray-700">
+        <button class="button-plain">
             {% translate "Sign out on all devices" %}
         </button>
-        <p class="text-sm text-gray-600 dark:text-gray-400">{% translate "Every browser signed in to this account has to sign in again." %}</p>
+        <p class="text-muted text-sm">{% translate "Every browser signed in to this account has to sign in again." %}</p>
     </form>
 {% endblock card %}
