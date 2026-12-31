@@ -315,6 +315,21 @@ class SiteLookTest(BrowserTestCase):
                 found = page.evaluate("document.documentElement.scrollWidth")
                 self.assertLessEqual(found, 390)
 
+    def test_each_title_in_the_archive_takes_one_line(self):
+        for kind in ("article", "link", "photo", "note"):
+            title = "" if kind == "note" else "A very long title " * 12
+            Post(site=self.site, kind=kind, title=title, content=written("Sand " * 60)).publish()
+
+        self.page.set_viewport_size({"width": 700, "height": 800})
+        self.page.goto(f"{self.blog}/archive/")
+        titles = self.page.locator("main li a > span")
+        expect(titles).to_have_count(4)
+        for title in titles.all():
+            expect(title).to_have_css("-webkit-line-clamp", "1")
+            height = title.evaluate("e => e.offsetHeight")
+            line = title.evaluate("e => parseFloat(getComputedStyle(e).lineHeight)")
+            self.assertAlmostEqual(height, line, delta=1)
+
     def test_an_editor_changes_a_tag(self):
         post = Post(site=self.site, title="Beach", content=written("Sand"))
         post.publish()
