@@ -50,7 +50,7 @@ services:
       caddy_1.@feed.path_regexp: feed ^/((tag|author)/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$$
       caddy_1.@feed.file: "{path}"
       caddy_1.@card.method: GET HEAD
-      caddy_1.@card.path: /card/*.jpg /card/*/*.jpg
+      caddy_1.@card.path_regexp: card ^/card/.+\.jpg$$
       caddy_1.@card.file: "{path}"
       caddy_1.@media.method: GET HEAD
       caddy_1.@media.path: /media/*

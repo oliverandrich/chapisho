@@ -24,7 +24,7 @@ from structlog.contextvars import bind_contextvars, clear_contextvars, get_conte
 from model_bakery import baker
 
 from chapisho import bots, page_files, tasks
-from chapisho.models import Domain, Mention, Page, Post, ProfileLink, Site, User
+from chapisho.models import Domain, Mention, Page, Post, ProfileLink, Series, Site, User
 from chapisho.passwords import make_password
 from tests.test_page_cache import HOST, PageCacheCase
 
@@ -43,6 +43,37 @@ class PolicyTest(SimpleTestCase):
         for start, rest in cases.items():
             with self.subTest(start + rest):
                 self.assertEqual(page_files.with_policy(start + rest, policy), start + meta + rest)
+
+
+def caddy_patterns() -> re.Pattern[str]:
+    """The paths of all labels that let Caddy answer with a file of a blog."""
+
+    labels = (settings.BASE_DIR / "docker/caddy.yaml").read_text()
+    found = []
+    for name in ("page", "markdown", "feed", "card", "text"):
+        [(kind, value)] = re.findall(rf"caddy_1\.@{name}\.(path|path_regexp): (.+)", labels)
+        if kind == "path_regexp":
+            # The name of the expression comes first. Compose needs a second dollar sign.
+            found.append(value.split(" ", 1)[1].replace("$$", "$"))
+        else:
+            found += map(glob, value.strip('"').split())
+    return re.compile("|".join(f"(?:{each})" for each in found))
+
+
+def glob(pattern: str) -> str:
+    """A path as Caddy reads it. A star matches a slash only at the start or at the end."""
+
+    parts = [re.escape(part) for part in pattern.split("*")]
+    is_wide = len(parts) == 2 and "" in parts
+    return (".*" if is_wide else "[^/]*").join(parts)
+
+
+def requested(name: str) -> str:
+    """The path that a reader asks for to get this file."""
+
+    if name.endswith("/index.md"):
+        return f"/{name.removesuffix('/index.md')}.md"
+    return "/" + name.removesuffix("index.html")
 
 
 class LabelsTest(SimpleTestCase):
@@ -111,6 +142,25 @@ class WrittenTest(PageFilesCase):
         self.assertNotIn("page/3/index.html", names)
         self.assertFalse([name for name in names if name.endswith((".md", "llms.txt"))])
         self.assertIn("Tea", self.text(f"{self.post.address}/index.html"))
+
+    def test_caddy_finds_every_file(self):
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True, ai_bots=Site.AIBots.SUPPORT)
+        ada = baker.make(User, name="Ada", slug="ada")
+        series = Series.objects.create(site=self.site, name="Trip", slug="trip")
+        Post.objects.filter(pk=self.post.pk).update(author=ada, series=series)
+        self.post.set_tags(["Sea"])
+        self.published(Page, title="About", slug="about")
+        self.update()
+
+        names = self.names()
+        # One of each kind, or the test would say nothing about it.
+        for start in ("card/entry/", "card/tag/", "card/author/", "series/trip/", "about/"):
+            self.assertTrue([name for name in names if name.startswith(start)], start)
+        self.assertTrue([name for name in names if re.fullmatch(r"card/[\w-]+\.jpg", name)])
+
+        patterns = caddy_patterns()
+        missing = {name for name in names if not patterns.fullmatch(requested(name))}
+        self.assertEqual(missing, set(), "docker/caddy.yaml needs a label for these files.")
 
     def test_the_start_page_follows_the_authors(self):
         ada = baker.make(User, name="Ada", slug="ada", is_superuser=True)
