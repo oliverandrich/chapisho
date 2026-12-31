@@ -12,7 +12,7 @@ from django.tasks import task
 from chapisho import outbound
 from chapisho.mentions import PAGE_TYPES
 from chapisho.microformats import title_of
-from chapisho.models import Post
+from chapisho.models import Post, PostDraft
 
 
 def title_at(url: str) -> str:
@@ -39,3 +39,6 @@ def load_title(pk: int, url: str) -> None:
             for post in found:
                 post.reference_title = title
                 post.save(update_fields=["reference_title"])
+            for draft in PostDraft.objects.filter(entry=pk, reference=url):
+                draft.reference_title = title
+                draft.save(update_fields=["reference_title"])

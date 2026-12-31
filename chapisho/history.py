@@ -22,13 +22,19 @@ from reversion.models import Version
 
 from chapisho import content, images
 from chapisho.blog import find_entry
-from chapisho.comparison import Comparison, compare, lead_to_blog, state_of_entry, state_of_version
+from chapisho.comparison import (
+    Comparison,
+    compare,
+    lead_to_blog,
+    state_of_entry,
+    state_of_version,
+)
 from chapisho.lists import chosen
-from chapisho.models import TEXT, Entry, EntryVersion, Post, User
+from chapisho.models import Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
-from chapisho.versions import about, holds, in_progress, replace_text, versions
-from chapisho.writing import editable, entries, entry_url, entry_view
+from chapisho.versions import about, discard, holds, restore, versions
+from chapisho.writing import editable, entries, entry_url, entry_view, usable_images
 
 
 @dataclass
@@ -136,7 +142,7 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         else "",
         "lost_images": len(needed - pictures.keys()),
         "is_published": is_published(version),
-        "is_present": holds(version, in_progress(entry)),
+        "is_present": holds(version, entry.draft),
     }
 
 
@@ -184,7 +190,7 @@ def show_versions(
         # A phone shows either the timeline or the version.
         "is_chosen": version_pk is not None,
     }
-    if may_discard(entry):
+    if entry.has_changes:
         context["discard_url"] = entry_url("discard", entry, query=filters)
     if version:
         context |= shown_version(access, entry, version)
@@ -224,13 +230,6 @@ def delete_version(
     return redirect(entry_url("versions", entry, query=request.GET))
 
 
-def may_discard(entry: Entry) -> bool:
-    """Whether readers see another text than the editor, or the details of a version wait."""
-
-    waits = entry.status == Entry.Status.PUBLISHED and entry.restored_from_id is not None
-    return entry.has_changes or waits
-
-
 def locked(access: Access, model: type[Entry], pk: int) -> Entry:
     return editable(access, entries(access, model).select_for_update(of=("self",)), pk)
 
@@ -241,11 +240,21 @@ def locked(access: Access, model: type[Entry], pk: int) -> Entry:
 def restore_version(
     request: HttpRequest, access: Access, pk: int, model: type[Entry], version_pk: int
 ) -> HttpResponse:
-    """Puts the text of a version into the draft. Readers see it after publishing."""
+    """Puts a version into the draft. Readers see it after publishing."""
 
     entry = locked(access, model, pk)
     version = get_object_or_404(versions(entry), pk=version_pk)
-    replace_text(entry, version.field_dict, access.user_id, version)
+
+    number = version.field_dict["card_image_id"]
+    has_card = not number or usable_images(access, entry).filter(pk=number).exists()
+    restore(entry, version, access.user_id, with_card=has_card)
+
+    message = _("This is an older version.")
+    if entry.status == Entry.Status.PUBLISHED:
+        message = _("This is an older version. Readers see it once you update.")
+    if not has_card:
+        message += " " + _("Its preview image is not available, so the present one stays.")
+    messages.info(request, message)
     return redirect(entry_url("edit", entry, query=request.GET))
 
 
@@ -255,11 +264,10 @@ def restore_version(
 def discard_changes(
     request: HttpRequest, access: Access, pk: int, model: type[Entry]
 ) -> HttpResponse:
-    """Puts the text that readers see into the draft."""
+    """Puts what readers see into the draft."""
 
     entry = locked(access, model, pk)
-    if may_discard(entry):
-        public = {name: getattr(entry, name) for name in TEXT}
-        replace_text(entry, public, access.user_id)
+    if entry.has_changes:
+        discard(entry, access.user_id)
         messages.success(request, _("The unpublished changes are discarded."))
     return redirect(entry_url("edit", entry, query=request.GET))

@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from chapisho import cards, content
 from chapisho.cards import Card
 from chapisho.images import DAMAGED, picture
-from chapisho.models import Entry, Image, Post, Site, Tag, Text, User
+from chapisho.models import Entry, Image, Post, PostDetails, Site, Tag, Text, User
 
 ONE_YEAR = 60 * 60 * 24 * 365
 
@@ -92,18 +92,18 @@ def card_for(site: Site, entry: Entry, text: Text) -> Card:
     if entry.is_start_page:
         # The title is a name for the studio, such as "Start". The page does not show it.
         title = site.name
-    title = entry.share_title or title or content.excerpt(state, 120)
-    if isinstance(entry, Post):
-        title = title or entry.reference_name
+    title = text.share_title or title or content.excerpt(state, 120)
+    if isinstance(text, PostDetails):
+        title = title or text.reference_name
     # A page has no code, but its number stays too.
     seed = entry.code if isinstance(entry, Post) else f"page-{entry.pk}"
     card = titled_card(site, title, seed, entry.author)
 
-    if entry.card_is_drawn:
+    if text.card_is_drawn:
         return card
 
     shown = list(content.shown_image_ids(state))
-    if image := entry.card_image:
+    if image := text.card_image:
         # It may be the preview of a video in the text.
         alt = dict(reversed(shown)).get(image.pk) or image.alt or card.alt
         return replace(card, image=str(image.file.name), photo="", alt=alt)
@@ -126,9 +126,10 @@ def thumbnails(site: Site, entries: Iterable[Entry]) -> dict[int, content.Pictur
 
     candidates = {}
     for entry in entries:
-        numbers = [number for number, _title in content.shown_image_ids(entry.draft.shown_content)]
-        if entry.card_image_id and not entry.card_is_drawn:
-            numbers.insert(0, entry.card_image_id)
+        draft = entry.draft
+        numbers = [number for number, _title in content.shown_image_ids(draft.shown_content)]
+        if draft.card_image_id and not draft.card_is_drawn:
+            numbers.insert(0, draft.card_image_id)
         candidates[entry.pk] = numbers
 
     found = Image.objects.filter(site=site).in_bulk(set().union(*candidates.values()))

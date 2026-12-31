@@ -155,7 +155,7 @@ class PickerTest(EditorCase):
         self.button("Save the details", panel).click()
         expect(self.page.get_by_text("Saved.", exact=True)).to_be_visible()
         post.refresh_from_db()
-        self.assertEqual(post.card_image, self.images["tea"])
+        self.assertEqual(post.draft.card_image, self.images["tea"])
 
     def test_a_lost_session_says_so(self):
         self.new_post()

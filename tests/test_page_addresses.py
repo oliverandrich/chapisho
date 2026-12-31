@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.utils import timezone
 
 from chapisho.models import Domain, Membership, Page
-from tests.entries import make_entry
+from tests.entries import make_entry, update_draft
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
 
@@ -18,7 +18,7 @@ class ChangedInStudioTest(PublishingCase):
         page = self.draft(model=Page, draft__title="About")
         self.act(page, "publish")
         # A draft may lose its address before it is published again.
-        for action, slug in (("save", "me"), ("draft", ""), ("publish", "us")):
+        for action, slug in (("publish", "me"), ("draft", ""), ("publish", "us")):
             self.act(page, action, slug=slug)
 
         for address in ("about", "me"):
@@ -32,7 +32,8 @@ class FormerAddressTest(BlogCase):
     def moved(self, *slugs: str) -> Page:
         page = self.published(Page, slug=slugs[0])
         for slug in slugs[1:]:
-            page.take_address(slug)
+            page.draft.slug = slug
+            page.publish()
         return page
 
     def test_an_address_may_come_back(self):
@@ -48,8 +49,9 @@ class FormerAddressTest(BlogCase):
         self.assertEqual(self.get("/a/", host="bob.example").status_code, 404)
 
     def test_an_address_of_a_draft_is_not_kept(self):
-        page = make_entry(Page, site=self.site, draft__title="Plan", slug="secret")
-        page.take_address("plan")
+        page = make_entry(Page, site=self.site, draft__title="Plan", draft__slug="secret")
+        update_draft(page, slug="plan")
+        page.refresh_from_db()
         page.publish()
         self.assertEqual(self.get("/secret/").status_code, 404)
 

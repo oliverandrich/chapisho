@@ -158,10 +158,10 @@ def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpRespo
     get_object_or_404(MastodonAccount, site=access.site)
 
     # The field may hold anything while somebody types.
-    post.slug = slugify(request.GET.get("slug", "")) or post.slug
+    slug = slugify(request.GET.get("slug", "")) or post.draft.slug
     status = compose(
         post,
-        url=blog_url(access.site, entry_path(post)) or "",
+        url=blog_url(access.site, entry_path(post, post.draft.address_with(slug))) or "",
         tags=request.GET.get("tags", "").split(","),
         own=request.GET.get("mastodon_text", ""),
         is_public=False,

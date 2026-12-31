@@ -222,7 +222,7 @@ class CustomHtmlTest(EditorCase):
                 script = 'document.querySelector("i").textContent = "ran"'
                 html = f'{CODE}<b style="color: rgb(7, 8, 9)">c</b><i></i><script>{script}</script>'
                 post = self.holding(html, size="wide")
-                post.slug = f"a-{theme}"
+                post.draft.slug = f"a-{theme}"
                 post.publish(timezone.now())
                 port = urlsplit(self.live_server_url).port
                 self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
@@ -249,7 +249,7 @@ class CustomHtmlTest(EditorCase):
                 self.site.theme = theme
                 self.site.save()
                 post = self.holding(html)
-                post.slug = f"b-{theme}"
+                post.draft.slug = f"b-{theme}"
                 post.publish(timezone.now())
                 port = urlsplit(self.live_server_url).port
                 self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
@@ -273,7 +273,7 @@ class CustomHtmlTest(EditorCase):
         self.assertEqual(hidden, 0)
 
     def read(self, post: Post, host: str = "ada.localhost") -> None:
-        post.slug = "a"
+        post.draft.slug = "a"
         post.publish(timezone.now())
         port = urlsplit(self.live_server_url).port
         self.page.goto(f"http://{host}:{port}/{post.address}/")

@@ -84,7 +84,7 @@ class LinksTest(LookCase):
         self.assertNotContains(self.get(), "Secret plan")
         self.assertContains(self.client.get(MENUS), "Not published")
 
-        page.slug = "plan"
+        page.draft.slug = "plan"
         page.publish()
         self.assertIn('<a href="/plan/">Secret plan</a>', without_classes(self.get().text))
 

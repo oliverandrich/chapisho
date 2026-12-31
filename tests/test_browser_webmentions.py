@@ -111,7 +111,7 @@ class WebmentionTest(BrowserTestCase):
         post = make_entry(
             Post, site=self.bob, draft__title="Beach", kind="link", reference=self.address
         )
-        post.reference_kind = "repost"
+        post.draft.reference_kind = "repost"
         post.draft.content = written("Sand between the toes. " * 20)
         post.draft.save()
         post.publish()

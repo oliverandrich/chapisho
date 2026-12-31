@@ -6,12 +6,13 @@ from pathlib import Path
 from typing import Any
 
 from django.conf import settings
+from django.core.exceptions import ValidationError
 from django.test import SimpleTestCase
 from django.urls import reverse
 from model_bakery import baker
 
 from chapisho import sharing
-from chapisho.models import Domain, Image, Page, PageDraft, Post, PostDraft, Site
+from chapisho.models import SEARCH_FIELDS, Domain, Image, Page, PageDraft, Post, PostDraft, Site
 from chapisho.rights import Role
 from tests.entries import make_entry
 from tests.test_media import showing
@@ -19,6 +20,21 @@ from tests.test_status_text import paragraph
 from tests.test_writing import WritingCase
 
 HOST = "ada.example"
+DETAILS = {
+    "slug": "unready",
+    "share_title": "unready headline",
+    "share_description": "unready description",
+    "card_is_drawn": True,
+}
+DETAILS_OF_POSTS = {
+    "reference": "https://unready.example/",
+    "reference_title": "unready page",
+    "mastodon_text": "unready status",
+    "is_unlisted": True,
+    "password": "unready password",
+    "new_tags": ["unready tag"],
+    "new_series": "unready series",
+}
 
 
 class DraftCase(WritingCase):
@@ -54,8 +70,11 @@ class DraftCase(WritingCase):
             model, site=self.site, author=self.author, draft__revision=1, **text, **fields
         )
         entry.publish()
-        for name, value in self.text("unready").items():
+        for name, value in (self.text("unready") | DETAILS).items():
             setattr(entry.draft, name, value)
+        if isinstance(entry, Post):
+            for name, value in DETAILS_OF_POSTS.items():
+                setattr(entry.draft, name, value)
         entry.draft.save()
         return entry
 
@@ -151,7 +170,52 @@ class TemplateTest(SimpleTestCase):
         self.assertGreater(found, 30)
 
 
+class PublishTest(DraftCase):
+    def test_publishing_takes_text_and_details_over(self):
+        post = self.changed(slug="fog")
+        self.assertTrue(post.has_changes)
+        post.publish()
+
+        post = Post.objects.get()
+        self.assertFalse(post.has_changes)
+        for name, value in (DETAILS | DETAILS_OF_POSTS).items():
+            if not name.startswith("new_"):
+                self.assertEqual(getattr(post, name), value, name)
+        self.assertEqual([tag.name for tag in post.tags.all()], ["unready tag"])
+        assert post.series
+        self.assertEqual(post.series.name, "unready series")
+        self.assertEqual((post.draft.new_tags, post.draft.new_series), ([], ""))
+
+    def test_every_detail_is_a_change(self):
+        post = self.changed(slug="fog")
+        details = DETAILS | DETAILS_OF_POSTS
+        # What the other page calls itself comes from there.
+        del details["reference_title"]
+        for name, value in details.items():
+            with self.subTest(name=name):
+                post.reset_draft()
+                self.assertFalse(post.has_changes)
+                setattr(post.draft, name, value)
+                self.assertTrue(post.has_changes)
+
+    def test_a_refused_address_leaves_everything_as_it_was(self):
+        make_entry(Page, site=self.site, slug="unready").publish()
+        page = self.changed(Page, slug="fog")
+        with self.assertRaises(ValidationError):
+            page.publish()
+        page.refresh_from_db()
+        self.assertEqual((page.slug, page.title), ("fog", "readable title"))
+
+
 class ModelTest(WritingCase):
+    def test_the_models_agree_about_the_details(self):
+        for model, drafts in ((Post, PostDraft), (Page, PageDraft)):
+            of_draft = {field.attname for field in drafts._meta.concrete_fields}
+            shared = {field.attname for field in model._meta.concrete_fields} & of_draft
+            # The date of the draft is its own, and publish() knows about the others.
+            own = {"updated_at", *SEARCH_FIELDS, "reference_title", "series_id"}
+            self.assertEqual(shared - own, set(model.COPIED))
+
     def test_every_entry_has_a_draft(self):
         for model, drafts in ((Post, PostDraft), (Page, PageDraft)):
             with self.subTest(model.__name__):

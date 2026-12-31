@@ -23,9 +23,8 @@ from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.safestring import SafeString
 from django.utils.text import slugify
-from django.utils.translation import get_language, gettext
+from django.utils.translation import get_language, gettext, pgettext_lazy
 from django.utils.translation import gettext_lazy as _
-from django.utils.translation import pgettext_lazy
 from ithibati.models import Invitation
 from ithibati.validators import AddressValidator, UsernameValidator
 from pictures.models import Picture, PictureField, PictureFieldFile
@@ -36,8 +35,8 @@ from chapisho.content import (
     excerpt,
     host_name,
     image_ids,
-    placed_image_ids,
     is_empty,
+    placed_image_ids,
     plain_text,
     render_description,
     search_text,
@@ -45,7 +44,6 @@ from chapisho.content import (
 )
 from chapisho.hosts import HostField
 from chapisho.search_index import vector_of
-
 
 GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
 
@@ -738,9 +736,9 @@ class EntryQuerySet(models.QuerySet):
         return self.filter(trashed_at__isnull=False)
 
     def dated(self):
-        """With the `date` that people look for: the publication, or else the last change."""
+        """With the `date` that people look for: the publication, its plan or the last change."""
 
-        return self.alias(date=Coalesce("published_at", "draft__updated_at"))
+        return self.alias(date=Coalesce("published_at", "draft__published_at", "draft__updated_at"))
 
     def in_series(self):
         """The parts of a series in their order."""
@@ -755,9 +753,11 @@ class EntryQuerySet(models.QuerySet):
     def with_drafts(self):
         """Loads the drafts along, for a list in the studio."""
 
-        return self.select_related("draft").defer(
+        found = self.select_related("draft").defer(
             *SEARCH_FIELDS, *(f"draft__{name}" for name in SEARCH_FIELDS)
         )
+        # `has_changes` compares the tags.
+        return found.prefetch_related("tags", "draft__tags") if self.model is Post else found
 
     def last_written_first(self):
         """In the order of the last change by somebody in the studio."""
@@ -791,10 +791,12 @@ class KeptEntryManager(EntryManager):
 
 
 class Text(models.Model):
-    """The text of a post or page, for its readers or in progress."""
+    """The text and the details of a post or page, for its readers or in progress."""
 
     TITLE_LENGTH = 250
     EXCERPT_LENGTH = 300
+    # Fields that the search reads besides the text.
+    SEARCHED_TOO: tuple[str, ...] = ()
 
     title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
@@ -803,6 +805,27 @@ class Text(models.Model):
     excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
     # The image above the text, as content.read_cover() returns it, or an empty object.
     cover = models.JSONField(_("cover image"), default=dict, blank=True)
+    # A draft has none until somebody chooses one. Publishing then makes one from the title, which a
+    # post without a title does not have.
+    slug = models.SlugField(_("address"), max_length=SLUG_LENGTH, blank=True)
+    # Of a draft, the date that somebody plans.
+    published_at = models.DateTimeField(_("published at"), null=True, blank=True)
+    # Stands for the entry on other sites. Without one, sharing.py chooses.
+    card_image = models.ForeignKey(
+        "Image",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="+",
+        verbose_name=_("preview image"),
+    )
+    # The card with the title, although the text has an image.
+    card_is_drawn = models.BooleanField(default=False, editable=False)
+    # What other sites show with a link. Empty stands for the words of the entry itself.
+    share_title = models.CharField(_("title when shared"), max_length=TITLE_LENGTH, blank=True)
+    share_description = models.CharField(
+        _("description when shared"), max_length=EXCERPT_LENGTH, blank=True
+    )
     # The words for the search. save() keeps both up to date.
     search_text = models.TextField(blank=True, editable=False)
     search_vector = SearchVectorField(null=True, editable=False)
@@ -837,27 +860,36 @@ class Text(models.Model):
 
         return image_ids(with_cover(self.content or {}, self.cover))
 
-    def index_text(self, language: str, cover: dict, others: Iterable[str]) -> None:
+    @property
+    def shown_image_ids(self) -> set[int]:
+        """The same with the preview image."""
+
+        return self.image_ids | ({self.card_image_id} if self.card_image_id else set())
+
+    def index_text(self, language: str, cover: dict) -> None:
         """Set the fields for the search."""
 
+        others = [getattr(self, name) for name in self.SEARCHED_TOO]
         text = search_text(self.title, self.excerpt, self.content, cover, *others)
         values = (models.Value(each) for each in (self.title, self.excerpt, text))
         self.search_text, self.search_vector = text, vector_of(language, *values)
 
 
-# What publishing copies from the draft.
 TEXT = ("title", "content", "excerpt", "cover")
 
 
 class Entry(Text):
     """What posts and pages share: everything that readers see.
 
-    `draft` holds the text in progress, which the editor saves on its own. Only publishing copies
-    it.
+    `draft` holds the text and the details in progress. Only publish() copies them.
     """
 
-    # Fields of a post that the search reads besides the texts of all entries.
-    SEARCHED_TOO: tuple[str, ...] = ()
+    # What publishing copies, and what makes an entry differ from its draft.
+    COPIED: tuple[str, ...] = (
+        *TEXT,
+        *("slug", "published_at"),
+        *("card_image_id", "card_is_drawn", "share_title", "share_description"),
+    )
     TRASH_DAYS = 30
 
     # Every entry has one, see save().
@@ -888,35 +920,9 @@ class Entry(Text):
 
     # Empty until the first publication.
     content = models.JSONField(null=True, editable=False)
-    # Stands for the entry on other sites. Without one, sharing.py chooses.
-    card_image = models.ForeignKey(
-        "Image",
-        on_delete=models.SET_NULL,
-        null=True,
-        blank=True,
-        related_name="+",
-        verbose_name=_("preview image"),
-    )
-    # The card with the title, although the text has an image.
-    card_is_drawn = models.BooleanField(default=False, editable=False)
-    # What other sites show with a link. Empty stands for the words of the entry itself.
-    share_title = models.CharField(_("title when shared"), max_length=Text.TITLE_LENGTH, blank=True)
-    share_description = models.CharField(
-        _("description when shared"), max_length=Text.EXCERPT_LENGTH, blank=True
-    )
-
-    # The version whose details wait in the form of the editor until somebody saves them.
-    restored_from = models.ForeignKey(
-        "reversion.Version", on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
-    )
-
     status = models.CharField(
         _("status"), max_length=20, choices=Status.choices, default=Status.DRAFT
     )
-    # Empty until the first publication, unless its author chose one before.
-    # A post without a title keeps it empty.
-    slug = models.SlugField(_("address"), max_length=SLUG_LENGTH, blank=True)
-    published_at = models.DateTimeField(_("published at"), null=True, blank=True)
     # The last change that readers saw.
     updated_at = models.DateTimeField(null=True, editable=False)
 
@@ -952,10 +958,9 @@ class Entry(Text):
         is_new = self._state.adding
         fields = kwargs.get("update_fields")
         changed = None if fields is None else set(fields)
-        others = [getattr(self, name) for name in self.SEARCHED_TOO]
         if changed is None or changed & {"title", "excerpt", "content", *self.SEARCHED_TOO}:
             # Without the cover, since a blog may hide it and its caption.
-            self.index_text(self.site.language, {}, others)
+            self.index_text(self.site.language, {})
             if fields is not None:
                 kwargs["update_fields"] = {*fields, *SEARCH_FIELDS}
 
@@ -964,20 +969,15 @@ class Entry(Text):
             self.store_image_uses(changed)
             if is_new:
                 (PostDraft if isinstance(self, Post) else PageDraft)(entry=self).save()
-            elif self.SEARCHED_TOO and (changed is None or changed & set(self.SEARCHED_TOO)):
-                # Its search holds them as well.
-                self.draft.save(update_fields=["title"])
 
     def store_image_uses(self, changed: set[str] | None) -> None:
         """Renew the rows of ImageUse if a field with images was saved. None stands for all."""
 
         if changed is None or {"content", "cover", "card_image"} & changed:
-            shown = self.image_ids
-            if self.card_image_id:
-                shown.add(self.card_image_id)
             # A draft has no text for readers.
             placed = placed_image_ids(self.content or {})
-            public = dict.fromkeys(shown) | {number: n for n, number in enumerate(placed)}
+            positions = {number: n for n, number in enumerate(placed)}
+            public = dict.fromkeys(self.shown_image_ids) | positions
             ImageUse.objects.all().store(self, ImageUse.Place.PUBLIC, public)
 
     @property
@@ -1039,30 +1039,52 @@ class Entry(Text):
     def has_changes(self) -> bool:
         """Whether the draft of a published entry differs from what readers see."""
 
-        return self.status == self.Status.PUBLISHED and any(
-            getattr(self, name) != getattr(self.draft, name) for name in TEXT
-        )
+        return self.status == self.Status.PUBLISHED and self.differs()
 
-    def move_to(self, date: datetime | None) -> None:
-        """Change the publication date without saving. Readers see that of a published entry."""
+    def differs(self) -> bool:
+        return any(getattr(self, name) != getattr(self.draft, name) for name in self.COPIED)
 
-        if date and date != self.published_at and self.status == self.Status.PUBLISHED:
-            self.updated_at = max(timezone.now(), date)
-        self.published_at = date
+    @property
+    def current(self) -> Text:
+        """What readers see, or the draft while they see nothing."""
 
+        return self if self.status == self.Status.PUBLISHED else self.draft
+
+    @transaction.atomic
     def publish(self, date: datetime | None = None) -> None:
-        """Show the draft to readers, from `date` on or at once. Needs an address."""
+        """Show the draft to readers, from its date on or at once. `date` replaces that one.
 
+        Raises ValidationError if another entry has the address.
+        """
+
+        draft = self.draft
         # An update keeps the date, unless readers still wait for a planned entry.
         is_new = self.status != self.Status.PUBLISHED or self.is_scheduled
         now = timezone.now()
-        published = date or (None if is_new else self.published_at) or now
-        self.published_at, self.updated_at = published, max(now, published)
+        planned = date or draft.published_at
+        published = planned or (None if is_new else self.published_at) or now
 
+        self.take_address(draft.slug)
+        self.take_draft()
+        self.published_at, self.updated_at = published, max(now, published)
         self.status = self.Status.PUBLISHED
-        for name in TEXT:
-            setattr(self, name, getattr(self.draft, name))
         self.save()
+
+        draft.slug, draft.published_at = self.slug, published
+        draft.save(update_fields=["slug", "published_at"])
+
+    def take_draft(self) -> None:
+        """Copy the draft without saving, apart from the address and the date."""
+
+        for name in self.COPIED:
+            if name not in {"slug", "published_at"}:
+                setattr(self, name, getattr(self.draft, name))
+
+    def reset_draft(self) -> None:
+        """Copy what readers see to the draft, without saving."""
+
+        for name in self.COPIED:
+            setattr(self.draft, name, getattr(self, name))
 
     @transaction.atomic
     def restore(self) -> bool:
@@ -1077,6 +1099,9 @@ class Entry(Text):
         # So announcing.py tells them again.
         self.trashed_at = self.announced_at = None
         self.save(update_fields=["slug", "trashed_at", "announced_at"])
+        if self.slug != old and self.draft.slug == old:
+            self.draft.slug = self.slug
+            self.draft.save(update_fields=["slug"])
         return self.slug != old
 
     @property
@@ -1117,13 +1142,66 @@ class Entry(Text):
         self.save(update_fields=["slug"])
 
 
-class Post(Entry):
+class PostDetails(models.Model):
+    """The details that posts have and pages lack, for the readers or in progress."""
+
+    SEARCHED_TOO = ("reference_title", "reference")
+
+    class Reference(models.TextChoices):
+        REPLY = "reply", pgettext_lazy("reference", "Reply")
+        LIKE = "like", pgettext_lazy("reference", "Like")
+        REPOST = "repost", pgettext_lazy("reference", "Share")
+
+    # The page of another site that the post answers, likes or shares.
+    reference = models.CharField(_("refers to"), max_length=1000, blank=True)
+    # What that page calls itself. references.py loads it.
+    reference_title = models.CharField(max_length=200, blank=True, editable=False)
+    reference_kind = models.CharField(
+        max_length=10, choices=Reference.choices, default=Reference.REPLY
+    )
+    # Only the link reaches the post, which ends with `secret` then instead of `code`.
+    is_unlisted = models.BooleanField(default=False, editable=False)
+    # A hash from make_password(), or empty.
+    password = models.CharField(max_length=128, blank=True, editable=False)
+    # Whether Mastodon gets the post. Empty until somebody who may publish has chosen.
+    shares_on_mastodon = models.BooleanField(null=True, editable=False)
+    # Stands there instead of the words of the post.
+    mastodon_text = models.TextField(blank=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def reference_host(self) -> str:
+        return host_name(self.reference)
+
+    @property
+    def reference_name(self) -> str:
+        return self.reference_title or self.reference_host
+
+    @property
+    def ending(self) -> str:
+        """The end of the address, which finds the post."""
+
+        raise NotImplementedError
+
+    def address_with(self, slug: str) -> str:
+        return f"{slug}-{self.ending}" if slug else self.ending
+
+
+class Post(PostDetails, Entry):
     """An entry of the blog's timeline and its feeds.
 
     Its code finds it, so its address may change and two posts may have the same slug.
     """
 
-    SEARCHED_TOO = ("reference_title", "reference")
+    COPIED = (
+        *Entry.COPIED,
+        *("reference", "reference_kind", "is_unlisted", "password"),
+        *("shares_on_mastodon", "mastodon_text"),
+    )
+
+    draft: PostDraft  # ty: ignore[incompatible-mutable-override]
 
     class Kind(models.TextChoices):
         ARTICLE = "article", _("Article")
@@ -1132,30 +1210,10 @@ class Post(Entry):
         # Shares the page in `reference`, which its title leads to.
         LINK = "link", _("Link")
 
-    class Reference(models.TextChoices):
-        REPLY = "reply", pgettext_lazy("reference", "Reply")
-        LIKE = "like", pgettext_lazy("reference", "Like")
-        REPOST = "repost", pgettext_lazy("reference", "Share")
-
     kind = models.CharField(_("kind"), max_length=20, choices=Kind.choices, default=Kind.ARTICLE)
-    # The page of another site that the post answers, likes or shares.
-    reference = models.CharField(_("refers to"), max_length=1000, blank=True)
-    # What that page calls itself. references.py loads it.
-    reference_title = models.CharField(max_length=200, blank=True, editable=False)
-    reference_kind = models.CharField(
-        max_length=10, choices=Reference.choices, default=Reference.REPLY
-    )
     code = models.CharField(_("code"), max_length=CODE_LENGTH, blank=True, editable=False)
-    # Only the link reaches the post, which ends with `secret` then instead of `code`.
-    is_unlisted = models.BooleanField(default=False, editable=False)
     # Stays once it exists, so the link leads on to a post that became public.
     secret = models.CharField(max_length=SECRET_LENGTH, blank=True, editable=False)
-    # A hash from make_password(), or empty.
-    password = models.CharField(max_length=128, blank=True, editable=False)
-    # Whether Mastodon gets the post. Empty until somebody who may publish has chosen.
-    shares_on_mastodon = models.BooleanField(null=True, editable=False)
-    # Stands there instead of the words of the post.
-    mastodon_text = models.TextField(blank=True, editable=False)
     tags = models.ManyToManyField(Tag, blank=True, related_name="posts", verbose_name=_("tags"))
     # Not part of a version, since a restoration would change the pages of other posts too.
     series = models.ForeignKey(
@@ -1204,18 +1262,11 @@ class Post(Entry):
         return self.kind == self.Kind.ARTICLE
 
     @property
-    def reference_host(self) -> str:
-        return host_name(self.reference)
-
-    @property
-    def reference_name(self) -> str:
-        return self.reference_title or self.reference_host
-
-    @property
     def label(self) -> str:
-        if self.reference and not self.draft.title and is_empty(self.draft.content):
-            kind = self.Reference(self.reference_kind).label
-            return f"{kind}: {self.reference_name}"
+        draft = self.draft
+        if draft.reference and not draft.title and is_empty(draft.content):
+            kind = self.Reference(draft.reference_kind).label
+            return f"{kind}: {draft.reference_name}"
         return super().label
 
     def _free_code(self) -> str:
@@ -1235,21 +1286,21 @@ class Post(Entry):
 
         if not is_unlisted:
             self.password = ""
-        if is_unlisted and not self.secret:
-            self.secret = make_code(SECRET_LENGTH)
+        if is_unlisted:
+            self.add_secret()
         if self.is_unlisted and not is_unlisted:
             # The other sites learned that the post is gone, so announcing.py tells them again.
             self.announced_at = None
         self.is_unlisted = is_unlisted
 
+    def add_secret(self) -> None:
+        """Set the end of the address for an unlisted post, without saving."""
+
+        self.secret = self.secret or make_code(SECRET_LENGTH)
+
     @property
     def ending(self) -> str:
-        """The end of the address, which finds the post."""
-
         return self.secret if self.is_unlisted else self.code
-
-    def address_with(self, slug: str) -> str:
-        return f"{slug}-{self.ending}" if slug else self.ending
 
     def public_address(self, slug: str) -> str:
         """The address in the lists, which stays reserved while only the link reaches the post."""
@@ -1265,6 +1316,44 @@ class Post(Entry):
 
     def free_slug(self) -> str:
         return make_slug(self.draft.title, "", self.site.language)
+
+    @property
+    def shown_tags(self) -> list[Tag]:
+        return list(self.tags.all())
+
+    @property
+    def shown_series(self) -> Series | None:
+        return self.series
+
+    def differs(self) -> bool:
+        draft = self.draft
+        if super().differs() or draft.new_tags or draft.new_series:
+            return True
+        if self.series_id != draft.series_id:
+            return True
+        # all() uses what with_drafts() loaded.
+        return {tag.pk for tag in self.tags.all()} != {tag.pk for tag in draft.tags.all()}
+
+    def take_draft(self) -> None:
+        draft = self.draft
+        # Compares with the present value.
+        self.set_unlisted(is_unlisted=draft.is_unlisted)
+        super().take_draft()
+        self.reference_title = draft.reference_title
+
+        self.set_tags([tag.name for tag in draft.shown_tags])
+        self.set_series(draft.new_series or draft.series)
+        # The new ones exist now.
+        draft.tags.set(self.tags.all())
+        draft.series, draft.new_tags, draft.new_series = self.series, [], ""
+        draft.save(update_fields=["series", "new_tags", "new_series"])
+
+    def reset_draft(self) -> None:
+        super().reset_draft()
+        draft = self.draft
+        draft.reference_title = self.reference_title
+        draft.tags.set(self.tags.all())
+        draft.series, draft.new_tags, draft.new_series = self.series, [], ""
 
     @transaction.atomic
     def set_tags(self, names: Iterable[str]) -> None:
@@ -1349,7 +1438,7 @@ class Page(Entry):
 
 
 class Draft(Text):
-    """The text of a post or page in progress. The editor saves it on its own.
+    """The text and the details of a post or page in progress. The editor saves the text by itself.
 
     A change locks the entry first, which its draft follows.
     """
@@ -1375,31 +1464,83 @@ class Draft(Text):
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
-        if fields is None or {"title", "excerpt", "content", "cover"} & set(fields):
-            others = (getattr(self.entry, name) for name in self.entry.SEARCHED_TOO)
-            self.index_text(self.entry.site.language, self.cover, others)
+        if fields is None or {*TEXT, *self.SEARCHED_TOO} & set(fields):
+            self.index_text(self.entry.site.language, self.cover)
             if fields is not None:
                 kwargs["update_fields"] = {*fields, *SEARCH_FIELDS}
 
         with transaction.atomic():
             super().save(*args, **kwargs)
-            if fields is None or {"content", "cover"} & set(fields):
-                working = dict.fromkeys(self.image_ids)
+            if fields is None or {"content", "cover", "card_image"} & set(fields):
+                working = dict.fromkeys(self.shown_image_ids)
                 ImageUse.objects.all().store(self.entry, ImageUse.Place.WORKING, working)
 
     @property
     def may_have_cover(self) -> bool:
         return self.entry.may_have_cover
 
+    def address_with(self, slug: str) -> str:
+        """The address that readers will find the entry at, with this slug."""
 
-class PostDraft(Draft):
+        return slug
+
+    @property
+    def address(self) -> str:
+        return self.address_with(self.slug)
+
+
+class PostDraft(PostDetails, Draft):
     entry = models.OneToOneField(
         Post, on_delete=models.CASCADE, primary_key=True, related_name="draft"
     )
+    tags = models.ManyToManyField(Tag, blank=True, related_name="+")
+    # The names of tags and of a series that nobody has published yet.
+    new_tags = models.JSONField(default=list, editable=False)
+    series = models.ForeignKey(
+        Series, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
+    )
+    new_series = models.CharField(max_length=Series.NAME_LENGTH, blank=True, editable=False)
 
     class Meta(Draft.Meta):
         verbose_name = _("draft of a post")
         verbose_name_plural = _("drafts of posts")
+
+    @property
+    def ending(self) -> str:
+        return self.entry.secret if self.is_unlisted else self.entry.code
+
+    def set_tags(self, names: Iterable[str]) -> None:
+        """Replace the tags without saving. Names the site does not know wait for publish()."""
+
+        known, new = {}, {}
+        for name in filter(None, map(clean_name, names)):
+            if tag := called(Tag.objects.filter(site=self.entry.site_id), name).first():
+                known[tag.pk] = tag
+            else:
+                new.setdefault(name.lower(), name)
+        self.tags.set(known.values())
+        self.new_tags = [*new.values()]
+
+    @property
+    def shown_tags(self) -> list[Tag]:
+        """All tags. Those that wait for the publication have no number."""
+
+        site = self.entry.site
+        new = [
+            Tag(site=site, name=name, slug=make_slug(name, "tag", site.language))
+            for name in self.new_tags
+        ]
+        return sorted([*self.tags.all(), *new], key=lambda tag: tag.name)
+
+    @property
+    def shown_series(self) -> Series | None:
+        """The series, which has no number while it waits for the publication."""
+
+        if not self.new_series:
+            return self.series
+        site = self.entry.site
+        slug = make_slug(self.new_series, "series", site.language)
+        return Series(site=site, name=self.new_series, slug=slug)
 
 
 class PageDraft(Draft):
@@ -2000,7 +2141,7 @@ class ImageUse(models.Model):
 
     class Place(models.TextChoices):
         WORKING = "working"
-        # What readers see, or would see of a draft, with the cover and the preview image.
+        # What readers see, with the cover and the preview image.
         PUBLIC = "public"
         # A published version, which stays as long as its entry.
         VERSION = "version"

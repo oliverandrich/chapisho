@@ -58,9 +58,10 @@ OF_ENTRY = {"entry", "entry_markdown"}
 # Fields of which readers see nothing. A save that names others drops the pages.
 UNSEEN: dict[type[Model], set[str]] = {
     Entry: {
-        *("restored_from", "announced_at", *SEARCH_FIELDS),
+        *("announced_at", *SEARCH_FIELDS),
     },
-    Post: {"shares_on_mastodon", "mastodon_text"},
+    # An address with the secret works only once `is_unlisted` changes too.
+    Post: {"shares_on_mastodon", "mastodon_text", "secret"},
     Image: {"unused_since", "is_fetched", "name", "created_at", "folder", "fingerprint"},
     MastodonAccount: {"shares_by_default", "notified_id", "is_refused"},
     User: {"last_login", "is_staff"},
@@ -270,7 +271,8 @@ def renew(
 
     if created and issubclass(sender, UNSEEN_WHEN_NEW):
         return
-    unseen = next((names for model, names in UNSEEN.items() if issubclass(sender, model)), set())
+    # A post has the fields of every entry and its own.
+    unseen = set().union(*(names for model, names in UNSEEN.items() if issubclass(sender, model)))
     if update_fields is not None and not update_fields - unseen:
         return
     if isinstance(instance, Entry):

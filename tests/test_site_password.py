@@ -21,6 +21,7 @@ from chapisho.models import (
     Tag,
     User,
 )
+from tests.entries import save_both
 from tests.test_announcing import EVE, AnnouncingCase
 from tests.test_blog import BlogCase
 from tests.test_content import document, paragraph
@@ -180,7 +181,7 @@ class UnlistedTest(LockedCase):
         post, public = self.unlisted(), Post.objects.get(is_unlisted=False)
         for each in (post, public):
             each.set_series("Garden")
-            each.save()
+            save_both(each)
         self.assertNotContains(self.get(f"/{post.address}/"), "Garden")
 
         editor = baker.make(User)

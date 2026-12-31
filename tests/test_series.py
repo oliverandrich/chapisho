@@ -10,9 +10,8 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho.blog import series_box
-from chapisho.forms import details_version
 from chapisho.models import Image, Membership, Page, Post, Series, Site
-from tests.entries import make_entry, update_draft
+from tests.entries import make_entry, save_both, update_draft
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
@@ -38,7 +37,7 @@ class SeriesCase(BlogCase):
         values: dict[str, Any] = {"draft__title": title, "slug": title.lower()} | fields
         post = cast(Post, self.published(**values))
         post.set_series(name)
-        post.save()
+        save_both(post)
         return post
 
     def page(self, post: Post) -> str:
@@ -89,12 +88,16 @@ class BoxTest(SeriesCase):
             draft__title="Sea",
             draft__content=single(image),
         )
-        draft.set_series("Walks")
-        draft.save()
-
+        draft.draft.series = Series.objects.get()
         box = series_box(draft, is_public=False)
         assert box is not None
         self.assertEqual([part.title for part in box.parts], ["One", "Sea"])
+
+        # Nobody has published the series yet.
+        draft.draft.new_series = "Trips"
+        box = series_box(draft, is_public=False)
+        assert box is not None
+        self.assertEqual((box.name, [part.title for part in box.parts]), ("Trips", ["Sea"]))
 
     def test_the_box_stands_at_the_end_or_where_somebody_put_it(self):
         post = self.part("One")
@@ -191,40 +194,41 @@ class DetailsTest(WritingCase):
     def setUp(self):
         super().setUp()
         self.author = self.sign_in(Role.AUTHOR)
-        self.post = self.draft(draft__content=written("a"))
+        self.post = self.draft()
 
     def draft(self, **fields: Any) -> Post:
+        fields = {"draft__content": written("a")} | fields
         return cast(Post, self.entry(author=self.author, **fields))
 
     def change(self, action: str = "save", post: Post | None = None, **data: Any):
         post = post or self.post
         post.refresh_from_db()
-        form = {"action": action, "revision": post.draft.revision, "version": details_version(post)}
+        form = {"action": action, "revision": post.draft.revision}
         response = self.client.post(self.url("change", post), form | data)
         post.refresh_from_db()
         return response
 
     def test_a_new_series_and_the_choice_of_a_known_one(self):
-        self.assertEqual(self.change(series="new", new_series=" My  walks ").status_code, 302)
+        self.change("publish", series="new", new_series=" My  walks ")
         series = Series.objects.get()
         self.assertEqual((series.name, series.slug), ("My walks", "my-walks"))
         self.assertEqual(series.site, self.site)
         self.assertEqual(self.post.series, series)
 
         other = self.draft()
-        self.change(post=other, series=series.pk)
+        self.change("publish", post=other, series=series.pk)
         self.assertEqual(parts_of(series), [self.post, other])
 
         # The same name is the same series.
         third = self.draft()
-        self.change(post=third, series="new", new_series="MY WALKS")
+        self.change("publish", post=third, series="new", new_series="MY WALKS")
         self.assertEqual(third.series, series)
 
         # A change of other details keeps the place.
-        self.change(series=series.pk, share_title="x")
+        self.change("publish", series=series.pk, share_title="x")
         self.assertEqual(parts_of(series)[0], self.post)
 
-        self.change(series="")
+        self.change("publish", series="")
         self.assertIsNone(self.post.series)
 
     def test_what_the_form_refuses(self):
@@ -270,7 +274,7 @@ class StudioTest(WritingCase):
         self.posts = cast(list[Post], found)
         for post in self.posts:
             post.set_series("Walks")
-            post.save()
+            save_both(post)
         self.series = Series.objects.get()
         self.address = f"/studio/sites/ada/series/{self.series.pk}/"
 
@@ -288,6 +292,15 @@ class StudioTest(WritingCase):
                     in self.client.get("/studio/sites/ada/").content.decode(),
                     status == 200,
                 )
+
+    def test_the_number_of_posts_includes_drafts(self):
+        other = Series.objects.create(site=self.site, name="Trips", slug="trips")
+        update_draft(self.posts[0], series=other)
+        self.sign_in(Role.EDITOR)
+        rows = self.client.get("/studio/sites/ada/series/").context["rows"]
+        self.assertEqual({each.name: each.post_count for each in rows}, {"Trips": 1, "Walks": 2})
+        # Readers do not see the post there yet, so it has no place.
+        self.assertEqual(parts_of(other), [])
 
     def test_a_new_series_starts_without_posts(self):
         self.sign_in(Role.EDITOR)
@@ -345,7 +358,7 @@ class StudioTest(WritingCase):
 
         self.sign_in(Role.EDITOR)
         post = self.posts[0]
-        form = {"revision": post.draft.revision, "version": details_version(post)}
+        form = {"revision": post.draft.revision}
         for address, data in (
             (self.url("change", post), {"action": "save", **form}),
             ("/studio/sites/ada/posts/selected/", {"action": "trash", "selected": [post.pk]}),
@@ -383,7 +396,7 @@ class RenewedTest(PageFilesCase):
         self.second = self.published(draft__title="Second", slug="second")
         for post in (self.post, self.second):
             post.set_series("Walks")
-            post.save()
+            save_both(post)
         self.series = Series.objects.get()
         self.path = f"/{self.post.address}/"
         self.update()
@@ -407,7 +420,7 @@ class RenewedTest(PageFilesCase):
 
     def test_a_part_that_leaves(self):
         self.get(self.path)
-        data = {"action": "publish", "revision": 1, "version": details_version(self.second)}
+        data = {"action": "publish", "revision": 1}
         self.studio("change_post", self.second.pk, **data, series="")
         self.assertNotIn("Second", self.get(self.path).content.decode())
         self.assertNotIn("Second", self.file())
@@ -425,8 +438,7 @@ class RenewedTest(PageFilesCase):
 
     def test_a_planned_part_appears_in_time(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.second.move_to(timezone.now() + timedelta(hours=1))
-            self.second.save()
+            self.second.publish(timezone.now() + timedelta(hours=1))
         self.assertNotIn("Second", self.file())
 
         # Time alone changes no version.

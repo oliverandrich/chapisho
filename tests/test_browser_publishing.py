@@ -50,7 +50,7 @@ class PublishingTest(EditorCase):
         self.write("Text")
         self.open_details()
         self.page.get_by_label("Address", exact=True).fill("taken")
-        self.page.get_by_role("button", name="Save the details").click()
+        self.page.get_by_role("button", name="Publish", exact=True).click()
 
         panel = self.page.get_by_role("complementary", name="Details")
         expect(panel).to_contain_text("Another post or page has this address.")
@@ -335,7 +335,8 @@ class PublishingTest(EditorCase):
         expect(tags).to_be_visible()
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
-        self.assertEqual({tag.name for tag in post.tags.all()}, {"Sea", "Travel", "Und"})
+        post.refresh_from_db()
+        self.assertEqual({tag.name for tag in post.draft.shown_tags}, {"Sea", "Travel", "Und"})
 
     def test_the_details_are_grouped(self):
         self.page.set_viewport_size({"width": 1000, "height": 420})
@@ -428,7 +429,8 @@ class PublishingTest(EditorCase):
         expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
-        self.assertEqual(post.tags.count(), 1)
+        post.refresh_from_db()
+        self.assertEqual(post.draft.new_tags, ["Sea"])
 
     def test_the_preview_shows_the_last_words_on_the_domain_of_the_blog(self):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
@@ -574,7 +576,7 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
         post.refresh_from_db()
-        self.assertIsNotNone(post.card_image)
+        self.assertIsNotNone(post.draft.card_image)
 
         # The choice is still there, and can be taken back.
         self.open_details()
@@ -583,7 +585,7 @@ class PublishingTest(EditorCase):
         with self.page.expect_navigation():
             self.page.get_by_role("button", name="Save the details").click()
         post.refresh_from_db()
-        self.assertIsNone(post.card_image)
+        self.assertIsNone(post.draft.card_image)
 
     def upload_card(self, section: Locator) -> None:
         file: FilePayload = {
@@ -615,7 +617,7 @@ class PublishingTest(EditorCase):
         self.page.get_by_role("button", name="Save the details").click()
         expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
         post.refresh_from_db()
-        self.assertIsNotNone(post.card_image)
+        self.assertIsNotNone(post.draft.card_image)
 
     def test_the_choice_survives_a_refused_form(self):
         post = self.new_post()
@@ -629,7 +631,7 @@ class PublishingTest(EditorCase):
 
         self.page.get_by_label("Address", exact=True).fill("taken")
         with self.page.expect_navigation():
-            self.page.get_by_role("button", name="Save the details").click()
+            self.page.get_by_role("button", name="Publish", exact=True).click()
         expect(self.page.get_by_text("Another post or page has this address.")).to_be_visible()
         expect(chosen).to_have_attribute("aria-pressed", "true")
 
@@ -679,8 +681,8 @@ class PublishingTest(EditorCase):
                 with self.page.expect_navigation():
                     self.page.get_by_role("button", name="Save the details").click()
                 post.refresh_from_db()
-                self.assertEqual(post.card_is_drawn, is_drawn)
-                self.assertEqual(post.card_image is not None, button == "Image 1")
+                self.assertEqual(post.draft.card_is_drawn, is_drawn)
+                self.assertEqual(post.draft.card_image is not None, button == "Image 1")
                 self.open_details()
                 pressed = section.get_by_role("button", pressed=True)
                 expect(pressed).to_have_accessible_name(button)
@@ -721,7 +723,8 @@ class PublishingTest(EditorCase):
         with self.page.expect_navigation():
             self.page.get_by_role("button", name="Save the details").click()
         post.refresh_from_db()
-        self.assertEqual((post.share_title, post.share_description), ("Short", "Read this"))
+        draft = post.draft
+        self.assertEqual((draft.share_title, draft.share_description), ("Short", "Read this"))
         self.assertEqual(post.status, "draft")
 
         # Texts that exist are not hidden.

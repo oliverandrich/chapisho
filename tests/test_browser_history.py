@@ -9,7 +9,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, EntryVersion, Membership, Post, Site, User
-from chapisho.versions import in_progress, record, versions
+from chapisho.versions import record, versions
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
@@ -30,7 +30,7 @@ class HistoryTest(BrowserTestCase):
         for title, reason, hours in states:
             self.post.draft.title, self.post.draft.content = title, written(f"{title} text")
             self.post.draft.save()
-            record(in_progress(self.post), reason, timezone.now() - timedelta(hours=hours), editor)
+            record(self.post.draft, reason, timezone.now() - timedelta(hours=hours), editor)
         self.sign_in(editor)
 
     def test_from_the_editor_through_the_versions_and_back(self):
@@ -56,13 +56,11 @@ class HistoryTest(BrowserTestCase):
     def test_the_way_back_to_a_version(self):
         page, post = self.page, self.post
         now = timezone.now()
-        post.slug = "first"
+        post.draft.slug = "first"
         post.publish()
-        post.set_tags(["Sea"])
-        record(
-            in_progress(post), EntryVersion.Reason.WRITING, now - timedelta(hours=1), post.author
-        )
-        post.set_tags([])
+        post.draft.set_tags(["Sea"])
+        record(post.draft, EntryVersion.Reason.WRITING, now - timedelta(hours=1), post.author)
+        post.draft.set_tags([])
         post.draft.title, post.draft.content = "Third", written("Third text")
         post.draft.save()
 
@@ -72,7 +70,7 @@ class HistoryTest(BrowserTestCase):
         text = page.locator("#text")
         expect(text).to_have_text("Second text")
 
-        # The details wait for a person, also after the page loads again.
+        # Its details are in the draft too, and readers see none of them yet.
         page.reload()
         page.get_by_role("button", name="Details").click()
         expect(page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
@@ -91,18 +89,16 @@ class HistoryTest(BrowserTestCase):
 
     def test_all_facts_stand_above_the_text(self):
         page = self.page
-        Post.objects.filter(pk=self.post.pk).update(slug="first")
-        self.post.refresh_from_db()
-        self.post.set_tags(["Sea"])
-        record(
-            in_progress(self.post), EntryVersion.Reason.WRITING, timezone.now(), self.post.author
-        )
+        self.post.draft.slug = "first"
+        self.post.draft.set_tags(["Sea"])
+        self.post.draft.save()
+        record(self.post.draft, EntryVersion.Reason.WRITING, timezone.now(), self.post.author)
         page.set_viewport_size({"width": 1280, "height": 800})
         page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/"))
 
         title = page.get_by_role("article").get_by_role("heading", name="Second").bounding_box()
         assert title
-        for fact in (f"/{self.post.address}/", "Sea"):
+        for fact in (f"/{self.post.draft.address}/", "Sea"):
             box = page.get_by_role("article").get_by_text(fact, exact=True).bounding_box()
             assert box
             self.assertLess(box["y"], title["y"])

@@ -11,7 +11,7 @@ from reversion.models import Revision
 from tests.entries import update_draft
 from chapisho import tasks
 from chapisho.models import EntryVersion, Page, Post, Tag, User
-from chapisho.versions import about, versions
+from chapisho.versions import about, present_tag_names, record_before_change, versions
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role, written
 
@@ -167,25 +167,26 @@ class PublishedVersionTest(VersionCase):
         self.act(post, "publish")
         self.assertEqual(self.reasons(post), [Reason.PUBLISHED, Reason.WRITING])
 
-    def test_details_that_readers_see_at_once_count_as_published(self):
+    def test_new_details_are_part_of_the_next_publication(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
         self.act(post, "publish", tags="Sea")
         self.act(post, "save", slug="hello", tags="Sun")
+        self.assertEqual([about(version).tag_names for version in versions(post)], [["Sea"]])
 
+        self.act(post, "publish", slug="hello", tags="Sun")
         found = [about(version) for version in versions(post)]
         self.assertEqual([meta.tag_names for meta in found], [["Sun"], ["Sea"]])
         self.assertEqual({meta.reason for meta in found}, {Reason.PUBLISHED})
 
-    def test_new_details_beside_an_unpublished_text(self):
+    def test_a_version_of_a_draft_has_its_tags(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
-        self.act(post, "publish")
-        post.refresh_from_db()
-        self.save(post, title="Not yet")
+        self.act(post, "publish", slug="hello", tags="Sea")
         self.act(post, "save", slug="hello", tags="Sun")
+        post.refresh_from_db()
+        record_before_change(post, at_once=True)
 
-        # Readers see the new tag beside the old text.
-        self.assertEqual(self.titles(post), ["Hello", "Hello"])
         self.assertEqual(about(versions(post)[0]).tag_names, ["Sun"])
+        self.assertEqual(present_tag_names(versions(post)[0]), ["Sun"])
 
     def test_the_state_readers_saw_before_there_were_versions(self):
         post = self.published(self.sign_in(Role.AUTHOR))

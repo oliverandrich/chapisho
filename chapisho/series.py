@@ -4,7 +4,6 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.urls import reverse
@@ -19,6 +18,7 @@ from chapisho.lists import filtered, search_words, selected
 from chapisho.models import Post, Series, Site, containing_words, unused_slug
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import blog_url, move_by_one, site_page
+from chapisho.tags import with_post_count
 
 PER_PAGE = 100
 
@@ -38,9 +38,7 @@ def list_page(request: HttpRequest, access: Access, form: NewSeriesForm) -> Http
 
     query = search_words(request)
     found = containing_words(Series.objects.filter(site=access.site), query, ["name"])
-    # A query that counts ignores the order of the model.
-    kept = Q(parts__trashed_at__isnull=True)
-    found = found.annotate(post_count=Count("parts", filter=kept)).order_by("name")
+    found = with_post_count(found, "series").order_by("name")
 
     page = Paginator(found, PER_PAGE).get_page(request.GET.get("page"))
     context = {

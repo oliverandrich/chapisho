@@ -147,8 +147,8 @@ class UpkeepTest(SearchCase):
         post.refresh_from_db()
         self.assertEqual((post.reference_title, post.draft.updated_at), ("Alte Häuser", former))
 
-        post.reference = post.reference_title = ""
-        post.save(update_fields=["reference", "reference_title"])
+        post.draft.reference = post.draft.reference_title = ""
+        post.draft.save(update_fields=["reference", "reference_title"])
         self.assertEqual(self.found("haus"), [])
 
     def test_another_language_of_the_blog_changes_the_forms(self):

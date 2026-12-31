@@ -4,7 +4,6 @@
 from django.urls import reverse
 
 from chapisho.announcing import announce_links
-from chapisho.forms import details_version
 from chapisho.models import CODE_LENGTH, SECRET_LENGTH, Mention, Page, Post, SentMention, Site, Tag
 from tests.entries import make_entry
 from tests.test_announcing import EVE, AnnouncingCase
@@ -126,7 +125,7 @@ class WebmentionTest(AnnouncingCase):
 
     def test_nobody_learns_about_one_that_was_never_public(self):
         post = make_entry(Post, site=self.site, draft__title="Fog", slug="fog")
-        post.set_unlisted(is_unlisted=True)
+        post.draft.is_unlisted = True
         self.update(post, EVE)
         announce_links.call()
         self.assertFalse(SentMention.objects.exists())
@@ -177,7 +176,7 @@ class StudioTest(PublishingCase):
 
     def test_an_outdated_tab_cannot_show_it_again(self):
         post = self.stored(self.published(self.sign_in(Role.AUTHOR)))
-        before = details_version(post)
-        post.set_unlisted(is_unlisted=True)
-        post.save()
-        self.assertNotEqual(details_version(post), before)
+        before = post.draft.revision
+        self.act(post, "publish", visibility="unlisted")
+        self.act(post, "publish", visibility="public", revision=before)
+        self.assertTrue(self.stored(post).is_unlisted)

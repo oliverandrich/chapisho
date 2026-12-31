@@ -10,7 +10,6 @@ from django.urls import reverse
 from PIL import Image as Pillow
 
 from chapisho import cards, sharing
-from chapisho.forms import details_version
 from chapisho.models import Image, Page, Post
 from tests.test_media import single
 from tests.test_publishing import PublishingCase
@@ -26,7 +25,7 @@ class CardChoiceTest(PublishingCase):
 
     def chosen(self, entry: Post | Page) -> Image | None:
         entry.refresh_from_db()
-        return entry.card_image
+        return entry.draft.card_image
 
     def example(self, entry: Post | Page, **query) -> tuple[int, Pillow.Image | None]:
         response = self.client.get(self.url("card", entry), query)
@@ -121,12 +120,14 @@ class CardChoiceTest(PublishingCase):
         self.act(post, "save", card_image=own.pk)
         self.assertEqual(self.chosen(post), own)
         # An editor chose it, so the author may keep it.
-        post.card_image = foreign
-        post.save()
+        post.refresh_from_db()
+        post.draft.card_image = foreign
+        post.draft.save()
         self.act(post, "save", card_image=foreign.pk)
         self.assertEqual(self.chosen(post), foreign)
         # Whoever wrote the text may use its images.
         another = self.image()
+        post.refresh_from_db()
         post.draft.content = single(another)
         post.draft.save()
         self.act(post, "save", card_image=another.pk)
@@ -155,14 +156,8 @@ class CardChoiceTest(PublishingCase):
         self.act(post, "save", card_image=image.pk)
         page = self.client.get(self.url("edit", post))
         self.assertContains(page, f'name="card_image" value="{image.pk}"')
-        self.act(post, "save", version="outdated")
+        self.act(post, "save", revision=0)
         self.assertEqual(self.chosen(post), image)
-
-        for name in ("share_title", "share_description"):
-            with self.subTest(name):
-                before = details_version(post)
-                setattr(post, name, "Changed")
-                self.assertNotEqual(details_version(post), before)
 
     def test_the_texts_for_shared_links_are_stored_as_one_line(self):
         self.sign_in(Role.EDITOR)
@@ -179,7 +174,7 @@ class CardChoiceTest(PublishingCase):
                 self.assertEqual(entry.share_description, "One two")
                 self.assertEqual(entry.title, "Hello")
 
-                self.act(entry, "save")
+                self.act(entry, "publish")
                 entry.refresh_from_db()
                 self.assertEqual((entry.share_title, entry.share_description), ("", ""))
 

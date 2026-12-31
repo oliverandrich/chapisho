@@ -1,6 +1,4 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-import hashlib
-import json
 import re
 import unicodedata
 from datetime import datetime
@@ -21,23 +19,24 @@ from django.utils.translation import pgettext_lazy
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
-from chapisho import site_icon, cards, content, images, passwords, social, theme
+from chapisho import cards, content, images, passwords, site_icon, social, theme
 from chapisho.blog import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
 from chapisho.models import (
     SLUG_LENGTH,
-    Installation,
     Domain,
     Entry,
     Folder,
     Image,
+    Installation,
     Link,
     MastodonAccount,
     MastodonStatus,
     Membership,
     Page,
     Post,
+    PostDraft,
     ProfileLink,
     Series,
     Site,
@@ -46,7 +45,6 @@ from chapisho.models import (
     called,
     clean_name,
 )
-
 
 # For a password that readers get, so nobody's own one belongs into the field.
 # HTML knows `autocomplete` alone. Each password manager has an attribute of its own.
@@ -698,31 +696,6 @@ class SeriesForm(NameForm):
         }
 
 
-def details_version(entry: Entry) -> str:
-    """A key of the stored details. It changes when somebody else changes one of them."""
-
-    # With their names, since the form sends names and a tag may be renamed.
-    tags = sorted((tag.pk, tag.name) for tag in entry.tags.all()) if isinstance(entry, Post) else []
-    of_post = (
-        (
-            *(entry.reference, entry.reference_kind, entry.is_unlisted, entry.password),
-            *(entry.shares_on_mastodon, entry.mastodon_text, entry.series_id),
-        )
-        if isinstance(entry, Post)
-        else ()
-    )
-    details = json.dumps(
-        [
-            *(entry.status, entry.slug, str(entry.published_at)),
-            *(tags, of_post, entry.card_image_id, entry.card_is_drawn),
-            *(entry.share_title, entry.share_description),
-            # A tab from before a restoration does not show the details that wait.
-            entry.restored_from_id,
-        ]
-    )
-    return hashlib.sha256(details.encode()).hexdigest()[:16]
-
-
 class PublicationDateField(forms.DateTimeField):
     """A date in minutes. Sent back unchanged, it stays the stored date."""
 
@@ -923,29 +896,28 @@ class DetailsForm(forms.Form):
         entry: Entry,
         may_publish: bool,
         usable_images: QuerySet[Image],
-        held: dict[str, Any] | None = None,
         **kwargs,
     ):
-        """`held` are the details of an earlier version, which stand in the place of the stored."""
-
+        draft = entry.draft
         initial = {
-            "slug": entry.slug,
-            "published_at": entry.published_at,
-            "card_image": entry.card_image_id,
+            "slug": draft.slug,
+            "published_at": draft.published_at,
+            "card_image": draft.card_image_id,
             # A hidden field would send False as a word.
-            "card_is_drawn": "on" if entry.card_is_drawn else "",
-            "share_title": entry.share_title,
-            "share_description": entry.share_description,
+            "card_is_drawn": "on" if draft.card_is_drawn else "",
+            "share_title": draft.share_title,
+            "share_description": draft.share_description,
         }
-        if isinstance(entry, Post):
-            initial["tags"] = ", ".join(tag.name for tag in entry.tags.all())
-            initial["series"] = entry.series_id or ""
-            initial["reference"] = entry.reference
-            initial["reference_kind"] = entry.reference_kind
-            initial["visibility"] = "unlisted" if entry.is_unlisted else "public"
-            initial["mastodon_text"] = entry.mastodon_text
-            initial["shares_on_mastodon"] = entry.shares_on_mastodon
-        super().__init__(*args, initial=initial | (held or {}), **kwargs)
+        if isinstance(draft, PostDraft):
+            initial["tags"] = ", ".join(tag.name for tag in draft.shown_tags)
+            initial["series"] = NEW_SERIES if draft.new_series else draft.series_id or ""
+            initial["new_series"] = draft.new_series
+            initial["reference"] = draft.reference
+            initial["reference_kind"] = draft.reference_kind
+            initial["visibility"] = "unlisted" if draft.is_unlisted else "public"
+            initial["mastodon_text"] = draft.mastodon_text
+            initial["shares_on_mastodon"] = draft.shares_on_mastodon
+        super().__init__(*args, initial=initial, **kwargs)
 
         self.entry = entry
         access = ("visibility", "password", "removes_password")
@@ -967,7 +939,7 @@ class DetailsForm(forms.Form):
             del self.fields["reference_kind"]
         self.leave_out_mastodon(may_publish=may_publish)
         if may_publish:
-            cast(PublicationDateField, self.fields["published_at"]).stored = entry.published_at
+            cast(PublicationDateField, self.fields["published_at"]).stored = draft.published_at
         else:
             del self.fields["published_at"]
             for name in access:

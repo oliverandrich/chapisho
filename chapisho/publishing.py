@@ -2,6 +2,7 @@
 """The way of a post or page to its readers: details, review, publication and back."""
 
 from functools import partial
+from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,9 +16,18 @@ from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
 from chapisho import content, crossposting, media, page_cache, passwords, versions
-from chapisho.forms import DetailsForm, details_version
+from chapisho.forms import DetailsForm
 from chapisho.lists import selected
-from chapisho.models import Entry, Image, Post, Site
+from chapisho.models import (
+    Draft,
+    Entry,
+    Image,
+    Post,
+    PostDraft,
+    Series,
+    Site,
+    clean_name,
+)
 from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import (
@@ -68,104 +78,121 @@ def check_alt_texts(access: Access, entry: Entry) -> None:
     raise ValidationError(message)
 
 
+def store_details(draft: Draft, details: dict[str, Any]) -> None:
+    """Put the fields of a valid DetailsForm into the draft, without saving."""
+
+    draft.slug = details["slug"]
+    draft.card_is_drawn = details["card_is_drawn"]
+    draft.card_image = None if draft.card_is_drawn else details["card_image"]
+    draft.share_title = details["share_title"]
+    draft.share_description = details["share_description"]
+    # Missing for those who may not publish.
+    draft.published_at = details.get("published_at", draft.published_at)
+    if not isinstance(draft, PostDraft):
+        return
+
+    if draft.reference != details["reference"]:
+        draft.reference_title = ""
+    draft.reference = details["reference"]
+    # Missing for a link, which keeps its own.
+    kind = details.get("reference_kind", draft.reference_kind)
+    draft.reference_kind = kind or Post.Reference.REPLY
+
+    draft.set_tags(details["tags"])
+    series = details["series"]
+    draft.series = series if isinstance(series, Series) else None
+    draft.new_series = clean_name(series) if isinstance(series, str) else ""
+
+    # Missing for those who may not publish.
+    if visibility := details.get("visibility"):
+        draft.is_unlisted = visibility == "unlisted"
+        draft.password = passwords.changed(draft.password, details) if draft.is_unlisted else ""
+    # Both are missing where they have no meaning.
+    draft.mastodon_text = details.get("mastodon_text", draft.mastodon_text)
+    draft.shares_on_mastodon = details.get("shares_on_mastodon", draft.shares_on_mastodon)
+
+
+def check(access: Access, entry: Entry) -> None:
+    """Raises ValidationError if the draft is not ready for readers or for a review."""
+
+    if content.is_empty(entry.draft.content):
+        if isinstance(entry, Post):
+            text = _("There is nothing to publish yet. A post needs a text, an image or a video.")
+            raise ValidationError(text)
+        if not entry.draft.title:
+            raise ValidationError(_("There is nothing to publish yet."))
+    check_alt_texts(access, entry)
+
+
 @transaction.atomic
 def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
-    """Apply the details and the action, and return a message about it.
+    """Store the details in the draft, do the action, and return a message about it.
 
     Raises ValidationError and changes nothing if a detail or the text does not admit it.
     """
 
     draft = entry.draft
     versions.record_seen(entry)
-    # The text that somebody publishes gets a version below.
+    # The state that somebody publishes gets a version below.
     if action != "publish":
         versions.record_before_change(entry)
 
-    details = form.cleaned_data
-    if isinstance(entry, Post):
-        if entry.reference != details["reference"]:
-            entry.reference_title = ""
-        entry.reference = details["reference"]
-        # Missing for a link, which keeps its own.
-        kind = details.get("reference_kind", entry.reference_kind)
-        entry.reference_kind = kind or Post.Reference.REPLY
-        # Missing for those who may not publish.
-        if visibility := details.get("visibility"):
-            entry.set_unlisted(is_unlisted=visibility == "unlisted")
-            if entry.is_unlisted:
-                entry.password = passwords.changed(entry.password, details)
-        # Both are missing where they have no meaning.
-        entry.mastodon_text = details.get("mastodon_text", entry.mastodon_text)
-        entry.shares_on_mastodon = details.get("shares_on_mastodon", entry.shares_on_mastodon)
-        if entry.kind == Post.Kind.LINK and action == "publish" and not draft.title:
-            # Readers need something to click.
-            draft.title = entry.reference_name
-
-    if action in {"publish", "submit"} and content.is_empty(draft.content):
-        if isinstance(entry, Post):
-            text = _("There is nothing to publish yet. A post needs a text, an image or a video.")
-            raise ValidationError(text)
-        if not draft.title:
-            raise ValidationError(_("There is nothing to publish yet."))
+    store_details(draft, form.cleaned_data)
+    if isinstance(draft, PostDraft) and draft.is_unlisted:
+        # The panel shows the address that the link will have.
+        draft.entry.add_secret()
+        draft.entry.save(update_fields=["secret"])
+    is_link = isinstance(draft, PostDraft) and draft.entry.kind == Post.Kind.LINK
+    if action == "publish" and is_link:
+        # Readers need something to click.
+        draft.title = draft.title or draft.reference_name
     if action in {"publish", "submit"}:
-        check_alt_texts(access, entry)
+        check(access, entry)
 
-    entry.restored_from = None
-    entry.card_is_drawn = details["card_is_drawn"]
-    entry.card_image = None if entry.card_is_drawn else details["card_image"]
-    entry.share_title = details["share_title"]
-    entry.share_description = details["share_description"]
-
-    # Missing for those who may not publish.
-    date = details.get("published_at")
-    is_first = entry.status != Status.PUBLISHED
-    if isinstance(entry, Post):
-        entry.set_tags(details["tags"])
-        former = entry.series_id
-        entry.set_series(details["series"])
-        if former and former != entry.series_id and entry.updated_at:
-            # Saving the post renews its new series alone.
-            page_cache.renew_entries(Post.objects.filter(series=former))
-    if details["slug"] or action == "publish":
-        entry.take_address(details["slug"])
-    elif is_first:
-        entry.slug = ""
-
-    if access.may_publish(entry) and (is_first or date):
-        entry.move_to(date)
-
-    # The lists hide entries with revision 0, and a task deletes them.
-    draft.revision = max(draft.revision, 1)
+    # An open tab with the older state gets a conflict. The lists hide entries with revision 0.
+    draft.revision += 1
     draft.edited_by_id = access.user_id
     draft.save()
 
     match action:
         case "publish":
-            entry.publish(date)
-            versions.record_seen(entry)
-            if isinstance(entry, Post) and entry.reference and not entry.reference_title:
-                # The task may start before this transaction ends.
-                transaction.on_commit(partial(load_title.enqueue, entry.pk, entry.reference))
-            if entry.is_scheduled:
-                return _("The publication is planned.")
-            if is_first and isinstance(entry, Post) and entry.is_unlisted:
-                if entry.password:
-                    return _("Published. Only people with the link and the password can read it.")
-                return _("Published. Only people with the link can read it.")
-            return _("Published.") if is_first else _("Updated. Readers see the new text.")
+            return publish(entry)
         case "submit":
             entry.status = Status.REVIEW
-            entry.save()
-            return _("Submitted for review. You can go on writing.")
+            message = _("Submitted for review. You can go on writing.")
         case "draft":
             entry.status = Status.DRAFT
-            entry.save()
-            return _("This is a draft again.")
+            message = _("This is a draft again.")
         case _other:
-            entry.save()
-            # Readers see new details at once.
-            versions.record_seen(entry)
+            # Readers see nothing new, so their pages stay in the cache.
             return _("Saved.")
+    entry.save(update_fields=["status"])
+    return message
+
+
+def publish(entry: Entry) -> str:
+    """Show the saved draft to readers, and return a message about it."""
+
+    is_first = entry.status != Status.PUBLISHED
+    former = entry.series_id if isinstance(entry, Post) and entry.updated_at else None
+
+    entry.publish()
+    versions.record_seen(entry)
+    if isinstance(entry, Post):
+        if former and former != entry.series_id:
+            # Saving the post renews its new series alone.
+            page_cache.renew_entries(Post.objects.filter(series=former))
+        if entry.reference and not entry.reference_title:
+            # The task may start before this transaction ends.
+            transaction.on_commit(partial(load_title.enqueue, entry.pk, entry.reference))
+
+    if entry.is_scheduled:
+        return _("The publication is planned.")
+    if is_first and isinstance(entry, Post) and entry.is_unlisted:
+        if entry.password:
+            return _("Published. Only people with the link and the password can read it.")
+        return _("Published. Only people with the link can read it.")
+    return _("Published.") if is_first else _("Updated. Readers see the new text.")
 
 
 def trash_message(number: int) -> str:
@@ -255,8 +282,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
         messages.success(request, trash_message(1))
         return redirect(list_url(access.site, model, query=request.GET))
 
-    shown = (request.POST.get("revision"), request.POST.get("version"))
-    if shown != (str(entry.draft.revision), details_version(entry)):
+    if request.POST.get("revision") != str(entry.draft.revision):
         # The form would publish a text or replace details that this person has not seen.
         message = _("Somebody changed this in another window. Here is the newer version.")
         messages.error(request, message)

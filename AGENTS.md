@@ -83,9 +83,13 @@ ithibati's account pages extend `studio/account.html` and show the site used las
 Forms render each field with `studio/_field.html`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.
 `Post` and `Page` share the abstract model `Entry`.
-It holds what readers see. `entry.draft`, a `PostDraft` or `PageDraft`, holds the text that somebody works on.
-Both inherit the title, the text, the excerpt, the cover and the search fields from `Text`, so `entry` and `entry.draft` fit the same functions.
-`Entry.save()` creates the draft of a new entry. `publish()` copies its text to the entry.
+It holds what readers see. `entry.draft`, a `PostDraft` or `PageDraft`, holds the text and the details that somebody works on.
+Both inherit the shared fields from `Text`, and those of posts from `PostDetails`, so `entry` and `entry.draft` fit the same functions.
+Only `publish()` brings the draft to the readers, all of it at once. `reset_draft()` goes the other way.
+`COPIED` lists the fields that both copy and that `has_changes` compares. A new detail belongs there.
+A draft has existing tags and an existing series as relations, and new ones by name in `new_tags` and `new_series`. `publish()` creates them.
+The secret of an unlisted post belongs to the post alone, since the address of a link must stay.
+`Entry.save()` creates the draft of a new entry.
 A list of the studio needs `with_drafts()`, or each row sends a query of its own. A page of the blog must never read a draft.
 `tests/test_drafts.py` gives both different texts and looks at every page. Tests create entries with `make_entry()` from `tests/entries.py`.
 `<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
@@ -111,7 +115,8 @@ A save names the `revision` it started from; any other revision answers 409 and 
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
 `<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, trash.
-Its form names the revision of the text and the version of the details, so an outdated tab changes nothing.
+Its form names the `revision` of the draft, which each change of the text or the details raises. An outdated tab therefore changes nothing.
+`check()` there refuses a draft that is not ready. `Entry.publish()` refuses a taken address.
 The panel is a popover of the type `manual`, so it stays open beside the text. `.editor-page` in `editor.css` moves the text only as far as the panel would cover it.
 Below 72rem, the panel lies above the text. `page.mjs` and `panel.js` use the same width.
 `panel.js` opens it again after a form or a reload, before the browser shows the page.
@@ -127,16 +132,14 @@ Never call reversion's `revert()`: it would reset the status, the address and th
 A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there, and into `comparison.py`.
 `ImageUse` holds which entry shows which image: in the draft, for readers, or in a published version.
 `Entry.save()` keeps its rows, and `versions.record()` adds those of a version. An image without a row can be deleted.
-Never change `content`, `cover`, their public forms or `card_image` with `update()`. A new block with images belongs into `content.image_ids()`.
+Never change `content`, `cover` or `card_image` with `update()`, neither of an entry nor of a draft. A new block with images belongs into `content.image_ids()`.
 The images of versions from writing get no row, so they may be deleted.
 `<package>/history.py` shows the versions of an entry. It deletes single ones from writing, but no published one.
 With `?compare=before` or `?compare=present` it shows differences instead, through `<package>/comparison.py`.
 `<package>/diff.py` compares the rendered blocks, so a rewrite of the editor's JSON alone is no difference.
 Words are compared in text blocks only. Images, code and embeds count as added or removed.
-`versions.replace_text()` puts the text of a version into the draft, as a save with a new `revision`.
-It first records the present text, whatever the interval. Restoring and discarding changes both use it.
-`Entry.restored_from` names the version whose details wait in the form. `publishing.change()` clears it.
-Saved details of a published entry are public at once. Status, address and publication date stay as they are.
+`versions.restore()` puts the text and the details of a version into the draft. The address, the date and the visibility stay.
+`versions.discard()` puts what readers see into the draft. Both first record the present draft, whatever the interval.
 The utility `entry-text` in `app.css` styles the HTML of `content.py` in the studio.
 `<package>/preview.py` shows the draft on the blog's domain, through a signed link that expires after a week.
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
@@ -325,7 +328,8 @@ Site, tag and series inherit `description` from `Described`. It holds the JSON o
 `descriptions.py` holds its form field, and `assets/js/editor/description.mjs` its small editor, the element `<description-editor>`.
 The browser starts that element itself, also after a swap by htmx. Its box has no `id`, since htmx would copy its `style`.
 `TOOLBAR_TEXTS` and `TOOLBAR_ICONS` there list what the toolbar shows in both editors.
-`<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and `Post.set_series()` adds it at the end.
+`<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and its first publication there adds it at the end. Only published parts have a place.
+The lists of tags and series count posts that have them in the draft alone too, so none of them counts as unused. A renamed or deleted tag raises the `revision` of these drafts.
 The content stores the place of the box alone, as the node `series`. `series_box()` in `blog.py` finds the parts that readers can open.
 `content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.
 Each part shows the others, so `renew_entries()` renews all parts of a series. A post that changes its series needs it for the former one too.

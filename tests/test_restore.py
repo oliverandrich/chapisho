@@ -7,9 +7,9 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 
-from chapisho.forms import details_version
-from chapisho.models import Entry, Page, Post, Tag
-from chapisho.versions import replace_text, versions
+from chapisho.models import Entry, Page, Tag, Post
+from chapisho.versions import overwrite, versions
+from tests.entries import update_draft
 from tests.test_history import HistoryCase
 from tests.test_writing import Role, written
 from tests.utils import image_file, stored_image
@@ -56,7 +56,7 @@ class RestoreTest(RestoreCase):
         self.restore(post, versions(post)[0])
         self.assertEqual(self.fresh(post).draft.title, "Third")
 
-    def test_the_details_wait_in_the_form(self):
+    def test_the_details_return_to_the_draft(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
         old = {"tags": "Sea, Sun", "share_title": "Look", "reference": "https://bob.example/"}
         self.act(post, "publish", slug="hello", **old)
@@ -69,10 +69,23 @@ class RestoreTest(RestoreCase):
         self.assertEqual(form["reference"].value(), "https://bob.example/")
         self.assertEqual(form["slug"].value(), "hello")
 
-        # Readers would see saved ones at once.
         after = self.fresh(post)
         self.assertEqual([tag.name for tag in after.tags.all()], ["Tea"])
         self.assertEqual(after.share_title, "")
+
+    def test_the_title_of_the_other_page_stays_with_its_address(self):
+        post = self.draft(self.sign_in(Role.AUTHOR))
+        for title, address in (("A", "https://bob.example/"), ("B", "https://eve.example/")):
+            update_draft(post, title=title, reference=address, reference_title="A walk")
+            self.act(post, "publish", slug="hello", reference=address)
+            self.act(post, "publish", slug="hello", reference=address, share_title=title)
+        _newest, same, other, _first = versions(post)
+
+        self.restore(post, same)
+        self.assertEqual(self.fresh(post).draft.reference_title, "A walk")
+        self.restore(post, other)
+        self.assertEqual(self.fresh(post).draft.reference, "https://bob.example/")
+        self.assertEqual(self.fresh(post).draft.reference_title, "")
 
     def test_tags_that_changed_since(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
@@ -93,46 +106,38 @@ class RestoreTest(RestoreCase):
         author = self.sign_in(Role.AUTHOR)
         post = self.old(author)
         image = stored_image(self.site, author, image_file())
-        Post.objects.filter(pk=post.pk).update(card_image=image)
+        update_draft(post, card_image=image)
         self.save(post, title="New")
-        Post.objects.filter(pk=post.pk).update(card_image=None)
+        update_draft(post, card_image=None)
         version = versions(post)[0]
         form = self.restore(post, version).context["form"]
         self.assertEqual(form["card_image"].value(), image.pk)
 
         present = stored_image(self.site, author, image_file(red=200))
-        Post.objects.filter(pk=post.pk).update(card_image=present)
+        update_draft(post, card_image=present)
         image.delete()
-        response = self.client.get(self.url("edit", post))
+        response = self.restore(post, version)
         self.assertEqual(response.context["form"]["card_image"].value(), present.pk)
         self.assertContains(response, "Its preview image is not available")
 
-    def test_the_details_wait_until_somebody_saves_them(self):
+    def test_a_message_names_the_older_version_once(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
         self.act(post, "publish", slug="hello", tags="Sea")
         self.act(post, "publish", slug="hello", tags="Tea")
-        notice = "older version"
-        self.assertContains(self.restore(post, versions(post)[1]), notice)
+        self.assertContains(self.restore(post, versions(post)[1]), "older version")
 
-        # Also after the person left the editor, and after the text saved itself.
-        self.save(self.fresh(post), title="More")
         response = self.client.get(self.url("edit", post))
-        self.assertContains(response, notice)
+        self.assertNotContains(response, "older version")
         self.assertEqual(response.context["form"]["tags"].value(), "Sea")
-
-        # From then on, the saved ones count.
-        self.act(self.fresh(post), "publish", slug="hello", tags="Tea, Sea")
-        response = self.client.get(self.url("edit", post))
-        self.assertNotContains(response, notice)
-        self.assertEqual(response.context["form"]["tags"].value(), "Sea, Tea")
 
     def test_a_tab_from_before_does_not_drop_the_details(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
         self.act(post, "publish", slug="hello", tags="Sea")
         self.act(post, "publish", slug="hello", tags="Tea")
-        before = details_version(self.fresh(post))
+        before = self.fresh(post).draft.revision
         self.restore(post, versions(post)[1])
-        self.assertNotEqual(details_version(self.fresh(post)), before)
+        self.act(post, "save", tags="Tea", revision=before)
+        self.assertEqual([tag.name for tag in self.fresh(post).draft.shown_tags], ["Sea"])
 
     def test_an_image_of_the_text_is_locked(self):
         author = self.sign_in(Role.AUTHOR)
@@ -140,9 +145,13 @@ class RestoreTest(RestoreCase):
         image = stored_image(self.site, author, image_file())
         block = {"type": "image", "image": image.pk}
         content = {"root": {"type": "root", "children": [block]}}
-        text = {"title": "", "excerpt": "", "cover": {}, "content": content}
+        entry = self.fresh(post)
+
+        def fill() -> None:
+            entry.draft.content = content
+
         with CaptureQueriesContext(connection) as queries:
-            replace_text(self.fresh(post), text, author.pk)
+            overwrite(entry, author.pk, fill)
 
         # media.delete_images() waits for it.
         locks = [query["sql"] for query in queries if "FOR NO KEY UPDATE" in query["sql"]]

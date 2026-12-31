@@ -5,6 +5,7 @@ Only record() stores one. reversion's own revert() has no place here: it would r
 the address and the counter that keeps an older browser tab from overwriting a newer state.
 """
 
+from collections.abc import Callable
 from copy import copy
 from datetime import datetime, timedelta
 from typing import Any, cast
@@ -15,7 +16,18 @@ from django.utils import timezone
 from reversion.models import Revision, Version
 
 from chapisho import images
-from chapisho.models import TEXT, Entry, EntryVersion, ImageUse, Page, Post, Tag, User
+from chapisho.models import (
+    TEXT,
+    Draft,
+    Entry,
+    EntryVersion,
+    ImageUse,
+    Page,
+    Post,
+    PostDraft,
+    Tag,
+    User,
+)
 
 Reason = EntryVersion.Reason
 
@@ -58,53 +70,58 @@ def about(version: Version) -> EntryVersion:
     return cast(Any, version.revision).entry_version
 
 
-def sorted_tags(entry: Entry) -> list[Tag]:
-    tags = entry.tags.all() if isinstance(entry, Post) else []
+def sorted_tags(state: Entry | Draft) -> list[Tag]:
+    """The tags of a post or of its draft. New ones of a draft have no number yet."""
+
+    tags = state.shown_tags if isinstance(state, Post | PostDraft) else []
     return sorted(tags, key=lambda tag: tag.name)
 
 
-def holds(version: Version, entry: Entry) -> bool:
-    """Whether the version holds the present state of the entry."""
+def holds(version: Version, state: Entry | Draft) -> bool:
+    """Whether the version holds the present state of the entry or of its draft."""
 
-    if about(version).tag_names != [tag.name for tag in sorted_tags(entry)]:
+    if about(version).tag_names != [tag.name for tag in sorted_tags(state)]:
         return False
 
     held = version.field_dict
-    return all(held[name] == value for name, value in present_state(entry).items())
+    return all(held[name] == value for name, value in present_state(state).items())
 
 
-def present_state(entry: Entry) -> dict[str, Any]:
+def present_state(state: Entry | Draft) -> dict[str, Any]:
     """The present state under the names that `field_dict` of a version uses, without the tags."""
 
-    fields = [cast(Field, entry._meta.get_field(name)) for name in state_fields(entry)]
-    return {field.attname: getattr(entry, field.attname) for field in fields}
+    return {name: getattr(state, name) for name in state_fields(state)}
 
 
-def state_fields(entry: Entry) -> list[str]:
-    return POST_STATE if isinstance(entry, Post) else STATE
+def state_fields(state: Entry | Draft) -> list[str]:
+    names = POST_STATE if isinstance(state, Post | PostDraft) else STATE
+    return [cast(Field, state._meta.get_field(name)).attname for name in names]
 
 
-def in_progress(entry: Entry) -> Entry:
-    """The entry with the text of its draft, in the shape of a version."""
+def in_progress(draft: Draft) -> Entry:
+    """The entry with the text and the details of its draft, as reversion stores it."""
 
-    state = copy(entry)
-    for name in TEXT:
-        setattr(state, name, getattr(entry.draft, name))
-    return state
+    entry = copy(draft.entry)
+    for name in entry.COPIED:
+        setattr(entry, name, getattr(draft, name))
+    return entry
 
 
-def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User | None) -> None:
-    """Store this state of the entry, unless the newest version holds it already.
+def record(
+    state: Entry | Draft, reason: EntryVersion.Reason, date: datetime, user: User | None
+) -> None:
+    """Store what readers see or the draft, unless the newest version holds it already.
 
     `date` and `user` say when and by whom it was written. A published version counts published
     ones only, since those from writing expire.
     """
 
+    entry = state.entry if isinstance(state, Draft) else state
     known = versions(entry)
     if reason == Reason.PUBLISHED:
         known = known.filter(revision__entry_version__reason=reason)
     newest = known.first()
-    if newest and holds(newest, entry):
+    if newest and holds(newest, state):
         # The interval begins anew, or the first words of the next change would become a version.
         EntryVersion.objects.filter(pk=about(newest).pk).update(recorded_at=timezone.now())
         return
@@ -112,25 +129,23 @@ def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User
     with reversion.create_revision(manage_manually=True):
         reversion.set_user(user)
         reversion.set_date_created(date)
-        tags = sorted_tags(entry)
+        tags = sorted_tags(state)
         reversion.add_meta(
             EntryVersion,
             reason=reason,
             tag_names=[tag.name for tag in tags],
             tag_ids=[tag.pk for tag in tags],
         )
-        reversion.add_to_revision(entry)
+        reversion.add_to_revision(in_progress(state) if isinstance(state, Draft) else state)
 
     # Those of a version from writing may be deleted.
     if reason == Reason.PUBLISHED:
-        shown = entry.image_ids
-        if entry.card_image_id:
-            shown.add(entry.card_image_id)
-        ImageUse.objects.all().add(entry, ImageUse.Place.VERSION, dict.fromkeys(shown))
+        shown = dict.fromkeys(state.shown_image_ids)
+        ImageUse.objects.all().add(entry, ImageUse.Place.VERSION, shown)
 
 
 def record_seen(entry: Entry) -> None:
-    """Store what readers see of a published entry: the public text with the present details."""
+    """Store what readers see of a published entry."""
 
     if entry.status != Entry.Status.PUBLISHED:
         return
@@ -161,60 +176,62 @@ def record_before_change(entry: Entry, *, at_once: bool = False) -> None:
     last = EntryVersion.objects.filter(revision__version__in=versions(entry))
     recorded_at = last.aggregate(Max("recorded_at"))["recorded_at__max"]
     if at_once or timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
-        record(in_progress(entry), Reason.WRITING, draft.updated_at, draft.edited_by)
+        record(draft, Reason.WRITING, draft.updated_at, draft.edited_by)
 
 
-def replace_text(
-    entry: Entry, text: dict[str, Any], user_id: int, version: Version | None = None
-) -> None:
-    """Put another text into the draft, as a save of the editor does.
+def restore(entry: Entry, version: Version, user_id: int, *, with_card: bool) -> None:
+    """Put a version into the draft. The address, the date and who can read it stay."""
 
-    The details of `version` then wait in the form, since saved ones may be public at once.
-    """
+    draft = entry.draft
+    held = version.field_dict
+    names = set(state_fields(draft))
+    if not with_card:
+        names -= {"card_image_id", "card_is_drawn"}
+
+    def fill() -> None:
+        if isinstance(draft, PostDraft) and draft.reference != held["reference"]:
+            # Publishing loads that of the other page.
+            draft.reference_title = ""
+        for name in names:
+            setattr(draft, name, held[name])
+        if isinstance(draft, PostDraft):
+            draft.set_tags(present_tag_names(version))
+
+    overwrite(entry, user_id, fill)
+
+
+def discard(entry: Entry, user_id: int) -> None:
+    """Put what readers see into the draft."""
+
+    overwrite(entry, user_id, entry.reset_draft)
+
+
+def overwrite(entry: Entry, user_id: int, fill: Callable[[], None]) -> None:
+    """Replace the whole draft, as a save of the editor does."""
 
     record_before_change(entry, at_once=True)
     draft = entry.draft
-    known = draft.image_ids
-    for name in TEXT:
-        setattr(draft, name, text[name])
-    images.lock_for_use(entry.site_id, draft.image_ids - known)
+    known = draft.shown_image_ids
+    fill()
+    images.lock_for_use(entry.site_id, draft.shown_image_ids - known)
 
-    # An open tab with the older text gets a conflict.
+    # An open tab with the older state gets a conflict.
     draft.revision += 1
     draft.edited_by_id = user_id
     draft.save()
-
-    entry.restored_from = version
-    entry.save(update_fields=["restored_from"])
 
 
 def present_tag_names(version: Version) -> list[str]:
     """The tags of a version: a renamed one with its present name, a deleted one with its last."""
 
     held = about(version)
-    present = {tag.pk: tag.name for tag in Tag.objects.filter(pk__in=version.field_dict["tags"])}
+    # The first versions lack the numbers there. A new tag of a draft had none, and reversion
+    # stores the tags that readers see.
+    is_complete = len(held.tag_ids) == len(held.tag_names)
+    numbers = set(held.tag_ids if is_complete else version.field_dict["tags"]) - {None}
+    present = {tag.pk: tag.name for tag in Tag.objects.filter(pk__in=numbers)}
     stored = zip(held.tag_ids, held.tag_names, strict=False)
     return sorted({*present.values(), *(name for pk, name in stored if pk not in present)})
-
-
-def details(version: Version) -> dict[str, Any]:
-    """The details of a version, as the fields of DetailsForm take them."""
-
-    held = version.field_dict
-    found = {
-        "card_image": held["card_image_id"],
-        # A hidden field would send False as a word.
-        "card_is_drawn": "on" if held["card_is_drawn"] else "",
-        "share_title": held["share_title"],
-        "share_description": held["share_description"],
-    }
-    if "tags" in held:
-        found |= {
-            "tags": ", ".join(present_tag_names(version)),
-            "reference": held["reference"],
-            "reference_kind": held["reference_kind"],
-        }
-    return found
 
 
 def delete_with_entry(instance: Entry, **_kwargs: Any) -> None:

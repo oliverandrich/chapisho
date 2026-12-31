@@ -43,7 +43,7 @@ class ImageUseTest(VersionCase):
         entry.refresh_from_db()
         public = content.with_cover(entry.content or {}, entry.cover)
         expected = {
-            Place.WORKING: entry.draft.image_ids,
+            Place.WORKING: entry.draft.shown_image_ids,
             Place.PUBLIC: content.image_ids(public) | ({entry.card_image_id} - {None}),
         }
         for place, numbers in expected.items():
@@ -93,7 +93,7 @@ class ImageUseTest(VersionCase):
 
         # Readers still see the first image.
         self.save(post, content=single(self.tea))
-        self.assertEqual(self.rows(post, Place.WORKING), {"tea": None})
+        self.assertEqual(self.rows(post, Place.WORKING), {"tea": None, "fog": None})
         self.assertEqual(self.rows(post, Place.PUBLIC), {"sea": 0, "fog": None})
         self.assert_agrees(post)
 
@@ -107,7 +107,7 @@ class ImageUseTest(VersionCase):
         first = list(versions(post))[-1]
         address = f"{self.url('versions', post)}{first.pk}/restore/"
         self.assertEqual(self.client.post(address).status_code, 302)
-        self.assertEqual(self.rows(post, Place.WORKING), {"sea": None})
+        self.assertEqual(self.rows(post, Place.WORKING), {"sea": None, "fog": None})
         self.assertEqual(self.rows(post, Place.PUBLIC), {"tea": 0})
         self.assert_agrees(post)
 

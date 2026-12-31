@@ -10,7 +10,7 @@ import mf2py
 from model_bakery import baker
 
 from chapisho import outbound
-from chapisho.models import Image, Post, Tag
+from chapisho.models import Image, Post, Tag, PostDraft
 from chapisho.outbound import Answer
 from tests.test_blog import DAY, BlogCase
 from tests.test_publishing import PublishingCase
@@ -79,6 +79,7 @@ class TitleTest(PublishingCase):
         ):
             with self.subTest(body[:50]):
                 Post.objects.update(reference_title="")
+                PostDraft.objects.update(reference_title="")
                 self.page(body)
                 self.assertEqual(self.title(), title)
 

@@ -114,6 +114,18 @@ class SaveTest(WritingCase):
         post.refresh_from_db()
         self.assertEqual((post.draft.revision, post.draft.content), (5, written("newer")))
 
+    def test_a_repeated_request_after_a_change_of_the_details_is_a_conflict(self):
+        post = self.entry(author=self.sign_in(Role.AUTHOR))
+        opened = post.draft.revision
+        self.save(post)
+        # Another window changed the details, which this one does not show.
+        post.draft.refresh_from_db()
+        post.draft.share_title = "Look"
+        post.draft.revision += 1
+        post.draft.save()
+
+        self.assertEqual(self.save(post, revision=opened).status_code, 409)
+
     def test_a_repeated_request_is_no_conflict(self):
         # The browser sends the same state again when the answer got lost.
         post = self.entry(author=self.sign_in(Role.AUTHOR))

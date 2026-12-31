@@ -2445,12 +2445,12 @@ msgid "Last edited by"
 msgstr "Zuletzt bearbeitet von"
 
 #: chapisho/history.py
-msgid "This is an older version. Readers see its text and details once you update."
-msgstr "Das ist eine ältere Version. Leser sehen ihren Text und ihre Details, sobald du aktualisierst."
+msgid "This is an older version. Readers see it once you update."
+msgstr "Das ist eine ältere Version. Leser sehen sie, sobald du aktualisierst."
 
 #: chapisho/history.py
-msgid "This is an older version. Its details count once you save them."
-msgstr "Das ist eine ältere Version. Ihre Details gelten, sobald du sie speicherst."
+msgid "This is an older version."
+msgstr "Das ist eine ältere Version."
 
 #: chapisho/history.py
 msgid "The unpublished changes are discarded."

@@ -10,7 +10,6 @@ from django.utils.html import escape
 from model_bakery import baker
 
 from tests.entries import update_draft
-from chapisho.forms import details_version
 from chapisho.models import Domain, Entry, Image, Page, Post, Tag, User
 from tests.test_writing import Role, WritingCase, written
 
@@ -27,7 +26,6 @@ class PublishingCase(WritingCase):
         data = {
             "action": action,
             "revision": shown.draft.revision,
-            "version": details_version(shown),
         }
         data |= fields
         return self.client.post(self.url("change", entry), data)
@@ -128,18 +126,14 @@ class PublishTest(PublishingCase):
 
     def test_outdated_details_change_nothing(self):
         post = cast(Post, self.draft(self.sign_in(Role.CONTRIBUTOR)))
-        opened = details_version(post)
+        opened = post.draft.revision
         self.act(post, "save", slug="summer", tags="Sea")
 
-        response = self.act(post, "submit", version=opened)
+        response = self.act(post, "submit", revision=opened)
         self.assertRedirects(response, self.url("edit", post), fetch_redirect_response=False)
         post.refresh_from_db()
-        self.assertEqual((post.status, post.slug, post.tags.count()), (Status.DRAFT, "summer", 1))
-
-    def test_the_page_names_the_version_of_its_details(self):
-        post = self.draft(self.sign_in(Role.AUTHOR))
-        page = self.client.get(self.url("edit", post))
-        self.assertContains(page, f'name="version" value="{details_version(post)}"')
+        self.assertEqual((post.status, post.draft.slug), (Status.DRAFT, "summer"))
+        self.assertEqual(post.draft.new_tags, ["Sea"])
 
     def test_the_address_of_the_form_leads_to_the_editor(self):
         # A login returns with GET.
@@ -182,8 +176,9 @@ class PublishTest(PublishingCase):
                 self.assertContains(response, reason)
                 # What somebody typed stays in the form.
                 self.assertContains(response, f'value="{slug}"')
-                # The version belongs to the stored details, so the next attempt is no conflict.
-                self.assertContains(response, f'value="{details_version(post)}"')
+                # That of the stored details, so the next attempt is no conflict.
+                revision = f'name="revision" value="{post.draft.revision}"'
+                self.assertContains(response, revision)
 
         post.refresh_from_db()
         self.assertEqual((post.status, post.slug), (Status.DRAFT, ""))
@@ -206,12 +201,16 @@ class PublishTest(PublishingCase):
         post = cast(Post, self.draft(self.sign_in(Role.CONTRIBUTOR)))
         self.act(post, "save", slug="mine", tags="Sea")
         post.refresh_from_db()
-        self.assertEqual((post.status, post.slug, post.tags.count()), (Status.DRAFT, "mine", 1))
+        self.assertEqual((post.status, post.draft.slug), (Status.DRAFT, "mine"))
+        self.assertEqual(post.draft.new_tags, ["Sea"])
+        # Neither the address nor the tag exists before the publication.
+        self.assertEqual(post.slug, "")
+        self.assertFalse(Tag.objects.exists())
 
         # A draft without an address gets one with its publication.
         self.act(post, "save", slug="", tags="")
         post.refresh_from_db()
-        self.assertEqual((post.slug, post.tags.count()), ("", 0))
+        self.assertEqual((post.draft.slug, post.draft.new_tags), ("", []))
 
     def test_a_tag_has_a_limit(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
@@ -297,9 +296,8 @@ class ReferenceTest(PublishingCase):
     def test_the_details_keep_the_address_and_the_kind(self):
         self.act(self.post, "save", reference=f" {self.URL} ", reference_kind="repost")
         self.post.refresh_from_db()
-        self.assertEqual(
-            (self.post.reference, self.post.reference_kind), (self.URL, Post.Reference.REPOST)
-        )
+        draft = self.post.draft
+        self.assertEqual((draft.reference, draft.reference_kind), (self.URL, "repost"))
         response = self.client.get(self.url("edit", self.post))
         self.assertContains(response, f'value="{self.URL}"')
         self.assertContains(response, '<option value="repost" selected>Share</option>', html=True)
@@ -308,12 +306,12 @@ class ReferenceTest(PublishingCase):
         self.act(self.post, "save", reference="eve.example/a")
         self.post.refresh_from_db()
         self.assertEqual(
-            (self.post.reference, self.post.reference_kind),
+            (self.post.draft.reference, self.post.draft.reference_kind),
             ("https://eve.example/a", Post.Reference.REPLY),
         )
         self.act(self.post, "save")
         self.post.refresh_from_db()
-        self.assertEqual(self.post.reference, "")
+        self.assertEqual(self.post.draft.reference, "")
 
     def test_what_is_no_address_of_a_page(self):
         for value in ("no address", "javascript:alert(1)", "ftp://eve.example/", "x" * 1001):
@@ -341,11 +339,11 @@ class ReferenceTest(PublishingCase):
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Like: eve.example")
 
     def test_a_change_elsewhere_makes_the_details_outdated(self):
-        before = details_version(self.post)
-        self.post.reference = self.URL
-        after = details_version(self.post)
-        self.post.reference_kind = Post.Reference.LIKE
-        self.assertEqual(len({before, after, details_version(self.post)}), 3)
+        before = self.post.draft.revision
+        self.act(self.post, "save", reference=self.URL)
+        self.act(self.post, "save", reference="", revision=before)
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.draft.reference, self.URL)
 
     def test_pages_refer_to_nothing(self):
         self.sign_in(Role.EDITOR)
@@ -364,7 +362,13 @@ class ChangeDateTest(PublishingCase):
         for days in (14, -1):
             date = (now + timedelta(days=days)).replace(second=0, microsecond=0)
             with self.subTest(days=days):
-                self.act(post, "save", slug="hello", published_at=f"{date:%Y-%m-%dT%H:%M}")
+                former = post.published_at
+                details = {"slug": "hello", "published_at": f"{date:%Y-%m-%dT%H:%M}"}
+                self.act(post, "save", **details)
+                post.refresh_from_db()
+                self.assertEqual((post.draft.published_at, post.published_at), (date, former))
+
+                self.act(post, "publish", **details)
                 post.refresh_from_db()
                 self.assertEqual(post.published_at, date)
                 expected = max(date, now)

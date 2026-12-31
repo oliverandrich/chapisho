@@ -100,7 +100,7 @@ class AnnounceTest(AnnouncingCase):
         post = self.post(BOB, reference=EVE, reference_kind="like")
         self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
 
-        post.reference = ""
+        post.draft.reference = ""
         self.update(post, BOB)
         self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
         self.update(post, BOB)
@@ -180,7 +180,7 @@ class ChangeTest(AnnouncingCase):
     def test_an_address_that_leads_elsewhere_now_is_replaced(self):
         page = self.post(EVE, model=Page, slug="about")
         self.run_schedule()
-        page.take_address("info")
+        page.draft.slug = "info"
         page.publish(page.published_at)
         self.run_schedule()
         self.assertEqual(self.sent[0][1], "https://ada.example/about/")
@@ -198,7 +198,7 @@ class ChangeTest(AnnouncingCase):
             self.assertEqual(self.run_schedule(), sorted(["https://a.example/", BOB, EVE]))
 
     def test_the_limit_never_leaves_out_the_reference(self):
-        self.entry.reference = "https://a.example/"
+        self.entry.draft.reference = "https://a.example/"
         with mock.patch.object(announcing, "MAX_TARGETS", 2):
             self.update(self.entry, EVE, BOB, "https://z.example/")
             self.assertEqual(self.run_schedule(), sorted(["https://a.example/", BOB, EVE]))

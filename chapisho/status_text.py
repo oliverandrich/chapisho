@@ -68,8 +68,8 @@ def compose(
         images = list(dict.fromkeys(images))
 
     answered = None
-    if post.kind != Post.Kind.LINK and post.reference_kind == Post.Reference.REPLY:
-        answered = content.MASTODON.pattern.fullmatch(post.reference)
+    if post.kind != Post.Kind.LINK and shown.reference_kind == Post.Reference.REPLY:
+        answered = content.MASTODON.pattern.fullmatch(shown.reference)
     if answered and mention is None:
         name = answered["author"]
         mention = name if "@" in name[1:] else f"{name}@{answered['host']}"
@@ -84,13 +84,13 @@ def compose(
 
     if post.kind in {Post.Kind.NOTE, Post.Kind.LINK} and not own.strip():
         kinds = {node.get("type") for node in content.root_nodes(state)}
-        others = [post.reference] if post.reference and not is_answer else []
+        others = [shown.reference] if shown.reference and not is_answer else []
         known = PLAIN if post.kind == Post.Kind.LINK else WITH_IMAGES
         is_whole = kinds <= known and len(images) <= MAX_IMAGES
         # Mastodon shows a card for the first address alone.
         links = others if is_whole else [*others, url]
     elif post.kind == Post.Kind.LINK:
-        links = [post.reference, *links]
+        links = [shown.reference, *links]
 
     start = f"{mention} " if is_answer and mention not in words else ""
     names = [] if own.strip() else tags
@@ -100,7 +100,7 @@ def compose(
         if url not in links:
             links = [*links, url]
         text = fitted(start, words, links, names, may_cut=True) or ""
-    return StatusText(text, images[:MAX_IMAGES], post.reference if is_answer else "")
+    return StatusText(text, images[:MAX_IMAGES], shown.reference if is_answer else "")
 
 
 def automatic_words(post: Post, shown: Text) -> str:

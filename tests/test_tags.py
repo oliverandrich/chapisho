@@ -12,9 +12,8 @@ from django.utils.html import escape
 
 from chapisho import theme as themes
 from chapisho.blog import PER_PAGE
-from chapisho.forms import details_version
 from chapisho.models import Domain, Image, Membership, Page, Post, Series, Site, Tag
-from tests.entries import make_entry
+from tests.entries import make_entry, save_both
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import showing, single
@@ -152,7 +151,7 @@ class ArchiveTest(BlogCase):
                     draft__title=title,
                     draft__content=showing(*blocks),
                 )
-                post.series = series
+                post.draft.series = series
                 post.publish()
                 for path in ("/archive/", "/series/walks/"):
                     found = words_of_link(self.get(path).text, f"/{post.address}/")
@@ -251,6 +250,7 @@ class TagManagementTest(WritingCase):
         super().setUp()
         self.post = make_entry(Post, site=self.site, draft__title="Hello", draft__revision=1)
         self.post.set_tags(["Sea", "Sun"])
+        save_both(self.post)
         self.sea, self.sun = Tag.objects.order_by("name")
 
     def rename(self, tag: Tag, name: str):
@@ -289,6 +289,7 @@ class TagManagementTest(WritingCase):
         address = f"/studio/sites/ada/tags/{self.sea.pk}/"
         self.assertNotContains(self.client.get(address), "ada.example")
 
+        self.post.draft.tags.set([self.sea])
         self.post.publish()
         self.assertContains(self.client.get(address), "ada.example/tag/sea/</a>")
 
@@ -309,13 +310,13 @@ class TagManagementTest(WritingCase):
         data = {
             "action": "save",
             "revision": self.post.draft.revision,
-            "version": details_version(self.post),
             "tags": "Sea, Sun",
         }
         self.rename(self.sea, "Ocean")
         response = self.client.post(self.url("change", self.post), data, follow=True)
         self.assertContains(response, "Somebody changed this in another window.")
-        self.assertEqual({tag.name for tag in self.post.tags.all()}, {"Ocean", "Sun"})
+        self.post.refresh_from_db()
+        self.assertEqual({tag.name for tag in self.post.draft.shown_tags}, {"Ocean", "Sun"})
 
     def test_a_deletion_waits_for_a_post_that_is_being_saved(self):
         self.sign_in(Membership.Role.EDITOR)
@@ -347,6 +348,45 @@ class TagManagementTest(WritingCase):
                 response = self.client.get(f"/studio/sites/ada/tags/{query}")
                 self.assertEqual([tag.name for tag in response.context["rows"]], names)
         self.assertContains(response, "No entry matches")
+
+    def test_a_new_description_disturbs_no_open_editor(self):
+        self.sign_in(Membership.Role.EDITOR)
+        before = self.post.draft.revision
+        data = {"name": "Sea", "description": json.dumps(document(paragraph("Waves")))}
+        self.client.post(f"/studio/sites/ada/tags/{self.sea.pk}/", data)
+        self.sea.refresh_from_db()
+        self.assertTrue(self.sea.description)
+        self.post.draft.refresh_from_db()
+        self.assertEqual(self.post.draft.revision, before)
+
+    def test_the_editor_suggests_known_tags_of_own_drafts(self):
+        author = self.sign_in(Membership.Role.AUTHOR)
+        Tag.objects.create(site=self.site, name="Seal", slug="seal")
+        first, second = (
+            make_entry(Post, site=self.site, author=author, draft__title="Own") for _n in range(2)
+        )
+        first.draft.set_tags(["Seal"])
+        response = self.client.get(self.url("edit", second))
+        self.assertIn("Seal", response.context["data"]["tags"])
+
+        self.sign_in(Membership.Role.CONTRIBUTOR)
+        own = make_entry(Post, site=self.site, author=self.people[Membership.Role.CONTRIBUTOR])
+        response = self.client.get(self.url("edit", own))
+        self.assertNotIn("Seal", response.context["data"]["tags"])
+
+    def test_the_number_of_posts_includes_drafts(self):
+        self.sign_in(Membership.Role.EDITOR)
+        seal = Tag.objects.create(site=self.site, name="Seal", slug="seal")
+        self.post.draft.tags.set([seal])
+        kept, trashed = (make_entry(Post, site=self.site) for _n in range(2))
+        kept.set_tags(["Sea"])
+        trashed.set_tags(["Sea"])
+        Post.objects.filter(pk=trashed.pk).trash()
+
+        rows = self.client.get("/studio/sites/ada/tags/").context["rows"]
+        found = {tag.name: tag.post_count for tag in rows}
+        # The first post has "Sea" and "Sun" for its readers, and "Seal" in its draft.
+        self.assertEqual(found, {"Sea": 2, "Seal": 1, "Sun": 1})
 
     def test_a_change_leads_back_to_the_same_list(self):
         self.sign_in(Membership.Role.EDITOR)

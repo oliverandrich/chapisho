@@ -36,8 +36,8 @@ class NewLinkTest(PublishingCase):
         post = Post.objects.get()
         self.assertRedirects(response, self.url("edit", post))
         self.assertEqual((post.kind, post.draft.title, post.author), ("link", "A walk", user))
-        self.assertEqual((post.reference, post.reference_title), (URL, "A walk"))
-        self.assertEqual((post.reference_kind, post.status), ("repost", Status.DRAFT))
+        self.assertEqual((post.draft.reference, post.draft.reference_title), (URL, "A walk"))
+        self.assertEqual((post.draft.reference_kind, post.status), ("repost", Status.DRAFT))
         # Somebody chose the page, so the draft is worth keeping without a comment.
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), "A walk")
 
@@ -45,7 +45,7 @@ class NewLinkTest(PublishingCase):
         self.sign_in(Role.AUTHOR)
         self.create(status=404)
         post = Post.objects.get()
-        self.assertEqual((post.draft.title, post.reference), ("", URL))
+        self.assertEqual((post.draft.title, post.draft.reference), ("", URL))
 
         # Readers need something to click.
         update_draft(post, content=written("Worth it"))
@@ -75,7 +75,10 @@ class NewLinkTest(PublishingCase):
         self.assertContains(self.act(post, "save"), 'id="id_reference_error"')
         self.act(post, "save", reference="https://bob.example/", reference_kind="like")
         post.refresh_from_db()
-        self.assertEqual((post.reference, post.reference_kind), ("https://bob.example/", "repost"))
+        draft = post.draft
+        self.assertEqual(
+            (draft.reference, draft.reference_kind), ("https://bob.example/", "repost")
+        )
 
     def test_a_link_needs_a_comment(self):
         self.sign_in(Role.AUTHOR)

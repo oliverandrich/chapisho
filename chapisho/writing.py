@@ -41,7 +41,6 @@ from django.views.decorators.clickjacking import xframe_options_sameorigin
 from django.views.decorators.csp import csp_override, csp_report_only_override
 from django.views.decorators.http import require_POST
 from lucide.templatetags.lucide import lucide
-from reversion.models import Version
 
 from chapisho import (
     cards,
@@ -55,11 +54,17 @@ from chapisho import (
     sharing,
     versions,
 )
-from chapisho.blog import entry_data, entry_path, link_title, series_box, theme_stylesheets
-from chapisho.forms import DetailsForm, LinkPostForm, details_version
-from chapisho.lists import chosen, filtered, search_words
+from chapisho.blog import (
+    entry_data,
+    entry_path,
+    link_title,
+    series_box,
+    theme_stylesheets,
+)
 from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
-from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, Site, Tag
+from chapisho.forms import DetailsForm, LinkPostForm
+from chapisho.lists import chosen, filtered, search_words
+from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, PostDraft, Site, Tag
 from chapisho.policy import allow_frames
 from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
@@ -422,11 +427,10 @@ def new_link(request: HttpRequest, access: Access) -> HttpResponse:
         site=access.site,
         author_id=access.user_id,
         kind=Post.Kind.LINK,
-        reference=address,
-        reference_title=title,
-        reference_kind=Post.Reference.REPOST,
     )
     draft = entry.draft
+    draft.reference, draft.reference_title = address, title
+    draft.reference_kind = Post.Reference.REPOST
     draft.title, draft.edited_by_id = title, access.user_id
     # The lists show it at once, since somebody chose the page.
     draft.revision = 1
@@ -447,12 +451,11 @@ def suggested_tags(access: Access) -> list[str]:
     The tag of a draft that the account may not open would tell about its text.
     """
 
-    seen = (
-        access.posts()
-        .values("pk")
-        .union(Post.objects.filter(site=access.site).public().values("pk"))
-    )
-    found = Tag.objects.filter(site=access.site, posts__in=seen).annotate(uses=Count("posts"))
+    own = access.posts().values("pk")
+    seen = own.union(Post.objects.filter(site=access.site).public().values("pk"))
+    in_drafts = PostDraft.objects.filter(entry__in=own, tags__isnull=False).values("tags")
+    known = Tag.objects.filter(site=access.site).filter(Q(posts__in=seen) | Q(pk__in=in_drafts))
+    found = known.annotate(uses=Count("posts", distinct=True))
     return list(found.order_by("-uses", "name").values_list("name", flat=True)[:MAX_TAGS])
 
 
@@ -529,8 +532,6 @@ def editor_page(
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_reachable else "",
         "versions_url": entry_url("versions", entry, query=request.GET),
-        "details_version": details_version(entry),
-        "restoration_notice": restoration_notice(access, entry),
         "may_publish": may_publish,
         "data": data,
     }
@@ -541,7 +542,7 @@ def editor_page(
 
 
 def series_data(entry: Entry) -> dict[str, Any] | None:
-    """The box that the editor shows, with the saved series."""
+    """The box that the editor shows, with the series of the draft."""
 
     box = series_box(entry, is_public=False)
     if box is None:
@@ -553,44 +554,20 @@ def series_data(entry: Entry) -> dict[str, Any] | None:
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
     """The images that may stand for the entry: those of the account and those it shows anyway."""
 
-    shown = entry.draft.image_ids | {entry.card_image_id}
+    shown = entry.draft.shown_image_ids
     own = Q(pk__in=access.images().values("pk"))
-    return Image.objects.filter(own | Q(site=access.site, pk__in=shown - {None}))
+    return Image.objects.filter(own | Q(site=access.site, pk__in=shown))
 
 
 def details_form(access: Access, entry: Entry, data: QueryDict | None = None) -> DetailsForm:
-    """The form of the panel. After a restoration it holds the details of the version."""
+    """The form of the panel."""
 
-    held = versions.details(entry.restored_from) if entry.restored_from else {}
-    if held and lacks_card(access, entry, entry.restored_from):
-        del held["card_image"], held["card_is_drawn"]
     return DetailsForm(
         data,
         entry=entry,
         may_publish=access.may_publish(entry),
         usable_images=usable_images(access, entry),
-        held=held,
     )
-
-
-def lacks_card(access: Access, entry: Entry, version: Version) -> bool:
-    """Whether the preview image of a version is deleted or belongs to somebody else."""
-
-    number = version.field_dict["card_image_id"]
-    return bool(number) and not usable_images(access, entry).filter(pk=number).exists()
-
-
-def restoration_notice(access: Access, entry: Entry) -> str:
-    if not entry.restored_from:
-        return ""
-
-    if entry.status == Entry.Status.PUBLISHED:
-        text = _("This is an older version. Readers see its text and details once you update.")
-    else:
-        text = _("This is an older version. Its details count once you save them.")
-    if lacks_card(access, entry, entry.restored_from):
-        text += " " + _("Its preview image is not available, so the present one stays.")
-    return text
 
 
 @entry_view
@@ -605,14 +582,14 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
     number, usable = request.GET.get("image", ""), usable_images(access, entry)
     if number and not number.isdecimal():
         raise Http404
-    entry.card_image = get_object_or_404(usable, pk=number) if number else None
-    entry.card_is_drawn = bool(request.GET.get("drawn"))
+    entry.draft.card_image = get_object_or_404(usable, pk=number) if number else None
+    entry.draft.card_is_drawn = bool(request.GET.get("drawn"))
 
-    entry.share_title = request.GET.get("title", "")[: Entry.TITLE_LENGTH]
+    entry.draft.share_title = request.GET.get("title", "")[: Entry.TITLE_LENGTH]
     card = sharing.draft_card(access.site, entry)
     image = b64encode(sharing.made(card, cards.render)).decode()
 
-    entry.share_title = entry.share_description = ""
+    entry.draft.share_title = entry.draft.share_description = ""
     pictures = images.pictures(access.site, entry.draft.shown_content)
     data = entry_data(entry, pictures, is_public=False)
     return JsonResponse(
@@ -807,8 +784,10 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         state.cover = draft.cover
     sent = (state.title, state.excerpt, state.cover, state.content)
     if state.revision != draft.revision:
-        # The same state again: the answer to the first request got lost.
-        if sent == (draft.title, draft.excerpt, draft.cover, draft.content):
+        # The same state again: the answer to the first request got lost. After any further change,
+        # such as one of the details, this window would show an older state.
+        is_next = draft.revision == state.revision + 1
+        if is_next and sent == (draft.title, draft.excerpt, draft.cover, draft.content):
             return JsonResponse({"revision": draft.revision, "slug": entry.free_slug()})
 
         message = _("Somebody changed this text in another window. Your changes are not saved.")

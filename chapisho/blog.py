@@ -45,8 +45,9 @@ from chapisho import (
     social,
     theme,
 )
-from chapisho.cards import Card
 from chapisho.bots import AMBIGUOUS, refused_names
+from chapisho.cards import Card
+from chapisho.lists import search_words
 from chapisho.middleware import (
     BLOG_URLCONF,
     STUDIO_PATH,
@@ -55,21 +56,24 @@ from chapisho.middleware import (
     short_redirect,
 )
 from chapisho.models import (
-    Image,
-    ImageUse,
     CODE_LENGTH,
     SEARCH_FIELDS,
     SECRET_LENGTH,
     Avatar,
+    Draft,
     Entry,
     EntryQuerySet,
     HourlyCount,
+    Image,
+    ImageUse,
     Link,
+    MastodonAccount,
     MastodonStatus,
     Mention,
     Page,
     Post,
-    MastodonAccount,
+    PostDetails,
+    PostDraft,
     ProfileLink,
     SentMention,
     Series,
@@ -77,7 +81,6 @@ from chapisho.models import (
     Tag,
     User,
 )
-from chapisho.lists import search_words
 from chapisho.policy import extend
 from chapisho.search import Search
 
@@ -619,14 +622,18 @@ def source_hash(code: str) -> str:
     return f"'sha256-{b64encode(sha256(code.encode()).digest()).decode()}'"
 
 
-def entry_path(entry: Entry) -> str:
-    """The path on the blog, or "" for the draft of a page that has no address yet."""
+def entry_path(entry: Entry, address: str | None = None) -> str:
+    """The path on the blog, or "" for a page that has no address yet.
 
-    if not entry.address:
+    `address` replaces the one that readers know, such as with that of the draft.
+    """
+
+    address = entry.address if address is None else address
+    if not address:
         return ""
     if entry.is_start_page:
         return list_url("home", 1)
-    return reverse("entry", args=[entry.address], urlconf=BLOG_URLCONF)
+    return reverse("entry", args=[address], urlconf=BLOG_URLCONF)
 
 
 def markdown_path(entry: Entry) -> str:
@@ -641,27 +648,32 @@ def tag_data(tag: Tag) -> dict[str, str]:
     }
 
 
-def series_of(entry: Entry) -> content.SeriesBox | None:
-    """The series of a post, without its parts."""
+def series_of(text: Entry | Draft) -> content.SeriesBox | None:
+    """The series of a post or of its draft, without its parts."""
 
-    if not isinstance(entry, Post) or entry.series is None:
+    series = text.shown_series if isinstance(text, Post | PostDraft) else None
+    if series is None:
         return None
-    series = entry.series
     return content.SeriesBox(series.name, list_url("series", 1, series.slug), series.shows_box)
 
 
 def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | None:
     """The same with the public parts. The draft sees itself among them in any case."""
 
-    series = series_of(entry)
+    post = cast(Post, entry)
+    series = series_of(entry if is_public else entry.draft)
     if series is None:
         return None
 
-    found = Post.objects.filter(series=cast(Post, entry).series_id)
+    # A new series has no number and no parts.
+    found = Post.objects.filter(series=post.series_id if is_public else post.draft.series_id)
     shown = Q(pk__in=found.public().values("pk"))
     if not is_public:
         shown |= Q(pk=entry.pk)
-    posts = found.filter(shown).in_series()
+    posts = [] if post.draft.new_series and not is_public else list(found.filter(shown).in_series())
+    if not is_public and post not in posts:
+        # Publishing puts it there.
+        posts.append(post)
     first = first_images(entry.site, posts)
     parts = [
         content.Part(
@@ -693,21 +705,22 @@ def entry_data(
     state, excerpt = text.content, text.excerpt
     with localized(entry.site):
         html = content.render(state, pictures, on_page=True, series=series)
-    is_unlisted = isinstance(entry, Post) and entry.is_unlisted
+    of_post = text if isinstance(text, Post | PostDraft) else None
+    is_unlisted = of_post is not None and of_post.is_unlisted
     # The page of a tag does not show an unlisted post, and may not exist without it.
-    tags = entry.tags.all() if isinstance(entry, Post) and not is_unlisted else []
+    tags = of_post.shown_tags if of_post and not is_unlisted else []
     return {
         "is_unlisted": is_unlisted,
         "is_start_page": entry.is_start_page,
         "kind": entry.kind if isinstance(entry, Post) else "page",
         "title": text.title,
-        "url": entry_path(entry),
+        "url": entry_path(entry, text.address),
         # Unlike the URL, it stays the same for a start page.
-        "address": entry.address,
-        "reference": reference_data(entry),
+        "address": text.address,
+        "reference": reference_data(of_post),
         "author": author_data(entry),
-        "date": entry.published_at or timezone.now(),
-        "updated": entry.updated_at or entry.published_at,
+        "date": text.published_at or timezone.now(),
+        "updated": entry.updated_at or text.published_at,
         "images": [picture_data(picture) for picture in content.shown_images(state, pictures)],
         "cover": cover_data(entry, text.cover, pictures),
         "content": Markup(html),
@@ -715,10 +728,10 @@ def entry_data(
         "lead": excerpt,
         "excerpt": excerpt or content.teaser(html, Entry.EXCERPT_LENGTH),
         # Search engines cut a longer one, but that of the author stays whole.
-        "description": entry.share_description
+        "description": text.share_description
         or excerpt
         or content.teaser(html, DESCRIPTION_LENGTH),
-        "share_title": entry.share_title,
+        "share_title": text.share_title,
         "minutes": content.reading_minutes(content.plain_text(html)),
         "tags": [tag_data(tag) for tag in tags],
     }
@@ -735,16 +748,16 @@ def cover_data(
     return picture_data(picture) | {"caption": cover.get("caption", "")}
 
 
-def reference_data(entry: Entry) -> dict[str, str] | None:
+def reference_data(post: PostDetails | None) -> dict[str, str] | None:
     """The page that a post answers, likes or shares. Its title comes from there."""
 
-    if not isinstance(entry, Post) or not entry.reference:
+    if post is None or not post.reference:
         return None
     return {
-        "kind": entry.reference_kind,
-        "url": entry.reference,
-        "title": entry.reference_name,
-        "host": entry.reference_host,
+        "kind": post.reference_kind,
+        "url": post.reference,
+        "title": post.reference_name,
+        "host": post.reference_host,
     }
 
 

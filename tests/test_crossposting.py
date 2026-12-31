@@ -623,10 +623,10 @@ class FormTest(SharingCase):
 
     def test_another_tab_notices_a_change(self):
         post: Any = self.draft()
-        version = self.client.get(self.url("edit", post)).context["details_version"]
         self.act(post, "save", mastodon_text="Mine")
-        self.act(post, "save", mastodon_text="Yours", version=version)
-        self.assertEqual(post.mastodon_text, "Mine")
+        self.act(post, "save", mastodon_text="Yours", revision=0)
+        post.refresh_from_db()
+        self.assertEqual(post.draft.mastodon_text, "Mine")
 
     def test_the_preview(self):
         post = self.draft(draft__title="Fog", kind="article")

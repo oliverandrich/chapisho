@@ -217,6 +217,17 @@ class DroppedTest(PageCacheCase):
         page.save()
         self.assert_dropped("/", url)
 
+    def test_new_details_in_the_draft_drop_nothing(self):
+        paths = ["/", f"/{self.post.address}/"]
+        self.fill(*paths)
+        with self.captureOnCommitCallbacks(execute=True):
+            self.change(self.post, "save", tags="Sea", share_title="x", visibility="unlisted")
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.draft.share_title, "x")
+        self.assertTrue(self.post.secret)
+        for path in paths:
+            self.assertTrue(self.is_cached(path), path)
+
     def test_what_readers_never_saw_drops_nothing(self):
         series = Series.objects.create(site=self.site, name="Trip", slug="trip")
         Post.objects.filter(pk=self.post.pk).update(series=series)
@@ -243,7 +254,8 @@ class DroppedTest(PageCacheCase):
                     step()
                 for path in paths:
                     self.assertTrue(self.is_cached(path), path)
-        self.assertEqual(Series.objects.count(), 2)
+        # Nobody has published the new one.
+        self.assertEqual(Series.objects.count(), 1)
 
     def test_what_readers_saw_once_drops_the_lists(self):
         for action, status in (("draft", 404), ("publish", 200)):
@@ -259,7 +271,7 @@ class DroppedTest(PageCacheCase):
         Post.objects.filter(pk=self.post.pk).update(series=series)
         url = f"/{other.address}/"
         self.fill(url)
-        self.change(self.post, "save", series="")
+        self.change(self.post, "publish", series="")
         self.assert_dropped(url)
 
     def test_a_mention_of_the_start_page(self):
@@ -297,16 +309,12 @@ class DroppedTest(PageCacheCase):
 
         entry.refresh_from_db()
         data = {"slug": entry.slug, "revision": entry.draft.revision, "action": action}
-        data |= {"version": self.version(entry)} | details
+        data |= details
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(self.url("change", entry), data)
         self.assertEqual(response.status_code, 302, response.content.decode()[-3000:])
 
         entry.refresh_from_db()
-
-    def version(self, entry: Any) -> str:
-        page = self.client.get(self.url("edit", entry)).content.decode()
-        return page.split('name="version" value="')[1].split('"')[0]
 
     def test_the_trash(self):
         for action, status in (("trash", 404), ("restore", 200)):

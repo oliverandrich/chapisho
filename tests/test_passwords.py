@@ -13,7 +13,7 @@ from django.utils import timezone
 from chapisho import passwords
 from chapisho.forms import AccessForm, DetailsForm
 from chapisho.models import HourlyCount, Page, Post, Site
-from tests.entries import make_entry
+from tests.entries import make_entry, save_both
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role
@@ -166,7 +166,7 @@ class StudioTest(PublishingCase):
         post = self.stored(self.draft(self.sign_in(role)))
         post.set_unlisted(is_unlisted=True)
         post.password = make_password("sea of fog")
-        post.save()
+        save_both(post)
         return post
 
     def test_the_details_set_a_password_that_nobody_can_read(self):
