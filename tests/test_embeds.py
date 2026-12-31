@@ -215,7 +215,8 @@ class FailureTest(VideoCase):
         self.assertFalse(Image.objects.exists())
 
     def test_an_unusable_title_leaves_the_image(self):
-        for body in (b"<html>", b"[]"):
+        # Python refuses the last one with a RecursionError.
+        for body in (b"<html>", b"[]", b"[" * 200_000):
             with self.subTest(body):
                 answers = {"https://www.youtube.com/oembed?": body, YOUTUBE_IMAGES: JPEG}
                 response = self.load(YOUTUBE, answers)

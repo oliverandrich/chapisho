@@ -81,8 +81,8 @@ def fetch(url: str) -> SocialPost | None:
     provider, match = found
     try:
         post = READERS[provider.key](match, time.monotonic() + SECONDS)
-    except (*FAILURES, LookupError, TypeError, AttributeError):
-        # The last three come from an answer of another shape.
+    except (*FAILURES, RecursionError, LookupError, TypeError, AttributeError):
+        # The last four come from an answer of another shape.
         return None
 
     length = sum(len(part["text"]) for part in post.parts)

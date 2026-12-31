@@ -40,7 +40,7 @@ def read_title(oembed: str, video: str) -> str:
     try:
         body = outbound.download(f"{oembed}?{query}", time.monotonic() + TITLE_SECONDS)
         details = json.loads(body)
-    except FAILURES:
+    except (*FAILURES, RecursionError):
         return ""
 
     title = details.get("title") if isinstance(details, dict) else None

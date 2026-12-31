@@ -309,6 +309,16 @@ WORDS = (
 )
 
 
+class HostileTest(SimpleTestCase):
+    def test_an_answer_with_deep_json(self):
+        for url in (MASTODON, BLUESKY, X):
+            with (
+                self.subTest(url),
+                mock.patch.object(social_posts, "download", return_value=b"[" * 200_000),
+            ):
+                self.assertIsNone(social_posts.fetch(url))
+
+
 class RenderTest(SimpleTestCase):
     maxDiff = None
 
