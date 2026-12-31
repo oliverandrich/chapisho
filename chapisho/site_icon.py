@@ -90,7 +90,7 @@ def delete_files(site: Site) -> None:
 @transaction.atomic
 def change(site: Site, file: ContentFile | None) -> None:
     # Of two uploads at once, the second one deletes the files of the first.
-    present = Site.objects.select_for_update().get(pk=site.pk)
+    present = Site.objects.select_for_update(no_key=True).get(pk=site.pk)
     delete_files(present)
     if file:
         store(present, file)

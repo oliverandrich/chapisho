@@ -350,6 +350,7 @@ Only images that somebody placed count, not those that belong to a link. The set
 Code that adds an image to a content locks its row through `images.lock_for_use()`, so no deletion comes between.
 `Access.may_edit(entry)` and `Access.may_publish(entry)` decide about one entry.
 `Access.posts()` and `Access.pages()` hold what the studio may show the account.
+Changes that must not overlap lock their site with `select_for_update(no_key=True)`. Without the option, every new row that refers to the site would wait too.
 
 `GET /tls/ask?domain=<host>` answers 200 for the studio's host and every site's domain.
 Caddy asks there before it requests a certificate:

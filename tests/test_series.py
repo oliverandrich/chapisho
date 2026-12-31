@@ -342,7 +342,8 @@ class StudioTest(WritingCase):
         ):
             with self.subTest(address), CaptureQueriesContext(connection) as queries:
                 self.assertEqual(self.client.post(address, data).status_code, 302)
-            locks = [query["sql"] for query in queries if "FOR UPDATE" in query["sql"]]
+            # FOR UPDATE and FOR NO KEY UPDATE.
+            locks = [query["sql"] for query in queries if " UPDATE" in query["sql"]]
             self.assertIn('FROM "chapisho_site"', locks[0])
 
     def test_the_posts_outlive_their_series(self):

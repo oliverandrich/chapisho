@@ -71,7 +71,7 @@ def saved(request: HttpRequest, folder: Folder) -> bool:
 @transaction.atomic
 def create_folder(request: HttpRequest, access: Access) -> HttpResponse:
     # Two requests with the same name wait for each other, here and below.
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     folder = Folder(site=access.site)
     return open_folder(access, folder if saved(request, folder) else None)
 
@@ -80,7 +80,7 @@ def create_folder(request: HttpRequest, access: Access) -> HttpResponse:
 @require_POST
 @transaction.atomic
 def rename_folder(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     folder = get_object_or_404(Folder, site=access.site, pk=pk)
     if saved(request, folder):
         messages.success(request, _("Saved."))
@@ -93,7 +93,7 @@ def rename_folder(request: HttpRequest, access: Access, pk: int) -> HttpResponse
 def delete_folder(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     """Deletes the folder alone. Its images are in no folder then."""
 
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     get_object_or_404(Folder, site=access.site, pk=pk).delete()
     messages.success(request, _("Deleted."))
     return open_folder(access)
@@ -106,7 +106,7 @@ def move_images(request: HttpRequest, access: Access) -> HttpResponse:
     """Puts the selected images into a folder, into a new one or into none."""
 
     # Nobody can delete the folder, or create one with the same name, before the images are in it.
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     folders = Folder.objects.filter(site=access.site)
     back = back_to_media(request, access)
 

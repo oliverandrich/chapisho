@@ -1015,7 +1015,7 @@ class Entry(models.Model):
     def restore(self) -> bool:
         """Take the entry out of the trash as it was. Returns whether it needed a new address."""
 
-        Site.objects.select_for_update().get(pk=self.site_id)
+        Site.objects.select_for_update(no_key=True).get(pk=self.site_id)
         old = self.slug
         if old:
             self.slug = number_until_free(old, self.is_taken)
@@ -1054,7 +1054,7 @@ class Entry(models.Model):
         Posts and pages share the addresses of a site, which no constraint of one table covers.
         """
 
-        Site.objects.select_for_update().get(pk=self.site_id)
+        Site.objects.select_for_update(no_key=True).get(pk=self.site_id)
         slug = slug or self.free_slug()
         if self.is_taken(slug):
             raise ValidationError({"slug": _("Another post or page has this address.")})
@@ -1198,7 +1198,7 @@ class Post(Entry):
         """Replace the tags. Names the site does not know yet become new tags."""
 
         # Two posts that add the same new tag at once wait for each other here.
-        Site.objects.select_for_update().get(pk=self.site_id)
+        Site.objects.select_for_update(no_key=True).get(pk=self.site_id)
         cleaned = filter(None, map(clean_name, names))
         self.tags.set([called_or_new(Tag, self.site, name) for name in cleaned])
 
@@ -1207,7 +1207,7 @@ class Post(Entry):
         """Move the post to the end of another series, without saving. A new name adds a series."""
 
         # Two posts that become the last part at once wait for each other here.
-        Site.objects.select_for_update().get(pk=self.site_id)
+        Site.objects.select_for_update(no_key=True).get(pk=self.site_id)
         if isinstance(series, str):
             series = called_or_new(Series, self.site, clean_name(series))
         if series == self.series:

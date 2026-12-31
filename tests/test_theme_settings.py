@@ -7,17 +7,20 @@ from base64 import b64encode
 from hashlib import sha256
 from html import unescape
 from tempfile import TemporaryDirectory
+from unittest import mock
 from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.core import signing
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.db import connection
 from django.test import override_settings
 from django.urls import reverse
 from model_bakery import baker
 
 from chapisho import content, theme
+from chapisho.images import clean_upload
 from chapisho.models import Image
 from tests.test_media import showing
 from tests.test_site_themes import SETTINGS, SiteThemeCase
@@ -268,6 +271,19 @@ class ImageTest(SettingsCase):
         self.assertContains(self.get(), "no logo|one")
         # It stays among the media.
         self.assertTrue(Image.objects.exists())
+
+    def test_no_other_change_waits_while_the_image_is_prepared(self):
+        depth = len(connection.savepoint_ids)
+        depths = []
+
+        def clean(upload):
+            depths.append(len(connection.savepoint_ids))
+            return clean_upload(upload)
+
+        with mock.patch("chapisho.images.clean_upload", side_effect=clean):
+            self.upload()
+        self.assertEqual(depths, [depth])
+        self.assertTrue(self.stored()["broken"]["logo"])
 
     def test_the_form_keeps_the_image(self):
         self.upload()

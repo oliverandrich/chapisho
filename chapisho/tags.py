@@ -59,7 +59,7 @@ def edit_tag(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
 
     if request.method == "POST":
         # Post.set_tags() waits here too, so no post adds the new name meanwhile.
-        Site.objects.select_for_update().get(pk=access.site.pk)
+        Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     tag = get_object_or_404(Tag, site=access.site, pk=pk)
     # The form changes its instance, even if it refuses a value.
     title = tag.name
@@ -88,7 +88,7 @@ def delete_tags(request: HttpRequest, access: Access) -> HttpResponse:
     """Deletes one tag from its row, or the selected ones."""
 
     # A post that is being saved with one of them finishes first.
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
     _total, deleted = Tag.objects.filter(site=access.site, pk__in=selected(request)).delete()
 
     # The total also counts the links to posts.

@@ -381,7 +381,7 @@ def change_theme_settings(request: HttpRequest, access: Access, name: str) -> Ht
 
     with transaction.atomic():
         # Another request may store the values of another theme.
-        site = Site.objects.select_for_update().get(pk=access.site.pk)
+        site = Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
         # The images have forms of their own.
         values = form.theme.images(site.theme_settings.get(name))
         store_theme_values(site, name, values if is_reset else values | form.cleaned_data)
@@ -401,13 +401,15 @@ def change_image_of_theme(
 ) -> None:
     """Shows an uploaded image in the theme, or none. The former one stays among the media."""
 
+    # Before the lock, since a large image takes a while.
+    cleaned = images.clean_upload(upload) if upload else None
     with transaction.atomic():
-        site = Site.objects.select_for_update().get(pk=access.site.pk)
+        site = Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
         stored = site.theme_settings.get(name)
         values = {**stored} if isinstance(stored, dict) else {}
         values.pop(setting.key, None)
-        if upload:
-            image = images.store(access, upload)
+        if upload and cleaned:
+            image = images.store_clean(access, cleaned, upload.name or "")
             images.lock_for_use(site.pk, {image.pk})
             values[setting.key] = image.pk
         store_theme_values(site, name, values)
@@ -566,7 +568,7 @@ def add_link(request: HttpRequest, access: Access, place: str) -> HttpResponse:
 def locked_links(site: Site, place: str) -> QuerySet[Link]:
     """The links in order, inside a transaction that other changes to them wait for."""
 
-    Site.objects.select_for_update().get(pk=site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=site.pk)
     return Link.objects.filter(site=site, place=place)
 
 
@@ -614,7 +616,7 @@ def delete_link(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
 def locked_domains(site: Site) -> QuerySet[Domain]:
     """The site's domains, inside a transaction that other changes to them wait for."""
 
-    Site.objects.select_for_update().get(pk=site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=site.pk)
     return Domain.objects.filter(site=site)
 
 

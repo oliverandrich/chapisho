@@ -308,7 +308,7 @@ class TagManagementTest(WritingCase):
         with CaptureQueriesContext(connection) as queries:
             self.delete(self.sea)
         statements = [query["sql"] for query in queries]
-        lock = next(n for n, sql in enumerate(statements) if "FOR UPDATE" in sql)
+        lock = next(n for n, sql in enumerate(statements) if "FOR NO KEY UPDATE" in sql)
         read = next(n for n, sql in enumerate(statements) if 'FROM "chapisho_tag"' in sql)
         self.assertLess(lock, read)
 

@@ -179,7 +179,7 @@ class FolderTest(WritingCase):
         with CaptureQueriesContext(connection) as queries:
             self.post("delete_folder", self.trips.pk)
         statements = [query["sql"] for query in queries]
-        locked = next(i for i, sql in enumerate(statements) if "FOR UPDATE" in sql)
+        locked = next(i for i, sql in enumerate(statements) if "FOR NO KEY UPDATE" in sql)
         deleted = next(i for i, sql in enumerate(statements) if sql.startswith("DELETE"))
         self.assertIn("chapisho_site", statements[locked])
         self.assertLess(locked, deleted)

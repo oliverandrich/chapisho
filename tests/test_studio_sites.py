@@ -208,7 +208,7 @@ class DomainsTest(SiteCase):
                 self.client.post(
                     f"/studio/sites/bob/settings/domains/{path}", {"host": "new.example"}
                 )
-            self.assertIn("FOR UPDATE", " ".join(query["sql"] for query in queries))
+            self.assertIn("FOR NO KEY UPDATE", " ".join(query["sql"] for query in queries))
 
     def test_a_domain_taken_at_the_same_moment_is_refused(self):
         with mock.patch.object(Domain, "save", side_effect=IntegrityError):

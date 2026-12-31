@@ -86,7 +86,7 @@ def store(site: Site, upload: UploadedFile, *, with_plugins: bool = False) -> Up
 
     with transaction.atomic():
         # Somebody may choose the theme at the same time.
-        present = Site.objects.select_for_update().get(pk=site.pk)
+        present = Site.objects.select_for_update(no_key=True).get(pk=site.pk)
         found, is_new = UploadedTheme.objects.get_or_create(
             site=site, name=name, defaults={"version": version}
         )
@@ -487,7 +487,7 @@ def take_over_theme(request: HttpRequest, access: Access, name: str) -> HttpResp
 
     with transaction.atomic():
         # The site first, as in store(), or the two could wait for each other.
-        present = Site.objects.select_for_update().get(pk=access.site.pk)
+        present = Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
         themes = UploadedTheme.objects.select_for_update().exclude(waiting="")
         found = get_object_or_404(themes, site=access.site, name=name)
         found.version, found.waiting = found.waiting, ""
@@ -515,7 +515,7 @@ def discard_theme(request: HttpRequest, access: Access, name: str) -> HttpRespon
 def delete_theme(request: HttpRequest, access: Access, name: str) -> HttpResponse:
     with transaction.atomic():
         # Nobody may choose it meanwhile.
-        site = Site.objects.select_for_update().get(pk=access.site.pk)
+        site = Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
         found = get_object_or_404(UploadedTheme, site=site, name=name)
         if site.theme == name:
             raise Http404

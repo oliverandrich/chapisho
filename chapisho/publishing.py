@@ -180,7 +180,7 @@ def lock_site(access: Access) -> None:
     otherwise wait for each other.
     """
 
-    Site.objects.select_for_update().get(pk=access.site.pk)
+    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
 
 
 @entry_view
