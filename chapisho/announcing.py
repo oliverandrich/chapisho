@@ -41,8 +41,8 @@ def announce_links() -> None:
 
     for model in (Post, Page):
         changed = open_entries(model).filter(site__domains__is_primary=True)
-        changed = changed.exclude(announced_at=F("public_updated_at"))
-        for pk in changed.order_by("public_updated_at").values_list("pk", flat=True)[:MAX_ENTRIES]:
+        changed = changed.exclude(announced_at=F("updated_at"))
+        for pk in changed.order_by("updated_at").values_list("pk", flat=True)[:MAX_ENTRIES]:
             note_links(model, pk)
     note_withdrawals()
 
@@ -95,7 +95,7 @@ def note_links(model: type[Post] | type[Page], pk: int) -> None:
         SentMention(site=entry.site, source=source, target=target, due_at=now, **{field: entry})
         for target in new[:room]
     )
-    model.objects.filter(pk=pk).update(announced_at=F("public_updated_at"))
+    model.objects.filter(pk=pk).update(announced_at=F("updated_at"))
 
 
 def note_withdrawals() -> None:
@@ -115,7 +115,7 @@ def foreign_links(entry: Entry) -> list[str]:
 
     own = set(Domain.objects.filter(site=entry.site).values_list("host", flat=True))
     first = [entry.reference] if isinstance(entry, Post) and entry.reference else []
-    links = dict.fromkeys([*first, *content.links(entry.public_content)])
+    links = dict.fromkeys([*first, *content.links(entry.content)])
     return [url for url in links if is_usable(url) and host_of(url) and host_of(url) not in own]
 
 

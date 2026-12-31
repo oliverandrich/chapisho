@@ -8,6 +8,7 @@ from model_bakery import baker
 
 from chapisho import media, sharing
 from chapisho.models import Image, Membership, Page, Post, Site, User
+from tests.entries import make_entry, update_draft
 from tests.test_blog import DAY, BlogCase
 from tests.test_media import showing
 from tests.test_publishing import PublishingCase
@@ -66,34 +67,34 @@ class SaveCoverTest(CoverCase):
         self.assertEqual(self.save(post, cover=cover).status_code, 200)
 
         post.refresh_from_db()
-        self.assertEqual((post.cover, post.public_cover), (cover, {}))
+        self.assertEqual((post.draft.cover, post.cover), (cover, {}))
         self.assertTrue(post.has_changes)
 
         self.act(post, "publish", slug="hello")
         post.refresh_from_db()
-        self.assertEqual(post.public_cover, cover)
+        self.assertEqual(post.cover, cover)
         self.assertFalse(post.has_changes)
 
     def test_the_cover_can_be_removed(self):
         user = self.sign_in(Role.AUTHOR)
-        post = self.entry(author=user, cover=self.cover(self.image(user)))
+        post = self.entry(author=user, draft__cover=self.cover(self.image(user)))
         self.assertEqual(self.save(post, cover={}).status_code, 200)
         post.refresh_from_db()
-        self.assertEqual(post.cover, {})
+        self.assertEqual(post.draft.cover, {})
 
     def test_a_cover_out_of_use_stays(self):
         user = self.sign_in(Role.AUTHOR)
         cover = self.cover(self.image(user))
         # An editor from before a deploy sends none.
-        post = self.entry(author=user, cover=cover)
+        post = self.entry(author=user, draft__cover=cover)
         self.save(post)
         post.refresh_from_db()
-        self.assertEqual(post.cover, cover)
+        self.assertEqual(post.draft.cover, cover)
 
         Site.objects.filter(pk=self.site.pk).update(shows_covers=False)
         self.save(post, cover={})
         post.refresh_from_db()
-        self.assertEqual(post.cover, cover)
+        self.assertEqual(post.draft.cover, cover)
 
     def test_a_repeated_request_is_no_conflict_unless_the_cover_differs(self):
         user = self.sign_in(Role.AUTHOR)
@@ -125,12 +126,12 @@ class SaveCoverTest(CoverCase):
                 post.refresh_from_db()
                 self.assertEqual(self.save(post, cover=cover).status_code, 200)
                 post.refresh_from_db()
-                self.assertEqual(post.cover, {})
+                self.assertEqual(post.draft.cover, {})
 
     def test_a_cover_cannot_reveal_the_images_of_others(self):
         user = self.sign_in(Role.CONTRIBUTOR)
         placed, foreign = self.image(), self.image()
-        post = self.entry(author=user, cover=self.cover(placed))
+        post = self.entry(author=user, draft__cover=self.cover(placed))
         data = self.data(self.client.get(self.url("edit", post)))
         self.assertEqual(self.save(post, cover=self.cover(foreign)).status_code, 400)
 
@@ -150,7 +151,7 @@ class SaveCoverTest(CoverCase):
     def test_the_page_brings_the_cover_along(self):
         user = self.sign_in(Role.AUTHOR)
         image = self.image(user)
-        post = self.entry(author=user, cover=self.cover(image, "Fog"))
+        post = self.entry(author=user, draft__cover=self.cover(image, "Fog"))
         response = self.client.get(self.url("edit", post))
         data = self.data(response)
         self.assertEqual(data["cover"], self.cover(image, "Fog"))
@@ -162,8 +163,8 @@ class UseTest(CoverCase):
     def test_the_image_of_a_cover_cannot_be_deleted(self):
         image = self.image()
         uses = [
-            self.entry(cover=self.cover(image)),
-            self.entry(Page, content=written("a"), public_cover=self.cover(image)),
+            self.entry(draft__cover=self.cover(image)),
+            self.entry(Page, draft__content=written("a"), cover=self.cover(image)),
         ]
         self.assertCountEqual(media.uses(image), uses)
 
@@ -179,14 +180,14 @@ class ReaderTest(BlogCase):
 
     def article(self, model: type[Post | Page] = Post, **fields: Any) -> Post | Page:
         cover = {"image": self.image(alt="Fog & sea").pk, "caption": "At six"}
-        return self.published(model, **{"cover": cover} | fields)
+        return self.published(model, **{"draft__cover": cover} | fields)
 
     def test_the_themes_show_the_cover_above_the_text(self):
         for theme in ("default", "plain"):
             Site.objects.filter(pk=self.site.pk).update(theme=theme)
             for model in (Post, Page):
                 with self.subTest(theme=theme, model=model):
-                    entry = self.article(model, excerpt="The lead", text="First words")
+                    entry = self.article(model, draft__excerpt="The lead", text="First words")
                     html = self.get(f"/{entry.address}/").content.decode()
                     parts = ["The lead</p>", "images/cover.jpg", "At six", "First words</p>"]
                     places = [html.index(part, html.index("<article")) for part in parts]
@@ -215,7 +216,7 @@ class ReaderTest(BlogCase):
 
     def test_readers_see_the_published_cover(self):
         post = self.article()
-        Post.objects.filter(pk=post.pk).update(cover={"image": self.image("newer").pk})
+        update_draft(post, cover={"image": self.image("newer").pk})
         response = self.get(f"/{post.address}/")
         self.assertContains(response, "images/cover.jpg")
         self.assertNotContains(response, "newer")
@@ -250,8 +251,11 @@ class ReaderTest(BlogCase):
     def test_the_cover_stands_for_the_post_on_other_sites(self):
         inside, chosen = self.image("inside"), self.image("chosen")
         content = showing({"type": "image", "image": inside.pk})
-        post = Post(site=self.site, title="Hello", slug="hello", content=content)
-        post.cover = {"image": self.image(alt="Fog").pk, "caption": ""}
+        post = make_entry(
+            Post, site=self.site, draft__title="Hello", slug="hello", draft__content=content
+        )
+        post.draft.cover = {"image": self.image(alt="Fog").pk, "caption": ""}
+        post.draft.save()
         post.publish(DAY)
 
         def shown() -> tuple[str, str]:
@@ -266,5 +270,5 @@ class ReaderTest(BlogCase):
 
         # One that is too small leaves its place to the next image.
         post.card_is_drawn = False
-        post.public_cover = {"image": self.image("small", width=90, height=90).pk}
+        post.cover = {"image": self.image("small", width=90, height=90).pk}
         self.assertEqual(shown()[0], "images/inside.jpg")

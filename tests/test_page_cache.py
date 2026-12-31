@@ -47,7 +47,7 @@ class PageCacheCase(WritingCase):
         self.sign_in(Role.ADMIN)
 
     def published(self, model: Any = Post, **fields: Any) -> Any:
-        entry = self.entry(model, **{"content": written("Tea")} | fields)
+        entry = self.entry(model, **{"draft__content": written("Tea")} | fields)
         entry.publish(timezone.now())
         return entry
 
@@ -103,7 +103,7 @@ class KeptTest(PageCacheCase):
 
     def test_what_is_never_kept(self):
         hidden = self.published(slug="hidden", is_unlisted=True, secret="k" * 16, password="x")
-        draft = self.entry(slug="draft", content=written("a"))
+        draft = self.entry(slug="draft", draft__content=written("a"))
         paths = {
             f"/{hidden.address}/": 200,
             "/nothing/": 404,
@@ -149,7 +149,7 @@ class KeptTest(PageCacheCase):
 
     def test_a_planned_post_appears_after_a_minute(self):
         now = timezone.now()
-        planned = self.entry(title="Later", slug="later", content=written("a"))
+        planned = self.entry(draft__title="Later", slug="later", draft__content=written("a"))
         planned.publish(now + timedelta(seconds=30))
         self.assertNotContains(self.get("/"), "Later")
         later = now + timedelta(seconds=61)
@@ -178,14 +178,15 @@ class DroppedTest(PageCacheCase):
 
     def test_a_post_drops_its_own_page_and_all_lists(self):
         Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.SUPPORT)
-        other = self.published(title="Other", slug="other")
+        other = self.published(draft__title="Other", slug="other")
         self.post.set_tags(["Sea"])
         lists = ["/", "/archive/", "/tag/sea/", "/feed.json", "/sitemap.xml", "/llms.txt"]
         own = [f"/{self.post.address}/", f"/{self.post.address}.md"]
         kept = [f"/{other.address}/", f"/{other.address}.md"]
         self.fill(*lists, *own, *kept)
         with self.captureOnCommitCallbacks(execute=True):
-            self.post.title = "Rain"
+            self.post.draft.title = "Rain"
+            self.post.draft.save()
             self.post.publish()
         for path in kept:
             self.assertTrue(self.is_cached(path), path)
@@ -211,7 +212,7 @@ class DroppedTest(PageCacheCase):
     def test_a_page_drops_the_whole_site(self):
         # Its title may stand in the menu of every page.
         url = f"/{self.post.address}/"
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         self.fill("/", url)
         page.save()
         self.assert_dropped("/", url)
@@ -254,7 +255,7 @@ class DroppedTest(PageCacheCase):
 
     def test_a_part_that_leaves_its_series_drops_the_others(self):
         series = Series.objects.create(site=self.site, name="Trip", slug="trip")
-        other = self.published(title="Other", slug="other", series=series)
+        other = self.published(draft__title="Other", slug="other", series=series)
         Post.objects.filter(pk=self.post.pk).update(series=series)
         url = f"/{other.address}/"
         self.fill(url)
@@ -262,7 +263,7 @@ class DroppedTest(PageCacheCase):
         self.assert_dropped(url)
 
     def test_a_mention_of_the_start_page(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         Site.objects.filter(pk=self.site.pk).update(start_page=page)
         source = "https://eve.example/a/"
         found = Mention.objects.create(
@@ -283,7 +284,7 @@ class DroppedTest(PageCacheCase):
         url = f"/{self.post.address}/"
         self.fill("/", url)
         self.save(self.post, title="Rain", content=written("New"))
-        # Readers do not see the working copy.
+        # Readers do not see the draft.
         self.assertTrue(self.is_cached("/"))
 
         self.change(self.post, "publish", tags="Sea")
@@ -295,7 +296,7 @@ class DroppedTest(PageCacheCase):
         """Press a button in the panel of the editor."""
 
         entry.refresh_from_db()
-        data = {"slug": entry.slug, "revision": entry.revision, "action": action}
+        data = {"slug": entry.slug, "revision": entry.draft.revision, "action": action}
         data |= {"version": self.version(entry)} | details
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(self.url("change", entry), data)
@@ -316,7 +317,7 @@ class DroppedTest(PageCacheCase):
                 self.assertEqual(self.get(f"/{self.post.address}/").status_code, status)
 
     def test_what_every_page_shows(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         settings_of_site = {"name": "Boats", "language": "en", "time_zone": "UTC"}
         first, second = (
             Link.objects.create(site=self.site, place="menu", title=t, url=f"/{t}", position=n)
@@ -369,7 +370,8 @@ class DroppedTest(PageCacheCase):
         author = self.people[Role.ADMIN]
         tag = Tag.objects.create(site=self.site, name="Sea", slug="sea")
         image = stored_image(self.site, author, image_file())
-        self.post.content = showing({"type": "image", "image": image.pk, "alt": ""})
+        self.post.draft.content = showing({"type": "image", "image": image.pk, "alt": ""})
+        self.post.draft.save()
         self.post.publish()
         steps: list[Any] = [
             lambda: self.client.post("/studio/profile/", {"name": "Ada L.", "bio": "Boats"}),
@@ -393,8 +395,8 @@ class DroppedTest(PageCacheCase):
         image = stored_image(self.site, author, image_file())
         node = {"type": "image", "image": image.pk}
         own = f"/{self.post.address}/"
-        other = f"/{self.published(title='Other', slug='other').address}/"
-        self.entry(slug="", content=showing(node))
+        other = f"/{self.published(draft__title='Other', slug='other').address}/"
+        self.entry(slug="", draft__content=showing(node))
         url = reverse("edit_image", args=["ada", image.pk])
         steps: list[Any] = [
             lambda alt: images.mark_processed(None, file_name=str(image.file.name), new=[()]),
@@ -411,7 +413,8 @@ class DroppedTest(PageCacheCase):
             with self.subTest("a draft shows it", number=number):
                 self.assertEqual(is_kept(step, "Fog"), [True, True, True])
 
-        self.post.content = showing(node)
+        self.post.draft.content = showing(node)
+        self.post.draft.save()
         self.post.publish()
         for number, step in enumerate(steps):
             with self.subTest("a post shows it", number=number):

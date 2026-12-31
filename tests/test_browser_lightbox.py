@@ -11,6 +11,7 @@ from playwright.sync_api import Locator, expect
 
 from chapisho import theme
 from chapisho.models import Domain, Image, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import showing
 from tests.utils import image_file, stored_image
@@ -42,7 +43,7 @@ class LightboxTest(BrowserTestCase):
         return image
 
     def published(self, *blocks: dict, **fields) -> Post:
-        post = Post(site=self.site, content=showing(*blocks), **fields)
+        post = make_entry(Post, site=self.site, draft__content=showing(*blocks), **fields)
         post.publish()
         return post
 
@@ -84,7 +85,11 @@ class LightboxTest(BrowserTestCase):
                 cover = {"image": self.hill.pk, "caption": "Above"}
                 single = {"type": "image", "image": self.wood.pk, "caption": "In the wood"}
                 post = self.published(
-                    self.gallery(), single, title="Walks", slug=f"on-{name}", cover=cover
+                    self.gallery(),
+                    single,
+                    draft__title="Walks",
+                    slug=f"on-{name}",
+                    draft__cover=cover,
                 )
                 self.page.goto(f"{self.blog}/{post.address}/")
                 expect(self.page.locator("[aria-haspopup=dialog]")).to_have_count(5)
@@ -212,6 +217,8 @@ class LightboxTest(BrowserTestCase):
         own = {"type": "html", "html": code, "images": [], "size": "regular"}
         card = {"type": "bookmark", "url": "https://b.example/", "title": "B"}
         shown = {"type": "image", "image": self.sea.pk}
-        post = self.published(video, own, card | {"image": self.hill.pk}, shown, title="Mixed")
+        post = self.published(
+            video, own, card | {"image": self.hill.pk}, shown, draft__title="Mixed"
+        )
         self.page.goto(f"{self.blog}/{post.address}/")
         expect(self.page.locator("[aria-haspopup=dialog]")).to_have_count(1)

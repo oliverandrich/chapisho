@@ -17,7 +17,7 @@ from django.db.models import Expression, F, Q, QuerySet, Value
 from django.db.models.functions import Length, Substr
 from django.tasks import task
 
-from chapisho.models import SEARCH_WORDS, Page, Post, Site
+from chapisho.models import SEARCH_WORDS, Page, PageDraft, Post, PostDraft, Site
 from chapisho.search_index import config_of, stored_vector
 
 # A closing quote may be missing while somebody writes.
@@ -72,11 +72,11 @@ def read_terms(query: str) -> list[list[Term]]:
 class Search:
     """A query of somebody, for the entries of a blog in this language.
 
-    It reads the working copy, or with `is_public` what readers see.
+    It reads the drafts, or with `is_public` what readers see.
     """
 
     def __init__(self, query: str, language: str, *, is_public: bool = False) -> None:
-        self.prefix = "public_" if is_public else ""
+        self.prefix = "" if is_public else "draft__"
         self.config = config_of(language)
         self.groups = read_terms(query)
         self.wanted = [term for group in self.groups for term in group if not term.is_excluded]
@@ -153,10 +153,9 @@ def renew_search(site_pk: int) -> None:
     """Rebuild the search of a blog after a change of its language, whose rules it follows."""
 
     language = Site.objects.values_list("language", flat=True).get(pk=site_pk)
+    vector = stored_vector(language)
+    # Not save(), which would read each text and change the date of a draft.
     for model in (Post, Page):
-        entries = model.everything.filter(site=site_pk)
-        # Not save(), which would read each text and change updated_at.
-        entries.update(
-            search_vector=stored_vector(language),
-            public_search_vector=stored_vector(language, "public_"),
-        )
+        model.everything.filter(site=site_pk).update(search_vector=vector)
+    for model in (PostDraft, PageDraft):
+        model.objects.filter(entry__site=site_pk).update(search_vector=vector)

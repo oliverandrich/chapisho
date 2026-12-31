@@ -122,7 +122,7 @@ class BlockTest(BlogCase):
         return self.client.get(path, headers={"host": host, "user-agent": name})
 
     def test_a_bot_gets_nothing(self):
-        post = self.published(title="Beach")
+        post = self.published(draft__title="Beach")
         for path in ("/", f"/{post.address}/", "/feed.xml", "/sitemap.xml", "/nothing/"):
             with self.subTest(path):
                 response = self.visit(path)
@@ -135,7 +135,7 @@ class BlockTest(BlogCase):
         self.assertIn("403", logs.output[0])
 
     def test_everybody_else_reads_on(self):
-        self.published(title="Beach")
+        self.published(draft__title="Beach")
         response = self.visit(name=BROWSER)
         self.assertContains(response, "Beach")
         # A shared cache must not give the page to a bot.
@@ -150,7 +150,7 @@ class BlockTest(BlogCase):
             self.assertNotEqual(self.visit("/robots.txt", "studio.example").status_code, 403)
 
     def test_assistants_read_on_if_the_site_admits_them(self):
-        self.published(title="Beach")
+        self.published(draft__title="Beach")
         self.assertEqual(self.visit(name=CHATGPT_USER).status_code, 403)
         self.assertContains(self.visit("/robots.txt"), "User-agent: ChatGPT-User\n")
 

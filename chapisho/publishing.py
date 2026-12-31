@@ -51,7 +51,7 @@ def check_alt_texts(access: Access, entry: Entry) -> None:
     if not access.site.requires_alt_texts:
         return
 
-    placed = content.placed_image_ids(entry.shown_content)
+    placed = content.placed_image_ids(entry.draft.shown_content)
     missing = Image.objects.filter(site=access.site, pk__in=placed, alt="")
     count = missing.count()
     if not count:
@@ -75,6 +75,7 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
     Raises ValidationError and changes nothing if a detail or the text does not admit it.
     """
 
+    draft = entry.draft
     versions.record_seen(entry)
     # The text that somebody publishes gets a version below.
     if action != "publish":
@@ -96,15 +97,15 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         # Both are missing where they have no meaning.
         entry.mastodon_text = details.get("mastodon_text", entry.mastodon_text)
         entry.shares_on_mastodon = details.get("shares_on_mastodon", entry.shares_on_mastodon)
-        if entry.kind == Post.Kind.LINK and action == "publish" and not entry.title:
+        if entry.kind == Post.Kind.LINK and action == "publish" and not draft.title:
             # Readers need something to click.
-            entry.title = entry.reference_name
+            draft.title = entry.reference_name
 
-    if action in {"publish", "submit"} and content.is_empty(entry.content):
+    if action in {"publish", "submit"} and content.is_empty(draft.content):
         if isinstance(entry, Post):
             text = _("There is nothing to publish yet. A post needs a text, an image or a video.")
             raise ValidationError(text)
-        if not entry.title:
+        if not draft.title:
             raise ValidationError(_("There is nothing to publish yet."))
     if action in {"publish", "submit"}:
         check_alt_texts(access, entry)
@@ -122,7 +123,7 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         entry.set_tags(details["tags"])
         former = entry.series_id
         entry.set_series(details["series"])
-        if former and former != entry.series_id and entry.public_updated_at:
+        if former and former != entry.series_id and entry.updated_at:
             # Saving the post renews its new series alone.
             page_cache.renew_entries(Post.objects.filter(series=former))
     if details["slug"] or action == "publish":
@@ -134,8 +135,9 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         entry.move_to(date)
 
     # The lists hide entries with revision 0, and a task deletes them.
-    entry.revision = max(entry.revision, 1)
-    entry.edited_by_id = access.user_id
+    draft.revision = max(draft.revision, 1)
+    draft.edited_by_id = access.user_id
+    draft.save()
 
     match action:
         case "publish":
@@ -254,7 +256,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
         return redirect(list_url(access.site, model, query=request.GET))
 
     shown = (request.POST.get("revision"), request.POST.get("version"))
-    if shown != (str(entry.revision), details_version(entry)):
+    if shown != (str(entry.draft.revision), details_version(entry)):
         # The form would publish a text or replace details that this person has not seen.
         message = _("Somebody changed this in another window. Here is the newer version.")
         messages.error(request, message)

@@ -8,6 +8,7 @@ from model_bakery import baker
 from playwright.sync_api import Locator, Route, expect
 
 from chapisho.models import Domain, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import showing
 from tests.utils import image_file, stored_image
@@ -32,9 +33,10 @@ class VideoTest(BrowserTestCase):
         self.context.route(lambda url: ".localhost" not in urlsplit(url).netloc, answer)
 
     def open(self, *urls: str, platform: str = "") -> None:
-        post = Post(site=self.site, title="Videos")
+        post = make_entry(Post, site=self.site, draft__title="Videos")
         video = {"type": "embed", "platform": platform}
-        post.content = showing(*(video | {"url": url} for url in urls))
+        post.draft.content = showing(*(video | {"url": url} for url in urls))
+        post.draft.save()
         post.publish()
         self.page.goto(f"{self.blog}/{post.address}/")
 
@@ -73,9 +75,10 @@ class VideoTest(BrowserTestCase):
         self.assertNotIn("allow-top-navigation", player.get_attribute("sandbox") or "allow-top-")
 
     def show_frames(self, *frames: dict) -> list[Locator]:
-        post = Post(site=self.site, title="Frames")
+        post = make_entry(Post, site=self.site, draft__title="Frames")
         frame = {"type": "embed", "platform": "frame", "url": "https://music.example/embed/1"}
-        post.content = showing(*(frame | each for each in frames))
+        post.draft.content = showing(*(frame | each for each in frames))
+        post.draft.save()
         post.publish()
         self.page.goto(f"{self.blog}/{post.address}/")
         figures = self.page.locator(".video.frame")
@@ -182,10 +185,11 @@ class VideoTest(BrowserTestCase):
         image = stored_image(self.site, baker.make(User), image_file((640, 480)))
         for size, least in (("regular", 700), ("wide", 1000), ("full", 1270)):
             with self.subTest(size):
-                post = Post(site=self.site, title="Video")
+                post = make_entry(Post, site=self.site, draft__title="Video")
                 video = {"type": "embed", "url": YOUTUBE, "title": "Sea", "size": size}
                 below = {"type": "paragraph", "children": [{"type": "text", "text": "Below"}]}
-                post.content = showing(video | {"image": image.pk}, below)
+                post.draft.content = showing(video | {"image": image.pk}, below)
+                post.draft.save()
                 post.publish()
                 self.page.goto(f"{self.blog}/{post.address}/")
 

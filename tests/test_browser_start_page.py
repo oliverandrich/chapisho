@@ -10,6 +10,7 @@ from model_bakery import baker
 from playwright.sync_api import Route, expect
 
 from chapisho.models import Domain, Membership, Page, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -21,7 +22,9 @@ class StartPageTest(BrowserTestCase):
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=site, role="admin")
         for name in ("Start", "About"):
-            Page(site=site, title=name, slug=name.lower(), content=written("a")).publish()
+            make_entry(
+                Page, site=site, draft__title=name, slug=name.lower(), draft__content=written("a")
+            ).publish()
 
         self.sign_in(admin)
         self.page.goto(self.url(reverse("look_settings", args=["ada"])))
@@ -52,10 +55,19 @@ class StartPageTest(BrowserTestCase):
         Domain.objects.create(site=site, host="ada.localhost", is_primary=True)
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=site, role="admin")
-        page = Page(site=site, title="Start", slug="start", content=written("Advice for boats"))
-        page.revision = 1
+        page = make_entry(
+            Page,
+            site=site,
+            draft__title="Start",
+            slug="start",
+            draft__content=written("Advice for boats"),
+        )
+        page.draft.revision = 1
+        page.draft.save()
         page.publish(timezone.now())
-        Post(site=site, title="Fog", slug="fog", content=written("a")).publish(timezone.now())
+        make_entry(
+            Post, site=site, draft__title="Fog", slug="fog", draft__content=written("a")
+        ).publish(timezone.now())
 
         self.sign_in(admin)
         self.page.goto(self.url(reverse("look_settings", args=["ada"])))

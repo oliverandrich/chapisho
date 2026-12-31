@@ -17,7 +17,7 @@ from tests.utils import image_file, stored_image
 
 class RestoreCase(HistoryCase):
     def fresh(self, entry: Entry) -> Post:
-        return cast(Post, type(entry).objects.get(pk=entry.pk))
+        return cast(Post, type(entry).objects.all().with_drafts().get(pk=entry.pk))
 
     def restore(self, entry, version):
         return self.client.post(self.version_url(entry, version, "restore_version"), follow=True)
@@ -32,17 +32,17 @@ class RestoreTest(RestoreCase):
         self.assertEqual(self.data(response)["content"], written("Text"))
 
         after = self.fresh(post)
-        self.assertEqual((after.title, after.content), ("Hello", written("Text")))
+        self.assertEqual((after.draft.title, after.draft.content), ("Hello", written("Text")))
         # A tab with the older state gets a conflict.
-        self.assertEqual(after.revision, before.revision + 1)
+        self.assertEqual(after.draft.revision, before.draft.revision + 1)
 
     def test_readers_and_the_circumstances_stay(self):
         post, _published, draft = self.two_versions(self.sign_in(Role.AUTHOR))
         before = self.fresh(post)
         self.restore(post, draft)
         after = self.fresh(post)
-        self.assertEqual(after.title, "Second")
-        for name in ("status", "slug", "published_at", "public_title", "public_content"):
+        self.assertEqual(after.draft.title, "Second")
+        for name in ("status", "slug", "published_at", "title", "content"):
             self.assertEqual(getattr(after, name), getattr(before, name), name)
         self.assertTrue(after.has_changes)
 
@@ -54,7 +54,7 @@ class RestoreTest(RestoreCase):
 
         # So the way back has a way back.
         self.restore(post, versions(post)[0])
-        self.assertEqual(self.fresh(post).title, "Third")
+        self.assertEqual(self.fresh(post).draft.title, "Third")
 
     def test_the_details_wait_in_the_form(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
@@ -154,7 +154,7 @@ class RestoreTest(RestoreCase):
         self.save(page, title="New")
         form = self.restore(page, versions(page)[0]).context["form"]
         self.assertEqual(form["share_title"].value(), "Look")
-        self.assertEqual(self.fresh(page).title, "Hello")
+        self.assertEqual(self.fresh(page).draft.title, "Hello")
 
     def test_who_may_restore(self):
         post, published, _draft = self.two_versions(self.sign_in(Role.AUTHOR))
@@ -162,7 +162,7 @@ class RestoreTest(RestoreCase):
         self.assertEqual(self.client.get(url).status_code, 405)
         self.sign_in(Role.CONTRIBUTOR)
         self.assertIn(self.client.post(url).status_code, {403, 404})
-        self.assertEqual(self.fresh(post).title, "Third")
+        self.assertEqual(self.fresh(post).draft.title, "Third")
 
     def test_the_present_state_needs_no_restoration(self):
         post = self.draft(self.sign_in(Role.AUTHOR))
@@ -186,7 +186,7 @@ class DiscardTest(RestoreCase):
         self.assertRedirects(self.client.post(url), self.url("edit", post))
 
         after = self.fresh(post)
-        self.assertEqual((after.title, after.has_changes), ("Hello", False))
+        self.assertEqual((after.draft.title, after.has_changes), ("Hello", False))
         self.assertEqual(self.titles(post)[0], "Third")
         self.assertNotContains(self.client.get(self.url("versions", post)), url)
 
@@ -205,5 +205,5 @@ class DiscardTest(RestoreCase):
         post = self.old(self.sign_in(Role.AUTHOR))
         self.assertNotContains(self.client.get(self.url("versions", post)), self.discard_url(post))
         self.assertEqual(self.client.post(self.discard_url(post)).status_code, 302)
-        self.assertEqual(self.fresh(post).title, "Hello")
+        self.assertEqual(self.fresh(post).draft.title, "Hello")
         self.assertEqual(self.titles(post), [])

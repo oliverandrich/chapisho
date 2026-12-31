@@ -10,6 +10,7 @@ from playwright.sync_api import expect
 
 from chapisho import encryption, outbound
 from chapisho.models import Domain, MastodonAccount, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_crossposting import HOST, Server
 
@@ -28,7 +29,7 @@ class ShareTest(BrowserTestCase):
         editor = baker.make(User)
         baker.make(Membership, user=editor, site=self.site, role="editor")
         self.sign_in(editor)
-        self.post = baker.make(Post, site=self.site, author=editor, kind="article")
+        self.post = make_entry(Post, site=self.site, author=editor, kind="article")
         self.page.goto(self.url(reverse("edit_post", args=["ada", self.post.pk])))
 
     def write(self) -> None:

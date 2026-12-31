@@ -12,6 +12,7 @@ from model_bakery import baker
 from chapisho import images
 from chapisho.models import Image, Page, Post, Site, User
 from chapisho.rights import Access
+from tests.entries import make_entry
 from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
 from tests.test_media import single
 from tests.test_writing import Role, WritingCase
@@ -141,8 +142,13 @@ class ImageDetailsTest(ImageCase):
         self.assertNotContains(self.client.get(self.address(image)), "Used in")
         content = {"root": {"type": "root", "children": [{"type": "image", "image": image.pk}]}}
         for title, author in (("Mine", user), ("Theirs", None)):
-            baker.make(
-                Post, site=self.site, author=author, title=title, content=content, revision=1
+            make_entry(
+                Post,
+                site=self.site,
+                author=author,
+                draft__title=title,
+                draft__content=content,
+                draft__revision=1,
             )
 
         page = self.client.get(self.address(image))
@@ -170,10 +176,12 @@ class PublishedImageTest(ImageCase):
     """Who may change the texts of an image that readers see."""
 
     def publish(self, model: Any, image: Image, author: User | None, **fields: Any) -> Any:
-        entry = self.entry(model, author=author, content=single(image), slug="x")
+        entry = self.entry(model, author=author, draft__content=single(image), slug="x")
         entry.publish(fields.pop("date", None))
         for name, value in fields.items():
-            setattr(entry, name, value)
+            in_draft = name.startswith("draft__")
+            setattr(entry.draft if in_draft else entry, name.removeprefix("draft__"), value)
+        entry.draft.save()
         entry.save()
         return entry
 
@@ -221,7 +229,7 @@ class PublishedImageTest(ImageCase):
             with self.subTest(role):
                 user = self.sign_in(role)
                 image = self.image(uploaded_by=user)
-                self.entry(author=user, content=single(image), status="review")
+                self.entry(author=user, draft__content=single(image), status="review")
                 self.assertTrue(self.is_open(image))
                 entry = self.publish(Post, image, user)
                 # An editor published the post of a contributor, who no longer edits it.
@@ -233,10 +241,10 @@ class PublishedImageTest(ImageCase):
         editor = self.people[Role.EDITOR]
         image, other = (self.image(uploaded_by=user) for _ in range(2))
         places: dict[str, tuple[dict[str, Any], bool]] = {
-            "cover": ({"public_cover": {"image": image.pk}}, False),
+            "cover": ({"cover": {"image": image.pk}}, False),
             "preview image": ({"card_image": image}, False),
             # Nobody has published these yet.
-            "working copy": ({"content": single(image)}, True),
+            "changed text": ({"draft__content": single(image)}, True),
         }
         for name, (fields, is_open) in places.items():
             with self.subTest(name):

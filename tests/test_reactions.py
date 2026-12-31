@@ -685,7 +685,7 @@ class DisplayTest(ReactionCase):
         self.assertEqual(blog.mention_data(post)["networks"], [])
 
     def test_a_new_status_renews_the_page(self):
-        post = self.draft(kind="note", title="")
+        post = self.draft(kind="note", draft__title="")
         self.act(post, "publish", shares_on_mastodon="")
         version = Post.objects.get(pk=post.pk).page_version
         Post.objects.filter(pk=post.pk).update(shares_on_mastodon=True)

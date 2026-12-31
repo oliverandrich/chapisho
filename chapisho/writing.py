@@ -343,7 +343,9 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     found = listed.filter(search.condition)
     if is_trash:
         found = found.order_by("-trashed_at", "-pk")
-    elif status:
+    else:
+        found = found.last_written_first()
+    if status and not is_trash:
         found = found.at_stage(status)
     kind = chosen(request, "kind", Post.Kind.values) if model is Post else ""
     if kind:
@@ -358,13 +360,13 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     start = span[0] if span else None
 
     if search.wanted and not is_trash:
-        found = found.order_by(search.rank.desc(), "-updated_at", "-pk")
+        found = found.order_by(search.rank.desc(), "-draft__updated_at", "-pk")
     # Counting the entries apart from loading them would search all texts twice.
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
         request.GET.get("page")
     )
     shown_entries = listed.filter(pk__in=page.object_list)
-    shown = shown_entries.select_related("author", "site").in_bulk()
+    shown = shown_entries.with_drafts().select_related("author", "site").in_bulk()
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
     selects = [("status", _("Status"), status, [("", _("Every status")), *stages])]
     if model is Post:
@@ -419,15 +421,16 @@ def new_link(request: HttpRequest, access: Access) -> HttpResponse:
     entry = Post.objects.create(
         site=access.site,
         author_id=access.user_id,
-        edited_by_id=access.user_id,
         kind=Post.Kind.LINK,
-        title=title,
         reference=address,
         reference_title=title,
         reference_kind=Post.Reference.REPOST,
-        # The lists show it at once, since somebody chose the page.
-        revision=1,
     )
+    draft = entry.draft
+    draft.title, draft.edited_by_id = title, access.user_id
+    # The lists show it at once, since somebody chose the page.
+    draft.revision = 1
+    draft.save()
     return redirect(entry_url("edit", entry))
 
 
@@ -458,7 +461,8 @@ def editor_page(
 ) -> HttpResponse:
     """The editor. `form` holds details that were refused."""
 
-    shown = images.pictures(access.site, content.with_cover(entry.content, entry.cover))
+    draft = entry.draft
+    shown = images.pictures(access.site, content.with_cover(draft.content, draft.cover))
     form = form or details_form(access, entry)
     # A refused form may hold a new one.
     if (number := str(form["card_image"].value() or "")).isdecimal():
@@ -467,12 +471,12 @@ def editor_page(
     own = set(access.images().filter(pk__in=shown).values_list("pk", flat=True))
     data = {
         "kind": entry.kind if isinstance(entry, Post) else "",
-        "title": entry.title,
-        "content": entry.content,
-        "revision": entry.revision,
-        "excerpt": entry.excerpt,
+        "title": draft.title,
+        "content": draft.content,
+        "revision": draft.revision,
+        "excerpt": draft.excerpt,
         "hasExcerpt": entry.has_excerpt,
-        "cover": entry.cover if entry.may_have_cover else None,
+        "cover": draft.cover if entry.may_have_cover else None,
         "slug": entry.free_slug(),
         "shown": sign_images(entry),
         "mayCode": access.may(Right.WRITE_CODE),
@@ -520,7 +524,7 @@ def editor_page(
         "back_url": list_url(access.site, type(entry), query=request.GET),
         "change_url": entry_url("change", entry, query=request.GET),
         "form": form,
-        "cover_picture": shown.get(entry.cover.get("image", 0)),
+        "cover_picture": shown.get(draft.cover.get("image", 0)),
         "cover_text_length": content.COVER_TEXT_LENGTH,
         "preview_url": entry_url("preview", entry) if public_url else "",
         "public_url": public_url if entry.is_reachable else "",
@@ -549,7 +553,7 @@ def series_data(entry: Entry) -> dict[str, Any] | None:
 def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
     """The images that may stand for the entry: those of the account and those it shows anyway."""
 
-    shown = entry.image_ids | {entry.card_image_id}
+    shown = entry.draft.image_ids | {entry.card_image_id}
     own = Q(pk__in=access.images().values("pk"))
     return Image.objects.filter(own | Q(site=access.site, pk__in=shown - {None}))
 
@@ -592,7 +596,7 @@ def restoration_notice(access: Access, entry: Entry) -> str:
 @entry_view
 @never_cache
 def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
-    """What other sites would show with a link to the working copy, for a choice nobody saved.
+    """What other sites would show with a link to the draft, for a choice nobody saved.
 
     The texts are those that stand there without a title and a description of their own.
     """
@@ -609,7 +613,7 @@ def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry])
     image = b64encode(sharing.made(card, cards.render)).decode()
 
     entry.share_title = entry.share_description = ""
-    pictures = images.pictures(access.site, entry.shown_content)
+    pictures = images.pictures(access.site, entry.draft.shown_content)
     data = entry_data(entry, pictures, is_public=False)
     return JsonResponse(
         {
@@ -682,7 +686,7 @@ def entry_key(entry: Entry) -> str:
 def sign_images(entry: Entry) -> str:
     """The images the page showed. An author may cut one that an editor chose, and put it back."""
 
-    return signing.dumps(sorted(entry.image_ids), salt=f"images-{entry_key(entry)}")
+    return signing.dumps(sorted(entry.draft.image_ids), salt=f"images-{entry_key(entry)}")
 
 
 def signed_images(entry: Entry, signature: object) -> set[int]:
@@ -699,7 +703,7 @@ def code_digests(state: dict) -> set[str]:
 def sign_code(entry: Entry) -> str:
     """The code the page showed. An author may cut a block of an editor, and put it back."""
 
-    return signing.dumps(sorted(code_digests(entry.content)), salt=f"code-{entry_key(entry)}")
+    return signing.dumps(sorted(code_digests(entry.draft.content)), salt=f"code-{entry_key(entry)}")
 
 
 def signed_code(entry: Entry, signature: object) -> set[str]:
@@ -782,9 +786,11 @@ def read_state(body: bytes) -> State:
 @require_POST
 @transaction.atomic
 def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
-    """The editor sends the working copy after every pause. Readers see it after publishing."""
+    """The editor sends the draft after every pause. Readers see it after publishing."""
 
+    # Its draft is read after the lock. A join would give the state before the wait.
     entry = editable(access, entries(access, model).select_for_update(), pk)
+    draft = entry.draft
     try:
         state = read_state(request.body)
     except content.TooLongError:
@@ -796,45 +802,40 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         return refused(message, HTTPStatus.BAD_REQUEST)
 
     if state.excerpt is None or not entry.has_excerpt:
-        state.excerpt = entry.excerpt
+        state.excerpt = draft.excerpt
     if state.cover is None or not entry.may_have_cover:
-        state.cover = entry.cover
+        state.cover = draft.cover
     sent = (state.title, state.excerpt, state.cover, state.content)
-    if state.revision != entry.revision:
+    if state.revision != draft.revision:
         # The same state again: the answer to the first request got lost.
-        if sent == (entry.title, entry.excerpt, entry.cover, entry.content):
-            return JsonResponse({"revision": entry.revision, "slug": entry.free_slug()})
+        if sent == (draft.title, draft.excerpt, draft.cover, draft.content):
+            return JsonResponse({"revision": draft.revision, "slug": entry.free_slug()})
 
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
     if not access.may(Right.WRITE_CODE):
-        known_code = code_digests(entry.content) | signed_code(entry, state.shown_code)
+        known_code = code_digests(draft.content) | signed_code(entry, state.shown_code)
         if code_digests(state.content) - known_code:
             message = _("Only editors and admins may add or change a block with HTML.")
             return refused(message, HTTPStatus.BAD_REQUEST)
 
     versions.record_before_change(entry)
 
-    known = entry.image_ids
-    entry.title, entry.excerpt, entry.cover, entry.content = sent
-    added = entry.image_ids - known
+    known = draft.image_ids
+    draft.title, draft.excerpt, draft.cover, draft.content = sent
+    added = draft.image_ids - known
     if shows_foreign_images(access, added - signed_images(entry, state.shown)):
         message = _("An image in this text belongs to somebody else. Please upload your own.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
     missing = added - images.lock_for_use(access.site.pk, added)
 
-    entry.revision += 1
-    entry.edited_by_id = access.user_id
-    entry.save(
-        update_fields=[
-            *("title", "excerpt", "cover", "content"),
-            *("revision", "edited_by", "updated_at"),
-        ]
-    )
+    draft.revision += 1
+    draft.edited_by_id = access.user_id
+    draft.save()
     # The address follows the title, and only the server knows how.
-    answer: dict[str, object] = {"revision": entry.revision, "slug": entry.free_slug()}
+    answer: dict[str, object] = {"revision": draft.revision, "slug": entry.free_slug()}
     if missing:
         # Such as an image deleted on the media page, which the browser's undo brings back.
         answer["missing"] = sorted(missing)

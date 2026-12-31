@@ -165,7 +165,7 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
         return data
 
     found = Link.objects.filter(site=site).select_related("page__site")
-    unused = ("content", "public_content", *SEARCH_FIELDS)
+    unused = ("content", *SEARCH_FIELDS)
     for link in found.defer(*(f"page__{name}" for name in unused)):
         if link.service:
             links[link.place].append(icon_link_data(link))
@@ -173,7 +173,7 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
             shown = {"title": link.title, "url": link.url, "is_current": link.url == path}
             links[link.place].append(shown)
         elif link.page.is_reachable:
-            title = link.title or link.page.public_title or link.page.address
+            title = link.title or link.page.title or link.page.address
             url = entry_path(link.page)
             links[link.place].append({"title": title, "url": url, "is_current": url == path})
 
@@ -651,7 +651,7 @@ def series_of(entry: Entry) -> content.SeriesBox | None:
 
 
 def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | None:
-    """The same with the public parts. The working copy sees itself among them in any case."""
+    """The same with the public parts. The draft sees itself among them in any case."""
 
     series = series_of(entry)
     if series is None:
@@ -661,7 +661,7 @@ def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | N
     shown = Q(pk__in=found.public().values("pk"))
     if not is_public:
         shown |= Q(pk=entry.pk)
-    posts = found.filter(shown).in_series().defer("content")
+    posts = found.filter(shown).in_series()
     first = first_images(entry.site, posts)
     parts = [
         content.Part(
@@ -684,19 +684,15 @@ def entry_data(
     is_public: bool = True,
     series: content.SeriesBox | None = None,
 ) -> dict[str, Any]:
-    """What a theme gets about a post or page: the version of its readers or the working copy.
+    """What a theme gets about a post or page: the version of its readers or the draft.
 
     Only the page of a post passes its `series`, since lists leave the box out.
     """
 
-    if is_public:
-        title, state, excerpt = entry.public_title, entry.public_content, entry.public_excerpt
-        cover = entry.public_cover
-    else:
-        title, state, excerpt, cover = entry.title, entry.content, entry.excerpt, entry.cover
+    text = entry if is_public else entry.draft
+    state, excerpt = text.content, text.excerpt
     with localized(entry.site):
         html = content.render(state, pictures, on_page=True, series=series)
-    text = content.plain_text(html)
     is_unlisted = isinstance(entry, Post) and entry.is_unlisted
     # The page of a tag does not show an unlisted post, and may not exist without it.
     tags = entry.tags.all() if isinstance(entry, Post) and not is_unlisted else []
@@ -704,16 +700,16 @@ def entry_data(
         "is_unlisted": is_unlisted,
         "is_start_page": entry.is_start_page,
         "kind": entry.kind if isinstance(entry, Post) else "page",
-        "title": title,
+        "title": text.title,
         "url": entry_path(entry),
         # Unlike the URL, it stays the same for a start page.
         "address": entry.address,
         "reference": reference_data(entry),
         "author": author_data(entry),
         "date": entry.published_at or timezone.now(),
-        "updated": entry.public_updated_at or entry.published_at,
+        "updated": entry.updated_at or entry.published_at,
         "images": [picture_data(picture) for picture in content.shown_images(state, pictures)],
-        "cover": cover_data(entry, cover, pictures),
+        "cover": cover_data(entry, text.cover, pictures),
         "content": Markup(html),
         # The first words of the text would stand there twice.
         "lead": excerpt,
@@ -723,7 +719,7 @@ def entry_data(
         or excerpt
         or content.teaser(html, DESCRIPTION_LENGTH),
         "share_title": entry.share_title,
-        "minutes": content.reading_minutes(text),
+        "minutes": content.reading_minutes(content.plain_text(html)),
         "tags": [tag_data(tag) for tag in tags],
     }
 
@@ -792,14 +788,14 @@ def page_data(request: SiteRequest, entry: Entry) -> dict[str, Any]:
     """The same for the page of its own."""
 
     site = request.current_site
-    pictures = images.pictures(site, entry.public_shown_content)
+    pictures = images.pictures(site, entry.shown_content)
     # An unlisted post stays open on a locked blog, but the titles of the others do not.
     series = None if passwords.is_locked(request, site) else series_box(entry)
     return entry_data(entry, pictures, series=series)
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
-    contents = (entry.public_shown_content for entry in entries)
+    contents = (entry.shown_content for entry in entries)
     pictures = images.pictures(request.current_site, *contents)
     return [entry_data(entry, pictures) for entry in entries]
 
@@ -933,7 +929,7 @@ def list_page(
 ) -> tuple[list[Post], dict[str, str | None]]:
     """The posts of one page of a list, newest first, and the paths of the pages next to it."""
 
-    newest_first = posts.defer("content").order_by("-published_at", "-pk")
+    newest_first = posts.order_by("-published_at", "-pk")
     return part_of_list(newest_first, per_page, number, name, *args)
 
 
@@ -987,7 +983,7 @@ def start_page(site: Site) -> Page | None:
 
     if site.start_page_id is None:
         return None
-    pages = Page.objects.filter(site=site).public().defer("content").select_related("site")
+    pages = Page.objects.filter(site=site).public().select_related("site")
     return pages.filter(pk=site.start_page_id).first()
 
 
@@ -1116,7 +1112,7 @@ def photos(request: SiteRequest, number: int | None = None) -> HttpResponse:
         return short_redirect(list_url("photos", 1))
 
     found, urls = part_of_list(photos_of(site), PER_PHOTOS_PAGE, number, "photos")
-    posts = Post.objects.defer("content").in_bulk({pk for _, pk in found})
+    posts = Post.objects.in_bulk({pk for _, pk in found})
     shown = Image.objects.in_bulk({image for image, _ in found})
     names = {pk: name_of_post(post, None) for pk, post in posts.items()}
     years = [
@@ -1194,7 +1190,7 @@ def search_data(site: Site, query: str, number: str | None) -> dict[str, Any]:
     shown, passages = {}, {}
     for model in models:
         chosen = model.objects.filter(pk__in=[row[2] for row in page if row[3] is model])
-        entries = chosen.defer("content", *SEARCH_FIELDS).select_related("site")
+        entries = chosen.defer(*SEARCH_FIELDS).select_related("site")
         shown |= {(model, each.pk): each for each in entries}
         passages |= {(model, pk): each for pk, each in asked.passages(chosen).items()}
 
@@ -1208,7 +1204,7 @@ def search_data(site: Site, query: str, number: str | None) -> dict[str, Any]:
             hit = archive_data(entry, images.get(entry.pk))
         else:
             # The title of the start page is a name for the studio. Pages show no date.
-            title = site.name if entry.is_start_page else entry.public_title
+            title = site.name if entry.is_start_page else entry.title
             hit = {"kind": "page", "title": title, "url": entry_path(entry), "date": None}
         hits.append(hit | {"passage": passage_html(passages.get(key, []))})
 
@@ -1236,7 +1232,7 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
     """The parts of a series in their order."""
 
     found = get_object_or_404(Series, site=request.current_site, slug=slug)
-    parts = Post.objects.filter(series=found).public().in_series().defer("content")
+    parts = Post.objects.filter(series=found).public().in_series()
     if not parts:
         # Its name may belong to a draft alone.
         raise Http404
@@ -1245,7 +1241,7 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
     data = {
         "series": {"name": found.name, "description": Markup(found.description_html)},
         "parts": [
-            archive_data(post, shown.get(post.pk)) | {"lead": post.public_excerpt} for post in parts
+            archive_data(post, shown.get(post.pk)) | {"lead": post.excerpt} for post in parts
         ],
     }
     return blog_page(request, "series", data, card=sharing.site_card(request.current_site))
@@ -1255,21 +1251,21 @@ def first_images(site: Site, posts: Iterable[Post]) -> dict[int, content.Picture
     """The first image of each photo, with the number of the post as key."""
 
     # The preview of a series holds a post that may never have been public.
-    photos = [post for post in posts if post.kind == Post.Kind.PHOTO and post.public_content]
-    pictures = images.pictures(site, *(post.public_content for post in photos))
-    shown = {post.pk: content.shown_images(post.public_content, pictures) for post in photos}
+    photos = [post for post in posts if post.kind == Post.Kind.PHOTO and post.content]
+    pictures = images.pictures(site, *(post.content for post in photos))
+    shown = {post.pk: content.shown_images(post.content, pictures) for post in photos}
     return {pk: first for pk, found in shown.items() if (first := next(found, None))}
 
 
 def name_of_post(post: Post, image: content.Picture | None) -> str:
     """Notes have no title, and photos may have no words but those about their images."""
 
-    if post.public_title:
-        return post.public_title
+    if post.title:
+        return post.title
 
     names = (
-        content.first_caption(post.public_content) if post.kind == Post.Kind.PHOTO else "",
-        content.plain_text(content.render(post.public_content, {})),
+        content.first_caption(post.content) if post.kind == Post.Kind.PHOTO else "",
+        content.plain_text(content.render(post.content, {})),
         image.alt if image else "",
     )
     name = next((name for name in names if name.strip()), "")
@@ -1293,7 +1289,7 @@ def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entr
     Only a caller for readers who have the link asks for unlisted posts as well.
     """
 
-    pages = Page.objects.filter(site=site).public().defer("content").select_related("site")
+    pages = Page.objects.filter(site=site).public().select_related("site")
     if page := pages.filter(slug=address).first():
         return page
 
@@ -1306,7 +1302,7 @@ def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entr
             posts = posts.reachable() if with_unlisted else posts.public()
         else:
             posts = posts.filter(code=ending).public()
-        post = posts.defer("content").select_related("site").first()
+        post = posts.select_related("site").first()
     if post and post.address == address:
         return post
 
@@ -1446,7 +1442,7 @@ class EntrySitemap(Sitemap):
     """Needs entries that know their site already, such as `site.posts`."""
 
     # What the address and the date of an entry come from.
-    FIELDS = ("site", "slug", "status", "published_at", "public_updated_at", "trashed_at")
+    FIELDS = ("site", "slug", "status", "published_at", "updated_at", "trashed_at")
 
     def __init__(self, entries: EntryQuerySet, *more: str) -> None:
         found = entries.public().only(*self.FIELDS, *more)
@@ -1460,7 +1456,7 @@ class EntrySitemap(Sitemap):
         return entry_path(item)
 
     def lastmod(self, item: Entry) -> datetime | None:
-        return item.public_updated_at or item.published_at
+        return item.updated_at or item.published_at
 
 
 @require_safe

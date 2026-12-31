@@ -22,6 +22,7 @@ from chapisho.models import (
     Site,
     User,
 )
+from tests.entries import make_entry
 from tests.test_site_look import LOOK, LookCase
 
 
@@ -37,7 +38,7 @@ class AuthorCase(LookCase):
             photo="people/x.jpg",
             slug="ada-co",
         )
-        self.entry = self.published(title="Fog", author=self.ada)
+        self.entry = self.published(draft__title="Fog", author=self.ada)
         self.path = f"/{self.entry.address}/"
 
     def link(self, url: str, service: str) -> None:
@@ -66,8 +67,10 @@ class AuthorPageTest(AuthorCase):
 
     def test_it_shows_the_person_and_their_posts(self):
         self.link("https://chaos.example/@ada", "mastodon")
-        self.published(title="Rain", slug="rain", author=baker.make(User, name="Bob", slug="bob"))
-        self.published(Page, title="Imprint", slug="imprint", author=self.ada)
+        self.published(
+            draft__title="Rain", slug="rain", author=baker.make(User, name="Bob", slug="bob")
+        )
+        self.published(Page, draft__title="Imprint", slug="imprint", author=self.ada)
         for name in theme.names():
             Site.objects.filter(pk=self.site.pk).update(theme=name)
             with self.subTest(theme=name):
@@ -113,7 +116,7 @@ class AuthorPageTest(AuthorCase):
 
     def test_the_preview_of_a_first_post_leads_nowhere(self):
         bob = baker.make(User, name="Bob", slug="bob")
-        draft = Post.objects.create(site=self.entry.site, title="Draft", author=bob)
+        draft = make_entry(Post, site=self.entry.site, draft__title="Draft", author=bob)
         draft.site.refresh_from_db()
         found = author_data(draft)
         assert found is not None
@@ -122,7 +125,7 @@ class AuthorPageTest(AuthorCase):
     def test_a_former_address_redirects(self):
         AuthorAddress.objects.create(user=self.ada, slug="countess-ada")
         for number in range(PER_PAGE):
-            self.published(title=f"P{number}", slug=f"p{number}", author=self.ada)
+            self.published(draft__title=f"P{number}", slug=f"p{number}", author=self.ada)
         for path, target in (
             ("/author/countess-ada/", self.page),
             ("/author/countess-ada/page/2/", f"{self.page}page/2/"),
@@ -155,7 +158,9 @@ class AuthorPageTest(AuthorCase):
         self.assertIn('content="Fish &lt;3 &amp; chips"', self.get(self.page).text)
 
     def test_the_feeds_of_a_person(self):
-        self.published(title="Rain", slug="rain", author=baker.make(User, name="Bob", slug="bob"))
+        self.published(
+            draft__title="Rain", slug="rain", author=baker.make(User, name="Bob", slug="bob")
+        )
         page = self.get(self.page).text
         for form in ("xml", "json"):
             self.assertIn(f'href="{self.page}feed.{form}"', page)
@@ -190,7 +195,7 @@ class VerifiedBlogTest(AuthorCase):
             with self.subTest(path=path):
                 self.assertEqual(self.verified(path), [])
 
-        page = self.published(Page, title="Start", slug="start")
+        page = self.published(Page, draft__title="Start", slug="start")
         Site.objects.filter(pk=self.site.pk).update(start_page=page)
         self.assertEqual(self.verified(), accounts)
         self.assertEqual(self.verified("/blog/"), [])
@@ -292,8 +297,8 @@ class AuthorTest(AuthorCase):
                     self.assertNotIn(text, response.text)
 
     def test_a_page_and_a_post_without_an_author(self):
-        page = self.published(Page, title="Imprint", slug="imprint", author=self.ada)
-        orphan = self.published(title="Old", slug="old", author=None)
+        page = self.published(Page, draft__title="Imprint", slug="imprint", author=self.ada)
+        orphan = self.published(draft__title="Old", slug="old", author=None)
         for entry in (page, orphan):
             with self.subTest(entry=entry):
                 response = self.get(f"/{entry.address}/")
@@ -309,7 +314,7 @@ class AuthorTest(AuthorCase):
                     self.assertEqual(self.author_of(page), "Ada & Co")
 
     def test_mastodon_learns_whom_a_link_credits(self):
-        page = self.published(Page, title="Imprint", slug="imprint", author=self.ada)
+        page = self.published(Page, draft__title="Imprint", slug="imprint", author=self.ada)
         lists = ("/", "/archive/", f"/{page.address}/")
         self.assertEqual(self.creators(self.path), [])
 
@@ -364,5 +369,5 @@ class AuthorTest(AuthorCase):
         before = [queries(path) for path in paths]
         for number in range(4):
             user = baker.make(User, username=f"u{number}", name=f"U{number}")
-            self.published(title=f"P{number}", slug=f"p{number}", author=user)
+            self.published(draft__title=f"P{number}", slug=f"p{number}", author=user)
         self.assertEqual([queries(path) for path in paths], before)

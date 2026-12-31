@@ -7,6 +7,7 @@ from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
 
+from tests.entries import make_entry
 from chapisho.models import AuthorAddress, Domain, Membership, Post, ProfileLink, Site, User
 
 PROFILE = "/studio/profile/"
@@ -110,7 +111,7 @@ class ProfileTest(TestCase):
         for slug in ("cleo", "dora"):
             each = baker.make(Site, name=slug, slug=slug, shows_authors=True)
             Domain.objects.create(site=each, host=f"{slug}.example", is_primary=True)
-        baker.make(Post, site=each, author=self.user, slug="fog")
+        make_entry(Post, site=each, author=self.user, slug="fog")
         response = self.client.get(PROFILE)
         self.assertContains(response, "dora.example")
         self.assertContains(response, "ada.example", 1)
@@ -136,7 +137,7 @@ class ProfileTest(TestCase):
             Domain.objects.create(site=site, host=f"{slug}.example", is_primary=True)
             Membership.objects.create(user=self.user, site=site, role="author")
             if slug != "eve":
-                post = Post.objects.create(site=site, author=self.user, title="Fog", slug="fog")
+                post = make_entry(Post, site=site, author=self.user, draft__title="Fog", slug="fog")
                 post.publish()
 
         text = self.client.get(PROFILE).text

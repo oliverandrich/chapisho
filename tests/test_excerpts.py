@@ -14,7 +14,7 @@ from tests.test_writing import WritingCase
 class ShownTest(BlogCase):
     def test_lists_search_engines_and_feeds_show_it(self):
         words = "Fog & <silence>"
-        post = self.published(excerpt=words)
+        post = self.published(draft__excerpt=words)
         self.assertContains(self.get("/"), '<p class="p-summary">Fog &amp; &lt;silence&gt;</p>')
 
         page = self.get(f"/{post.address}/")
@@ -30,7 +30,7 @@ class ShownTest(BlogCase):
 
     def test_a_long_one_is_not_cut(self):
         words = ("word " * 60).strip()
-        page = self.published(Page, slug="about", excerpt=words)
+        page = self.published(Page, slug="about", draft__excerpt=words)
         self.assertContains(self.get(f"/{page.address}/"), f'name="description" content="{words}"')
 
     def test_the_page_and_the_feeds_leave_out_an_automatic_one(self):
@@ -65,7 +65,7 @@ class ShownTest(BlogCase):
     def test_the_markdown_has_it(self):
         self.site.ai_bots = self.site.AIBots.SUPPORT
         self.site.save()
-        post = self.published(excerpt="Fog")
+        post = self.published(draft__excerpt="Fog")
         self.assertContains(self.get(f"/{post.address}.md"), 'description: "Fog"')
 
 
@@ -76,7 +76,7 @@ def written_block(text: str) -> dict:
 class WrittenTest(WritingCase):
     def stored(self, entry: Post | Page) -> tuple[str, str]:
         entry.refresh_from_db()
-        return entry.excerpt, entry.public_excerpt
+        return entry.draft.excerpt, entry.excerpt
 
     def test_the_editor_saves_it_with_the_text(self):
         post = self.entry(author=self.sign_in(Membership.Role.AUTHOR))
@@ -91,12 +91,12 @@ class WrittenTest(WritingCase):
         self.assertEqual(self.save(post, excerpt="Other", revision=1).status_code, 409)
 
     def test_readers_see_a_change_after_an_update(self):
-        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), excerpt="Fog")
+        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), draft__excerpt="Fog")
         post.publish()
         self.assertEqual(self.stored(post), ("Fog", "Fog"))
         self.assertFalse(post.has_changes)
 
-        self.save(post, title=post.title, content=post.content, excerpt="Rain")
+        self.save(post, title=post.draft.title, content=post.draft.content, excerpt="Rain")
         self.assertEqual(self.stored(post), ("Rain", "Fog"))
         self.assertTrue(post.has_changes)
 
@@ -107,7 +107,7 @@ class WrittenTest(WritingCase):
                 self.assertEqual(self.save(post, excerpt=excerpt).status_code, 400)
 
     def test_an_editor_from_before_a_deploy_keeps_it(self):
-        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), excerpt="Fog")
+        post = self.entry(author=self.sign_in(Membership.Role.AUTHOR), draft__excerpt="Fog")
         self.assertEqual(self.save(post).status_code, 200)
         self.assertEqual(self.stored(post)[0], "Fog")
 

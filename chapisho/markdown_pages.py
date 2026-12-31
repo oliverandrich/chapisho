@@ -110,16 +110,16 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     site = request.current_site
     url = request.build_absolute_uri(blog.entry_path(entry))
     # The title of a start page is a name for the studio, and HTML shows no heading either.
-    heading = "" if entry.is_start_page else entry.public_title
+    heading = "" if entry.is_start_page else entry.title
     details = {
-        "title": site.name if entry.is_start_page else entry.public_title,
-        "description": entry.public_excerpt,
+        "title": site.name if entry.is_start_page else entry.title,
+        "description": entry.excerpt,
         "url": url,
         "site": site.name,
         "language": site.language,
         **reference(entry),
         "published": iso(entry.published_at),
-        "updated": iso(entry.public_updated_at),
+        "updated": iso(entry.updated_at),
         "tags": [tag.name for tag in entry.tags.all()] if isinstance(entry, Post) else [],
     }
     # JSON is valid YAML, which programs expect between these lines.
@@ -129,7 +129,7 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
         if value
     ]
 
-    shown = entry.public_shown_content
+    shown = entry.shown_content
     title = format_html("<h1>{}</h1>", heading) if heading else ""
     with blog.localized(site):
         series = blog.series_of(entry)
@@ -189,8 +189,8 @@ def overview(request: SiteRequest) -> HttpResponse:
         items = format_html_join("", '<li><a href="{}">{}</a>{}</li>', rows)
         return format_html("<h2>{}</h2><ul>{}</ul>", name, items)
 
-    pages = Page.objects.filter(site=site).public().select_related("site").defer("content")
-    latest = Post.objects.filter(site=site).public().defer("content")
+    pages = Page.objects.filter(site=site).public().select_related("site")
+    latest = Post.objects.filter(site=site).public()
     posts = latest.order_by("-published_at", "-pk")[:LATEST]
     html = format_html("<h1>{}</h1>", site.name)
     if site.description:
@@ -204,5 +204,5 @@ def entry_name(entry: Entry) -> str:
         return entry.site.name
 
     reference = entry.reference_name if isinstance(entry, Post) else ""
-    words = entry.public_title or content.excerpt(entry.public_content, 80)
+    words = entry.title or content.excerpt(entry.content, 80)
     return words or reference or entry.address

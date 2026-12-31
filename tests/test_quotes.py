@@ -56,7 +56,8 @@ class RenderTest(RenderCase):
 class MarkdownTest(MarkdownCase):
     def test_the_source_is_a_line_below_the_quote(self):
         post = self.published()
-        post.content = document(paragraph("Before"), QUOTE, paragraph("After"))
+        post.draft.content = document(paragraph("Before"), QUOTE, paragraph("After"))
+        post.draft.save()
         post.publish()
         quote = "\n> One\n>\n> Two\n\n*Ada, [Paper](https://a.example/)*"
         self.assert_markdown(self.visit(f"/{post.address}.md"), f"Before\n{quote}\n\nAfter")

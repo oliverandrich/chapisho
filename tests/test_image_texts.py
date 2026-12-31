@@ -243,8 +243,9 @@ class PageTest(BlogCase):
         )
         Site.objects.filter(pk=self.site.pk).update(shows_covers=True)
         blocks = ({"type": "image", "image": image.pk} for image in (shown, plain, shown))
-        post = self.published(cover={"image": cover.pk, "caption": ""})
-        post.content = showing(*blocks)
+        post = self.published(draft__cover={"image": cover.pk, "caption": ""})
+        post.draft.content = showing(*blocks)
+        post.draft.save()
         post.publish()
 
         found = self.credited(f"/{post.address}/")

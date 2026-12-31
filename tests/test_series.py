@@ -12,6 +12,7 @@ from django.utils import timezone
 from chapisho.blog import series_box
 from chapisho.forms import details_version
 from chapisho.models import Image, Membership, Page, Post, Series, Site
+from tests.entries import make_entry, update_draft
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
@@ -34,7 +35,7 @@ def with_block() -> dict:
 
 class SeriesCase(BlogCase):
     def part(self, title: str, name: str = "Walks", **fields: Any) -> Post:
-        values: dict[str, Any] = {"title": title, "slug": title.lower()} | fields
+        values: dict[str, Any] = {"draft__title": title, "slug": title.lower()} | fields
         post = cast(Post, self.published(**values))
         post.set_series(name)
         post.save()
@@ -65,7 +66,7 @@ class BoxTest(SeriesCase):
     def test_readers_see_public_parts_only(self):
         first = self.part("One")
         self.part("Later", date=timezone.now() + timedelta(days=1))
-        draft = Post.objects.create(site=self.site, title="Draft")
+        draft = make_entry(Post, site=self.site, draft__title="Draft")
         draft.set_series("Walks")
         draft.save()
         hidden = self.part("Hidden")
@@ -81,8 +82,12 @@ class BoxTest(SeriesCase):
     def test_the_preview_of_a_new_photo_shows_the_box(self):
         self.part("One")
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
-        draft = Post.objects.create(
-            site=self.site, kind=Post.Kind.PHOTO, title="Sea", content=single(image)
+        draft = make_entry(
+            Post,
+            site=self.site,
+            kind=Post.Kind.PHOTO,
+            draft__title="Sea",
+            draft__content=single(image),
         )
         draft.set_series("Walks")
         draft.save()
@@ -95,7 +100,8 @@ class BoxTest(SeriesCase):
         post = self.part("One")
         self.assertLess(self.page(post).index("Text</p>"), self.page(post).index('class="series"'))
 
-        post.content = with_block()
+        post.draft.content = with_block()
+        post.draft.save()
         post.publish()
         page = self.page(post)
         self.box(post)
@@ -104,14 +110,16 @@ class BoxTest(SeriesCase):
 
         Series.objects.update(shows_box=False)
         self.box(post)
-        post.content = written("Text")
+        post.draft.content = written("Text")
+        post.draft.save()
         post.publish()
         self.assertNotIn('class="series"', self.page(post))
 
     def test_a_block_without_a_series_shows_nothing(self):
         for model in (Post, Page):
             entry = self.published(model, slug=model.__name__.lower())
-            entry.content = with_block()
+            entry.draft.content = with_block()
+            entry.draft.save()
             entry.publish()
             with self.subTest(model.__name__):
                 page = self.page(entry)
@@ -126,7 +134,7 @@ class BoxTest(SeriesCase):
 
     def test_a_part_without_words_can_be_clicked(self):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
-        photo = Post(site=self.site, kind="photo", content=single(image))
+        photo = make_entry(Post, site=self.site, kind="photo", draft__content=single(image))
         photo.publish(DAY)
         photo.set_series("Walks")
         photo.save()
@@ -183,7 +191,7 @@ class DetailsTest(WritingCase):
     def setUp(self):
         super().setUp()
         self.author = self.sign_in(Role.AUTHOR)
-        self.post = self.draft(content=written("a"))
+        self.post = self.draft(draft__content=written("a"))
 
     def draft(self, **fields: Any) -> Post:
         return cast(Post, self.entry(author=self.author, **fields))
@@ -191,7 +199,7 @@ class DetailsTest(WritingCase):
     def change(self, action: str = "save", post: Post | None = None, **data: Any):
         post = post or self.post
         post.refresh_from_db()
-        form = {"action": action, "revision": post.revision, "version": details_version(post)}
+        form = {"action": action, "revision": post.draft.revision, "version": details_version(post)}
         response = self.client.post(self.url("change", post), form | data)
         post.refresh_from_db()
         return response
@@ -248,7 +256,7 @@ class DetailsTest(WritingCase):
 
     def test_the_block_alone_is_no_text(self):
         only = {"root": {"type": "root", "children": [BLOCK]}}
-        Post.objects.filter(pk=self.post.pk).update(content=only)
+        update_draft(self.post, content=only)
         response = self.change("publish", series="new", new_series="Walks")
         self.assertContains(response, "There is nothing to publish yet.")
 
@@ -256,7 +264,9 @@ class DetailsTest(WritingCase):
 class StudioTest(WritingCase):
     def setUp(self):
         super().setUp()
-        found = [self.entry(title=title, content=written("a")) for title in ("One", "Two")]
+        found = [
+            self.entry(draft__title=title, draft__content=written("a")) for title in ("One", "Two")
+        ]
         self.posts = cast(list[Post], found)
         for post in self.posts:
             post.set_series("Walks")
@@ -265,7 +275,7 @@ class StudioTest(WritingCase):
         self.address = f"/studio/sites/ada/series/{self.series.pk}/"
 
     def parts(self) -> list[str]:
-        return [post.title for post in parts_of(self.series)]
+        return [post.draft.title for post in parts_of(self.series)]
 
     def test_editors_manage_the_series(self):
         for role, status in ((Role.EDITOR, 200), (Role.AUTHOR, 403)):
@@ -326,7 +336,7 @@ class StudioTest(WritingCase):
         self.client.post(move, {"direction": "down"})
         self.assertEqual(self.parts(), ["One", "Two"])
 
-        stranger = self.entry(title="Stranger")
+        stranger = self.entry(draft__title="Stranger")
         address = f"{self.address}parts/{stranger.pk}/move/"
         self.assertEqual(self.client.post(address, {"direction": "up"}).status_code, 404)
 
@@ -335,7 +345,7 @@ class StudioTest(WritingCase):
 
         self.sign_in(Role.EDITOR)
         post = self.posts[0]
-        form = {"revision": post.revision, "version": details_version(post)}
+        form = {"revision": post.draft.revision, "version": details_version(post)}
         for address, data in (
             (self.url("change", post), {"action": "save", **form}),
             ("/studio/sites/ada/posts/selected/", {"action": "trash", "selected": [post.pk]}),
@@ -369,8 +379,8 @@ class RenewedTest(PageFilesCase):
 
     def setUp(self):
         super().setUp()
-        self.stranger = self.published(title="Stranger", slug="stranger")
-        self.second = self.published(title="Second", slug="second")
+        self.stranger = self.published(draft__title="Stranger", slug="stranger")
+        self.second = self.published(draft__title="Second", slug="second")
         for post in (self.post, self.second):
             post.set_series("Walks")
             post.save()
@@ -388,7 +398,8 @@ class RenewedTest(PageFilesCase):
         stranger = self.text(f"{self.stranger.address}/index.html")
 
         with self.captureOnCommitCallbacks(execute=True):
-            self.second.title = "Rain"
+            self.second.draft.title = "Rain"
+            self.second.draft.save()
             self.second.publish()
         self.assertIn("Rain", self.get(self.path).content.decode())
         self.assertIn("Rain", self.file())

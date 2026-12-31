@@ -740,7 +740,7 @@ class EntryQuerySet(models.QuerySet):
     def dated(self):
         """With the `date` that people look for: the publication, or else the last change."""
 
-        return self.alias(date=Coalesce("published_at", "updated_at"))
+        return self.alias(date=Coalesce("published_at", "draft__updated_at"))
 
     def in_series(self):
         """The parts of a series in their order."""
@@ -750,15 +750,34 @@ class EntryQuerySet(models.QuerySet):
     def written(self):
         """Without those that somebody opened in the editor and left empty."""
 
-        return self.filter(revision__gt=0)
+        return self.filter(draft__revision__gt=0)
+
+    def with_drafts(self):
+        """Loads the drafts along, for a list in the studio."""
+
+        return self.select_related("draft").defer(
+            *SEARCH_FIELDS, *(f"draft__{name}" for name in SEARCH_FIELDS)
+        )
+
+    def last_written_first(self):
+        """In the order of the last change by somebody in the studio."""
+
+        return self.order_by("-draft__updated_at", "-pk")
 
 
-# What Entry.save() writes for search.py.
-SEARCH_FIELDS = ("search_text", "search_vector", "public_search_text", "public_search_vector")
+# What save() of an entry and of a draft writes for search.py.
+SEARCH_FIELDS = ("search_text", "search_vector")
+
+
+class DraftManager(models.Manager):
+    """Leaves out the fields for the search, which are long and which only the database reads."""
+
+    def get_queryset(self):
+        return super().get_queryset().defer(*SEARCH_FIELDS)
 
 
 class EntryManager(models.Manager.from_queryset(EntryQuerySet)):  # ty: ignore[unsupported-base]
-    """Leaves out the fields for the search, which are long and which only the database reads."""
+    """Leaves out the same fields."""
 
     def get_queryset(self):
         return super().get_queryset().defer(*SEARCH_FIELDS)
@@ -771,18 +790,78 @@ class KeptEntryManager(EntryManager):
         return super().get_queryset().filter(trashed_at__isnull=True)
 
 
-class Entry(models.Model):
-    """What posts and pages share.
-
-    `title`, `content`, `excerpt` and `cover` are the working copy, which the editor saves on its
-    own. Readers get the fields with the same names behind `public_`, which only publishing changes.
-    """
+class Text(models.Model):
+    """The text of a post or page, for its readers or in progress."""
 
     TITLE_LENGTH = 250
+    EXCERPT_LENGTH = 300
+
+    title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
+    # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
+    content = models.JSONField(_("content"), default=dict, blank=True)
+    # Empty stands for the beginning of the text.
+    excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
+    # The image above the text, as content.read_cover() returns it, or an empty object.
+    cover = models.JSONField(_("cover image"), default=dict, blank=True)
+    # The words for the search. save() keeps both up to date.
+    search_text = models.TextField(blank=True, editable=False)
+    search_vector = SearchVectorField(null=True, editable=False)
+
+    class Meta:
+        abstract = True
+        indexes = [
+            GinIndex(fields=["search_vector"], name="%(class)s_search_vector"),
+            # `icontains` compares in upper case.
+            GinIndex(
+                OpClass(Upper("search_text"), name="gin_trgm_ops"), name="%(class)s_search_text"
+            ),
+        ]
+
+    @property
+    def may_have_cover(self) -> bool:
+        """Whether the entry has a place for a cover image. Notes and photos have none."""
+
+        raise NotImplementedError
+
+    @property
+    def shown_content(self) -> dict:
+        """The text with its cover as the first image, if the site uses covers."""
+
+        # Most entries have none, and then nothing needs the site.
+        cover = self.cover if self.cover and self.may_have_cover else {}
+        return with_cover(self.content or {}, cover)
+
+    @property
+    def image_ids(self) -> set[int]:
+        """The numbers of the images in the text, including a cover out of use."""
+
+        return image_ids(with_cover(self.content or {}, self.cover))
+
+    def index_text(self, language: str, cover: dict, others: Iterable[str]) -> None:
+        """Set the fields for the search."""
+
+        text = search_text(self.title, self.excerpt, self.content, cover, *others)
+        values = (models.Value(each) for each in (self.title, self.excerpt, text))
+        self.search_text, self.search_vector = text, vector_of(language, *values)
+
+
+# What publishing copies from the draft.
+TEXT = ("title", "content", "excerpt", "cover")
+
+
+class Entry(Text):
+    """What posts and pages share: everything that readers see.
+
+    `draft` holds the text in progress, which the editor saves on its own. Only publishing copies
+    it.
+    """
+
     # Fields of a post that the search reads besides the texts of all entries.
     SEARCHED_TOO: tuple[str, ...] = ()
-    EXCERPT_LENGTH = 300
     TRASH_DAYS = 30
+
+    # Every entry has one, see save().
+    draft: Draft
 
     class Status(models.TextChoices):
         DRAFT = "draft", _("Draft")
@@ -807,21 +886,8 @@ class Entry(models.Model):
         verbose_name=_("author"),
     )
 
-    # Who saved the working copy or the details last. A version of that state names them.
-    edited_by = models.ForeignKey(
-        User, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
-    )
-
-    title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
-    # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
-    content = models.JSONField(_("content"), default=dict, blank=True)
-    # The words of the working copy for the search in the studio. save() keeps both up to date.
-    search_text = models.TextField(blank=True, editable=False)
-    search_vector = SearchVectorField(null=True, editable=False)
-    # Empty stands for the beginning of the text.
-    excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
-    # The image above the text, as content.read_cover() returns it, or an empty object.
-    cover = models.JSONField(_("cover image"), default=dict, blank=True)
+    # Empty until the first publication.
+    content = models.JSONField(null=True, editable=False)
     # Stands for the entry on other sites. Without one, sharing.py chooses.
     card_image = models.ForeignKey(
         "Image",
@@ -834,12 +900,10 @@ class Entry(models.Model):
     # The card with the title, although the text has an image.
     card_is_drawn = models.BooleanField(default=False, editable=False)
     # What other sites show with a link. Empty stands for the words of the entry itself.
-    share_title = models.CharField(_("title when shared"), max_length=TITLE_LENGTH, blank=True)
+    share_title = models.CharField(_("title when shared"), max_length=Text.TITLE_LENGTH, blank=True)
     share_description = models.CharField(
-        _("description when shared"), max_length=EXCERPT_LENGTH, blank=True
+        _("description when shared"), max_length=Text.EXCERPT_LENGTH, blank=True
     )
-    # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
-    revision = models.PositiveIntegerField(default=0, editable=False)
 
     # The version whose details wait in the form of the editor until somebody saves them.
     restored_from = models.ForeignKey(
@@ -853,23 +917,15 @@ class Entry(models.Model):
     # A post without a title keeps it empty.
     slug = models.SlugField(_("address"), max_length=SLUG_LENGTH, blank=True)
     published_at = models.DateTimeField(_("published at"), null=True, blank=True)
-    public_title = models.CharField(max_length=TITLE_LENGTH, blank=True, editable=False)
-    public_content = models.JSONField(null=True, editable=False)
-    public_excerpt = models.CharField(max_length=EXCERPT_LENGTH, blank=True, editable=False)
-    public_cover = models.JSONField(default=dict, editable=False)
-    # The same as the two above for the search of the readers.
-    public_search_text = models.TextField(blank=True, editable=False)
-    public_search_vector = SearchVectorField(null=True, editable=False)
-    # The last change that readers saw. updated_at would tell them about work on a draft.
-    public_updated_at = models.DateTimeField(null=True, editable=False)
+    # The last change that readers saw.
+    updated_at = models.DateTimeField(null=True, editable=False)
 
     # Names the state of the page that readers see, like Site.pages_version.
     page_version = models.UUIDField(default=uuid4, editable=False)
-    # The public_updated_at whose links announcing.py has read.
+    # The updated_at whose links announcing.py has read.
     announced_at = models.DateTimeField(null=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
-    updated_at = models.DateTimeField(auto_now=True)
 
     # In the trash since then. A task deletes the entry TRASH_DAYS later.
     trashed_at = models.DateTimeField(null=True, blank=True, editable=False)
@@ -878,87 +934,57 @@ class Entry(models.Model):
     # With the trash.
     everything = EntryManager()
 
-    class Meta:
+    class Meta(Text.Meta):
         abstract = True
-        ordering = ["-updated_at", "-pk"]
-        indexes = [
-            GinIndex(fields=["search_vector"], name="%(class)s_search_vector"),
-            GinIndex(fields=["public_search_vector"], name="%(class)s_public_vector"),
-            # `icontains` compares in upper case.
-            GinIndex(
-                OpClass(Upper("search_text"), name="gin_trgm_ops"), name="%(class)s_search_text"
-            ),
-            GinIndex(
-                OpClass(Upper("public_search_text"), name="gin_trgm_ops"),
-                name="%(class)s_public_text",
-            ),
-        ]
+        ordering = ["-pk"]
         constraints = [
             models.CheckConstraint(
                 condition=~models.Q(status="published")
-                | models.Q(published_at__isnull=False, public_content__isnull=False),
+                | models.Q(published_at__isnull=False, content__isnull=False),
                 name="%(class)s_published_is_complete",
             ),
         ]
 
     def __str__(self) -> str:
-        return self.title or f"{self._meta.verbose_name} {self.pk}"
+        return self.draft.title or f"{self._meta.verbose_name} {self.pk}"
 
     def save(self, *args, **kwargs):
+        is_new = self._state.adding
         fields = kwargs.get("update_fields")
         changed = None if fields is None else set(fields)
-        written = self.fill_search(changed)
-        if fields is not None:
-            kwargs["update_fields"] = {*fields, *written}
+        others = [getattr(self, name) for name in self.SEARCHED_TOO]
+        if changed is None or changed & {"title", "excerpt", "content", *self.SEARCHED_TOO}:
+            # Without the cover, since a blog may hide it and its caption.
+            self.index_text(self.site.language, {}, others)
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, *SEARCH_FIELDS}
 
         with transaction.atomic():
             super().save(*args, **kwargs)
             self.store_image_uses(changed)
-
-    def fill_search(self, changed: set[str] | None) -> set[str]:
-        """Set the fields for the search whose texts are saved, and return their names."""
-
-        others = [getattr(self, name) for name in self.SEARCHED_TOO]
-        written = set()
-        names = {"title", "excerpt", "content", "cover", *self.SEARCHED_TOO}
-        if changed is None or changed & names:
-            text = search_text(self.title, self.excerpt, self.content, self.cover, *others)
-            values = (models.Value(each) for each in (self.title, self.excerpt, text))
-            self.search_text, self.search_vector = text, vector_of(self.site.language, *values)
-            written |= {"search_text", "search_vector"}
-
-        names = {"public_title", "public_excerpt", "public_content", *self.SEARCHED_TOO}
-        if changed is None or changed & names:
-            title, excerpt = self.public_title, self.public_excerpt
-            # Without the cover, since a blog may hide it and its caption.
-            text = search_text(title, excerpt, self.public_content, {}, *others)
-            values = (models.Value(each) for each in (title, excerpt, text))
-            self.public_search_text = text
-            self.public_search_vector = vector_of(self.site.language, *values)
-            written |= {"public_search_text", "public_search_vector"}
-        return written
+            if is_new:
+                (PostDraft if isinstance(self, Post) else PageDraft)(entry=self).save()
+            elif self.SEARCHED_TOO and (changed is None or changed & set(self.SEARCHED_TOO)):
+                # Its search holds them as well.
+                self.draft.save(update_fields=["title"])
 
     def store_image_uses(self, changed: set[str] | None) -> None:
-        """Renew the rows of ImageUse for the places whose fields were saved, None for all."""
+        """Renew the rows of ImageUse if a field with images was saved. None stands for all."""
 
-        if changed is None or {"content", "cover"} & changed:
-            working = dict.fromkeys(self.image_ids)
-            ImageUse.objects.all().store(self, ImageUse.Place.WORKING, working)
-        if changed is None or {"public_content", "public_cover", "card_image"} & changed:
-            # A draft has no public content.
-            text = self.public_content or {}
-            shown = image_ids(with_cover(text, self.public_cover))
+        if changed is None or {"content", "cover", "card_image"} & changed:
+            shown = self.image_ids
             if self.card_image_id:
                 shown.add(self.card_image_id)
-            positions = {number: n for n, number in enumerate(placed_image_ids(text))}
-            public = dict.fromkeys(shown) | positions
+            # A draft has no text for readers.
+            placed = placed_image_ids(self.content or {})
+            public = dict.fromkeys(shown) | {number: n for n, number in enumerate(placed)}
             ImageUse.objects.all().store(self, ImageUse.Place.PUBLIC, public)
 
     @property
     def label(self) -> str:
         """What the lists of the studio call the entry. Notes have no title."""
 
-        return self.title or excerpt(self.content) or gettext("Untitled")
+        return self.draft.title or excerpt(self.draft.content) or gettext("Untitled")
 
     @property
     def has_excerpt(self) -> bool:
@@ -968,30 +994,7 @@ class Entry(models.Model):
 
     @property
     def may_have_cover(self) -> bool:
-        """Whether the entry has a place for a cover image. Notes and photos have none."""
-
         return self.site.shows_covers and self.has_excerpt
-
-    @property
-    def shown_content(self) -> dict:
-        """The working copy with its cover as the first image, if the site uses covers."""
-
-        # Most entries have none, and then nothing needs the site.
-        cover = self.cover if self.cover and self.may_have_cover else {}
-        return with_cover(self.content, cover)
-
-    @property
-    def public_shown_content(self) -> dict:
-        """The same for what readers see."""
-
-        cover = self.public_cover if self.public_cover and self.may_have_cover else {}
-        return with_cover(self.public_content, cover)
-
-    @property
-    def image_ids(self) -> set[int]:
-        """The numbers of the images in the working copy, including a cover out of use."""
-
-        return image_ids(with_cover(self.content, self.cover))
 
     @property
     def is_scheduled(self) -> bool:
@@ -1034,32 +1037,31 @@ class Entry(models.Model):
 
     @property
     def has_changes(self) -> bool:
-        """Whether the working copy of a published entry differs from what readers see."""
+        """Whether the draft of a published entry differs from what readers see."""
 
-        return self.status == self.Status.PUBLISHED and (
-            (self.title, self.content, self.excerpt, self.cover)
-            != (self.public_title, self.public_content, self.public_excerpt, self.public_cover)
+        return self.status == self.Status.PUBLISHED and any(
+            getattr(self, name) != getattr(self.draft, name) for name in TEXT
         )
 
     def move_to(self, date: datetime | None) -> None:
         """Change the publication date without saving. Readers see that of a published entry."""
 
         if date and date != self.published_at and self.status == self.Status.PUBLISHED:
-            self.public_updated_at = max(timezone.now(), date)
+            self.updated_at = max(timezone.now(), date)
         self.published_at = date
 
     def publish(self, date: datetime | None = None) -> None:
-        """Show the working copy to readers, from `date` on or at once. Needs an address."""
+        """Show the draft to readers, from `date` on or at once. Needs an address."""
 
         # An update keeps the date, unless readers still wait for a planned entry.
         is_new = self.status != self.Status.PUBLISHED or self.is_scheduled
         now = timezone.now()
         published = date or (None if is_new else self.published_at) or now
-        self.published_at, self.public_updated_at = published, max(now, published)
+        self.published_at, self.updated_at = published, max(now, published)
 
         self.status = self.Status.PUBLISHED
-        self.public_title, self.public_content = self.title, self.content
-        self.public_excerpt, self.public_cover = self.excerpt, self.cover
+        for name in TEXT:
+            setattr(self, name, getattr(self.draft, name))
         self.save()
 
     @transaction.atomic
@@ -1211,7 +1213,7 @@ class Post(Entry):
 
     @property
     def label(self) -> str:
-        if self.reference and not self.title and is_empty(self.content):
+        if self.reference and not self.draft.title and is_empty(self.draft.content):
             kind = self.Reference(self.reference_kind).label
             return f"{kind}: {self.reference_name}"
         return super().label
@@ -1262,7 +1264,7 @@ class Post(Entry):
         return Page.objects.filter(site=self.site_id, slug=self.public_address(slug)).exists()
 
     def free_slug(self) -> str:
-        return make_slug(self.title, "", self.site.language)
+        return make_slug(self.draft.title, "", self.site.language)
 
     @transaction.atomic
     def set_tags(self, names: Iterable[str]) -> None:
@@ -1342,8 +1344,72 @@ class Page(Entry):
         return post is not None and post.public_address(post.slug) == slug
 
     def free_slug(self) -> str:
-        base = make_slug(self.title, "page", self.site.language)
+        base = make_slug(self.draft.title, "page", self.site.language)
         return number_until_free(base, self.is_taken)
+
+
+class Draft(Text):
+    """The text of a post or page in progress. The editor saves it on its own.
+
+    A change locks the entry first, which its draft follows.
+    """
+
+    # Counts the saved states, so that an older browser tab cannot overwrite a newer one.
+    revision = models.PositiveIntegerField(default=0, editable=False)
+    # Who saved it last. A version of that state names them.
+    edited_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    # Of the entry, in the models below.
+    entry: Any
+
+    objects = DraftManager()
+
+    class Meta(Text.Meta):
+        abstract = True
+
+    def __str__(self) -> str:
+        return self.title or f"{self._meta.verbose_name} {self.pk}"
+
+    def save(self, *args, **kwargs):
+        fields = kwargs.get("update_fields")
+        if fields is None or {"title", "excerpt", "content", "cover"} & set(fields):
+            others = (getattr(self.entry, name) for name in self.entry.SEARCHED_TOO)
+            self.index_text(self.entry.site.language, self.cover, others)
+            if fields is not None:
+                kwargs["update_fields"] = {*fields, *SEARCH_FIELDS}
+
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            if fields is None or {"content", "cover"} & set(fields):
+                working = dict.fromkeys(self.image_ids)
+                ImageUse.objects.all().store(self.entry, ImageUse.Place.WORKING, working)
+
+    @property
+    def may_have_cover(self) -> bool:
+        return self.entry.may_have_cover
+
+
+class PostDraft(Draft):
+    entry = models.OneToOneField(
+        Post, on_delete=models.CASCADE, primary_key=True, related_name="draft"
+    )
+
+    class Meta(Draft.Meta):
+        verbose_name = _("draft of a post")
+        verbose_name_plural = _("drafts of posts")
+
+
+class PageDraft(Draft):
+    entry = models.OneToOneField(
+        Page, on_delete=models.CASCADE, primary_key=True, related_name="draft"
+    )
+
+    class Meta(Draft.Meta):
+        verbose_name = _("draft of a page")
+        verbose_name_plural = _("drafts of pages")
 
 
 class PageAddress(models.Model):
@@ -1487,8 +1553,8 @@ class MentionQuerySet(models.QuerySet):
     def with_entries(self):
         """Loads what names an entry and leads to it. A title may come from the content."""
 
-        unused = (*SEARCH_FIELDS, "public_content")
-        return self.select_related("post__site", "page__site").defer(
+        unused = ("content", *SEARCH_FIELDS, *(f"draft__{name}" for name in SEARCH_FIELDS))
+        return self.select_related("post__site", "page__site", "post__draft", "page__draft").defer(
             *(f"{entry}__{name}" for entry in ("post", "page") for name in unused)
         )
 

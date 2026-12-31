@@ -40,7 +40,9 @@ class CardChoiceTest(PublishingCase):
         for model in (Post, Page):
             with self.subTest(model=model):
                 first, chosen = self.image(), self.image("blue")
-                entry = self.entry(model, content=single(first), slug=f"a-{model.__name__}".lower())
+                entry = self.entry(
+                    model, draft__content=single(first), slug=f"a-{model.__name__}".lower()
+                )
                 self.act(entry, "publish", card_image=chosen.pk)
                 self.assertEqual(self.chosen(entry), chosen)
                 self.assertEqual(sharing.entry_card(self.site, entry).image, chosen.file.name)
@@ -54,7 +56,9 @@ class CardChoiceTest(PublishingCase):
         for model in (Post, Page):
             with self.subTest(model=model):
                 image = self.image()
-                entry = self.entry(model, content=single(image), slug=f"b-{model.__name__}".lower())
+                entry = self.entry(
+                    model, draft__content=single(image), slug=f"b-{model.__name__}".lower()
+                )
                 self.act(entry, "publish", card_is_drawn="on")
                 entry.refresh_from_db()
                 self.assertEqual(sharing.entry_card(self.site, entry).image, "")
@@ -69,8 +73,8 @@ class CardChoiceTest(PublishingCase):
     def test_the_example_shows_the_title_card(self):
         self.sign_in(Role.EDITOR)
         post = self.draft()
-        post.content = single(self.image())
-        post.save()
+        post.draft.content = single(self.image())
+        post.draft.save()
         automatic, drawn = self.example(post)[1], self.example(post, drawn="on")[1]
         assert automatic and drawn
         self.assertEqual(automatic.getpixel((600, 300)), (254, 0, 0))
@@ -82,9 +86,9 @@ class CardChoiceTest(PublishingCase):
         shown = self.client.get(self.url("card", post)).json()
         self.assertEqual((shown["title"], shown["description"]), ("Hello", "Text"))
 
-        post.excerpt = "In short"
-        post.title = ""
-        post.save()
+        post.draft.excerpt = "In short"
+        post.draft.title = ""
+        post.draft.save()
         shown = self.client.get(self.url("card", post)).json()
         self.assertEqual((shown["title"], shown["description"]), ("In short", "In short"))
 
@@ -123,8 +127,8 @@ class CardChoiceTest(PublishingCase):
         self.assertEqual(self.chosen(post), foreign)
         # Whoever wrote the text may use its images.
         another = self.image()
-        post.content = single(another)
-        post.save()
+        post.draft.content = single(another)
+        post.draft.save()
         self.act(post, "save", card_image=another.pk)
         self.assertEqual(self.chosen(post), another)
 
@@ -164,14 +168,16 @@ class CardChoiceTest(PublishingCase):
         self.sign_in(Role.EDITOR)
         for model in (Post, Page):
             with self.subTest(model=model):
-                entry = self.entry(model, content=single(self.image()), slug=model.__name__.lower())
+                entry = self.entry(
+                    model, draft__content=single(self.image()), slug=model.__name__.lower()
+                )
                 self.act(
                     entry, "publish", share_title=" Look  here ", share_description="One\r\n two "
                 )
                 entry.refresh_from_db()
                 self.assertEqual(entry.share_title, "Look here")
                 self.assertEqual(entry.share_description, "One two")
-                self.assertEqual(entry.public_title, "Hello")
+                self.assertEqual(entry.title, "Hello")
 
                 self.act(entry, "save")
                 entry.refresh_from_db()

@@ -8,6 +8,7 @@ from unittest import mock
 from django.urls import reverse
 from django.utils import timezone
 
+from tests.entries import update_draft
 from chapisho import announcing, tasks
 from chapisho.models import (
     Domain,
@@ -46,7 +47,7 @@ class TrashCase(PublishingCase):
 
     def shown(self, query: str = "", model: type[Entry] = Post) -> set[str]:
         response = self.client.get(self.list_url(model, query))
-        return {row.entry.title for row in response.context["rows"]}
+        return {row.entry.draft.title for row in response.context["rows"]}
 
 
 class TrashTest(TrashCase):
@@ -55,7 +56,7 @@ class TrashTest(TrashCase):
         for model in (Post, Page):
             with self.subTest(model):
                 first, second, _rest = (
-                    self.entry(model, title=title) for title in ("One", "Two", "Three")
+                    self.entry(model, draft__title=title) for title in ("One", "Two", "Three")
                 )
                 response = self.change("trash", first, second, query="?q=o")
                 self.assertRedirects(response, self.list_url(model, "?q=o"))
@@ -93,10 +94,10 @@ class TrashTest(TrashCase):
 
     def test_nobody_changes_what_they_may_not_edit(self):
         contributor = self.sign_in(Role.CONTRIBUTOR)
-        own = self.draft(contributor, title="Own")
-        published = self.published(contributor, title="Published")
-        other = self.draft(title="Other")
-        foreign = self.draft(title="Foreign", site=self.other_site)
+        own = self.draft(contributor, draft__title="Own")
+        published = self.published(contributor, draft__title="Published")
+        other = self.draft(draft__title="Other")
+        foreign = self.draft(draft__title="Foreign", site=self.other_site)
 
         response = self.client.get(self.list_url())
         self.assertContains(response, f'name="selected" value="{own.pk}"')
@@ -118,7 +119,7 @@ class TrashTest(TrashCase):
     def test_a_restored_post_is_as_it_was(self):
         post = cast(Post, self.published(self.sign_in(Role.AUTHOR)))
         post.set_tags(["Sea"])
-        fields = ("status", "published_at", "slug", "code", "updated_at", "public_updated_at")
+        fields = ("status", "published_at", "slug", "code", "updated_at", "updated_at")
         before = Post.objects.filter(pk=post.pk).values(*fields).get()
 
         self.change("trash", post)
@@ -154,14 +155,14 @@ class TrashTest(TrashCase):
         self.sign_in(Role.EDITOR)
         self.entry()
         old = self.trashed()
-        Post.everything.filter(pk=old.pk).update(updated_at="2020-05-05T12:00Z")
+        update_draft(old, updated_at="2020-05-05T12:00Z")
         for query in ("", "?status=trash"):
             with self.subTest(query):
                 years = self.client.get(self.list_url(query=query)).context["calendar"]
                 self.assertEqual(len(years), 2)
 
     def test_the_trash_is_emptied_after_30_days(self):
-        old, recent = self.trashed(title="Old"), self.trashed(title="Recent")
+        old, recent = self.trashed(draft__title="Old"), self.trashed(draft__title="Recent")
         kept = self.draft()
         limit = timezone.now() - timedelta(days=30, minutes=1)
         Post.everything.filter(pk=old.pk).update(trashed_at=limit)
@@ -173,7 +174,7 @@ class EverywhereElseTest(TrashCase):
     def test_its_images_count_as_used(self):
         self.sign_in(Role.EDITOR)
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
-        self.trashed(title="Beach", content=single(image))
+        self.trashed(draft__title="Beach", draft__content=single(image))
 
         response = self.client.get(f"/studio/sites/ada/media/{image.pk}/")
         self.assertContains(response, "Beach (trash)")
@@ -226,7 +227,9 @@ class EverywhereElseTest(TrashCase):
         content = written("x")
         link = {"type": "link", "url": "https://bob.example/", "children": []}
         content["root"]["children"][0]["children"].append(link)
-        Post.objects.filter(pk=post.pk).update(public_content=content)
+        post.draft.content = content
+        post.draft.save()
+        post.publish()
 
         with mock.patch.object(announcing, "send_mention"):
             announcing.announce_links.call()

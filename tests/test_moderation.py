@@ -8,6 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils.html import escape
 
 from chapisho.models import BlockedHost, Membership, Mention, Page, Post
+from tests.entries import make_entry
 from tests.test_writing import WritingCase
 
 Status = Mention.Status
@@ -18,7 +19,7 @@ BLOCKED = "/studio/sites/ada/mentions/blocked/"
 class ModerationTest(WritingCase):
     def setUp(self):
         super().setUp()
-        self.post = Post.objects.create(site=self.site, title="Beach", revision=1)
+        self.post = make_entry(Post, site=self.site, draft__title="Beach", draft__revision=1)
         self.sign_in(Membership.Role.EDITOR)
 
     def mention(self, name: str = "Eve", status: str = Status.WAITING, **fields) -> Mention:

@@ -15,6 +15,7 @@ from chapisho.content import ContentError, image_ids, is_empty, links, render, t
 from chapisho.microformats import Preview, preview_of
 from chapisho.models import Image, Membership, Post, Site, User
 from chapisho.outbound import Answer
+from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import PICTURE, document
 from tests.test_media import showing
@@ -221,7 +222,9 @@ class UseTest(BlogCase):
     def test_the_image_belongs_to_the_other_site(self):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
         content = showing(CARD | {"image": image.pk})
-        post = Post(site=self.site, title="Hello", slug="hello", content=content)
+        post = make_entry(
+            Post, site=self.site, draft__title="Hello", slug="hello", draft__content=content
+        )
         post.publish(DAY)
 
         self.assertEqual(image_ids(content), {image.pk})

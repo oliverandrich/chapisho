@@ -21,8 +21,10 @@ HOST = "ada.example"
 class StartPageCase(WritingCase):
     def setUp(self):
         Domain.objects.create(site=self.site, host=HOST, is_primary=True)
-        self.page = self.published(Page, title="Welcome", slug="welcome", content=written("Tea"))
-        self.post = self.published(title="Fog", slug="fog")
+        self.page = self.published(
+            Page, draft__title="Welcome", slug="welcome", draft__content=written("Tea")
+        )
+        self.post = self.published(draft__title="Fog", slug="fog")
 
     def published(self, model: Any = None, **fields: Any) -> Any:
         entry = self.entry(model, **fields) if model else self.entry(**fields)
@@ -58,7 +60,7 @@ class BlogTest(StartPageCase):
     def test_former_addresses_lead_to_the_new_ones(self):
         self.choose()
         for number in range(11):
-            self.published(title=f"Post {number}")
+            self.published(draft__title=f"Post {number}")
         cases = {
             "/welcome/": "/",
             "/page/2/": "/blog/page/2/",
@@ -115,7 +117,9 @@ class BlogTest(StartPageCase):
 
     def test_a_page_named_blog_from_before_stays(self):
         with mock.patch.object(Page, "RESERVED", ()):
-            page = self.published(Page, title="Old", slug="blog", content=written("Coffee"))
+            page = self.published(
+                Page, draft__title="Old", slug="blog", draft__content=written("Coffee")
+            )
         self.assertContains(self.get("/blog/"), "Coffee")
         self.assertTrue(self.page.is_taken("blog"))
         # Its details can still be saved, but nobody gets the address back from the trash.
@@ -128,7 +132,7 @@ class BlogTest(StartPageCase):
 
     def test_a_start_page_with_code_gets_its_policy(self):
         code = showing({"type": "html", "html": "<script>a()</script>"})
-        page = self.published(Page, title="B", slug="b", content=code)
+        page = self.published(Page, draft__title="B", slug="b", draft__content=code)
         self.choose(page)
         with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
             start = self.get("/")
@@ -145,7 +149,7 @@ class StudioTest(StartPageCase):
 
     def test_an_admin_chooses_a_published_page_of_the_site(self):
         self.sign_in(Role.ADMIN)
-        draft = self.entry(Page, title="Draft")
+        draft = self.entry(Page, draft__title="Draft")
         foreign = self.published(Page, site=self.other_site, slug="c")
         for page in (draft, foreign):
             with self.subTest(page):
@@ -176,7 +180,7 @@ class StudioTest(StartPageCase):
     def test_a_page_named_blog_has_to_change_first(self):
         self.sign_in(Role.ADMIN)
         with mock.patch.object(Page, "RESERVED", ()):
-            self.published(Page, title="Old", slug="blog")
+            self.published(Page, draft__title="Old", slug="blog")
         response = self.choose_in_studio(self.page.pk)
         self.assertContains(response, "/blog/")
         self.assertIsNone(self.start_page())

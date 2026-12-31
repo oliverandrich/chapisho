@@ -4,6 +4,7 @@
 from playwright.sync_api import Locator, expect
 
 from chapisho.models import Post
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_content import document, node, paragraph, text
 
@@ -82,7 +83,7 @@ class QuoteTest(EditorCase):
 
     def test_the_down_arrow_leaves_the_quote_at_its_end(self):
         content = document(node("quote", text("One")))
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         self.quote.click()
         self.page.keyboard.press("ArrowDown")
@@ -102,7 +103,7 @@ class QuoteTest(EditorCase):
 
     def test_the_toolbar_quotes_several_paragraphs_and_takes_it_back(self):
         content = document(*(paragraph(name) for name in ("Above", "One", "Two", "Below")))
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         lines = self.text.locator("p")
         self.select(lines.nth(1), lines.nth(2))
@@ -119,7 +120,7 @@ class QuoteTest(EditorCase):
 
     def test_a_heading_becomes_a_quote(self):
         content = document(node("heading", text("One"), tag="h2"))
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         self.select(self.text.locator("h2"))
         self.button("Quote").click()
@@ -143,14 +144,14 @@ class QuoteTest(EditorCase):
         content = document(
             node("quote", text("One"), {"type": "linebreak"}, text("Two", 1)), paragraph("Below")
         )
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
-        revision = post.revision
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
+        revision = post.draft.revision
         self.open(post)
         self.quote.click()
         # Longer than an autosave takes.
         self.page.wait_for_timeout(1500)
         post.refresh_from_db()
-        self.assertEqual((post.revision, post.content), (revision, content))
+        self.assertEqual((post.draft.revision, post.draft.content), (revision, content))
 
         self.text.locator("> p").click()
         self.page.keyboard.type("!")

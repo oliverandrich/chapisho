@@ -65,9 +65,10 @@ class ThemeSettingsTest(SettingsCase):
         self.assertNotContains(self.client.get(SETTINGS), "Back to the defaults")
 
     def test_every_page_and_every_frame_has_the_color(self):
-        post = self.published(title="Beach")
+        post = self.published(draft__title="Beach")
         code = {"type": "html", "html": "<p>a</p><script>a()</script>", "images": []}
-        post.content = showing(code)
+        post.draft.content = showing(code)
+        post.draft.save()
         post.publish(post.published_at)
         self.store(accent="#0f766e")
         for path in ("/archive/", "/nothing/", f"/{post.address}/"):
@@ -352,7 +353,7 @@ class ImageTest(SettingsCase):
             (folder / f"{name}.liquid").write_text(self.TEMPLATE)
         self.upload()
         address = Image.objects.get().file.url
-        post = self.published(title="Fog")
+        post = self.published(draft__title="Fog")
         post.set_unlisted(is_unlisted=True)
         post.save()
         self.site.refresh_from_db()

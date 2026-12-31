@@ -19,7 +19,7 @@ class MicroformatsTest(BlogCase):
 
     def test_both_themes_describe_an_entry(self):
         self.site.icon = "sites/x.png"
-        post = self.published(title="Beach", text="Salt and wind")
+        post = self.published(draft__title="Beach", text="Salt and wind")
         post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
 
         for name in ("default", "plain"):
@@ -41,8 +41,8 @@ class MicroformatsTest(BlogCase):
                 )
 
     def test_a_note_has_no_name_and_a_page_no_date(self):
-        note = self.published(title="", slug="", kind="note", text="Short")
-        page = self.published(Page, title="About", slug="about")
+        note = self.published(draft__title="", slug="", kind="note", text="Short")
+        page = self.published(Page, draft__title="About", slug="about")
         for name in ("default", "plain"):
             with self.subTest(name):
                 self.site.theme = name
@@ -52,9 +52,9 @@ class MicroformatsTest(BlogCase):
                 self.assertEqual((found["name"], "published" in found), (["About"], False))
 
     def test_the_timeline_is_a_feed(self):
-        post = self.published(title="Beach", text="Salt and wind")
+        post = self.published(draft__title="Beach", text="Salt and wind")
         post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
-        self.published(title="", slug="", kind="note", text="Short")
+        self.published(draft__title="", slug="", kind="note", text="Short")
         for name in ("default", "plain"):
             with self.subTest(name):
                 self.site.theme = name

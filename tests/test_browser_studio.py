@@ -7,7 +7,8 @@ from django.utils import timezone
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from chapisho.models import Membership, Post, Site, User
+from chapisho.models import Membership, Post, PostDraft, Site, User
+from tests.entries import make_entry, update_draft
 from tests.browser import BrowserTestCase
 
 
@@ -66,7 +67,7 @@ class SearchTest(BrowserTestCase):
         baker.make(Membership, user=user, site=site, role="admin")
         self.sign_in(user)
         for title, status in (("Tea", "draft"), ("Green tea", "review"), ("Milk", "review")):
-            baker.make(Post, site=site, title=title, status=status, revision=1)
+            make_entry(Post, site=site, draft__title=title, status=status, draft__revision=1)
 
     def test_the_list_follows_the_search_and_the_menu(self):
         page, start = self.page, self.url("/studio/sites/ada/posts/")
@@ -107,7 +108,7 @@ class SearchTest(BrowserTestCase):
 
     def test_a_long_title_stays_on_one_line(self):
         long = "A walk along the river to the old lighthouse and back again before breakfast"
-        Post.objects.filter(title="Milk").update(title=long)
+        PostDraft.objects.filter(title="Milk").update(title=long)
         page = self.page
         page.set_viewport_size({"width": 380, "height": 800})
 
@@ -149,8 +150,8 @@ class SearchTest(BrowserTestCase):
         expect(page.get_by_role("searchbox")).to_have_value("tea")
 
     def test_the_calendar_turns_the_years_and_filters_by_month(self):
-        draft = Post.objects.get(title="Milk")
-        Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2024, 5, 9, tzinfo=UTC))
+        draft = Post.objects.get(draft__title="Milk")
+        update_draft(draft, updated_at=datetime(2024, 5, 9, tzinfo=UTC))
         page, start = self.page, self.url("/studio/sites/ada/posts/")
         # The page before brings no script of its own, and htmx swaps this one in.
         page.goto(self.url("/studio/sites/ada/"))

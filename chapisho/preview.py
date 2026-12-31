@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""Links to the working copy of an entry and to the blog in another theme, on the blog's domain.
+"""Links to the draft of an entry and to the blog in another theme, on the blog's domain.
 
 The studio's session does not exist there.
 Whoever has a link sees the page without signing in, until the link expires
@@ -65,7 +65,7 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     if entry is None or access is None or not access.may_edit(entry):
         raise Http404
 
-    pictures = images.pictures(site, entry.shown_content)
+    pictures = images.pictures(site, entry.draft.shown_content)
     # The link opens this text alone, not the titles of the others on a locked blog.
     box = None if passwords.is_locked(request, site) else series_box(entry, is_public=False)
     data = entry_data(entry, pictures, is_public=False, series=box)

@@ -7,6 +7,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Dialog, FilePayload, Locator, Route, expect
 
 from chapisho.models import Domain, Page, Post
+from tests.entries import make_entry, update_draft
 from tests.test_browser_editor import EditorCase
 from tests.test_media import single
 from tests.utils import image_file, stored_image
@@ -34,18 +35,18 @@ class PublishingTest(EditorCase):
 
         post.refresh_from_db()
         self.assertEqual((post.status, post.slug, post.tags.count()), ("published", "hello", 2))
-        self.assertIn("last words", json.dumps(post.public_content))
+        self.assertIn("last words", json.dumps(post.draft.content))
 
         # The text returns with the page, and one press publishes the next change.
         self.write(" and more")
         panel.get_by_role("button", name="Update").click()
         expect(self.page.locator("p[role=status]")).to_contain_text("Updated")
         post.refresh_from_db()
-        self.assertIn("and more", json.dumps(post.public_content))
+        self.assertIn("and more", json.dumps(post.draft.content))
 
     def test_a_refused_detail_opens_the_panel_with_its_reason(self):
         post = self.new_post()
-        Page.objects.create(site=self.site, slug=f"taken-{post.code}")
+        make_entry(Page, site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
         self.open_details()
         self.page.get_by_label("Address", exact=True).fill("taken")
@@ -280,7 +281,7 @@ class PublishingTest(EditorCase):
         expect(count).to_have_text("241 / 300")
 
     def test_notes_have_no_excerpt(self):
-        note = Post.objects.create(site=self.site, author=self.user, kind="note")
+        note = make_entry(Post, site=self.site, author=self.user, kind="note")
         self.page.goto(self.url(f"/studio/sites/ada/posts/{note.pk}/"))
         expect(self.text).to_be_focused()
         expect(self.page.get_by_label("Excerpt")).to_be_hidden()
@@ -288,7 +289,7 @@ class PublishingTest(EditorCase):
     def test_tags_are_suggested(self):
         for number, name in enumerate(["Travel", "Sea", "Undersea", "Café"]):
             for _count in range(4 - number):
-                Post.objects.create(site=self.site, author=self.user).set_tags([name])
+                make_entry(Post, site=self.site, author=self.user).set_tags([name])
         post = self.new_post()
         self.write("Text")
         self.open_details()
@@ -477,7 +478,7 @@ class PublishingTest(EditorCase):
     def test_an_upload_does_not_hide_that_another_window_was_faster(self):
         post = self.new_post()
         # The other window has saved meanwhile.
-        Post.objects.filter(pk=post.pk).update(revision=post.revision + 1)
+        update_draft(post, revision=post.draft.revision + 1)
         self.text.click()
         self.page.keyboard.type("older")
         self.page.keyboard.press("Enter")
@@ -501,7 +502,7 @@ class PublishingTest(EditorCase):
     def test_deleting_waits_for_no_upload(self):
         post = self.new_post()
         # The other window has saved meanwhile.
-        Post.objects.filter(pk=post.pk).update(revision=post.revision + 1)
+        update_draft(post, revision=post.draft.revision + 1)
         self.text.click()
         self.page.keyboard.type("older")
         self.page.keyboard.press("Enter")
@@ -618,7 +619,7 @@ class PublishingTest(EditorCase):
 
     def test_the_choice_survives_a_refused_form(self):
         post = self.new_post()
-        Page.objects.create(site=self.site, slug=f"taken-{post.code}")
+        make_entry(Page, site=self.site, slug=f"taken-{post.code}")
         self.write("Text")
         self.open_details()
         section = self.page.get_by_role("region", name="When shared")
@@ -635,8 +636,8 @@ class PublishingTest(EditorCase):
     def test_a_chosen_image_stays_visible_without_the_text(self):
         post = self.new_post()
         image = stored_image(self.site, self.user, image_file((900, 600)))
-        post.content = single(image)
-        post.save()
+        post.draft.content = single(image)
+        post.draft.save()
         # The panel may open before the scripts of the page are there.
         self.page.route("**/card.mjs", lambda route: (sleep(0.5), route.continue_()))
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
@@ -661,8 +662,8 @@ class PublishingTest(EditorCase):
         # Automatic draws the same without an image.
         expect(card).to_have_count(0)
 
-        post.content = single(stored_image(self.site, self.user, image_file((900, 600))))
-        post.save()
+        post.draft.content = single(stored_image(self.site, self.user, image_file((900, 600))))
+        post.draft.save()
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         self.open_details()
         example = section.get_by_role("img", name="Preview image")

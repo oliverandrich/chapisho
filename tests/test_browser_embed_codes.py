@@ -139,7 +139,7 @@ class EmbedCodeTest(EditorCase):
         self.assertIn('data-host="open.spotify.com" data-height="352"', html)
         self.assertIn("open.spotify.com: Fog at sea", html)
         self.assertIn("<p>Below</p>", html)
-        self.assertNotIn("iframe", str(post.content))
+        self.assertNotIn("iframe", str(post.draft.content))
 
     def test_the_server_asks_nobody_about_a_code(self):
         post = self.new_post()

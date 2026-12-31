@@ -6,6 +6,7 @@ from datetime import UTC, datetime, timedelta
 from django.utils import timezone
 
 from chapisho.models import Image, Page, Post, Site
+from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_bots import BROWSER, GPTBOT, agent
 from tests.test_content import document, node, paragraph, text
@@ -33,7 +34,7 @@ class MarkdownCase(BlogCase):
 
 class EntryTest(MarkdownCase):
     def test_the_text_with_what_belongs_to_it(self):
-        post = self.published(title='The "Sea" *', text="Salt & wind")
+        post = self.published(draft__title='The "Sea" *', text="Salt & wind")
         post.set_tags(["Travel"])
         response = self.visit(f"/{post.address}.md")
         address = f"http://ada.example/{post.address}/"
@@ -56,8 +57,8 @@ class EntryTest(MarkdownCase):
 
     def updated(self, post: Post) -> str:
         post.refresh_from_db()
-        assert post.public_updated_at
-        return post.public_updated_at.isoformat()
+        assert post.updated_at
+        return post.updated_at.isoformat()
 
     def test_each_kind_of_block(self):
         image = Image.objects.create(
@@ -78,7 +79,9 @@ class EntryTest(MarkdownCase):
             {"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ", "title": "A film"},
             {"type": "bookmark", "url": "https://sea.example/", "title": "Boats", "site": "Sea"},
         ]
-        post = Post(site=self.site, title="All", content=document(*blocks))
+        post = make_entry(
+            Post, site=self.site, draft__title="All", draft__content=document(*blocks)
+        )
         post.publish(DAY)
         found = self.visit(f"/{post.address}.md").content.decode()
         for expected in (
@@ -103,11 +106,11 @@ class EntryTest(MarkdownCase):
         self.assert_markdown(self.visit(f"/{post.address}.md"), "\n\nWind\n")
 
     def test_a_note_and_a_page(self):
-        note = self.published(title="", slug="", kind="note", text="A thought")
+        note = self.published(draft__title="", slug="", kind="note", text="A thought")
         text = self.visit(f"/{note.address}.md").content.decode()
         self.assertNotIn("title:", text)
         self.assertTrue(text.endswith("---\n\nA thought\n"))
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         self.assert_markdown(self.visit("/about.md"), "# About")
 
     def test_who_gets_markdown_at_the_address_of_the_page(self):
@@ -140,7 +143,7 @@ class EntryTest(MarkdownCase):
         self.assertNotContains(self.visit("/"), 'type="text/markdown" href="/.md"')
 
     def test_a_former_address_redirects(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         page.take_address("me")
         self.assertRedirects(
             self.visit("/about.md"), "/me.md", status_code=301, fetch_redirect_response=False
@@ -148,10 +151,10 @@ class EntryTest(MarkdownCase):
 
     def test_nothing_that_readers_may_not_see(self):
         later = self.published(date=timezone.now() + timedelta(days=1))
-        draft = Post.objects.create(site=self.site, title="Draft", slug="draft")
+        draft = make_entry(Post, site=self.site, draft__title="Draft", slug="draft")
         changed = self.published(text="Public words")
-        changed.content = written("Secret words")
-        changed.save()
+        changed.draft.content = written("Secret words")
+        changed.draft.save()
         for address in (later.address, draft.address, "nothing"):
             with self.subTest(address):
                 self.assertEqual(self.visit(f"/{address}.md").status_code, 404)
@@ -164,12 +167,12 @@ class OverviewTest(MarkdownCase):
     def test_it_lists_pages_and_the_latest_posts(self):
         self.site.description = document(paragraph("Coffee & [cats]"))
         self.site.save()
-        self.published(Page, title="About", slug="about")
-        old = self.published(title="Old")
+        self.published(Page, draft__title="About", slug="about")
+        old = self.published(draft__title="Old")
         note = self.published(
-            title="", slug="", kind="note", text="A thought", date=DAY + timedelta(days=1)
+            draft__title="", slug="", kind="note", text="A thought", date=DAY + timedelta(days=1)
         )
-        self.published(title="Later", date=timezone.now() + timedelta(days=1))
+        self.published(draft__title="Later", date=timezone.now() + timedelta(days=1))
 
         response = self.visit("/llms.txt")
         self.assertEqual(response["Content-Type"], "text/plain; charset=utf-8")
@@ -194,7 +197,7 @@ class OverviewTest(MarkdownCase):
         self.assertEqual(self.visit(f"/{post.address}.md")["Content-Language"], "de")
 
     def test_the_start_page_has_the_name_of_the_site(self):
-        start = self.published(Page, title="Internal", slug="start", text="Ahoy")
+        start = self.published(Page, draft__title="Internal", slug="start", text="Ahoy")
         Site.objects.filter(pk=self.site.pk).update(start_page=start)
         for path in ("/start.md", "/llms.txt"):
             with self.subTest(path=path):

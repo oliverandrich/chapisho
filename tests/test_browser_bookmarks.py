@@ -8,6 +8,7 @@ from playwright.sync_api import expect
 from chapisho import bookmarks
 from chapisho.microformats import Preview
 from chapisho.models import Image, Post
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
 from tests.utils import image_file
@@ -51,7 +52,9 @@ class BookmarkTest(EditorCase):
 
     def node(self, post: Post) -> dict:
         self.saved(post)
-        return next(node for node in post.content["root"]["children"] if node["type"] == "bookmark")
+        return next(
+            node for node in post.draft.content["root"]["children"] if node["type"] == "bookmark"
+        )
 
     def test_a_page_shows_its_details(self):
         post = self.add("sea.example/boats")
@@ -101,7 +104,7 @@ class BookmarkTest(EditorCase):
         self.assertEqual(self.node(post)["image"], 0)
 
     def test_loading_again_replaces_the_details(self):
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(CARD))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(CARD))
         self.open(post)
         self.title.click()
         self.press("Load again")
@@ -112,7 +115,7 @@ class BookmarkTest(EditorCase):
     def test_undo_brings_the_old_details_back(self):
         line = {"type": "paragraph", "children": [{"type": "text", "text": "Words"}]}
         content = showing(CARD, line)
-        self.open(Post.objects.create(site=self.site, author=self.user, content=content))
+        self.open(make_entry(Post, site=self.site, author=self.user, draft__content=content))
         self.title.fill("By hand")
         self.press("Load again")
         expect(self.title).to_have_value("Boats")
@@ -124,7 +127,7 @@ class BookmarkTest(EditorCase):
 
     def test_loading_again_keeps_what_the_page_does_not_say(self):
         self.preview = Preview("", "", "sea.example", "")
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(CARD))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(CARD))
         self.open(post)
         self.title.click()
         self.press("Load again")
@@ -132,7 +135,7 @@ class BookmarkTest(EditorCase):
         expect(self.title).to_have_value("Old")
 
     def test_words_typed_while_the_page_is_on_its_way_stay(self):
-        self.open(Post.objects.create(site=self.site, author=self.user, content=showing(CARD)))
+        self.open(make_entry(Post, site=self.site, author=self.user, draft__content=showing(CARD)))
         waiting = []
         self.page.route("**/bookmarks/", waiting.append)
         self.title.click()
@@ -151,7 +154,7 @@ class BookmarkTest(EditorCase):
         self.assertEqual(self.node(post)["url"], URL)
 
     def test_the_keyboard_stays_on_the_button(self):
-        self.open(Post.objects.create(site=self.site, author=self.user, content=showing(CARD)))
+        self.open(make_entry(Post, site=self.site, author=self.user, draft__content=showing(CARD)))
         self.title.focus()
         reload = self.block.get_by_role("button", name="Load again")
         reload.focus()
@@ -161,7 +164,7 @@ class BookmarkTest(EditorCase):
 
     def test_a_failed_attempt_keeps_the_details(self):
         self.is_there = False
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(CARD))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(CARD))
         self.open(post)
         self.title.click()
         self.press("Load again")
@@ -170,7 +173,7 @@ class BookmarkTest(EditorCase):
 
     def test_a_card_inside_of_a_quote_moves_out_of_it(self):
         quote = {"type": "quote", "children": [{"type": "text", "text": "Words"}, CARD]}
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(quote))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(quote))
         self.open(post)
         expect(self.block).to_have_count(1)
         expect(self.text.locator("blockquote").locator("[data-block]")).to_have_count(0)
@@ -201,7 +204,7 @@ class BookmarkTest(EditorCase):
         words = [{"type": "text", "text": "Boats"}]
         link = {"type": "link", "url": "https:///sea.example/boats", "children": words}
         content = showing({"type": "paragraph", "children": [link]})
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         self.text.click()
         self.page.keyboard.press("ControlOrMeta+a")
@@ -222,7 +225,9 @@ class BookmarkTest(EditorCase):
         ):
             with self.subTest(name):
                 content = showing({"type": tag, "children": children})
-                self.open(Post.objects.create(site=self.site, author=self.user, content=content))
+                self.open(
+                    make_entry(Post, site=self.site, author=self.user, draft__content=content)
+                )
                 self.text.click()
                 self.page.keyboard.press("ControlOrMeta+a")
                 expect(self.page.get_by_role("button", name="Bold")).to_be_visible()

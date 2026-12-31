@@ -54,7 +54,8 @@ class MarkdownTest(MarkdownCase):
         # Markdown has no box, and its text alone would seem to be a part of the article.
         post = self.published()
         box = {**BOX, "position": "left"}
-        post.content = document(paragraph("Before"), box, paragraph("After"))
+        post.draft.content = document(paragraph("Before"), box, paragraph("After"))
+        post.draft.save()
         post.publish()
         quote = "> **Good to know**\n>\n> [boats](https://a.example/)\n>\n> - one\n"
         self.assert_markdown(self.visit(f"/{post.address}.md"), f"Before\n{quote}\nAfter")

@@ -23,7 +23,7 @@ Status = Mention.Status
 
 class MentionCase(BlogCase):
     def setUp(self):
-        self.post = self.published(title="Beach")
+        self.post = self.published(draft__title="Beach")
         self.target = f"http://ada.example/{self.post.address}/"
         # The pages of other sites by their address.
         self.pages: dict[str, Answer | Exception] = {}
@@ -86,7 +86,7 @@ class ReceiveTest(MentionCase):
         self.assertIsNone(mention.requested_at)
 
     def test_a_page_and_a_former_address(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         page.take_address("about-me")
         page.save()
         target = "http://ada.example/about/"
@@ -96,10 +96,10 @@ class ReceiveTest(MentionCase):
 
     def test_refused_requests_visit_nothing(self):
         Domain.objects.create(site=self.other, host="other.example")
-        draft = self.published(title="Draft")
+        draft = self.published(draft__title="Draft")
         draft.status = "draft"
         draft.save()
-        planned = self.published(title="Later", date=timezone.now() + timedelta(hours=1))
+        planned = self.published(draft__title="Later", date=timezone.now() + timedelta(hours=1))
         for name, data in {
             "no source": {"source": ""},
             "no address": {"source": "eve"},
@@ -455,7 +455,7 @@ class ShownTest(MentionCase):
                 self.assertInHTML(link, html)
 
     def test_a_page_and_another_post(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         self.mention("Eve", post=None, page=page)
         self.assertContains(self.get("/about/"), 'id="mentions"')
         self.assertNotIn('id="mentions"', self.page())

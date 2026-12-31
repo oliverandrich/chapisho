@@ -6,6 +6,7 @@ from unittest import mock
 from django.test import SimpleTestCase
 from django.utils.safestring import mark_safe
 
+from tests.entries import update_draft
 from chapisho import content
 from chapisho.comparison import compare, read_state, sections
 from chapisho.content import RenderedBlock
@@ -243,7 +244,7 @@ class ComparisonTest(HistoryCase):
         image = stored_image(self.site, author, image_file())
         text = written("Text")
         post = self.old(author)
-        type(post).objects.filter(pk=post.pk).update(content=single(image))
+        update_draft(post, content=single(image))
         self.save(post, title="Hello", content=text)
         image.delete()
         response = self.compare(post, versions(post)[0], "present")
@@ -266,7 +267,7 @@ class ComparisonTest(HistoryCase):
             words = [{"type": "text", "text": "this"}]
             link = {"type": "link", "url": f"https://{host}.example/", "children": words}
             text = showing({"type": "paragraph", "children": [link]})
-            type(post).objects.filter(pk=post.pk).update(content=text)
+            update_draft(post, content=text)
             self.act(post, "publish", slug="hello")
         response = self.compare(post, versions(post)[0], "before")
         self.assertContains(response, "<del>https://a.example/</del> <ins>https://b.example/</ins>")

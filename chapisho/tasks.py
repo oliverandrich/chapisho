@@ -115,7 +115,7 @@ def prune_unwritten_entries() -> None:
 
     limit = timezone.now() - timedelta(days=30)
     for model in (Post, Page):
-        model.objects.filter(revision=0, created_at__lt=limit).delete()
+        model.objects.filter(draft__revision=0, created_at__lt=limit).delete()
 
 
 @task

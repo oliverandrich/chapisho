@@ -10,6 +10,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -21,7 +22,13 @@ class AccessTest(BrowserTestCase):
         Domain.objects.create(site=site, host="ada.localhost", is_primary=True)
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=site, role="admin")
-        post = Post(site=site, title="Fog", slug="fog", content=written("For the family"))
+        post = make_entry(
+            Post,
+            site=site,
+            draft__title="Fog",
+            slug="fog",
+            draft__content=written("For the family"),
+        )
         post.publish(timezone.now())
 
         self.sign_in(admin)

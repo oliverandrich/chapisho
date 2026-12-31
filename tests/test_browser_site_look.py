@@ -21,6 +21,7 @@ from playwright.sync_api import Page as BrowserPage
 
 from chapisho import highlighting, theme
 from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
 from tests.test_media import showing
@@ -63,8 +64,9 @@ class SiteLookTest(BrowserTestCase):
         self.blog = f"http://ada.localhost:{urlsplit(self.live_server_url).port}"
 
     def test_the_color_of_a_theme_with_a_preview(self):
-        post = Post(site=self.site, title="Fog", revision=1)
-        post.content = written("Text")
+        post = make_entry(Post, site=self.site, draft__title="Fog", draft__revision=1)
+        post.draft.content = written("Text")
+        post.draft.save()
         post.publish()
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=self.site, role="admin")
@@ -210,8 +212,11 @@ class SiteLookTest(BrowserTestCase):
         expect(logo.get_by_text("Upload an image")).to_be_visible()
 
     def test_an_admin_arranges_the_blog(self):
-        about = Page(site=self.site, title="About me", slug="about", revision=1)
-        about.content = written("Hello")
+        about = make_entry(
+            Page, site=self.site, draft__title="About me", slug="about", draft__revision=1
+        )
+        about.draft.content = written("Hello")
+        about.draft.save()
         about.publish()
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=self.site, role="admin")
@@ -283,8 +288,11 @@ class SiteLookTest(BrowserTestCase):
     def test_an_admin_previews_and_chooses_a_theme(self):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
         photo = {"type": "image", "image": image.pk, "size": "full"}
-        post = Post(site=self.site, title="A day " + "x" * 80, slug="day")
-        post.content = showing(photo, {"type": "gallery", "images": [{"image": image.pk}] * 3})
+        post = make_entry(Post, site=self.site, draft__title="A day " + "x" * 80, slug="day")
+        post.draft.content = showing(
+            photo, {"type": "gallery", "images": [{"image": image.pk}] * 3}
+        )
+        post.draft.save()
         post.publish()
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=self.site, role="admin")
@@ -318,7 +326,13 @@ class SiteLookTest(BrowserTestCase):
     def test_each_title_in_the_archive_takes_one_line(self):
         for kind in ("article", "link", "photo", "note"):
             title = "" if kind == "note" else "A very long title " * 12
-            Post(site=self.site, kind=kind, title=title, content=written("Sand " * 60)).publish()
+            make_entry(
+                Post,
+                site=self.site,
+                kind=kind,
+                draft__title=title,
+                draft__content=written("Sand " * 60),
+            ).publish()
 
         self.page.set_viewport_size({"width": 700, "height": 800})
         self.page.goto(f"{self.blog}/archive/")
@@ -331,7 +345,9 @@ class SiteLookTest(BrowserTestCase):
             self.assertAlmostEqual(height, line, delta=1)
 
     def test_an_editor_changes_a_tag(self):
-        post = Post(site=self.site, title="Beach", content=written("Sand"))
+        post = make_entry(
+            Post, site=self.site, draft__title="Beach", draft__content=written("Sand")
+        )
         post.publish()
         post.set_tags(["Sea", "Sun"])
         editor = baker.make(User)
@@ -365,7 +381,7 @@ class SiteLookTest(BrowserTestCase):
         page.wait_for_url(f"{self.blog}/{post.address}/")
 
     def test_an_editor_deletes_the_tags_without_posts(self):
-        post = Post.objects.create(site=self.site, title="Beach")
+        post = make_entry(Post, site=self.site, draft__title="Beach")
         post.set_tags(["Sea", "Sun", "Tea"])
         post.set_tags(["Sun"])
         editor = baker.make(User)
@@ -395,8 +411,9 @@ class SiteLookTest(BrowserTestCase):
     def test_highlighted_text_is_readable_in_both_schemes(self):
         # Bits of Lexical's text format: bold, code and highlight.
         texts = [{"type": "text", "text": "x", "format": bits} for bits in (128, 128 | 1, 128 | 16)]
-        post = Post(site=self.site, title="Marked")
-        post.content = showing({"type": "paragraph", "children": texts})
+        post = make_entry(Post, site=self.site, draft__title="Marked")
+        post.draft.content = showing({"type": "paragraph", "children": texts})
+        post.draft.save()
         post.publish()
 
         for scheme in ("light", "dark"):
@@ -410,9 +427,10 @@ class SiteLookTest(BrowserTestCase):
                 self.assertEqual(found, [[True, "rgba(0, 0, 0, 0)"]] * 2)
 
     def test_the_colors_are_readable(self):
-        post = Post(site=self.site, title="Code", slug="code")
+        post = make_entry(Post, site=self.site, draft__title="Code", slug="code")
         code = {"type": "code", "language": "python", "children": [{"type": "text", "text": "a"}]}
-        post.content = showing(code)
+        post.draft.content = showing(code)
+        post.draft.save()
         post.publish()
         self.page.goto(f"{self.blog}/{post.address}/")
         self.page.locator("pre code").evaluate(
@@ -437,8 +455,9 @@ class SiteLookTest(BrowserTestCase):
 
     def test_wide_code_is_wider_than_the_text_and_fits_on_a_phone(self):
         code = {"type": "code", "children": [{"type": "text", "text": "x" * 300, "format": 0}]}
-        post = Post(site=self.site, title="Code")
-        post.content = showing(code, code | {"$": {"size": "wide"}})
+        post = make_entry(Post, site=self.site, draft__title="Code")
+        post.draft.content = showing(code, code | {"$": {"size": "wide"}})
+        post.draft.save()
         post.publish()
 
         for width, gain in ((1280, 300), (390, 0)):
@@ -459,7 +478,9 @@ class SiteLookTest(BrowserTestCase):
             {"type": "diagram", "code": code, "size": size}
             for code, size in ((FLOW, "regular"), (gantt, "wide"), (FLOW, "full"))
         ]
-        post = Post(site=self.site, title="Drawn", content=showing(*blocks))
+        post = make_entry(
+            Post, site=self.site, draft__title="Drawn", draft__content=showing(*blocks)
+        )
         post.publish()
         self.page.add_init_script(
             "window.refused = [];"
@@ -496,8 +517,9 @@ class SiteLookTest(BrowserTestCase):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
         gallery = {"type": "gallery", "images": [{"image": image.pk}] * 3}
         wide = {"type": "image", "image": image.pk, "size": "wide"}
-        post = Post(site=self.site, title="A day " + "x" * 80, slug="day")
-        post.content = showing(wide, gallery)
+        post = make_entry(Post, site=self.site, draft__title="A day " + "x" * 80, slug="day")
+        post.draft.content = showing(wide, gallery)
+        post.draft.save()
         post.publish()
         post.set_tags(["T" * 60, "Sea"])
         paths = ("/", f"/{post.address}/", "/archive/", f"/tag/{'t' * 60}/", "/nothing/")
@@ -545,8 +567,9 @@ class SiteLookTest(BrowserTestCase):
         }
         for number, expected in cases.items():
             items = [{"image": shown[place % 3]} for place in range(number)]
-            post = Post(site=self.site, kind="photo")
-            post.content = showing({"type": "gallery", "images": items})
+            post = make_entry(Post, site=self.site, kind="photo")
+            post.draft.content = showing({"type": "gallery", "images": items})
+            post.draft.save()
             post.publish()
             for width, rows in zip((1200, 390), expected, strict=True):
                 with self.subTest(images=number, width=width):
@@ -636,7 +659,9 @@ class SiteLookTest(BrowserTestCase):
         self.site.save()
         author = baker.make(User)
         baker.make(Membership, user=author, site=self.site, role="author")
-        post = Post(site=self.site, title="Fog", author=author, content=written("Hello"))
+        post = make_entry(
+            Post, site=self.site, draft__title="Fog", author=author, draft__content=written("Hello")
+        )
         post.publish()
         self.sign_in(author)
 
@@ -668,7 +693,9 @@ class SiteLookTest(BrowserTestCase):
     def test_a_profile_reaches_the_blog(self):
         author = baker.make(User)
         baker.make(Membership, user=author, site=self.site, role="admin")
-        post = Post(site=self.site, title="Fog", author=author, content=written("Hello"))
+        post = make_entry(
+            Post, site=self.site, draft__title="Fog", author=author, draft__content=written("Hello")
+        )
         post.publish()
         self.sign_in(author)
 

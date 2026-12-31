@@ -75,7 +75,7 @@ class PickerTest(EditorCase):
 
         expect(self.dialog).to_be_hidden()
         self.assertIn("images/sea.jpg", self.saved(post))
-        self.assertEqual(post.image_ids, {self.images["sea"].pk})
+        self.assertEqual(post.draft.image_ids, {self.images["sea"].pk})
 
     def test_a_gallery_takes_several_in_the_order_of_the_clicks(self):
         post = self.new_post()
@@ -95,7 +95,7 @@ class PickerTest(EditorCase):
         self.button("Insert (2)", self.dialog).click()
 
         self.saved(post)
-        [gallery] = [n for n in post.content["root"]["children"] if n["type"] == "gallery"]
+        [gallery] = [n for n in post.draft.content["root"]["children"] if n["type"] == "gallery"]
         expected = [self.images[name].pk for name in ("tea", "sea")]
         self.assertEqual([each["image"] for each in gallery["images"]], expected)
 
@@ -104,7 +104,7 @@ class PickerTest(EditorCase):
         self.button("lake", self.dialog).click()
         self.button("Insert (1)", self.dialog).click()
         self.saved(post)
-        self.assertEqual(post.image_ids, {self.images[n].pk for n in ("tea", "sea", "lake")})
+        self.assertEqual(post.draft.image_ids, {self.images[n].pk for n in ("tea", "sea", "lake")})
 
     def test_a_closed_dialog_changes_nothing(self):
         post = self.new_post()
@@ -115,7 +115,7 @@ class PickerTest(EditorCase):
         self.page.keyboard.press("Escape")
         expect(self.dialog).to_be_hidden()
         self.saved(post)
-        self.assertEqual(post.image_ids, set())
+        self.assertEqual(post.draft.image_ids, set())
 
         # The next time nothing is chosen.
         self.button("From the media").click()
@@ -132,14 +132,14 @@ class PickerTest(EditorCase):
         self.button("From the media", cover).click()
         self.button("tea", self.dialog).click()
         self.saved(post)
-        self.assertEqual(post.cover["image"], self.images["tea"].pk)
+        self.assertEqual(post.draft.cover["image"], self.images["tea"].pk)
 
         # The new image is selected, so its bar is there.
         self.button("Remove image", cover).click()
         self.button("From the media", cover).click()
         self.button("sea", self.dialog).click()
         self.saved(post)
-        self.assertEqual(post.cover["image"], self.images["sea"].pk)
+        self.assertEqual(post.draft.cover["image"], self.images["sea"].pk)
 
     def test_the_preview_image_comes_from_the_media(self):
         post = self.new_post()

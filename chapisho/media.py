@@ -79,7 +79,10 @@ def uses(image: Image, *places: str) -> list[Entry]:
         rows = rows.filter(place__in=places)
     posts = Post.everything.filter(pk__in=rows.values("post"))
     pages = Page.everything.filter(pk__in=rows.values("page"))
-    return [*posts.select_related("site"), *pages.select_related("site")]
+    return [
+        *posts.with_drafts().select_related("site"),
+        *pages.with_drafts().select_related("site"),
+    ]
 
 
 def shown_by_site(site: Site) -> dict[int, list[str]]:

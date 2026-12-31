@@ -12,6 +12,7 @@ from django.utils import timezone
 from chapisho import announcing, outbound
 from chapisho.models import Domain, Page, Post, SentMention
 from chapisho.outbound import Answer
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 
 EVE = "https://eve.example/walk/"
@@ -55,7 +56,8 @@ class AnnouncingCase(BlogCase):
         return entry
 
     def update(self, entry: Post | Page, *urls: str) -> None:
-        entry.content = linking(*urls)
+        entry.draft.content = linking(*urls)
+        entry.draft.save()
         entry.publish(entry.published_at)
 
     def run_schedule(self) -> list[str]:
@@ -112,17 +114,18 @@ class AnnounceTest(AnnouncingCase):
         self.post(f"{EVE}{'x' * 1000}")
         code = {"type": "code", "children": linking(EVE)["root"]["children"]}
         post = self.published()
-        post.content = {"root": {"type": "root", "children": [code]}}
+        post.draft.content = {"root": {"type": "root", "children": [code]}}
+        post.draft.save()
         post.publish(post.published_at)
         self.assertEqual((self.run_schedule(), self.visits), ([], []))
 
     def test_drafts_and_planned_posts_wait(self):
-        draft = Post.objects.create(site=self.site, title="Draft", content=linking(EVE))
+        draft = make_entry(Post, site=self.site, draft__title="Draft", draft__content=linking(EVE))
         planned = self.post(EVE, date=timezone.now() + timedelta(hours=1))
         self.assertEqual(self.run_schedule(), [])
 
         date = timezone.now() - timedelta(minutes=1)
-        Post.objects.filter(pk=planned.pk).update(published_at=date, public_updated_at=date)
+        Post.objects.filter(pk=planned.pk).update(published_at=date, updated_at=date)
         self.assertEqual(self.run_schedule(), [EVE])
         draft.publish()
         self.assertEqual(self.run_schedule(), [EVE])
@@ -142,7 +145,8 @@ class AnnounceTest(AnnouncingCase):
         content["root"]["children"].append(
             {"type": "paragraph", "children": [{"type": "text", "text": "x", "children": 5}]}
         )
-        strange.content = content
+        strange.draft.content = content
+        strange.draft.save()
         strange.publish(strange.published_at)
         self.post(EVE)
         self.assertEqual(self.run_schedule(), sorted([BOB, EVE]))
@@ -162,8 +166,8 @@ class ChangeTest(AnnouncingCase):
 
     def test_an_unpublished_change_reaches_nobody(self):
         self.entry.refresh_from_db()
-        self.entry.content = linking()
-        self.entry.save()
+        self.entry.draft.content = linking()
+        self.entry.draft.save()
         self.assertEqual(self.run_schedule(), [])
 
     def test_a_new_address_keeps_the_one_that_others_know(self):

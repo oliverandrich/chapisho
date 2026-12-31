@@ -10,6 +10,7 @@ from django.test import SimpleTestCase, TestCase
 
 from chapisho import content, descriptions
 from chapisho.models import Domain, Membership, Post, Series, Site, Tag
+from tests.entries import make_entry
 from tests.test_content import document, node, paragraph, text
 from tests.test_writing import WritingCase
 
@@ -77,7 +78,9 @@ class DescriptionCase(WritingCase):
     def setUp(self):
         super().setUp()
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
-        self.post = Post(site=self.site, title="Beach", content=document(paragraph("Sand")))
+        self.post = make_entry(
+            Post, site=self.site, draft__title="Beach", draft__content=document(paragraph("Sand"))
+        )
         self.post.publish(datetime(2026, 5, 4, tzinfo=UTC))
         self.post.set_series("Walks")
         self.post.save()

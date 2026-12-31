@@ -6,6 +6,7 @@ from django.test import RequestFactory, SimpleTestCase, TestCase
 from django.utils import timezone
 from model_bakery import baker
 
+from tests.entries import make_entry
 from chapisho.models import Membership, Page, Post, Site, User
 from chapisho.rights import Access, Right, site_view
 
@@ -118,7 +119,7 @@ class ShownEntriesTest(SiteCase):
             for author in (cls.member, cls.superadmin):
                 for model in (Post, Page):
                     for trashed_at in (None, timezone.now()):
-                        entry = baker.make(model, site=site, author=author, trashed_at=trashed_at)
+                        entry = make_entry(model, site=site, author=author, trashed_at=trashed_at)
                         cls.entries[entry] = (site, author, model, trashed_at is not None)
 
     def expected(self, model, *, is_trashed: bool, own_only: bool) -> set:

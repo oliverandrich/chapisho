@@ -12,6 +12,7 @@ from django.urls import reverse
 
 from chapisho import blog, theme
 from chapisho.models import Image, Link, Membership, Page, Post, Site
+from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import paragraph
 from tests.test_media import showing
@@ -33,7 +34,7 @@ class PhotosCase(BlogCase):
         return Image.objects.create(**values | fields)
 
     def showing(self, *blocks: dict[str, Any], date: datetime = DAY, **fields: Any) -> Post:
-        post = Post(**{"site": self.site, "content": showing(*blocks)} | fields)
+        post = make_entry(Post, **{"site": self.site, "draft__content": showing(*blocks)} | fields)
         post.publish(date)
         return post
 
@@ -48,7 +49,7 @@ class PhotosCase(BlogCase):
 class PhotosTest(PhotosCase):
     def test_every_image_leads_to_its_post(self):
         a, b, c, d = (self.image(name) for name in "abcd")
-        old = self.showing(image_block(a), kind="article", title="Old")
+        old = self.showing(image_block(a), kind="article", draft__title="Old")
         new = self.showing(
             paragraph("Text"), gallery(b, c), image_block(d), date=DAY + timedelta(days=1)
         )
@@ -76,14 +77,16 @@ class PhotosTest(PhotosCase):
         block = image_block(image)
         video = {"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ", "image": image.pk}
         self.showing(paragraph("Text"), video)
-        self.showing(paragraph("Text"), cover={"image": image.pk})
+        self.showing(paragraph("Text"), draft__cover={"image": image.pk})
         self.showing(block, date=datetime(2999, 1, 1, tzinfo=UTC))
         self.showing(block, site=self.other)
-        Post.objects.create(site=self.site, title="Draft", content=showing(block))
+        make_entry(Post, site=self.site, draft__title="Draft", draft__content=showing(block))
         hidden = self.showing(block)
         hidden.set_unlisted(is_unlisted=True)
         hidden.save()
-        page = Page(site=self.site, title="About", slug="about", content=showing(block))
+        page = make_entry(
+            Page, site=self.site, draft__title="About", slug="about", draft__content=showing(block)
+        )
         page.publish(DAY)
 
         self.assertEqual(self.shown(), [])
@@ -103,8 +106,8 @@ class PhotosTest(PhotosCase):
         self.assertEqual(places, sorted(places))
 
     def test_a_link_has_a_name(self):
-        self.showing(image_block(self.image("a", alt="A <grey> sea")), title="Fog")
-        self.showing(image_block(self.image("b")), title="Storm")
+        self.showing(image_block(self.image("a", alt="A <grey> sea")), draft__title="Fog")
+        self.showing(image_block(self.image("b")), draft__title="Storm")
         self.showing(image_block(self.image("c")))
         for name in theme.names():
             Site.objects.filter(pk=self.site.pk).update(theme=name)
@@ -131,7 +134,7 @@ class PhotosTest(PhotosCase):
             for number in range(blog.PER_PHOTOS_PAGE)
         ]
         for image in images:
-            self.showing(image_block(image), title="A long title " * 10)
+            self.showing(image_block(image), draft__title="A long title " * 10)
         for name in theme.names():
             with self.subTest(theme=name):
                 Site.objects.filter(pk=self.site.pk).update(theme=name, theme_error="")
@@ -152,10 +155,16 @@ class PhotosTest(PhotosCase):
         self.assertEqual(len(set(counts)), 1)
 
     def test_a_page_keeps_the_address_it_had_before(self):
-        page = Page(site=self.site, title="My pictures", slug="photos", content=showing())
+        page = make_entry(
+            Page,
+            site=self.site,
+            draft__title="My pictures",
+            slug="photos",
+            draft__content=showing(),
+        )
         page.publish(DAY)
         self.assertContains(self.get("/photos/"), "My pictures")
-        self.assertTrue(Page(site=self.site).is_taken("photos"))
+        self.assertTrue(make_entry(Page, site=self.site).is_taken("photos"))
 
 
 class PhotosLinkTest(WritingCase):
@@ -178,7 +187,7 @@ class PhotoFilesTest(PageFilesCase):
             self.assertIn("photos/index.html", self.names())
             self.assertNotIn("photos/page/2/index.html", self.names())
 
-            Post(site=self.site, content=showing(gallery(*images))).publish(DAY)
+            make_entry(Post, site=self.site, draft__content=showing(gallery(*images))).publish(DAY)
             self.update()
             self.assertIn("photos/page/2/index.html", self.names())
             self.assertNotIn("photos/page/3/index.html", self.names())

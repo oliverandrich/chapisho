@@ -15,7 +15,7 @@ from django.utils import timezone
 from reversion.models import Revision, Version
 
 from chapisho import images
-from chapisho.models import Entry, EntryVersion, ImageUse, Page, Post, Tag, User
+from chapisho.models import TEXT, Entry, EntryVersion, ImageUse, Page, Post, Tag, User
 
 Reason = EntryVersion.Reason
 
@@ -23,7 +23,6 @@ Reason = EntryVersion.Reason
 INTERVAL = timedelta(minutes=10)
 
 # What a person changes, and what a restoration brings back.
-TEXT = ["title", "content", "excerpt", "cover"]
 STATE = [
     *TEXT,
     *("card_image", "card_is_drawn", "share_title", "share_description"),
@@ -85,6 +84,15 @@ def state_fields(entry: Entry) -> list[str]:
     return POST_STATE if isinstance(entry, Post) else STATE
 
 
+def in_progress(entry: Entry) -> Entry:
+    """The entry with the text of its draft, in the shape of a version."""
+
+    state = copy(entry)
+    for name in TEXT:
+        setattr(state, name, getattr(entry.draft, name))
+    return state
+
+
 def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User | None) -> None:
     """Store this state of the entry, unless the newest version holds it already.
 
@@ -127,25 +135,24 @@ def record_seen(entry: Entry) -> None:
     if entry.status != Entry.Status.PUBLISHED:
         return
     if not entry.has_changes:
-        record(entry, Reason.PUBLISHED, entry.updated_at, entry.edited_by)
+        record(entry, Reason.PUBLISHED, entry.draft.updated_at, entry.draft.edited_by)
         return
 
-    seen = copy(entry)
-    seen.title, seen.content = entry.public_title, entry.public_content
-    seen.excerpt, seen.cover = entry.public_excerpt, entry.public_cover
     # That of a planned entry lies in the future.
-    date = min(entry.public_updated_at or entry.updated_at, entry.updated_at)
-    # Nobody knows who wrote it, since the working copy may have another author by now.
-    record(seen, Reason.PUBLISHED, date, None)
+    written = entry.draft.updated_at
+    date = min(entry.updated_at or written, written)
+    # Nobody knows who wrote it, since somebody else may have saved the draft by now.
+    record(entry, Reason.PUBLISHED, date, None)
 
 
 def record_before_change(entry: Entry, *, at_once: bool = False) -> None:
-    """Store the working copy that a change is about to overwrite.
+    """Store the draft that a change is about to overwrite.
 
     That happens at most once per INTERVAL, unless the change replaces all of it `at_once`.
     """
 
-    if entry.revision == 0:
+    draft = entry.draft
+    if draft.revision == 0:
         return
     if entry.status == Entry.Status.PUBLISHED and not entry.has_changes:
         record_seen(entry)
@@ -154,29 +161,31 @@ def record_before_change(entry: Entry, *, at_once: bool = False) -> None:
     last = EntryVersion.objects.filter(revision__version__in=versions(entry))
     recorded_at = last.aggregate(Max("recorded_at"))["recorded_at__max"]
     if at_once or timezone.now() - (recorded_at or entry.created_at) >= INTERVAL:
-        record(entry, Reason.WRITING, entry.updated_at, entry.edited_by)
+        record(in_progress(entry), Reason.WRITING, draft.updated_at, draft.edited_by)
 
 
 def replace_text(
     entry: Entry, text: dict[str, Any], user_id: int, version: Version | None = None
 ) -> None:
-    """Put another text into the working copy, as a save of the editor does.
+    """Put another text into the draft, as a save of the editor does.
 
     The details of `version` then wait in the form, since saved ones may be public at once.
     """
 
     record_before_change(entry, at_once=True)
-    known = entry.image_ids
+    draft = entry.draft
+    known = draft.image_ids
     for name in TEXT:
-        setattr(entry, name, text[name])
-    entry.restored_from = version
-
-    images.lock_for_use(entry.site_id, entry.image_ids - known)
+        setattr(draft, name, text[name])
+    images.lock_for_use(entry.site_id, draft.image_ids - known)
 
     # An open tab with the older text gets a conflict.
-    entry.revision += 1
-    entry.edited_by_id = user_id
-    entry.save(update_fields=[*TEXT, "restored_from", "revision", "edited_by", "updated_at"])
+    draft.revision += 1
+    draft.edited_by_id = user_id
+    draft.save()
+
+    entry.restored_from = version
+    entry.save(update_fields=["restored_from"])
 
 
 def present_tag_names(version: Version) -> list[str]:

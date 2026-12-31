@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 from model_bakery import baker
 
+from tests.entries import make_entry
 from chapisho.models import Membership, Page, Post, Site, Tag, User, make_code
 from chapisho.rights import find_access
 
@@ -23,7 +24,7 @@ def published(**fields) -> dict:
         "status": Status.PUBLISHED,
         "slug": "hello",
         "published_at": timezone.now(),
-        "public_content": TEXT,
+        "content": TEXT,
         **fields,
     }
 
@@ -34,20 +35,20 @@ class EntryTest(TestCase):
         cls.site, cls.other = (Site.objects.create(name=n, slug=n) for n in ("one", "two"))
 
     def test_a_new_post_is_an_empty_draft(self):
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
 
         self.assertEqual((post.status, post.kind), (Status.DRAFT, Post.Kind.ARTICLE))
-        self.assertEqual((post.content, post.revision), ({}, 0))
+        self.assertEqual((post.draft.content, post.draft.revision), ({}, 0))
         self.assertFalse(post.is_scheduled or post.has_changes)
 
     def test_the_address_of_a_page_is_unique_on_its_site(self):
-        Page.objects.create(site=self.site, slug="hello")
-        Page.objects.create(site=self.other, slug="hello")
+        make_entry(Page, site=self.site, slug="hello")
+        make_entry(Page, site=self.other, slug="hello")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Page.objects.create(site=self.site, slug="hello")
+            make_entry(Page, site=self.site, slug="hello")
 
     def test_a_post_gets_a_code_that_stays(self):
-        first, second = (Post.objects.create(site=self.site, slug="hello") for _ in range(2))
+        first, second = (make_entry(Post, site=self.site, slug="hello") for _ in range(2))
         self.assertRegex(first.code, r"^(?=.*[2-9])[a-hj-kmnp-z2-9i]{4}$")
         self.assertNotEqual(first.code, second.code)
         self.assertEqual(first.address, f"hello-{first.code}")
@@ -59,15 +60,15 @@ class EntryTest(TestCase):
         self.assertEqual((first.code, first.address), (code, code))
 
     def test_a_code_is_taken_once_per_site(self):
-        Post.objects.create(site=self.site, code="aaa2")
-        Page.objects.create(site=self.site, slug="aaa3")
+        make_entry(Post, site=self.site, code="aaa2")
+        make_entry(Page, site=self.site, slug="aaa3")
         codes = ["aaa2", "aaa3", "aaa4"]
         with mock.patch("chapisho.models.make_code", side_effect=codes):
-            self.assertEqual(Post.objects.create(site=self.site).code, "aaa4")
+            self.assertEqual(make_entry(Post, site=self.site).code, "aaa4")
         with mock.patch("chapisho.models.make_code", side_effect=codes):
-            self.assertEqual(Post.objects.create(site=self.other).code, "aaa2")
+            self.assertEqual(make_entry(Post, site=self.other).code, "aaa2")
         with self.assertRaises(IntegrityError), transaction.atomic():
-            Post.objects.create(site=self.site, code="aaa2")
+            make_entry(Post, site=self.site, code="aaa2")
 
     def test_a_code_holds_a_digit(self):
         # Four letters could be a word or the name of a page.
@@ -75,48 +76,47 @@ class EntryTest(TestCase):
             self.assertEqual(make_code(), "ab2c")
 
     def test_drafts_need_no_address(self):
-        Post.objects.create(site=self.site)
-        Post.objects.create(site=self.site)
+        make_entry(Post, site=self.site)
+        make_entry(Post, site=self.site)
         self.assertEqual(Post.objects.filter(slug="").count(), 2)
 
     def test_a_published_entry_has_an_address_a_date_and_content(self):
         missing: list[tuple[type[Post | Page], str, object]] = [
-            (model, field, None)
-            for model in (Post, Page)
-            for field in ("published_at", "public_content")
+            (model, field, None) for model in (Post, Page) for field in ("published_at", "content")
         ]
         for model, field, value in [*missing, (Page, "slug", "")]:
             with self.subTest(field, model=model.__name__):
                 with self.assertRaises(IntegrityError), transaction.atomic():
-                    model.objects.create(site=self.site, **published(**{field: value}))
+                    make_entry(model, site=self.site, **published(**{field: value}))
 
         # The code of a post is an address already.
-        Post.objects.create(site=self.site, **published(slug=""))
+        make_entry(Post, site=self.site, **published(slug=""))
 
     def test_only_a_published_entry_with_a_reached_date_is_public(self):
         now = timezone.now()
-        public = Post.objects.create(site=self.site, **published())
+        public = make_entry(Post, site=self.site, **published())
         future = published(slug="later", published_at=now + timedelta(hours=1))
-        scheduled = Post.objects.create(site=self.site, **future)
-        Post.objects.create(site=self.site, slug="draft", published_at=now)
-        Post.objects.create(site=self.site, status=Status.REVIEW)
+        scheduled = make_entry(Post, site=self.site, **future)
+        make_entry(Post, site=self.site, slug="draft", published_at=now)
+        make_entry(Post, site=self.site, status=Status.REVIEW)
 
         self.assertEqual(list(Post.objects.all().public()), [public])
         self.assertTrue(scheduled.is_scheduled)
         self.assertFalse(public.is_scheduled)
 
     def test_a_published_entry_with_a_newer_working_copy_has_changes(self):
-        fields = published(title="Old", public_title="Old", content=TEXT)
-        post = Post.objects.create(site=self.site, **fields)
+        fields = published(draft__title="Old", title="Old", draft__content=TEXT)
+        post = make_entry(Post, site=self.site, **fields)
         self.assertFalse(post.has_changes)
 
         for field, value in (("title", "New"), ("content", {"root": {"children": [1]}})):
             with self.subTest(field):
-                changed = Post(**fields | {field: value})
+                changed = Post.objects.get()
+                setattr(changed.draft, field, value)
                 self.assertTrue(changed.has_changes)
 
     def test_deleting_an_account_keeps_its_posts(self):
-        post = Post.objects.create(site=self.site, author=baker.make(User))
+        post = make_entry(Post, site=self.site, author=baker.make(User))
         assert post.author is not None
         post.author.delete()
 
@@ -124,9 +124,9 @@ class EntryTest(TestCase):
         self.assertIsNone(post.author)
 
     def test_an_address_is_made_from_the_title(self):
-        Page.objects.create(site=self.site, slug="hello")
-        Page.objects.create(site=self.site, slug="hello-2")
-        Page.objects.create(site=self.other, slug="new")
+        make_entry(Page, site=self.site, slug="hello")
+        make_entry(Page, site=self.site, slug="hello-2")
+        make_entry(Page, site=self.other, slug="new")
 
         for title, page_slug, post_slug in (
             ("Hello", "hello-3", "hello"),
@@ -137,11 +137,15 @@ class EntryTest(TestCase):
             ("日本", "page", ""),
         ):
             with self.subTest(title):
-                self.assertEqual(Page(site=self.site, title=title).free_slug(), page_slug)
-                self.assertEqual(Post(site=self.site, title=title).free_slug(), post_slug)
+                self.assertEqual(
+                    make_entry(Page, site=self.site, draft__title=title).free_slug(), page_slug
+                )
+                self.assertEqual(
+                    make_entry(Post, site=self.site, draft__title=title).free_slug(), post_slug
+                )
 
     def test_a_german_site_spells_umlauts_out(self):
-        old = Post.objects.create(site=self.site, title="Old")
+        old = make_entry(Post, site=self.site, draft__title="Old")
         old.set_tags(["Bücher"])
         self.site.language = "de"
         self.site.save()
@@ -152,8 +156,12 @@ class EntryTest(TestCase):
             ("U\u0308bung für Zoë", "uebung-fuer-zoe"),
         ):
             with self.subTest(title):
-                self.assertEqual(Page(site=self.site, title=title).free_slug(), slug)
-                self.assertEqual(Post(site=self.site, title=title).free_slug(), slug)
+                self.assertEqual(
+                    make_entry(Page, site=self.site, draft__title=title).free_slug(), slug
+                )
+                self.assertEqual(
+                    make_entry(Post, site=self.site, draft__title=title).free_slug(), slug
+                )
 
         # A tag that exists keeps its address.
         old.set_tags(["Bücher", "Gemüse"])
@@ -161,16 +169,16 @@ class EntryTest(TestCase):
         self.assertEqual(slugs, {"bucher", "gemuese"})
 
     def test_an_entry_keeps_its_own_address(self):
-        page = Page.objects.create(site=self.site, title="Hello", slug="hello")
+        page = make_entry(Page, site=self.site, draft__title="Hello", slug="hello")
         self.assertEqual(page.free_slug(), "hello")
 
     def test_an_address_belongs_to_one_post_or_page(self):
-        Page.objects.create(site=self.site, slug="about")
-        Page.objects.create(site=self.site, slug="hello-aaa2")
-        Post.objects.create(site=self.site, code="bbb2")
-        Post.objects.create(site=self.site, slug="hello", code="ccc2")
-        page = Page.objects.create(site=self.site)
-        post = Post.objects.create(site=self.site, code="aaa2")
+        make_entry(Page, site=self.site, slug="about")
+        make_entry(Page, site=self.site, slug="hello-aaa2")
+        make_entry(Post, site=self.site, code="bbb2")
+        make_entry(Post, site=self.site, slug="hello", code="ccc2")
+        page = make_entry(Page, site=self.site)
+        post = make_entry(Post, site=self.site, code="aaa2")
 
         for entry, slugs in (
             (page, ("about", "bbb2", "hello-ccc2", "static", "media")),
@@ -189,14 +197,14 @@ class EntryTest(TestCase):
             entry.take_address(slug)
 
     def test_an_entry_without_a_chosen_address_takes_a_free_one(self):
-        Page.objects.create(site=self.site, slug="about")
-        page = Page.objects.create(site=self.site, title="About")
+        make_entry(Page, site=self.site, slug="about")
+        page = make_entry(Page, site=self.site, draft__title="About")
         page.take_address("")
         page.refresh_from_db()
         self.assertEqual(page.slug, "about-2")
 
     def test_an_address_holds_only_letters_digits_and_hyphens(self):
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         for slug in ("a/b", "a b", "ü", "x" * 101):
             with self.subTest(slug), self.assertRaises(ValidationError):
                 post.take_address(slug)
@@ -216,17 +224,17 @@ class PostTest(TestCase):
 
     def test_only_an_unlisted_post_has_a_password(self):
         with self.assertRaises(IntegrityError) as caught, transaction.atomic():
-            Post.objects.create(site=self.site, password="hash")  # noqa: S106
+            make_entry(Post, site=self.site, password="hash")  # noqa: S106
         self.assertIn("post_password_is_unlisted", str(caught.exception))
 
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_unlisted(is_unlisted=True)
         post.password = "hash"  # noqa: S105
         post.save()
 
     def test_an_unlisted_post_has_a_secret(self):
         with self.assertRaises(IntegrityError) as caught, transaction.atomic():
-            Post.objects.create(site=self.site, is_unlisted=True)
+            make_entry(Post, site=self.site, is_unlisted=True)
         self.assertIn("post_unlisted_has_secret", str(caught.exception))
 
 
@@ -237,9 +245,9 @@ class TagTest(TestCase):
 
     def test_tags_are_created_once_per_site_whatever_their_case(self):
         foreign = Tag.objects.create(site=self.other, name="Travel", slug="travel")
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_tags(["Travel", " travel ", "", "North Sea"])
-        second = Post.objects.create(site=self.site)
+        second = make_entry(Post, site=self.site)
         second.set_tags(["TRAVEL"])
 
         self.assertEqual([tag.name for tag in post.tags.all()], ["North Sea", "Travel"])
@@ -247,18 +255,18 @@ class TagTest(TestCase):
         self.assertFalse(Post.objects.filter(tags=foreign).exists())
 
     def test_tags_with_the_same_address_stay_apart(self):
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_tags(["C", "C++", "日本"])
         self.assertEqual({tag.slug for tag in post.tags.all()}, {"c", "c-2", "tag"})
 
     def test_setting_tags_replaces_the_old_ones(self):
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_tags(["Old"])
         post.set_tags(["New"])
         self.assertEqual([tag.name for tag in post.tags.all()], ["New"])
 
     def test_a_name_that_is_too_long_is_refused(self):
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_tags(["Old"])
         with self.assertRaises(ValidationError):
             post.set_tags(["New", "x" * 61])
@@ -267,7 +275,7 @@ class TagTest(TestCase):
 
     def test_the_database_decides_which_names_are_the_same(self):
         # Python and PostgreSQL turn the final sigma into different lower-case letters.
-        post = Post.objects.create(site=self.site)
+        post = make_entry(Post, site=self.site)
         post.set_tags(["ασ"])
         post.set_tags(["ΑΣ"])
         self.assertEqual(post.tags.get().name, "ασ")
@@ -289,7 +297,7 @@ class EntryRightsTest(TestCase):
 
     def post(self, author, status):
         fields = published() if status == Status.PUBLISHED else {"status": status}
-        return Post(site=self.site, author=author, **fields)
+        return make_entry(Post, site=self.site, author=author, **fields)
 
     def test_who_edits_and_publishes_their_own_post(self):
         # Role: the statuses in which they may edit, and whether they may publish.
@@ -323,7 +331,7 @@ class EntryRightsTest(TestCase):
         for role in Role:
             with self.subTest(role=role):
                 access = self.access(role)
-                page = Page(site=self.site, author=self.users[role])
+                page = make_entry(Page, site=self.site, author=self.users[role])
                 allowed = role in {Role.EDITOR, Role.ADMIN}
                 self.assertEqual(access.may_edit(page), allowed)
                 self.assertEqual(access.may_publish(page), allowed)
@@ -331,15 +339,13 @@ class EntryRightsTest(TestCase):
     def test_no_role_reaches_into_another_site(self):
         for role in Role:
             with self.subTest(role=role):
-                post = Post(site=self.other, author=self.users[role])
+                post = make_entry(Post, site=self.other, author=self.users[role])
                 self.assertFalse(self.access(role).may_edit(post))
                 self.assertFalse(self.access(role).may_publish(post))
 
     def test_the_studio_lists_the_posts_an_account_may_work_on(self):
-        own = {
-            role: Post.objects.create(site=self.site, author=u) for role, u in self.users.items()
-        }
-        Post.objects.create(site=self.other, author=self.users[Role.EDITOR])
+        own = {role: make_entry(Post, site=self.site, author=u) for role, u in self.users.items()}
+        make_entry(Post, site=self.other, author=self.users[Role.EDITOR])
 
         for role in Role:
             with self.subTest(role=role):

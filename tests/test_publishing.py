@@ -9,6 +9,7 @@ from django.utils import timezone
 from django.utils.html import escape
 from model_bakery import baker
 
+from tests.entries import update_draft
 from chapisho.forms import details_version
 from chapisho.models import Domain, Entry, Image, Page, Post, Tag, User
 from tests.test_writing import Role, WritingCase, written
@@ -18,12 +19,16 @@ Status = Entry.Status
 
 class PublishingCase(WritingCase):
     def draft(self, author: User | None = None, **fields) -> Post | Page:
-        return self.entry(author=author, content=written("Text"), **fields)
+        return self.entry(author=author, draft__content=written("Text"), **fields)
 
     def act(self, entry: Post | Page, action: str, **fields):
         # What the page of the editor shows now.
         shown = type(entry).objects.get(pk=entry.pk)
-        data = {"action": action, "revision": shown.revision, "version": details_version(shown)}
+        data = {
+            "action": action,
+            "revision": shown.draft.revision,
+            "version": details_version(shown),
+        }
         data |= fields
         return self.client.post(self.url("change", entry), data)
 
@@ -40,7 +45,7 @@ class PublishTest(PublishingCase):
         self.assertRedirects(response, self.url("edit", post))
 
         post = Post.objects.all().public().get()
-        self.assertEqual((post.public_title, post.public_content), ("Hello", written("Text")))
+        self.assertEqual((post.title, post.content), ("Hello", written("Text")))
         self.assertEqual(post.slug, "hello")
         self.assertEqual({tag.name for tag in post.tags.all()}, {"Sea", "Travel"})
 
@@ -55,7 +60,7 @@ class PublishTest(PublishingCase):
         self.act(post, "publish", slug="hello")
         post.refresh_from_db()
         self.assertFalse(post.has_changes)
-        self.assertEqual((post.public_title, post.published_at), ("Changed", date))
+        self.assertEqual((post.title, post.published_at), ("Changed", date))
 
     def test_the_date_of_the_form_keeps_its_seconds(self):
         date = datetime(2026, 1, 2, 3, 4, 5, 678, tzinfo=UTC)
@@ -105,7 +110,7 @@ class PublishTest(PublishingCase):
         ]
         for content, title in product(contents, ("", "A title says too little")):
             with self.subTest(content, title=title):
-                post = self.entry(author=user, title=title, content=content)
+                post = self.entry(author=user, draft__title=title, draft__content=content)
                 response = self.act(post, "publish")
                 self.assertContains(response, "nothing to publish")
                 post.refresh_from_db()
@@ -118,7 +123,7 @@ class PublishTest(PublishingCase):
         for block in (video, {"type": "image", "image": image.pk}):
             with self.subTest(block["type"]):
                 content = {"root": {"type": "root", "children": [block]}}
-                post = self.entry(author=user, title="", content=content)
+                post = self.entry(author=user, draft__title="", draft__content=content)
                 self.assertEqual(self.act(post, "publish").status_code, 302)
 
     def test_outdated_details_change_nothing(self):
@@ -214,7 +219,7 @@ class PublishTest(PublishingCase):
 
     def test_pages_have_no_tags(self):
         self.sign_in(Role.EDITOR)
-        page = self.entry(Page, content=written("Text"))
+        page = self.entry(Page, draft__content=written("Text"))
         self.assertNotContains(self.client.get(self.url("edit", page)), 'name="tags"')
         self.act(page, "publish")
         self.assertTrue(Page.objects.all().public().exists())
@@ -236,7 +241,7 @@ class PublishTest(PublishingCase):
         self.assertNotContains(self.client.get(self.url("edit", post)), "Open on the blog")
 
     def test_a_note_is_published_without_a_title(self):
-        note = self.draft(self.sign_in(Role.AUTHOR), title="", kind="note")
+        note = self.draft(self.sign_in(Role.AUTHOR), draft__title="", kind="note")
         self.act(note, "publish")
         note = Post.objects.all().public().get()
         self.assertEqual((note.slug, note.address), ("", note.code))
@@ -250,7 +255,7 @@ class FiltersTest(PublishingCase):
     def setUp(self):
         super().setUp()
         self.sign_in(Role.EDITOR)
-        self.post = self.draft(title="a&b ä")
+        self.post = self.draft(draft__title="a&b ä")
         self.list_url = f"{reverse('posts', args=['ada'])}?{self.QUERY}"
 
     def url(self, name: str, entry: Entry) -> str:
@@ -320,7 +325,7 @@ class ReferenceTest(PublishingCase):
     def test_a_reference_replaces_no_text(self):
         for kind in Post.Reference:
             with self.subTest(kind):
-                post = self.entry(author=self.people[Role.AUTHOR], title="")
+                post = self.entry(author=self.people[Role.AUTHOR], draft__title="")
                 response = self.act(post, "publish", reference=self.URL, reference_kind=kind)
                 post.refresh_from_db()
                 self.assertEqual(post.status, Status.DRAFT)
@@ -328,7 +333,10 @@ class ReferenceTest(PublishingCase):
 
     def test_the_lists_name_what_a_wordless_post_refers_to(self):
         self.entry(
-            author=self.people[Role.AUTHOR], title="", reference=self.URL, reference_kind="like"
+            author=self.people[Role.AUTHOR],
+            draft__title="",
+            reference=self.URL,
+            reference_kind="like",
         )
         self.assertContains(self.client.get(reverse("posts", args=["ada"])), "Like: eve.example")
 
@@ -360,13 +368,13 @@ class ChangeDateTest(PublishingCase):
                 post.refresh_from_db()
                 self.assertEqual(post.published_at, date)
                 expected = max(date, now)
-                updated = cast(datetime, post.public_updated_at)
+                updated = cast(datetime, post.updated_at)
                 self.assertLess(abs(updated - expected), timedelta(minutes=1))
 
-        before = post.public_updated_at
+        before = post.updated_at
         self.act(post, "save", slug="hello", published_at=f"{date:%Y-%m-%dT%H:%M}")
         post.refresh_from_db()
-        self.assertEqual(post.public_updated_at, before)
+        self.assertEqual(post.updated_at, before)
 
 
 class ReviewTest(PublishingCase):
@@ -403,13 +411,20 @@ class ReviewTest(PublishingCase):
         self.assertEqual(post.author, contributor)
 
     def test_an_empty_post_is_not_submitted(self):
-        post = self.entry(author=self.sign_in(Role.CONTRIBUTOR), title="", content={}, revision=0)
+        post = self.entry(
+            author=self.sign_in(Role.CONTRIBUTOR),
+            draft__title="",
+            draft__content={},
+            draft__revision=0,
+        )
         self.assertContains(self.act(post, "submit"), "nothing to publish")
         post.refresh_from_db()
         self.assertEqual(post.status, Status.DRAFT)
 
     def test_an_entry_with_saved_details_is_in_the_list(self):
-        post = self.entry(author=self.sign_in(Role.AUTHOR), title="", content={}, revision=0)
+        post = self.entry(
+            author=self.sign_in(Role.AUTHOR), draft__title="", draft__content={}, draft__revision=0
+        )
         self.act(post, "save", slug="mine")
         self.assertTrue(Post.objects.all().written().filter(pk=post.pk).exists())
 
@@ -474,9 +489,9 @@ class WithdrawTest(PublishingCase):
 
     def test_the_list_filters_by_status(self):
         self.sign_in(Role.EDITOR)
-        self.draft(title="Raw")
-        self.draft(title="Waiting", status="review")
-        self.published(title="Live")
+        self.draft(draft__title="Raw")
+        self.draft(draft__title="Waiting", status="review")
+        self.published(draft__title="Live")
         url = reverse("posts", args=["ada"])
         for status, title in (("draft", "Raw"), ("review", "Waiting"), ("published", "Live")):
             with self.subTest(status):
@@ -491,6 +506,6 @@ class WithdrawTest(PublishingCase):
         self.sign_in(Role.EDITOR)
         post = self.draft()
         moment = datetime(2026, 1, 1, 20, tzinfo=UTC)
-        Post.objects.filter(pk=post.pk).update(updated_at=moment)
+        update_draft(post, updated_at=moment)
         response = self.client.get(reverse("posts", args=["ada"]))
         self.assertContains(response, "01/02/2026 5 a.m.")

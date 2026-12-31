@@ -34,13 +34,14 @@ class CustomHtmlTest(EditorCase):
 
     def block(self, post: Post) -> dict:
         self.saved(post)
-        return next(n for n in post.content["root"]["children"] if n["type"] == "html")
+        return next(n for n in post.draft.content["root"]["children"] if n["type"] == "html")
 
     def holding(self, html: str = CODE, **fields) -> Post:
         post = self.new_post()
         text = {"type": "paragraph", "children": [{"type": "text", "text": "Below"}]}
         block = {"type": "html", "html": html, "images": [], "size": "regular"}
-        post.content = showing(block | fields, text)
+        post.draft.content = showing(block | fields, text)
+        post.draft.save()
         return post
 
     def assert_styled(self, place: FrameLocator | Page) -> None:
@@ -370,7 +371,7 @@ class CustomHtmlTest(EditorCase):
         self.until(post, lambda block: 0 < block["height"] < 100)
 
     def block_of(self, post: Post) -> dict:
-        return next(n for n in post.content["root"]["children"] if n["type"] == "html")
+        return next(n for n in post.draft.content["root"]["children"] if n["type"] == "html")
 
     def test_the_editor_stores_the_height_for_the_page(self):
         post = self.new_post()
@@ -395,7 +396,7 @@ class CustomHtmlTest(EditorCase):
     def until(self, post: Post, is_reached: Callable[[dict], bool]) -> None:
         for _attempt in range(40):
             post.refresh_from_db()
-            nodes = post.content.get("root", {}).get("children", [])
+            nodes = post.draft.content.get("root", {}).get("children", [])
             blocks = [node for node in nodes if node["type"] == "html"]
             if blocks and is_reached(blocks[0]):
                 return
@@ -405,9 +406,9 @@ class CustomHtmlTest(EditorCase):
     def test_a_look_at_a_block_changes_nothing(self):
         post = self.holding("<p>before</p><script>a = 1</script>")
         post.save()
-        revision = post.revision
+        revision = post.draft.revision
         self.open(post)
         expect(self.preview.get_by_text("before")).to_be_visible()
         self.page.wait_for_timeout(4000)
         post.refresh_from_db()
-        self.assertEqual(post.revision, revision)
+        self.assertEqual(post.draft.revision, revision)

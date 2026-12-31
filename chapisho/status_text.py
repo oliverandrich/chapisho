@@ -5,11 +5,10 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from email.message import Message
-from typing import Any
 
 from chapisho import content
 from chapisho.microformats import parse
-from chapisho.models import Entry, Post
+from chapisho.models import Entry, Post, Text
 from chapisho.social_posts import parts_of
 
 ADDRESS = re.compile(r"https?://[^\s()]+", re.IGNORECASE)
@@ -53,15 +52,14 @@ def compose(
     mention: str | None = None,
     is_public: bool = True,
 ) -> StatusText:
-    """The status for a post: of what readers see, or of the working copy.
+    """The status for a post: of what readers see, or of the draft.
 
     `own` replaces the words and the hashtags. `mention` is the name of the person whom the post
     answers, as the server calls them, or empty if the server does not find their status.
     """
 
-    title, state = post.title, post.content
-    if is_public:
-        title, state = post.public_title, post.public_content
+    shown = post if is_public else post.draft
+    state = shown.content
 
     images = []
     if post.kind in {Post.Kind.NOTE, Post.Kind.PHOTO}:
@@ -80,17 +78,15 @@ def compose(
     links = [url]
     words = own.strip()
     if not words:
-        words = LOCAL_NAME.sub(
-            f"@{WORD_JOINER}", automatic_words(post, title, state, is_public=is_public)
-        )
+        words = LOCAL_NAME.sub(f"@{WORD_JOINER}", automatic_words(post, shown))
     elif url in words:
         links = []
 
     if post.kind in {Post.Kind.NOTE, Post.Kind.LINK} and not own.strip():
         kinds = {node.get("type") for node in content.root_nodes(state)}
         others = [post.reference] if post.reference and not is_answer else []
-        shown = PLAIN if post.kind == Post.Kind.LINK else WITH_IMAGES
-        is_whole = kinds <= shown and len(images) <= MAX_IMAGES
+        known = PLAIN if post.kind == Post.Kind.LINK else WITH_IMAGES
+        is_whole = kinds <= known and len(images) <= MAX_IMAGES
         # Mastodon shows a card for the first address alone.
         links = others if is_whole else [*others, url]
     elif post.kind == Post.Kind.LINK:
@@ -107,17 +103,16 @@ def compose(
     return StatusText(text, images[:MAX_IMAGES], post.reference if is_answer else "")
 
 
-def automatic_words(post: Post, title: str, state: Any, *, is_public: bool) -> str:
-    html = content.render(state, {})
+def automatic_words(post: Post, shown: Text) -> str:
+    html = content.render(shown.content, {})
     if post.kind == Post.Kind.ARTICLE:
-        chosen = post.public_excerpt if is_public else post.excerpt
-        return joined([title, chosen or content.teaser(html, Entry.EXCERPT_LENGTH)])
+        return joined([shown.title, shown.excerpt or content.teaser(html, Entry.EXCERPT_LENGTH)])
 
     text = plain_lines(html)
     if post.kind == Post.Kind.LINK:
         # The card shows the title of the other page.
-        return text or title
-    return joined([title, text])
+        return text or shown.title
+    return joined([shown.title, text])
 
 
 def plain_lines(html: str) -> str:

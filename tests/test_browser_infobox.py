@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from playwright.sync_api import Locator, expect
 
 from chapisho.models import Domain, Post
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_content import document, node, paragraph, text
 
@@ -82,7 +83,7 @@ class InfoboxTest(EditorCase):
 
     def test_the_down_arrow_leaves_the_box_at_its_end(self):
         content = document(node("infobox", paragraph("One")))
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         for lines in ([], ["", ""]):
             with self.subTest(lines=lines):
                 self.open(post)
@@ -93,9 +94,9 @@ class InfoboxTest(EditorCase):
                 self.assertEqual(self.saved(post), f"{box('One')}<p>Below</p>")
 
                 empty = [node("paragraph") for _line in lines]
-                post.content = document(node("infobox", paragraph("One"), *empty))
-                post.revision += 1
-                post.save()
+                post.draft.content = document(node("infobox", paragraph("One"), *empty))
+                post.draft.revision += 1
+                post.draft.save()
 
     def test_backspace_at_the_start_takes_the_box_away(self):
         post = self.new_box("One", "Two")
@@ -273,11 +274,11 @@ class InfoboxTest(EditorCase):
 
     def test_a_stored_box_opens_unchanged(self):
         content = document(node("infobox", node("paragraph", text("One", 1))))
-        post = Post.objects.create(site=self.site, author=self.user, content=content)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         expect(self.box).to_have_text("One")
         post.refresh_from_db()
-        self.assertEqual(post.content, content)
+        self.assertEqual(post.draft.content, content)
 
 
 LINES = "The harbour lies behind the old town, and the boats leave it early. " * 6
@@ -341,7 +342,9 @@ class PositionTest(EditorCase):
         for theme, (column, edges) in themes.items():
             for position, edge in zip(("left", "right"), edges, strict=True):
                 with self.subTest(theme=theme, position=position):
-                    post = Post(site=self.site, title=position, content=boxed(position))
+                    post = make_entry(
+                        Post, site=self.site, draft__title=position, draft__content=boxed(position)
+                    )
                     post.publish()
                     self.site.theme = theme
                     self.site.save()
@@ -358,7 +361,7 @@ class PositionTest(EditorCase):
 
     def test_in_the_editor(self):
         self.page.set_viewport_size({"width": 1100, "height": 900})
-        post = Post.objects.create(site=self.site, author=self.user, content=boxed("regular"))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=boxed("regular"))
         self.open(post)
         self.text.locator("aside").click()
         toolbar = self.page.get_by_role("toolbar", name="Block")
@@ -386,7 +389,7 @@ class PositionTest(EditorCase):
                 empty = node("paragraph")
                 box = node("infobox", paragraph(LINES), empty, position=position)
                 content = document(paragraph("Above"), box, empty, paragraph("Beside"))
-                post = Post.objects.create(site=self.site, author=self.user, content=content)
+                post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
                 self.open(post)
                 plus = self.page.get_by_role("button", name="Insert a block")
                 for line in (self.text.locator("> p").nth(1), self.text.locator("aside p").last):

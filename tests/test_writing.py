@@ -2,12 +2,10 @@
 import json
 import re
 from datetime import UTC, datetime, timedelta
-from importlib import import_module
 from pathlib import Path
-from typing import Any, cast
+from typing import Any
 from unittest import mock
 
-from django.apps import apps
 from django.conf import settings
 from django.db import connection
 from django.test import SimpleTestCase, TestCase
@@ -18,6 +16,7 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from model_bakery import baker
 
+from tests.entries import make_entry, update_draft
 from chapisho import tasks, writing
 from chapisho.models import Entry, Image, Membership, Page, Post, Site, User
 
@@ -42,14 +41,22 @@ class WritingCase(TestCase):
         return self.people[role]
 
     def entry(self, model: type[Post | Page] = Post, **fields: Any) -> Post | Page:
-        values: dict[str, Any] = {"site": self.site, "title": "Hello", "revision": 1} | fields
-        return cast(Post | Page, baker.make(model, **values))
+        values: dict[str, Any] = {
+            "site": self.site,
+            "draft__title": "Hello",
+            "draft__revision": 1,
+        } | fields
+        return make_entry(model, **values)
 
     def url(self, name: str, entry: Entry) -> str:
         return reverse(f"{name}_{entry._meta.model_name}", args=[entry.site.slug, entry.pk])
 
     def save(self, entry: Entry, **changes):
-        state = {"title": "New", "content": written("a"), "revision": entry.revision} | changes
+        state = {
+            "title": "New",
+            "content": written("a"),
+            "revision": entry.draft.revision,
+        } | changes
         url = self.url("save", entry)
         return self.client.post(url, json.dumps(state), content_type="application/json")
 
@@ -77,33 +84,35 @@ class SaveTest(WritingCase):
         self.assertEqual(response.json(), {"revision": 2, "slug": "a-title"})
 
         post.refresh_from_db()
-        self.assertEqual((post.title, post.content), ("A title", written("Text")))
+        self.assertEqual((post.draft.title, post.draft.content), ("A title", written("Text")))
 
     def test_readers_of_a_published_post_see_nothing_of_it(self):
         user = self.sign_in(Role.AUTHOR)
         post = self.entry(
             author=user,
-            title="Old",
+            draft__title="Old",
             status="published",
             slug="old",
             published_at=timezone.now(),
-            public_title="Old",
-            public_content=written("old"),
+            title="Old",
+            content=written("old"),
         )
 
         self.assertEqual(self.save(post).status_code, 200)
         post.refresh_from_db()
-        self.assertEqual((post.title, post.public_title), ("New", "Old"))
-        self.assertEqual(post.public_content, written("old"))
+        self.assertEqual((post.draft.title, post.title), ("New", "Old"))
+        self.assertEqual(post.content, written("old"))
 
     def test_an_older_state_never_overwrites_a_newer_one(self):
-        post = self.entry(author=self.sign_in(Role.AUTHOR), revision=5, content=written("newer"))
+        post = self.entry(
+            author=self.sign_in(Role.AUTHOR), draft__revision=5, draft__content=written("newer")
+        )
         self.assertEqual(self.save(post, revision=4).status_code, 409)
         # A revision nobody handed out, such as after a restored backup.
         self.assertEqual(self.save(post, revision=6).status_code, 409)
 
         post.refresh_from_db()
-        self.assertEqual((post.revision, post.content), (5, written("newer")))
+        self.assertEqual((post.draft.revision, post.draft.content), (5, written("newer")))
 
     def test_a_repeated_request_is_no_conflict(self):
         # The browser sends the same state again when the answer got lost.
@@ -136,7 +145,7 @@ class SaveTest(WritingCase):
                 self.assertEqual(response.status_code, 400)
 
         post.refresh_from_db()
-        self.assertEqual((post.title, post.revision), ("Hello", 1))
+        self.assertEqual((post.draft.title, post.draft.revision), ("Hello", 1))
 
     def test_who_may_save(self):
         mine, theirs = "mine", "theirs"
@@ -171,7 +180,7 @@ class SaveTest(WritingCase):
                     status=status,
                     slug=status,
                     published_at=timezone.now(),
-                    public_content={},
+                    content={},
                 )
                 self.assertEqual(self.save(post).status_code, answer)
                 self.assertEqual(self.client.get(self.url("edit", post)).status_code, answer)
@@ -207,21 +216,21 @@ class NewEntryTest(WritingCase):
         old, new = timezone.now() - timedelta(days=31), timezone.now()
         for model in (Post, Page):
             for revision, created_at in ((0, old), (0, new), (1, old)):
-                entry = self.entry(model, revision=revision)
+                entry = self.entry(model, draft__revision=revision)
                 model.objects.filter(pk=entry.pk).update(created_at=created_at)
 
         tasks.prune_unwritten_entries.call()
         for model in (Post, Page):
-            left = {(entry.revision, entry.created_at) for entry in model.objects.all()}
+            left = {(entry.draft.revision, entry.created_at) for entry in model.objects.all()}
             self.assertEqual(left, {(0, new), (1, old)})
 
 
 class ListTest(WritingCase):
     def test_the_posts_of_a_site(self):
         user = self.sign_in(Role.CONTRIBUTOR)
-        mine = self.entry(author=user, title="Mine")
-        self.entry(author=self.people[Role.ADMIN], title="Theirs")
-        self.entry(site=self.other_site, author=user, title="Elsewhere")
+        mine = self.entry(author=user, draft__title="Mine")
+        self.entry(author=self.people[Role.ADMIN], draft__title="Theirs")
+        self.entry(site=self.other_site, author=user, draft__title="Elsewhere")
 
         response = self.client.get(reverse("posts", args=["ada"]))
         self.assertContains(response, self.url("edit", mine))
@@ -240,7 +249,7 @@ class ListTest(WritingCase):
             status="published",
             slug="a",
             published_at=timezone.now(),
-            public_content={},
+            content={},
         )
         response = self.client.get(reverse("posts", args=["ada"]))
         self.assertContains(response, "Hello")
@@ -248,7 +257,7 @@ class ListTest(WritingCase):
 
     def test_the_state_of_a_post(self):
         self.sign_in(Role.EDITOR)
-        public = {"public_content": {}, "content": {}, "public_title": "Hello"}
+        public = {"content": {}, "draft__content": {}, "title": "Hello"}
         now = timezone.now()
         later = now + timedelta(days=1)
         states: dict[str, tuple[str, dict[str, Any]]] = {
@@ -274,13 +283,14 @@ class ListTest(WritingCase):
     def test_a_post_shows_when_it_appears_and_when_it_changed(self):
         self.sign_in(Role.EDITOR)
         now = timezone.now()
-        post = self.entry(slug="a", status="published", published_at=now, public_content={})
+        post = self.entry(slug="a", status="published", published_at=now, content={})
         url, change = reverse("posts", args=["ada"]), now - timedelta(days=2)
 
         for days, words in ((3, "Appears on"), (-1, "Published on")):
             with self.subTest(days=days):
                 date = now + timedelta(days=days)
-                Post.objects.filter(pk=post.pk).update(published_at=date, updated_at=change)
+                Post.objects.filter(pk=post.pk).update(published_at=date)
+                update_draft(post, updated_at=change)
                 response = self.client.get(url)
                 shown = date_format(timezone.localtime(date), "SHORT_DATETIME_FORMAT")
                 changed = date_format(timezone.localtime(change), "SHORT_DATETIME_FORMAT")
@@ -310,21 +320,24 @@ class ListTest(WritingCase):
         cases: dict[str, tuple[str | None, dict[str, Any]]] = {
             "the chosen one": (
                 "chosen",
-                {"content": text, "cover": cover, "card_image": images["chosen"]},
+                {"draft__content": text, "draft__cover": cover, "card_image": images["chosen"]},
             ),
             "a drawn card": (
                 "cover",
                 {
-                    "content": text,
-                    "cover": cover,
+                    "draft__content": text,
+                    "draft__cover": cover,
                     "card_image": images["chosen"],
                     "card_is_drawn": True,
                 },
             ),
-            "the cover": ("cover", {"content": text, "cover": cover}),
-            "the first in the text": ("first", {"content": text}),
-            "one of another site": ("second", {"content": showing(foreign, images["second"])}),
-            "none": (None, {"content": written("a")}),
+            "the cover": ("cover", {"draft__content": text, "draft__cover": cover}),
+            "the first in the text": ("first", {"draft__content": text}),
+            "one of another site": (
+                "second",
+                {"draft__content": showing(foreign, images["second"])},
+            ),
+            "none": (None, {"draft__content": written("a")}),
         }
         for case, (name, fields) in cases.items():
             with self.subTest(case):
@@ -337,7 +350,7 @@ class ListTest(WritingCase):
     def test_the_kind_of_a_post(self):
         self.sign_in(Role.EDITOR)
         for kind in Post.Kind:
-            self.entry(kind=kind, title=f"My {kind}")
+            self.entry(kind=kind, draft__title=f"My {kind}")
         response = self.client.get(reverse("posts", args=["ada"]))
         for kind in Post.Kind:
             with self.subTest(kind):
@@ -347,11 +360,13 @@ class ListTest(WritingCase):
     def test_the_filter_for_each_state(self):
         self.sign_in(Role.EDITOR)
         now = timezone.now()
-        public: dict[str, Any] = {"status": "published", "public_content": {}}
-        self.entry(title="My draft")
-        self.entry(title="My review", status="review")
-        self.entry(title="My published", slug="a", published_at=now, **public)
-        self.entry(title="My scheduled", slug="b", published_at=now + timedelta(days=1), **public)
+        public: dict[str, Any] = {"status": "published", "content": {}}
+        self.entry(draft__title="My draft")
+        self.entry(draft__title="My review", status="review")
+        self.entry(draft__title="My published", slug="a", published_at=now, **public)
+        self.entry(
+            draft__title="My scheduled", slug="b", published_at=now + timedelta(days=1), **public
+        )
 
         url, stages = reverse("posts", args=["ada"]), ["draft", "review", "scheduled", "published"]
         self.assertContains(self.client.get(url), 'truncate">My ', count=4)
@@ -366,9 +381,13 @@ class ListTest(WritingCase):
     def test_the_search_finds_every_word_somewhere_in_the_entry(self):
         self.sign_in(Role.EDITOR)
         caption = {"root": {"type": "root", "children": [{"type": "image", "caption": "Harbour"}]}}
-        first = self.entry(title="Entry one", content=written("A Zugfahrt north"))
-        self.entry(title="Entry two", excerpt="By Zug", content=caption, kind="photo")
-        self.entry(title="Entry three", reference="https://a.example/", reference_title="100% tea")
+        first = self.entry(draft__title="Entry one", draft__content=written("A Zugfahrt north"))
+        self.entry(
+            draft__title="Entry two", draft__excerpt="By Zug", draft__content=caption, kind="photo"
+        )
+        self.entry(
+            draft__title="Entry three", reference="https://a.example/", reference_title="100% tea"
+        )
 
         def found(query: str) -> set[str]:
             response = self.client.get(reverse("posts", args=["ada"]), {"q": query})
@@ -391,7 +410,10 @@ class ListTest(WritingCase):
                 self.assertEqual(found(query), expected)
 
         # A name copied from a Mac has its accents as characters of their own.
-        self.entry(title="Entry four Gru\u0308\u00dfe", cover={"image": 1, "caption": "Lighthouse"})
+        self.entry(
+            draft__title="Entry four Gru\u0308\u00dfe",
+            draft__cover={"image": 1, "caption": "Lighthouse"},
+        )
         self.assertEqual(found("Gr\u00fc\u00dfe"), {"four"})
         self.assertEqual(found("Gru\u0308\u00dfe"), {"four"})
         self.assertEqual(found("lighthouse"), {"four"})
@@ -403,7 +425,7 @@ class ListTest(WritingCase):
 
     def test_a_search_reads_all_texts_once(self):
         self.sign_in(Role.EDITOR)
-        self.entry(title="Hello", content=written("Tea"))
+        self.entry(draft__title="Hello", draft__content=written("Tea"))
 
         with CaptureQueriesContext(connection) as queries:
             self.client.get(reverse("posts", args=["ada"]), {"q": "tea"})
@@ -413,27 +435,11 @@ class ListTest(WritingCase):
         self.assertNotIn("search_text", using[0].partition(" FROM ")[0])
         self.assertIn('"id" IN (', using[1])
 
-    def test_the_migration_makes_existing_entries_searchable(self):
-        fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"caption": "Rails"}}
-        post, page = (self.entry(model, **fields) for model in (Post, Page))
-        changed = post.updated_at
-        for model in (Post, Page):
-            model.objects.update(search_text="")
-
-        migration = import_module("chapisho.migrations.0025_search_text")
-        with connection.schema_editor() as editor:
-            migration.fill(apps, editor)
-
-        for entry in (post, page):
-            entry.refresh_from_db()
-            self.assertEqual(entry.search_text, "Hello North Zugfahrt Rails")
-        self.assertEqual(post.updated_at, changed)
-
     def test_the_search_and_the_status_work_together(self):
         self.sign_in(Role.EDITOR)
-        self.entry(title="Tea one")
-        self.entry(title="Tea two", status="review")
-        self.entry(title="Milk", status="review")
+        self.entry(draft__title="Tea one")
+        self.entry(draft__title="Tea two", status="review")
+        self.entry(draft__title="Milk", status="review")
 
         response = self.client.get(reverse("posts", args=["ada"]), {"q": "tea", "status": "review"})
         self.assertContains(response, "Tea two")
@@ -448,7 +454,7 @@ class ListTest(WritingCase):
     def test_the_filter_for_each_kind(self):
         self.sign_in(Role.EDITOR)
         for kind in Post.Kind:
-            self.entry(title=f"My {kind}", kind=kind)
+            self.entry(draft__title=f"My {kind}", kind=kind)
 
         url = reverse("posts", args=["ada"])
         for kind in Post.Kind:
@@ -460,7 +466,7 @@ class ListTest(WritingCase):
         self.assertContains(self.client.get(url, {"kind": "x"}), 'truncate">My ', count=4)
 
         # Pages have no kind.
-        self.entry(Page, title="My page")
+        self.entry(Page, draft__title="My page")
         response = self.client.get(reverse("pages", args=["ada"]), {"kind": "note"})
         self.assertContains(response, "My page")
         self.assertNotContains(response, 'name="kind"')
@@ -468,7 +474,7 @@ class ListTest(WritingCase):
     def test_the_filter_for_a_year_and_a_month(self):
         self.sign_in(Role.EDITOR)
         Site.objects.filter(pk=self.site.pk).update(time_zone="Europe/Berlin")
-        public: dict[str, Any] = {"status": "published", "public_content": {}}
+        public: dict[str, Any] = {"status": "published", "content": {}}
         # In Berlin the new year has begun.
         dates = {
             "new year": datetime(2025, 12, 31, 23, 30, tzinfo=UTC),
@@ -476,11 +482,11 @@ class ListTest(WritingCase):
             "may": datetime(2025, 5, 5, tzinfo=UTC),
         }
         for title, date in dates.items():
-            self.entry(title=f"My {title}", slug=slugify(title), published_at=date, **public)
+            self.entry(draft__title=f"My {title}", slug=slugify(title), published_at=date, **public)
         # A draft counts by its last change.
-        draft = self.entry(title="My draft")
-        Post.objects.filter(pk=draft.pk).update(updated_at=datetime(2025, 5, 9, tzinfo=UTC))
-        self.entry(site=self.other_site, title="Elsewhere")
+        draft = self.entry(draft__title="My draft")
+        update_draft(draft, updated_at=datetime(2025, 5, 9, tzinfo=UTC))
+        self.entry(site=self.other_site, draft__title="Elsewhere")
 
         url = reverse("posts", args=["ada"])
         for period, titles in {
@@ -544,14 +550,14 @@ class ListTest(WritingCase):
 
         # A link with an empty field would replace the address too, and Back would skip a page.
         for number in range(writing.PER_PAGE + 1):
-            self.entry(title=f"Tea {number}")
+            self.entry(draft__title=f"Tea {number}")
         response = self.client.get(f"{url}?q=tea&status=")
         self.assertContains(response, 'href="?q=tea&amp;page=2"')
 
     def test_a_long_list_has_pages(self):
         self.sign_in(Role.EDITOR)
         for number in range(writing.PER_PAGE + 1):
-            self.entry(title=f"Post number {number:02}")
+            self.entry(draft__title=f"Post number {number:02}")
 
         url = reverse("posts", args=["ada"])
         self.assertContains(self.client.get(url), 'truncate">Post number', count=writing.PER_PAGE)
@@ -575,7 +581,7 @@ class ListTest(WritingCase):
             image = baker.make(Image, site=self.site, file="a.jpg", width=4, height=3)
             shown = {"type": "image", "image": image.pk}
             content = {"root": {"type": "root", "children": [shown]}}
-            self.entry(author=baker.make(User), content=content)
+            self.entry(author=baker.make(User), draft__content=content)
         with self.assertNumQueries(len(one)):
             self.client.get(url)
 
@@ -589,7 +595,7 @@ class EditorPageTest(WritingCase):
         )
         blocks = [{"type": "image", "image": number} for number in (image.pk, foreign.pk)]
         content = {"root": {"type": "root", "children": blocks}}
-        post = self.entry(author=user, content=content, revision=7)
+        post = self.entry(author=user, draft__content=content, draft__revision=7)
 
         data = self.data(self.client.get(self.url("edit", post)))
         self.assertEqual((data["content"], data["revision"]), (content, 7))
@@ -651,7 +657,7 @@ class ImageRightsTest(WritingCase):
             return {"root": {"type": "root", "children": blocks}}
 
         # An editor put one of the images into the post, and the contributor writes on.
-        post = self.entry(author=user, content=showing(placed))
+        post = self.entry(author=user, draft__content=showing(placed))
         self.assertEqual(self.save(post, content=showing(placed, own)).status_code, 200)
         response = self.save(post, content=showing(own, foreign), revision=2)
         self.assertEqual(response.status_code, 400)
@@ -674,8 +680,8 @@ class ImageRightsTest(WritingCase):
             block = {"type": "image", "image": image.pk}
             return {"root": {"type": "root", "children": [block]}}
 
-        post = self.entry(author=user, content=showing(placed))
-        other = self.entry(author=user, content=showing(placed))
+        post = self.entry(author=user, draft__content=showing(placed))
+        other = self.entry(author=user, draft__content=showing(placed))
         data, others = (self.data(self.client.get(self.url("edit", e))) for e in (post, other))
         self.assertEqual(self.save(post, content={}).status_code, 200)
 

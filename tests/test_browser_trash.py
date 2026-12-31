@@ -7,7 +7,8 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Domain, Membership, Mention, Post, Site, User
+from chapisho.models import Domain, Membership, Mention, Post, PostDraft, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import single
 from tests.test_writing import written
@@ -23,7 +24,13 @@ class TrashTest(BrowserTestCase):
         self.editor = baker.make(User)
         baker.make(Membership, user=self.editor, site=self.site, role="editor")
         for title in ("Sea", "Sun", "Tea"):
-            post = Post(site=self.site, title=title, revision=1, content=written("Text"))
+            post = make_entry(
+                Post,
+                site=self.site,
+                draft__title=title,
+                draft__revision=1,
+                draft__content=written("Text"),
+            )
             post.publish()
             post.take_address("")
         port = urlsplit(self.live_server_url).port
@@ -62,7 +69,7 @@ class TrashTest(BrowserTestCase):
         expect(page.get_by_role("heading", name="Tea")).to_be_visible()
 
     def test_a_search_selects_no_other_row(self):
-        post = Post.objects.get(title="Sea")
+        post = Post.objects.get(draft__title="Sea")
         post.set_tags(["Sea", "Sun", "Tea"])
         for title in ("Sea", "Sun", "Tea"):
             baker.make(Mention, site=self.site, post=post, author_name=title, status="waiting")
@@ -85,7 +92,7 @@ class TrashTest(BrowserTestCase):
 
     def test_a_row_with_unpublished_changes_fits_a_phone(self):
         page = self.page
-        Post.objects.filter(title="Tea").update(title="Green tea")
+        PostDraft.objects.filter(title="Tea").update(title="Green tea")
         self.context.add_cookies([{"name": "django_language", "value": "de", "url": self.url("/")}])
         page.set_viewport_size({"width": 360, "height": 800})
         page.goto(self.url("/studio/sites/ada/posts/"))
@@ -95,7 +102,7 @@ class TrashTest(BrowserTestCase):
         self.assertEqual(page.evaluate("document.documentElement.scrollWidth"), 360)
 
     def test_the_states_of_all_rows_end_at_the_same_place(self):
-        Post.objects.filter(title="Tea").update(title="Green tea")
+        PostDraft.objects.filter(title="Tea").update(title="Green tea")
         self.page.reload()
 
         badges = self.page.locator("li .badge")
@@ -116,7 +123,7 @@ class TrashTest(BrowserTestCase):
         self.bar.get_by_role("button", name="Delete", exact=True).click()
         self.button("Delete for good (2)").click()
         expect(page.get_by_text("2 entries are deleted.")).to_be_visible()
-        self.assertEqual([post.title for post in Post.everything.all()], ["Tea"])
+        self.assertEqual([post.draft.title for post in Post.everything.all()], ["Tea"])
 
     def test_the_rest_of_the_row_opens_the_editor(self):
         # The link of the title lies above this text.
@@ -125,7 +132,7 @@ class TrashTest(BrowserTestCase):
 
     def test_an_image_or_a_placeholder_stands_before_the_title(self):
         image = stored_image(self.site, self.editor, image_file())
-        Post.objects.filter(title="Sea").update(content=single(image))
+        PostDraft.objects.filter(title="Sea").update(content=single(image))
         for width in (1280, 360):
             with self.subTest(width):
                 self.page.set_viewport_size({"width": width, "height": 800})

@@ -11,6 +11,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, Link, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -25,7 +26,9 @@ class SkipLinkTest(BrowserTestCase):
         self.site = Site.objects.create(name="Ada", slug="ada")
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         Link.objects.create(site=self.site, place="menu", title="About", url="https://a.example")
-        self.post = Post(site=self.site, title="Fog", slug="fog", content=written("a"))
+        self.post = make_entry(
+            Post, site=self.site, draft__title="Fog", slug="fog", draft__content=written("a")
+        )
         self.post.publish(timezone.now())
 
     def assert_skips(self) -> None:

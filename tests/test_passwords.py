@@ -13,6 +13,7 @@ from django.utils import timezone
 from chapisho import passwords
 from chapisho.forms import AccessForm, DetailsForm
 from chapisho.models import HourlyCount, Page, Post, Site
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role
@@ -23,7 +24,9 @@ PASSWORD = "fög & sea"
 
 class ReadingTest(BlogCase):
     def setUp(self):
-        self.post = self.published(title="Fog", text="words for friends", excerpt="In short")
+        self.post = self.published(
+            draft__title="Fog", text="words for friends", draft__excerpt="In short"
+        )
         self.post.set_unlisted(is_unlisted=True)
         self.set_password(self.post, PASSWORD)
         self.path = f"/{self.post.address}/"
@@ -85,7 +88,7 @@ class ReadingTest(BlogCase):
 
     def test_the_cookie_of_one_post_opens_no_other(self):
         self.enter(PASSWORD)
-        other = self.published(title="Rain", text="other words", slug="rain")
+        other = self.published(draft__title="Rain", text="other words", slug="rain")
         other.set_unlisted(is_unlisted=True)
         self.set_password(other, PASSWORD)
         for post, name in ((self.post, "words for friends"), (other, "Password")):
@@ -234,11 +237,11 @@ class PasswordManagerTest(SimpleTestCase):
 class MigrationTest(TestCase):
     def test_a_stored_password_becomes_a_hash(self):
         site = Site.objects.create(name="ada", slug="ada")
-        post = Post(site=site)
+        post = make_entry(Post, site=site)
         post.set_unlisted(is_unlisted=True)
         post.password = "sea of fog"
         post.save()
-        without = Post.objects.create(site=site)
+        without = make_entry(Post, site=site)
         migration = import_module("chapisho.migrations.0048_hash_post_passwords")
         migration.hash_passwords(apps, None)
         for each in (post, without):

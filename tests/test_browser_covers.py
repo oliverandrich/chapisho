@@ -7,6 +7,7 @@ from model_bakery import baker
 from playwright.sync_api import FilePayload, Route, expect
 
 from chapisho.models import Domain, Image, Post, Site
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.utils import image_file, stored_image
 
@@ -31,7 +32,7 @@ class CoverTest(EditorCase):
     def cover(self, post: Post) -> dict:
         expect(self.section).to_have_attribute("aria-busy", "false")
         self.saved(post)
-        return post.cover
+        return post.draft.cover
 
     def test_a_cover_is_added_described_and_removed(self):
         post = self.new_post()
@@ -191,7 +192,7 @@ class CoverTest(EditorCase):
         old = stored_image(self.site, self.user, image_file((900, 600)))
         Image.objects.filter(pk=old.pk).update(alt="Fog")
         cover = {"image": old.pk, "caption": ""}
-        post = Post.objects.create(site=self.site, author=self.user, cover=cover)
+        post = make_entry(Post, site=self.site, author=self.user, draft__cover=cover)
         self.open(post)
         expect(self.picture).to_have_attribute("alt", "Fog")
 
@@ -205,7 +206,7 @@ class CoverTest(EditorCase):
             Image, site=self.site, file="images/x.jpg", width=4, height=3, uploaded_by=self.user
         )
         cover = {"image": image.pk, "caption": ""}
-        post = Post.objects.create(site=self.site, author=self.user, cover=cover)
+        post = make_entry(Post, site=self.site, author=self.user, draft__cover=cover)
         held: list[Route] = []
         self.page.route("**/lexical.mjs", held.append)
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
@@ -216,11 +217,11 @@ class CoverTest(EditorCase):
         held[0].continue_()
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         post.refresh_from_db()
-        self.assertEqual(post.cover, cover | {"caption": "Early"})
+        self.assertEqual(post.draft.cover, cover | {"caption": "Early"})
 
     def test_a_cover_deleted_meanwhile_can_be_removed(self):
-        post = Post.objects.create(
-            site=self.site, author=self.user, cover={"image": 1, "caption": ""}
+        post = make_entry(
+            Post, site=self.site, author=self.user, draft__cover={"image": 1, "caption": ""}
         )
         self.open(post)
         expect(self.section.get_by_role("alert")).to_contain_text("no longer exists")

@@ -12,7 +12,8 @@ from django.utils import timezone
 from model_bakery import baker
 
 from chapisho import content
-from chapisho.models import Entry, Folder, Image, Membership, Page, Post, Site, User
+from chapisho.models import Folder, Image, Membership, Page, Post, PostDraft, Site, User
+from tests.entries import make_entry
 from tests.test_writing import Role, WritingCase, written
 from tests.utils import image_file, stored_image
 
@@ -66,11 +67,11 @@ class MediaTest(WritingCase):
         self.sign_in(Role.EDITOR)
         self.image(name="unused")
         shown = {name: self.image(name=name) for name in ("a", "b", "c", "d", "e", "g")}
-        self.entry(content=single(shown["a"]))
+        self.entry(draft__content=single(shown["a"]))
         gallery = showing({"type": "gallery", "images": [{"image": shown["b"].pk}]})
-        self.entry(Page, content=gallery)
-        self.entry(content=written("x"), public_content=single(shown["c"]))
-        self.entry(cover={"image": shown["d"].pk})
+        self.entry(Page, draft__content=gallery)
+        self.entry(draft__content=written("x"), content=single(shown["c"]))
+        self.entry(draft__cover={"image": shown["d"].pk})
         self.entry(card_image=shown["e"])
         self.site.card_background = shown["g"]
         self.site.card_style = "background"
@@ -96,7 +97,7 @@ class MediaTest(WritingCase):
             "images": [{"image": photo.pk}],
             "linkImage": preview.pk,
         }
-        for name in ("content", "public_content"):
+        for name in ("content", "content"):
             with self.subTest(name):
                 fields = {"content": written("x")} | {name: showing(node)}
                 self.entry(Post, **fields)
@@ -108,7 +109,7 @@ class MediaTest(WritingCase):
     def test_several_go_at_once_and_those_in_use_stay(self):
         self.sign_in(Role.EDITOR)
         kept, *others = [self.image() for _number in range(4)]
-        self.entry(content=single(kept))
+        self.entry(draft__content=single(kept))
         foreign = self.image(site=self.other_site)
 
         response = self.delete(kept, foreign, *others, query="?q=x&page=2")
@@ -154,12 +155,12 @@ class MediaTest(WritingCase):
             (Post, {"content": single(image)}),
             (Post, {"content": gallery}),
             (Page, {"content": single(image)}),
-            # Readers still see it, although the working copy has another text.
-            (Post, {"content": written("a"), "public_content": single(image)}),
+            # Readers still see it, although the draft has another text.
+            (Post, {"draft__content": written("a"), "content": single(image)}),
         ]
         for model, fields in uses:
             with self.subTest(model=model, fields=fields):
-                entry = self.entry(model, title="Holiday", **fields)
+                entry = self.entry(model, draft__title="Holiday", **fields)
                 self.assertContains(self.page(), "In use: </span>1")
                 self.assertRedirects(self.delete(image), reverse("media", args=["ada"]))
                 self.assertTrue(Image.objects.filter(pk=image.pk).exists())
@@ -175,7 +176,7 @@ class MediaTest(WritingCase):
         for value in ([image.pk], {"a": 1}, True, str(image.pk), image.pk):
             with self.subTest(value=value):
                 paragraph = {"type": "paragraph", "children": [], "image": value}
-                self.entry(content=showing(paragraph))
+                self.entry(draft__content=showing(paragraph))
                 response = self.page()
                 self.assertEqual(response.status_code, 200)
                 self.assertNotContains(response, "In use")
@@ -211,7 +212,7 @@ class MediaTest(WritingCase):
         image = self.image(name="used")
         self.image(name="unused")
         for title in ("One", "Two"):
-            self.entry(title=title, content=single(image))
+            self.entry(draft__title=title, draft__content=single(image))
         self.site.card_background, self.site.card_style = image, "background"
         self.site.save()
 
@@ -237,7 +238,9 @@ class MediaTest(WritingCase):
     def test_a_use_in_the_post_of_another_names_no_title(self):
         author = self.sign_in(Role.AUTHOR)
         image = self.image(uploaded_by=author)
-        self.entry(author=self.people[Role.EDITOR], title="Secret", content=single(image))
+        self.entry(
+            author=self.people[Role.EDITOR], draft__title="Secret", draft__content=single(image)
+        )
         response = self.page()
         self.assertContains(response, "In use")
         self.assertNotContains(response, "Secret")
@@ -252,12 +255,12 @@ class MediaTest(WritingCase):
                 self.page()
             return len(queries)
 
-        self.entry(content=single(self.image(uploaded_by=self.people[Role.AUTHOR])))
+        self.entry(draft__content=single(self.image(uploaded_by=self.people[Role.AUTHOR])))
         self.page()
         before = count()
         for _number in range(5):
             image = self.image(uploaded_by=baker.make("chapisho.User"))
-            self.entry(content=single(image))
+            self.entry(draft__content=single(image))
         self.assertEqual(count(), before)
 
     def test_saving_locks_the_images_it_adds(self):
@@ -275,7 +278,7 @@ class DeletionDuringSaveTest(TransactionTestCase):
         site = Site.objects.create(name="ada", slug="ada")
         user = baker.make(User)
         baker.make(Membership, user=user, site=site, role=Role.EDITOR)
-        post = Post.objects.create(site=site, author=user)
+        post = make_entry(Post, site=site, author=user)
         image = baker.make(Image, site=site, file="images/x.jpg", width=4, height=3)
 
         def delete() -> None:
@@ -287,15 +290,15 @@ class DeletionDuringSaveTest(TransactionTestCase):
         saver = self.client_class()
         saver.force_login(user)
         state = {"title": "", "content": single(image), "revision": 0}
-        stored = Entry.save
+        stored = PostDraft.save
 
-        def slow_save(entry, **kwargs) -> None:
+        def slow_save(draft, **kwargs) -> None:
             # The deletion arrives after the checks of the save, and before its commit.
             thread.start()
             thread.join(0.5)
-            stored(entry, **kwargs)
+            stored(draft, **kwargs)
 
-        with mock.patch.object(Entry, "save", slow_save):
+        with mock.patch.object(PostDraft, "save", slow_save):
             url = reverse("save_post", args=["ada", post.pk])
             response = saver.post(url, json.dumps(state), content_type="application/json")
         thread.join(10)
@@ -331,7 +334,9 @@ class KindTest(WritingCase):
 
     def test_the_list_shows_the_beginning_of_a_text_without_a_title(self):
         self.sign_in(Role.EDITOR)
-        self.entry(title="", kind="note", content=written("Fish & <chips> " + "x " * 200))
+        self.entry(
+            draft__title="", kind="note", draft__content=written("Fish & <chips> " + "x " * 200)
+        )
         response = self.client.get(reverse("posts", args=["ada"]))
         self.assertContains(response, "Fish &amp; &lt;chips&gt; x")
         self.assertContains(response, "Note")
@@ -339,7 +344,9 @@ class KindTest(WritingCase):
 
     def test_a_note_gets_an_address_without_a_title(self):
         user = self.sign_in(Role.AUTHOR)
-        post = self.entry(author=user, title="", kind="note", content=written("Hi"), slug="note")
+        post = self.entry(
+            author=user, draft__title="", kind="note", draft__content=written("Hi"), slug="note"
+        )
         post.publish(timezone.now())
         self.assertTrue(Post.objects.all().public().exists())
 

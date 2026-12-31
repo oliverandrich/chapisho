@@ -124,9 +124,9 @@ class PageFilesCase(PageCacheCase):
 class WrittenTest(PageFilesCase):
     def test_a_whole_blog(self):
         for number in range(10):
-            self.published(title=f"Post {number}", slug=f"p{number}")
+            self.published(draft__title=f"Post {number}", slug=f"p{number}")
         self.post.set_tags(["Sea"])
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
         ada = baker.make(User, name="Ada", slug="ada")
         Post.objects.filter(site=self.site).update(author=ada)
@@ -151,7 +151,7 @@ class WrittenTest(PageFilesCase):
         series = Series.objects.create(site=self.site, name="Trip", slug="trip")
         Post.objects.filter(pk=self.post.pk).update(author=ada, series=series)
         self.post.set_tags(["Sea"])
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         self.update()
 
         names = self.names()
@@ -167,13 +167,13 @@ class WrittenTest(PageFilesCase):
     def test_the_start_page_follows_the_authors(self):
         ada = baker.make(User, name="Ada", slug="ada", is_superuser=True)
         ProfileLink.objects.create(user=ada, url="https://a.example/@ada", service="mastodon")
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         Site.objects.filter(pk=self.site.pk).update(start_page=page, shows_authors=True)
         self.site.refresh_from_db()
         self.update()
         self.assertNotIn("https://a.example/@ada", self.text("index.html"))
         # A post changes the lists, and a start page is none.
-        self.published(title="Rain", slug="rain", author=ada)
+        self.published(draft__title="Rain", slug="rain", author=ada)
         self.update()
         self.assertIn("https://a.example/@ada", self.text("index.html"))
 
@@ -192,7 +192,7 @@ class WrittenTest(PageFilesCase):
     def test_markdown_for_blogs_that_support_bots(self):
         Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.SUPPORT)
         self.site.refresh_from_db()
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         Site.objects.filter(pk=self.site.pk).update(start_page=page)
         self.update()
         names = {"llms.txt", f"{self.post.address}/index.md", "about/index.md", "index.md"}
@@ -201,10 +201,10 @@ class WrittenTest(PageFilesCase):
         self.assertNotIn("about/index.html", self.names())
 
     def test_what_only_django_may_answer(self):
-        draft = self.entry(Post, title="Draft", slug="draft")
-        later = self.published(title="Later", slug="later")
+        draft = self.entry(Post, draft__title="Draft", slug="draft")
+        later = self.published(draft__title="Later", slug="later")
         Post.objects.filter(pk=later.pk).update(published_at=timezone.now() + timedelta(days=1))
-        locked = self.published(title="Locked", slug="locked")
+        locked = self.published(draft__title="Locked", slug="locked")
         locked.set_unlisted(is_unlisted=True)
         locked.password = make_password("tea")
         locked.save()
@@ -222,7 +222,8 @@ class WrittenTest(PageFilesCase):
 
     def test_a_build_that_fails(self):
         self.update()
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         with mock.patch.object(page_files, "fetch", side_effect=ValueError):
             with self.assertRaises(ValueError):
@@ -232,7 +233,7 @@ class WrittenTest(PageFilesCase):
         self.assertIn("index.html", self.names())
 
     def test_a_start_page_without_markdown(self):
-        page = self.published(Page, title="About", slug="about")
+        page = self.published(Page, draft__title="About", slug="about")
         fields = {"start_page": page, "ai_bots": Site.AIBots.SUPPORT}
         Site.objects.filter(pk=self.site.pk).update(**fields)
         real = page_files.fetch
@@ -314,7 +315,7 @@ class WrittenTest(PageFilesCase):
 class UpdatedTest(PageFilesCase):
     def setUp(self):
         super().setUp()
-        self.other = self.published(title="Other", slug="other")
+        self.other = self.published(draft__title="Other", slug="other")
         self.update()
 
     def fetched(self, change: Callable[[], Any] | None = None) -> set[str]:
@@ -331,7 +332,8 @@ class UpdatedTest(PageFilesCase):
         self.assertEqual((self.root / HOST).resolve(), before)
 
     def test_a_second_worker_does_not_wait_for_the_first(self):
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         folder = self.root / page_files.VERSIONS / str(self.site.pk)
         with (folder / ".lock").open("w") as file:
@@ -340,15 +342,17 @@ class UpdatedTest(PageFilesCase):
         self.assertIn("/", self.fetched())
 
     def test_a_change_during_a_build_is_built_too(self):
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         real = page_files.build
 
         def interrupted(*args):
             real(*args)
             # The task of this change finds the lock taken and leaves.
-            if not Post.objects.filter(pk=self.other.pk, public_title="Snow").exists():
-                self.other.title = "Snow"
+            if not Post.objects.filter(pk=self.other.pk, title="Snow").exists():
+                self.other.draft.title = "Snow"
+                self.other.draft.save()
                 self.other.publish()
 
         with mock.patch.object(page_files, "build", side_effect=interrupted) as build:
@@ -376,7 +380,8 @@ class UpdatedTest(PageFilesCase):
         self.assertIn(name, self.names())
 
     def test_a_changed_post(self):
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         paths = self.fetched()
         self.assertLessEqual({f"/{self.post.address}/", "/", "/archive/", "/feed.xml"}, paths)
@@ -403,12 +408,12 @@ class UpdatedTest(PageFilesCase):
         self.assertIn("Ahoy", self.text(f"{self.post.address}/index.html"))
 
     def test_a_page_changes_the_whole_blog(self):
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         self.assertIn(f"/{self.other.address}/", self.fetched())
 
     def test_a_post_that_is_due_and_one_that_is_gone(self):
         soon = timezone.now() + timedelta(hours=1)
-        later = self.published(title="Later", slug="later", published_at=soon)
+        later = self.published(draft__title="Later", slug="later", published_at=soon)
         Post.objects.filter(pk=later.pk).update(published_at=soon)
         self.update()
         self.assertNotIn("Later", self.text("index.html"))
@@ -434,7 +439,8 @@ class UpdatedTest(PageFilesCase):
         self.assertFalse((self.root / HOST).is_symlink())
 
     def test_a_page_that_fails_leaves_the_others(self):
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         real = page_files.fetch
 
@@ -472,7 +478,7 @@ class CardsTest(PageFilesCase):
 
         # Nothing on the image has changed, so nobody draws it again.
         before = (self.root / HOST / self.card(page)).stat().st_ino
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         with mock.patch.object(page_files, "fetch", wraps=page_files.fetch) as fetch:
             self.update()
         drawn = [call.args[1] for call in fetch.call_args_list if "/card/" in call.args[1]]
@@ -481,7 +487,8 @@ class CardsTest(PageFilesCase):
 
     def test_a_new_title(self):
         former = self.card(f"/{self.post.address}/")
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         self.update()
         name = self.card(f"/{self.post.address}/")
@@ -499,7 +506,7 @@ class CardsTest(PageFilesCase):
 
     def test_the_pages_do_not_wait_for_many_images(self):
         for number in range(3):
-            self.published(title=f"Post {number}", slug=f"p{number}")
+            self.published(draft__title=f"Post {number}", slug=f"p{number}")
         with (
             mock.patch.object(page_files, "DRAWING_SECONDS", 0),
             mock.patch.object(page_files, "enqueue") as enqueue,
@@ -538,7 +545,7 @@ class CardsTest(PageFilesCase):
         self.assertIn(self.card("/"), self.names())
 
     def test_an_image_that_has_changed_meanwhile(self):
-        Post.objects.filter(pk=self.post.pk).update(public_title="Rain")
+        Post.objects.filter(pk=self.post.pk).update(title="Rain")
         name = self.card(f"/{self.post.address}/")
         (self.root / HOST / name).unlink()
         # The build after the change draws the new one.
@@ -547,7 +554,7 @@ class CardsTest(PageFilesCase):
         self.assertNotIn(name, self.names())
 
     def test_an_image_that_fails_does_not_stop_the_others(self):
-        self.published(title="Later", slug="zz")
+        self.published(draft__title="Later", slug="zz")
         real = page_files.fetch
 
         def broken(site, path):
@@ -555,7 +562,8 @@ class CardsTest(PageFilesCase):
                 return mock.Mock(status_code=500)
             return real(site, path)
 
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         with mock.patch.object(page_files, "fetch", side_effect=broken):
             self.update()
@@ -567,7 +575,7 @@ class AtOnceTest(PageFilesCase):
 
     def setUp(self):
         super().setUp()
-        self.other = self.published(title="Other", slug="other")
+        self.other = self.published(draft__title="Other", slug="other")
         self.update()
         self.post_pk = self.post.pk
 
@@ -579,14 +587,16 @@ class AtOnceTest(PageFilesCase):
 
     def test_a_change_appears_without_the_schedule(self):
         with self.captureOnCommitCallbacks(execute=True):
-            self.post.title = "Rain"
+            self.post.draft.title = "Rain"
+            self.post.draft.save()
             self.post.publish()
         self.assertIn("Rain", self.text("index.html"))
 
     def test_a_change_keeps_the_former_files_until_the_new_ones_exist(self):
         before = self.names()
         with self.without_worker(), self.captureOnCommitCallbacks(execute=True):
-            self.post.title = "Rain"
+            self.post.draft.title = "Rain"
+            self.post.draft.save()
             self.post.publish()
         self.assertEqual(self.names(), before)
         self.assertNotIn("Rain", self.text("index.html"))
@@ -659,7 +669,8 @@ class AtOnceTest(PageFilesCase):
             Post.objects.filter(pk=self.other.pk).update(trashed_at=timezone.now())
             return response
 
-        self.post.title = "Rain"
+        self.post.draft.title = "Rain"
+        self.post.draft.save()
         self.post.publish()
         with mock.patch.object(page_files, "fetch", side_effect=withdrawing):
             self.update()

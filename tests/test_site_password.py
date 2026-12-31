@@ -42,11 +42,11 @@ class LockedCase(BlogCase):
         )
 
     def setUp(self):
-        self.post = self.published(title="Fog", text="words for friends")
+        self.post = self.published(draft__title="Fog", text="words for friends")
         self.path = f"/{self.post.address}/"
 
     def unlisted(self, password: str = "") -> Post:
-        post = self.published(title="Rain", text="rainy words", slug="rain")
+        post = self.published(draft__title="Rain", text="rainy words", slug="rain")
         post.set_unlisted(is_unlisted=True)
         post.password = make_password(password) if password else ""
         post.save()
@@ -59,7 +59,7 @@ class LockedCase(BlogCase):
 
 class ReadingTest(LockedCase):
     def test_every_page_shows_the_form_alone(self):
-        self.published(Page, title="Imprint", slug="imprint")
+        self.published(Page, draft__title="Imprint", slug="imprint")
         self.post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
         paths = ("/", "/archive/", "/tag/sea/", "/imprint/", "/page/2/", self.path, "/nothing/")
         for theme in ("default", "plain"):
@@ -123,7 +123,7 @@ class ReadingTest(LockedCase):
                 self.assertRedirects(self.enter(path), path, fetch_redirect_response=False)
 
     def test_another_blog_stays_public(self):
-        self.published(site=self.other, title="Bobs")
+        self.published(site=self.other, draft__title="Bobs")
         self.assertContains(self.get(host="bob.example"), "Bobs")
 
 

@@ -128,11 +128,11 @@ class DetailsTest(EditorCase):
         image = stored_image(self.site, self.user, image_file((2400, 900)))
         post = self.new_post()
         for size in ("wide", "full"):
-            post.content = showing(
+            post.draft.content = showing(
                 single(image)["root"]["children"][0] | {"size": size},
                 {"type": "paragraph", "children": [{"type": "text", "text": "Words"}]},
             )
-            post.save()
+            post.draft.save()
             self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
             block = self.text.locator("[data-size]")
             for width in (2000, 1836, 1500, 1200):
@@ -156,8 +156,8 @@ class DetailsTest(EditorCase):
         for size in ("full", "wide"):
             with self.subTest(size=size):
                 block = single(image)["root"]["children"][0] | {"size": size}
-                post.content = showing(block)
-                post.save()
+                post.draft.content = showing(block)
+                post.draft.save()
                 self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
                 self.resize(1600)
                 figure = self.text.locator("[data-size]")

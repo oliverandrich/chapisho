@@ -9,7 +9,8 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, EntryVersion, Membership, Post, Site, User
-from chapisho.versions import record, versions
+from chapisho.versions import in_progress, record, versions
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -22,14 +23,14 @@ class HistoryTest(BrowserTestCase):
         Domain.objects.create(site=site, host="ada.localhost", is_primary=True)
         editor = baker.make(User)
         baker.make(Membership, user=editor, site=site, role="editor")
-        self.post = Post.objects.create(site=site, author=editor, revision=1)
+        self.post = make_entry(Post, site=site, author=editor, draft__revision=1)
 
         reasons = EntryVersion.Reason
         states = [("First", reasons.PUBLISHED, 30), ("Second", reasons.WRITING, 2)]
         for title, reason, hours in states:
-            self.post.title, self.post.content = title, written(f"{title} text")
-            self.post.save()
-            record(self.post, reason, timezone.now() - timedelta(hours=hours), editor)
+            self.post.draft.title, self.post.draft.content = title, written(f"{title} text")
+            self.post.draft.save()
+            record(in_progress(self.post), reason, timezone.now() - timedelta(hours=hours), editor)
         self.sign_in(editor)
 
     def test_from_the_editor_through_the_versions_and_back(self):
@@ -58,10 +59,12 @@ class HistoryTest(BrowserTestCase):
         post.slug = "first"
         post.publish()
         post.set_tags(["Sea"])
-        record(post, EntryVersion.Reason.WRITING, now - timedelta(hours=1), post.author)
+        record(
+            in_progress(post), EntryVersion.Reason.WRITING, now - timedelta(hours=1), post.author
+        )
         post.set_tags([])
-        post.title, post.content = "Third", written("Third text")
-        post.save()
+        post.draft.title, post.draft.content = "Third", written("Third text")
+        post.draft.save()
 
         page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/versions/"))
         page.get_by_role("button", name="Restore").click()
@@ -82,8 +85,8 @@ class HistoryTest(BrowserTestCase):
         expect(page.get_by_text("Updated. Readers see the new text.")).to_be_visible()
         expect(page.get_by_text("This is an older version.")).to_have_count(0)
         post.refresh_from_db()
-        self.assertEqual(post.public_title, "Second again")
-        self.assertIn("Second text", str(post.public_content))
+        self.assertEqual(post.title, "Second again")
+        self.assertIn("Second text", str(post.content))
         self.assertEqual([tag.name for tag in post.tags.all()], ["Sea"])
 
     def test_all_facts_stand_above_the_text(self):
@@ -91,7 +94,9 @@ class HistoryTest(BrowserTestCase):
         Post.objects.filter(pk=self.post.pk).update(slug="first")
         self.post.refresh_from_db()
         self.post.set_tags(["Sea"])
-        record(self.post, EntryVersion.Reason.WRITING, timezone.now(), self.post.author)
+        record(
+            in_progress(self.post), EntryVersion.Reason.WRITING, timezone.now(), self.post.author
+        )
         page.set_viewport_size({"width": 1280, "height": 800})
         page.goto(self.url(f"/studio/sites/ada/posts/{self.post.pk}/versions/"))
 
@@ -154,8 +159,8 @@ class HistoryTest(BrowserTestCase):
         expect(page.get_by_text("Present state")).to_be_visible()
         present = details.evaluate("(list) => list.offsetTop - list.parentElement.offsetTop")
 
-        post.title = "Third"
-        post.save()
+        post.draft.title = "Third"
+        post.draft.save()
         page.reload()
         expect(page.get_by_role("button", name="Restore")).to_be_visible()
         older = details.evaluate("(list) => list.offsetTop - list.parentElement.offsetTop")

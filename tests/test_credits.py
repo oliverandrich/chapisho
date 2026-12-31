@@ -13,6 +13,7 @@ from chapisho import blog, images
 from chapisho.content import plain_text, render
 from chapisho.forms import ImageForm
 from chapisho.models import Image, Post, Site
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_content import PLAIN, document
 from tests.test_media import showing
@@ -64,8 +65,9 @@ class PageTest(BlogCase):
         return Image.objects.create(site=self.site, file="images/x.jpg", **values)
 
     def post(self, image: Image) -> Post:
-        post = Post(site=self.site, title="Hello", slug="hello")
-        post.content = showing({"type": "image", "image": image.pk, "caption": "At six"})
+        post = make_entry(Post, site=self.site, draft__title="Hello", slug="hello")
+        post.draft.content = showing({"type": "image", "image": image.pk, "caption": "At six"})
+        post.draft.save()
         post.publish(timezone.now() - timedelta(days=9))
         return post
 
@@ -77,7 +79,7 @@ class PageTest(BlogCase):
                 with self.subTest(theme=theme, caption=caption):
                     Post.objects.all().delete()
                     cover = {"image": image.pk, "caption": caption}
-                    post = self.published(cover=cover)
+                    post = self.published(draft__cover=cover)
                     html = self.get(f"/{post.address}/").content.decode()
                     found = html.partition("<figcaption>")[2].partition("</figcaption>")[0]
                     self.assertEqual(found, f'{start}<small class="credit">{LINK}</small>')

@@ -34,7 +34,7 @@ class Section:
 
 
 def first_of(posts: EntryQuerySet) -> list[Post]:
-    return list(posts.select_related("author", "site")[: PER_SECTION + 1])
+    return list(posts.with_drafts().select_related("author", "site")[: PER_SECTION + 1])
 
 
 def sections_of(access: Access) -> list[Section]:
@@ -43,10 +43,10 @@ def sections_of(access: Access) -> list[Section]:
 
     # The posts of the others wait for somebody else, but may still change.
     unfinished = [Status.DRAFT] if decides else [Status.DRAFT, Status.REVIEW]
-    own = posts.filter(author=access.user_id, status__in=unfinished)
+    own = posts.filter(author=access.user_id, status__in=unfinished).last_written_first()
     sections = [Section(_("Go on writing"), first_of(own), Status.DRAFT if decides else "")]
     if decides:
-        reviews = first_of(posts.at_stage(Status.REVIEW))
+        reviews = first_of(posts.at_stage(Status.REVIEW).last_written_first())
         waiting = Mention.objects.filter(site=access.site).waiting()
         first = waiting.with_entries()[:PER_SECTION]
         sections.append(

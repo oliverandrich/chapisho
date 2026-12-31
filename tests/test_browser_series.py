@@ -7,6 +7,7 @@ from django.utils.text import slugify
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, Membership, Post, Series
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_writing import written
 
@@ -18,8 +19,16 @@ class SeriesTest(EditorCase):
         self.first = self.part("First")
 
     def part(self, title: str) -> Post:
-        post = Post(site=self.site, author=self.user, title=title, slug=slugify(title), revision=1)
-        post.content = written(f"Words of {title}")
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.user,
+            draft__title=title,
+            slug=slugify(title),
+            draft__revision=1,
+        )
+        post.draft.content = written(f"Words of {title}")
+        post.draft.save()
         post.publish()
         post.set_series("Walks")
         post.save()
@@ -28,8 +37,13 @@ class SeriesTest(EditorCase):
     def test_from_the_details_to_the_blog(self):
         page = self.page
         details = page.locator("#details-form")
-        post = Post.objects.create(
-            site=self.site, author=self.user, title="Second", content=written("Text"), revision=1
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.user,
+            draft__title="Second",
+            draft__content=written("Text"),
+            draft__revision=1,
         )
         self.open(post)
         page.get_by_role("button", name="Details").click()

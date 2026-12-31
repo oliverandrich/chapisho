@@ -48,7 +48,7 @@ Only `HealthMiddleware` may precede it.
 `<package>/page_cache.py` keeps finished pages, feeds and Markdown in the default cache for `PAGE_CACHE_SECONDS`, 60 by default.
 In `DEBUG` and in the tests it is off. `tests/test_page_cache.py` turns it on.
 A saved or deleted post drops its own page and all lists, through `Site.lists_version`. Everything else drops the site, through `Site.pages_version`.
-An entry without `public_updated_at` was never published and drops nothing, nor does a new image, tag or series.
+An entry without `updated_at` was never published and drops nothing, nor does a new image, tag or series.
 `renew_image()` drops the posts that show an image, or the site if a page, its theme or its preview images do.
 Signals do both. `update()` and `bulk_update()` send none, so call `renew_entries()` or `renew_pages()` after them.
 A theme must therefore show nothing about other posts on the page of a post. The box of a series is the exception, which `content.py` renders.
@@ -83,7 +83,11 @@ ithibati's account pages extend `studio/account.html` and show the site used las
 Forms render each field with `studio/_field.html`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.
 `Post` and `Page` share the abstract model `Entry`.
-Its `title` and `content` are the working copy; readers get `public_title` and `public_content`.
+It holds what readers see. `entry.draft`, a `PostDraft` or `PageDraft`, holds the text that somebody works on.
+Both inherit the title, the text, the excerpt, the cover and the search fields from `Text`, so `entry` and `entry.draft` fit the same functions.
+`Entry.save()` creates the draft of a new entry. `publish()` copies its text to the entry.
+A list of the studio needs `with_drafts()`, or each row sends a query of its own. A page of the blog must never read a draft.
+`tests/test_drafts.py` gives both different texts and looks at every page. Tests create entries with `make_entry()` from `tests/entries.py`.
 `<package>/content.py` turns the editor's JSON into HTML and raises `ContentError` for anything else.
 A new kind of block needs a method there and a node in `assets/js/editor/blocks.mjs`.
 It accepts the nestings that Lexical creates from pasted pages, since a refused state cannot be saved.
@@ -98,7 +102,7 @@ A theme gets the classes `left` and `right`. In a grid `float` has no effect, so
 `<package>/search.py` searches posts and pages. `search_index.py` holds what the database stores for it.
 `Entry.search_vector` finds the forms of a word, by the rules of `Site.language`. `Entry.search_text` finds parts of words, through `pg_trgm`.
 `Entry.save()` writes both. A field of a post that the search reads besides belongs into `SEARCHED_TOO`, so never change one with `update()`.
-Both hold the working copy, so nothing for readers may use them. `public_search_text` and `public_search_vector` hold what readers see, without the caption of a cover.
+The draft has both too, for the studio. Those of the entry hold what readers see, without the caption of a cover.
 The task `renew_search` follows a change of the language.
 `search()` in `blog.py` serves `/search/` with the template `search`. No cache and no file keeps it, and one address has `SEARCHES_PER_HOUR`.
 A theme gets the `hits`, each with a `passage` as HTML. `Theme.render()` takes the template of the default theme if a theme has none.
@@ -121,7 +125,7 @@ Only `record()` there stores one: after a publication, and before a change overw
 The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
 Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.
 A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there, and into `comparison.py`.
-`ImageUse` holds which entry shows which image: in the working copy, for readers, or in a published version.
+`ImageUse` holds which entry shows which image: in the draft, for readers, or in a published version.
 `Entry.save()` keeps its rows, and `versions.record()` adds those of a version. An image without a row can be deleted.
 Never change `content`, `cover`, their public forms or `card_image` with `update()`. A new block with images belongs into `content.image_ids()`.
 The images of versions from writing get no row, so they may be deleted.
@@ -129,12 +133,12 @@ The images of versions from writing get no row, so they may be deleted.
 With `?compare=before` or `?compare=present` it shows differences instead, through `<package>/comparison.py`.
 `<package>/diff.py` compares the rendered blocks, so a rewrite of the editor's JSON alone is no difference.
 Words are compared in text blocks only. Images, code and embeds count as added or removed.
-`versions.replace_text()` puts the text of a version into the working copy, as a save with a new `revision`.
+`versions.replace_text()` puts the text of a version into the draft, as a save with a new `revision`.
 It first records the present text, whatever the interval. Restoring and discarding changes both use it.
 `Entry.restored_from` names the version whose details wait in the form. `publishing.change()` clears it.
 Saved details of a published entry are public at once. Status, address and publication date stay as they are.
 The utility `entry-text` in `app.css` styles the HTML of `content.py` in the studio.
-`<package>/preview.py` shows the working copy on the blog's domain, through a signed link that expires after a week.
+`<package>/preview.py` shows the draft on the blog's domain, through a signed link that expires after a week.
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
 Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
@@ -192,7 +196,7 @@ A date in the text needs `localized()` from `blog.py` around `content.render()`,
 Only a page shows the card. `content.render()` without `on_page` writes its words, for feeds and for Markdown.
 `sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
 Its `thumbnails()` chooses the images in the studio's lists, where a drawn card never shows.
-`assets/js/editor/card.mjs` shows the same image and texts in the details panel, for the working copy.
+`assets/js/editor/card.mjs` shows the same image and texts in the details panel, for the draft.
 `share_title` and `share_description` replace the texts of a shared link, never those on the page.
 Its address contains a hash of everything visible. After a change of the drawing, raise `cards.VERSION`.
 White or black words must stay readable on every palette, which `tests/test_cards.py` measures.
@@ -327,7 +331,7 @@ The content stores the place of the box alone, as the node `series`. `series_box
 Each part shows the others, so `renew_entries()` renews all parts of a series. A post that changes its series needs it for the former one too.
 Versions do not hold the series, since a restoration would change the pages of other posts.
 `<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
-`public_updated_at` dates the last change that readers saw. `updated_at` also changes with a draft, so no public page uses it.
+`Entry.updated_at` dates the last change that readers saw, and `entry.draft.updated_at` the last one of the draft.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
 `html-to-markdown` turns the HTML of `content.py` into Markdown, so a new node type needs one renderer only.
 `<package>/markdown_pages.py` serves that Markdown under `/<address>.md`, to AI bots and in `/llms.txt`, on sites that chose Support.

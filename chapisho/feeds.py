@@ -116,7 +116,7 @@ def reference_line(post: Post, language: str) -> str:
 
 
 def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
-    contents = [post.public_shown_content for post in posts]
+    contents = [post.shown_content for post in posts]
     found = images.pictures(request.current_site, *contents)
     # Few feed readers choose between the sizes of an image.
     pictures = {
@@ -131,7 +131,7 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
             html = content.render(shown, pictures, series=series_of(post))
         starts = {"/": request.build_absolute_uri("/"), "#": f"{url}#"}
         html = TAG.sub(lambda tag, starts=starts: with_full_urls(tag[0], starts), html)
-        name = post.public_title or content.excerpt_of(content.plain_text(html), 80)
+        name = post.title or content.excerpt_of(content.plain_text(html), 80)
         if post.reference:
             html = reference_line(post, request.current_site.language) + html
         # A public post has a date.
@@ -140,15 +140,15 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
         has_photo = author is not None and author.photo
         # Feed readers load a known post again only if it changed.
         texts = [picture.texts_changed_at for picture in content.shown_images(shown, found)]
-        updated = max(filter(None, [published, post.public_updated_at, *texts]))
+        updated = max(filter(None, [published, post.updated_at, *texts]))
         feed.append(
             Item(
                 id=post_id(post),
                 url=url,
                 external_url=post.reference if post.kind == Post.Kind.LINK else "",
-                title=clean(post.public_title),
+                title=clean(post.title),
                 name=clean(name or content.excerpt_of(content.plain_text(html), 80)),
-                summary=clean(post.public_excerpt),
+                summary=clean(post.excerpt),
                 html=clean(html),
                 published=published,
                 updated=updated,
@@ -265,7 +265,7 @@ def feed(
             return short_redirect(feed_url(form, choice))
         home, posts = list_url("author", 1, author), posts.filter(author=choice)
 
-    newest = posts.defer("content").order_by("-published_at", "-pk")
+    newest = posts.order_by("-published_at", "-pk")
     newest = newest.select_related("site", "author", "series").prefetch_related("tags")
     found = items(request, list(newest[:LENGTH]))
     if slug and not found:

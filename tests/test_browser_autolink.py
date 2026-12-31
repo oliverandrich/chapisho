@@ -4,6 +4,7 @@
 from playwright.sync_api import expect
 
 from chapisho.models import Post
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
 
@@ -17,7 +18,7 @@ class AutolinkCase(EditorCase):
         self.keyboard = self.page.keyboard
 
     def start(self, *nodes: dict) -> Post:
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(*nodes))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(*nodes))
         self.open(post)
         return post
 

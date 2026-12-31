@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
+from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import showing
@@ -45,12 +46,13 @@ class MetaTest(MetaCase):
     def test_a_post_describes_itself(self):
         image = self.image()
         Image.objects.filter(pk=image.pk).update(alt="Waves")
-        post = Post(site=self.site, title='The "Sea" & I', slug="sea")
-        post.content = showing(
+        post = make_entry(Post, site=self.site, draft__title='The "Sea" & I', slug="sea")
+        post.draft.content = showing(
             {"type": "paragraph", "children": [{"type": "text", "text": "word " * 100}]},
             {"type": "gallery", "images": [{"image": 0}, {"image": image.pk}]},
             {"type": "image", "image": self.image("later.jpg").pk},
         )
+        post.draft.save()
         post.publish(DAY)
 
         meta = self.meta(f"/{post.address}/?utm_source=x")
@@ -69,7 +71,9 @@ class MetaTest(MetaCase):
         for model, title in ((Post, "Hello"), (Post, ""), (Page, "Hello")):
             with self.subTest(model=model, title=title):
                 texts = {"share_title": "Look here", "share_description": "A <short> one"}
-                entry = self.published(model, title=title, slug="own", excerpt="Long", **texts)
+                entry = self.published(
+                    model, draft__title=title, slug="own", draft__excerpt="Long", **texts
+                )
                 meta = self.meta(f"/{entry.address}/")
                 self.assertEqual((meta["og:title"], meta["og:image:alt"]), ("Look here",) * 2)
                 self.assertEqual(meta["description"], "A <short> one")
@@ -82,7 +86,7 @@ class MetaTest(MetaCase):
                 self.assertIn("Long", page)
 
     def test_a_note_without_a_title_has_one_for_others(self):
-        note = self.published(title="", slug="", kind="note", text="Just a thought")
+        note = self.published(draft__title="", slug="", kind="note", text="Just a thought")
         meta = self.meta(f"/{note.address}/")
         self.assertEqual(meta["og:title"], "Just a thought")
 
@@ -90,8 +94,8 @@ class MetaTest(MetaCase):
         self.site.description = document(paragraph("Coffee & cats"))
         self.site.save()
         for number in range(11):
-            self.published(title=f"P{number}")
-        self.published(Page, title="About", slug="about")
+            self.published(draft__title=f"P{number}")
+        self.published(Page, draft__title="About", slug="about")
         self.published().set_tags(["Sea"])
         self.assertEqual(self.meta("/tag/sea/")["og:title"], "Sea")
 
@@ -110,10 +114,12 @@ class MetaTest(MetaCase):
 class CrawlerTest(BlogCase):
     def test_the_sitemap_lists_what_readers_may_see(self):
         post = self.published()
-        self.published(Page, title="About", slug="about")
-        self.published(title="Later", date=timezone.now() + timedelta(days=1))
-        Post.objects.create(site=self.site, title="Draft")
-        foreign = Post(site=self.other, title="Foreign", content=written("Text"))
+        self.published(Page, draft__title="About", slug="about")
+        self.published(draft__title="Later", date=timezone.now() + timedelta(days=1))
+        make_entry(Post, site=self.site, draft__title="Draft")
+        foreign = make_entry(
+            Post, site=self.other, draft__title="Foreign", draft__content=written("Text")
+        )
         foreign.publish()
 
         response = self.get("/sitemap.xml")
@@ -124,7 +130,7 @@ class CrawlerTest(BlogCase):
             for each in ElementTree.fromstring(response.content)
         }
         post.refresh_from_db()
-        assert post.public_updated_at
+        assert post.updated_at
         self.assertEqual(
             set(found),
             {
@@ -133,22 +139,22 @@ class CrawlerTest(BlogCase):
                 "http://ada.example/about/",
             },
         )
-        day = timezone.localtime(post.public_updated_at).date()
+        day = timezone.localtime(post.updated_at).date()
         self.assertEqual(found[f"http://ada.example/{post.address}/"], day.isoformat())
 
     def test_the_sitemap_reads_each_entry_once_and_no_text(self):
         self.published()
-        self.published(Page, title="Hello", slug="hello")
+        self.published(Page, draft__title="Hello", slug="hello")
         with CaptureQueriesContext(connection) as few:
             self.get("/sitemap.xml")
         for table in ("chapisho_post", "chapisho_page"):
             queries = [each["sql"] for each in few if f'FROM "{table}"' in each["sql"]]
             self.assertEqual(len(queries), 1, queries)
-            self.assertNotIn("public_title", queries[0])
+            self.assertNotIn("title", queries[0])
 
         for number in range(5):
-            self.published(title=f"P{number}")
-            self.published(Page, title=f"S{number}", slug=f"s{number}")
+            self.published(draft__title=f"P{number}")
+            self.published(Page, draft__title=f"S{number}", slug=f"s{number}")
         with self.assertNumQueries(len(few)):
             self.assertEqual(self.get("/sitemap.xml").text.count("<loc>"), 13)
 

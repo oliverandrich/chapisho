@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 
 from chapisho import announcing
 from chapisho.models import Domain, Membership, Mention, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_announcing import linking
 from tests.test_writing import written
@@ -24,7 +25,9 @@ class WebmentionTest(BrowserTestCase):
         for site in (self.ada, self.bob):
             Domain.objects.create(site=site, host=f"{site.slug}.localhost", is_primary=True)
 
-        self.post = Post(site=self.ada, title="Beach", content=written("Sand"))
+        self.post = make_entry(
+            Post, site=self.ada, draft__title="Beach", draft__content=written("Sand")
+        )
         self.post.publish()
         port = urlsplit(self.live_server_url).port
         self.address = f"http://ada.localhost:{port}/{self.post.address}/"
@@ -35,7 +38,9 @@ class WebmentionTest(BrowserTestCase):
             announcing.announce_links.call()
 
     def link(self, title: str) -> Post:
-        post = Post(site=self.bob, title=title, content=linking(self.address))
+        post = make_entry(
+            Post, site=self.bob, draft__title=title, draft__content=linking(self.address)
+        )
         post.publish()
         return post
 
@@ -103,9 +108,12 @@ class WebmentionTest(BrowserTestCase):
         page.wait_for_url(self.address)
 
     def test_the_title_of_a_link_starts_its_text(self):
-        post = Post(site=self.bob, title="Beach", kind="link", reference=self.address)
+        post = make_entry(
+            Post, site=self.bob, draft__title="Beach", kind="link", reference=self.address
+        )
         post.reference_kind = "repost"
-        post.content = written("Sand between the toes. " * 20)
+        post.draft.content = written("Sand between the toes. " * 20)
+        post.draft.save()
         post.publish()
 
         blog = f"http://bob.localhost:{urlsplit(self.live_server_url).port}/"

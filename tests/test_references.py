@@ -96,7 +96,7 @@ class TitleTest(PublishingCase):
 class ShownTest(BlogCase):
     def referring(self, kind: str, **fields: Any) -> Post:
         values: dict[str, Any] = {
-            "title": "",
+            "draft__title": "",
             "slug": "",
             "reference": URL,
             "reference_title": "A <walk>",
@@ -164,7 +164,8 @@ class ShownTest(BlogCase):
         image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
         post = self.referring("repost")
         block = {"type": "image", "image": image.pk}
-        post.content = {"root": {"type": "root", "children": [block]}}
+        post.draft.content = {"root": {"type": "root", "children": [block]}}
+        post.draft.save()
         post.publish(post.published_at)
         link = f'<a class="u-repost-of" href="{URL}">A &lt;walk&gt;</a>'
         self.assertContains(self.get("/"), link)

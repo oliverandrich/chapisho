@@ -69,8 +69,8 @@ class ChoiceTest(SiteThemeCase):
     def test_every_theme_shows_every_page(self):
         post = self.published()
         post.set_tags(["Sea"])
-        self.published(Page, title="About", slug="about")
-        self.published(title="", slug="", kind="note", text="A note")
+        self.published(Page, draft__title="About", slug="about")
+        self.published(draft__title="", slug="", kind="note", text="A note")
         paths = {
             "/": "A note",
             f"/{post.address}/": "Sea",
@@ -97,7 +97,7 @@ class ChoiceTest(SiteThemeCase):
 
 class PreviewTest(SiteThemeCase):
     def test_a_theme_can_be_seen_before_it_is_chosen(self):
-        self.published(title="Beach")
+        self.published(draft__title="Beach")
         path = self.preview("plain")
         # The blog's domain knows no session of the studio.
         self.client.logout()
@@ -133,7 +133,7 @@ class PreviewTest(SiteThemeCase):
 
 class FailureTest(SiteThemeCase):
     def test_the_default_theme_takes_over(self):
-        self.published(title="Beach")
+        self.published(draft__title="Beach")
         for source in (
             "{% nonsense %}",
             "{% non\x00sense %}",

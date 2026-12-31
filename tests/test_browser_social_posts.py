@@ -12,6 +12,7 @@ from playwright.sync_api import Route, expect
 from chapisho import bookmarks, embeds, social_posts
 from chapisho.models import Domain, Image, Post, Site
 from chapisho.social_posts import LinkPreview, PostImage, SocialPost
+from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
 from tests.test_social_posts import BLUESKY, DID, MASTODON, PARTS, SOCIAL_POST, X
@@ -56,11 +57,13 @@ class EditorTest(EditorCase):
         html = self.saved(post)
         self.assertIn('<figure class="quote"><blockquote><p>Sea<br>and <a href=', html)
         self.assertTrue(html.endswith("<p>Fog</p>"))
-        stored = post.content["root"]["children"][0]
+        stored = post.draft.content["root"]["children"][0]
         self.assertEqual({name: stored[name] for name in SOCIAL_POST}, SOCIAL_POST)
 
     def test_loading_again_brings_the_new_words(self):
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(SOCIAL_POST))
+        post = make_entry(
+            Post, site=self.site, author=self.user, draft__content=showing(SOCIAL_POST)
+        )
         self.open(post)
         self.found = replace(FOUND, parts=[{"text": "Edited", "url": ""}])
         self.block.click()
@@ -84,7 +87,9 @@ class EditorTest(EditorCase):
         self.enterContext(reader)
         images = [PostImage("sea.jpg", "The sea"), PostImage("still.jpg", kind="video")]
         self.found = replace(FOUND, avatar="ada.jpg", images=images)
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(SOCIAL_POST))
+        post = make_entry(
+            Post, site=self.site, author=self.user, draft__content=showing(SOCIAL_POST)
+        )
         self.open(post)
         expect(self.block.locator("img:visible")).to_have_count(0)
         self.block.click()
@@ -121,7 +126,7 @@ class EditorTest(EditorCase):
     def test_the_images_of_a_post_do_not_stand_for_the_own_one(self):
         image = stored_image(self.site, self.user, image_file((900, 600)))
         node = SOCIAL_POST | {"images": [{"image": image.pk, "kind": "image"}]}
-        post = Post.objects.create(site=self.site, author=self.user, content=showing(node))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=showing(node))
         self.open(post)
         expect(self.block.locator("img:visible")).to_have_count(1)
         self.page.get_by_role("button", name="Details").click()
@@ -158,7 +163,12 @@ class OriginalTest(EditorCase):
         self.context.route(lambda url: "localhost" not in urlsplit(url).netloc, answer)
 
     def show(self, **changes: object) -> None:
-        post = Post(site=self.site, title="Posts", content=showing(SOCIAL_POST | changes))
+        post = make_entry(
+            Post,
+            site=self.site,
+            draft__title="Posts",
+            draft__content=showing(SOCIAL_POST | changes),
+        )
         post.publish()
         port = urlsplit(self.live_server_url).port
         self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
@@ -227,7 +237,7 @@ class OriginalTest(EditorCase):
                 places[theme] = (shown.evaluate(width), shown.locator("xpath=..").evaluate(width))
 
             content = showing(SOCIAL_POST | {"images": images})
-            self.open(Post.objects.create(site=self.site, author=self.user, content=content))
+            self.open(make_entry(Post, site=self.site, author=self.user, draft__content=content))
             shown = self.page.locator("[data-block=social-post] img:visible")
             expect(shown).to_have_count(1)
             words = self.page.locator("[data-block=social-post] p", has_text="Moon")

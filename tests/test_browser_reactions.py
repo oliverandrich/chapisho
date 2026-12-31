@@ -18,6 +18,7 @@ from chapisho.models import (
     Site,
     User,
 )
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_crossposting import HOST
 from tests.test_reactions import Mastodon
@@ -46,8 +47,12 @@ class ReactionsTest(BrowserTestCase):
         self.sign_in(editor)
 
     def shared(self) -> Post:
-        post = Post.objects.create(
-            site=self.site, title="Beach", content=written("Sand and wind."), revision=1
+        post = make_entry(
+            Post,
+            site=self.site,
+            draft__title="Beach",
+            draft__content=written("Sand and wind."),
+            draft__revision=1,
         )
         post.publish()
         self.server.statuses["100"] = {"status": "Beach"}

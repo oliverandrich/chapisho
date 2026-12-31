@@ -8,6 +8,7 @@ from django.db.models import F
 from django.utils import timezone
 from reversion.models import Revision
 
+from tests.entries import update_draft
 from chapisho import tasks
 from chapisho.models import EntryVersion, Page, Post, Tag, User
 from chapisho.versions import about, versions
@@ -29,7 +30,8 @@ class VersionCase(PublishingCase):
         """Move the entry and its versions into the past."""
 
         then = timezone.now() - by
-        type(entry).everything.filter(pk=entry.pk).update(created_at=then, updated_at=then)
+        type(entry).everything.filter(pk=entry.pk).update(created_at=then)
+        update_draft(entry, updated_at=then)
         EntryVersion.objects.update(recorded_at=then)
         Revision.objects.update(date_created=F("date_created") - by)
         entry.refresh_from_db()
@@ -45,8 +47,8 @@ class VersionCase(PublishingCase):
 
 class WritingVersionTest(VersionCase):
     def test_saving_keeps_the_state_it_overwrites(self):
-        post = self.old(self.sign_in(Role.AUTHOR), excerpt="Short")
-        written_at = post.updated_at
+        post = self.old(self.sign_in(Role.AUTHOR), draft__excerpt="Short")
+        written_at = post.draft.updated_at
         self.save(post, title="New", content=written("New"))
 
         (version,) = versions(post)
@@ -73,7 +75,7 @@ class WritingVersionTest(VersionCase):
         self.assertEqual(self.titles(post), [])
 
     def test_an_entry_nobody_wrote_in_has_no_version(self):
-        post = self.old(self.sign_in(Role.AUTHOR), revision=0)
+        post = self.old(self.sign_in(Role.AUTHOR), draft__revision=0)
         self.save(post, title="First")
         self.assertEqual(self.titles(post), [])
 
@@ -200,8 +202,8 @@ class PublishedVersionTest(VersionCase):
 
     def test_an_update_keeps_the_text_readers_saw_before_there_were_versions(self):
         post = self.published(self.sign_in(Role.AUTHOR))
-        seen_at = post.public_updated_at
-        type(post).objects.filter(pk=post.pk).update(title="Unpublished")
+        seen_at = post.updated_at
+        update_draft(post, title="Unpublished")
         self.age(post, timedelta(hours=1))
         self.save(post, title="New", content=written("New"))
         self.act(post, "publish", slug="hello")

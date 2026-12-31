@@ -29,14 +29,16 @@ class PreviewTest(WritingCase):
 
     def test_a_preview_offers_nothing_to_share(self):
         self.sign_in(Role.EDITOR)
-        entry = self.entry(title="Secret", content=written("Text"))
+        entry = self.entry(draft__title="Secret", draft__content=written("Text"))
         response = self.read(self.link(entry))
         self.assertContains(response, "Secret")
         for part in ("og:", 'rel="canonical"'):
             self.assertNotContains(response, part)
 
     def test_the_link_shows_the_working_copy_without_a_login(self):
-        post = self.entry(author=self.sign_in(Role.AUTHOR), slug="hello", content=written("former"))
+        post = self.entry(
+            author=self.sign_in(Role.AUTHOR), slug="hello", draft__content=written("former")
+        )
         post.publish(timezone.now())
         link = self.link(post)
         self.assertEqual(urlsplit(link).hostname, "ada.example")
@@ -66,7 +68,7 @@ class PreviewTest(WritingCase):
 
     def test_the_link_ends_with_the_rights_of_its_creator(self):
         contributor = self.sign_in(Role.CONTRIBUTOR)
-        post = self.entry(author=contributor, slug="hello", content=written("Text"))
+        post = self.entry(author=contributor, slug="hello", draft__content=written("Text"))
         link = self.link(post)
         self.assertEqual(self.read(link).status_code, 200)
 
@@ -97,14 +99,14 @@ class PreviewTest(WritingCase):
 
     def test_pages_have_one_too(self):
         self.sign_in(Role.EDITOR)
-        page = self.entry(Page, content=written("About"))
+        page = self.entry(Page, draft__content=written("About"))
         self.assertContains(self.read(self.link(page)), "About")
 
     def test_images_are_shown(self):
         image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
         block = {"type": "image", "image": image.pk}
         content = {"root": {"type": "root", "children": [block]}}
-        post = self.entry(author=self.sign_in(Role.AUTHOR), content=content)
+        post = self.entry(author=self.sign_in(Role.AUTHOR), draft__content=content)
         self.assertContains(self.read(self.link(post)), 'src="/media/images/x.jpg"')
 
     def test_the_page_speaks_the_language_of_the_site(self):

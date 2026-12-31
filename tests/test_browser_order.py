@@ -8,6 +8,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Link, Membership, Post, ProfileLink, Series, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
 
@@ -75,7 +76,13 @@ class OrderTest(BrowserTestCase):
     def test_a_part_of_a_series_keeps_the_focus(self):
         names = ["One", "Two", "Three"]
         for title in names:
-            post = Post(site=self.site, title=title, slug=title.lower(), content=written("a"))
+            post = make_entry(
+                Post,
+                site=self.site,
+                draft__title=title,
+                slug=title.lower(),
+                draft__content=written("a"),
+            )
             post.publish(timezone.now())
             post.set_series("By bike")
             post.save()

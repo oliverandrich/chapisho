@@ -21,7 +21,7 @@ class AltTextCase(PublishingCase):
 
     def showing(self, author: User, *images: Image, **fields: Any) -> Post | Page:
         nodes = [{"type": "image", "image": image.pk} for image in images]
-        return self.entry(author=author, content=showing(*nodes), **fields)
+        return self.entry(author=author, draft__content=showing(*nodes), **fields)
 
     def status(self, entry: Post | Page) -> str:
         entry.refresh_from_db()
@@ -36,7 +36,7 @@ class PublicationTest(AltTextCase):
                 with self.subTest(action=action, model=model):
                     images = self.image(), self.image(), self.image("Fog")
                     nodes = [{"type": "image", "image": image.pk} for image in images]
-                    entry = self.entry(model, author=user, content=showing(*nodes))
+                    entry = self.entry(model, author=user, draft__content=showing(*nodes))
                     response = self.act(entry, action)
                     self.assertContains(response, "2 images have no alt text yet.")
                     self.assertEqual(self.status(entry), Status.DRAFT)
@@ -58,20 +58,20 @@ class PublicationTest(AltTextCase):
         response = self.act(post, "publish", slug="hello")
         self.assertContains(response, "1 image has no alt text yet.")
         self.assertEqual(self.status(post), Status.PUBLISHED)
-        self.assertEqual(post.public_content, showing({"type": "image", "image": image.pk}))
+        self.assertEqual(post.content, showing({"type": "image", "image": image.pk}))
 
     def test_galleries_and_shown_covers_count(self):
         user = self.sign_in(Role.EDITOR)
         image = self.image()
         gallery = showing({"type": "gallery", "images": [{"image": image.pk}]})
-        post = self.entry(author=user, content=gallery)
+        post = self.entry(author=user, draft__content=gallery)
         self.assertContains(self.act(post, "publish"), "1 image has no alt text yet.")
 
         cover = {"image": image.pk, "caption": ""}
         for is_shown in (True, False):
             with self.subTest(is_shown=is_shown):
                 Site.objects.filter(pk=self.site.pk).update(shows_covers=is_shown)
-                post = self.draft(user, cover=cover)
+                post = self.draft(user, draft__cover=cover)
                 self.act(post, "publish")
                 self.assertEqual(self.status(post) == Status.DRAFT, is_shown)
 
@@ -82,7 +82,7 @@ class PublicationTest(AltTextCase):
             {"type": "bookmark", "url": "https://example.org/", "image": image.pk},
             {"type": "image", "image": 999_999},
         )
-        post = self.entry(author=self.sign_in(Role.EDITOR), content=showing(*nodes))
+        post = self.entry(author=self.sign_in(Role.EDITOR), draft__content=showing(*nodes))
         self.act(post, "publish")
         self.assertEqual(self.status(post), Status.PUBLISHED)
 

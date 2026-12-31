@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Images that a published version shows stay, since the version does."""
 
+from tests.entries import update_draft
 from chapisho.models import Image
 from chapisho.versions import versions
 from tests.test_media import single
@@ -28,7 +29,7 @@ class VersionImagesTest(VersionCase):
         """A post whose text showed the image once it was published, and shows it no more."""
 
         post = self.draft(self.people[Role.EDITOR], **fields)
-        type(post).objects.filter(pk=post.pk).update(content=single(image))
+        update_draft(post, content=single(image))
         self.act(post, "publish", slug="hello")
         post.refresh_from_db()
         self.save(post, content=written("Without"))
@@ -53,11 +54,11 @@ class VersionImagesTest(VersionCase):
     def test_its_preview_image_and_its_cover_stay_too(self):
         self.sign_in(Role.EDITOR)
         card, cover = self.image("card"), self.image("cover")
-        post = self.draft(self.people[Role.EDITOR], cover={"image": cover.pk})
+        post = self.draft(self.people[Role.EDITOR], draft__cover={"image": cover.pk})
         self.act(post, "publish", slug="hello", card_image=card.pk)
         post.refresh_from_db()
         self.save(post, cover={})
-        type(post).objects.filter(pk=post.pk).update(cover={})
+        update_draft(post, cover={})
         self.act(post, "publish", slug="hello")
         for image in (card, cover):
             with self.subTest(image.name):
@@ -68,7 +69,7 @@ class VersionImagesTest(VersionCase):
         self.sign_in(Role.EDITOR)
         image = self.image()
         post = self.old(self.people[Role.EDITOR])
-        type(post).objects.filter(pk=post.pk).update(content=single(image))
+        update_draft(post, content=single(image))
         self.save(post, content=written("Without"))
         self.assertEqual(versions(post).count(), 1)
         self.delete(image)

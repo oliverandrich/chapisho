@@ -5,6 +5,7 @@ from typing import Any
 
 from chapisho.models import Post
 from chapisho.status_text import compose, cut, hashtag, weight
+from tests.entries import make_entry
 from tests.test_writing import WritingCase
 
 URL = "https://ada.example/fog-abcd/"
@@ -30,23 +31,29 @@ def state(*blocks: dict) -> dict:
 
 class ComposeCase(WritingCase):
     def compose(self, *blocks: dict, tags: tuple[str, ...] = (), own: str = "", **fields: Any):
-        post = Post(site=self.site, content=state(*blocks), **fields)
+        post = make_entry(Post, site=self.site, draft__content=state(*blocks), **fields)
         return compose(post, url=URL, tags=tags, own=own, is_public=False)
 
 
 class KindTest(ComposeCase):
     def test_an_article(self):
         found = self.compose(
-            paragraph("It was grey. The sea was gone."), title="Fog", tags=("Street Photography",)
+            paragraph("It was grey. The sea was gone."),
+            draft__title="Fog",
+            tags=("Street Photography",),
         )
         expected = f"Fog\n\nIt was grey. The sea was gone.\n\n{URL}\n\n#StreetPhotography"
         self.assertEqual(found.text, expected)
 
-        found = self.compose(paragraph("It was grey."), title="Fog", excerpt="About the sea")
+        found = self.compose(
+            paragraph("It was grey."), draft__title="Fog", draft__excerpt="About the sea"
+        )
         self.assertEqual(found.text, f"Fog\n\nAbout the sea\n\n{URL}")
 
     def test_a_long_article_fits(self):
-        found = self.compose(paragraph("One sentence. " * 60), title="T" * 250, tags=("a",) * 3)
+        found = self.compose(
+            paragraph("One sentence. " * 60), draft__title="T" * 250, tags=("a",) * 3
+        )
         self.assertLessEqual(weight(found.text), 500)
         self.assertIn(URL, found.text)
 
@@ -100,13 +107,13 @@ class KindTest(ComposeCase):
         self.assertEqual(self.compose(*images, kind="article").images, [])
 
     def test_a_link_leads_to_the_other_page(self):
-        fields: Any = {"kind": "link", "title": "A page", "reference": PAGE}
+        fields: Any = {"kind": "link", "draft__title": "A page", "reference": PAGE}
         found = self.compose(paragraph("Worth it."), **fields)
         self.assertEqual(found.text, f"Worth it.\n\n{PAGE}")
         self.assertEqual(self.compose(**fields).text, f"A page\n\n{PAGE}")
 
     def test_a_link_with_more_on_the_blog_leads_there_too(self):
-        fields: Any = {"kind": "link", "title": "A page", "reference": PAGE}
+        fields: Any = {"kind": "link", "draft__title": "A page", "reference": PAGE}
         both = f"\n\n{PAGE}\n{URL}"
         found = self.compose(paragraph("Worth it. " * 60), **fields)
         self.assertTrue(found.text.endswith(f"Worth it.{both}"), found.text)
@@ -135,9 +142,11 @@ class KindTest(ComposeCase):
         self.assertEqual((found.answers, found.text), ("", f"Good\n\n{STATUS}"))
 
     def test_a_text_of_ones_own(self):
-        found = self.compose(paragraph("One"), title="Fog", own="  Read this\n\n#now ", tags=("a",))
+        found = self.compose(
+            paragraph("One"), draft__title="Fog", own="  Read this\n\n#now ", tags=("a",)
+        )
         self.assertEqual(found.text, f"Read this\n\n#now\n\n{URL}")
-        found = self.compose(paragraph("One"), title="Fog", own=f"Read {URL} now")
+        found = self.compose(paragraph("One"), draft__title="Fog", own=f"Read {URL} now")
         self.assertEqual(found.text, f"Read {URL} now")
 
     def test_the_automatic_text_calls_nobody(self):

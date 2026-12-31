@@ -2,13 +2,11 @@
 """A published page keeps every address it ever had, so old links lead to it."""
 
 from datetime import timedelta
-from importlib import import_module
 
-from django.apps import apps
-from django.db import connection
 from django.utils import timezone
 
-from chapisho.models import Domain, Membership, Page, PageAddress
+from chapisho.models import Domain, Membership, Page
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
 
@@ -17,7 +15,7 @@ class ChangedInStudioTest(PublishingCase):
     def test_an_old_address_leads_to_the_new_one(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         self.sign_in(Membership.Role.EDITOR)
-        page = self.draft(model=Page, title="About")
+        page = self.draft(model=Page, draft__title="About")
         self.act(page, "publish")
         # A draft may lose its address before it is published again.
         for action, slug in (("save", "me"), ("draft", ""), ("publish", "us")):
@@ -50,14 +48,14 @@ class FormerAddressTest(BlogCase):
         self.assertEqual(self.get("/a/", host="bob.example").status_code, 404)
 
     def test_an_address_of_a_draft_is_not_kept(self):
-        page = Page.objects.create(site=self.site, title="Plan", slug="secret")
+        page = make_entry(Page, site=self.site, draft__title="Plan", slug="secret")
         page.take_address("plan")
         page.publish()
         self.assertEqual(self.get("/secret/").status_code, 404)
 
     def test_another_page_may_take_a_former_address(self):
         old = self.moved("a", "b")
-        new = self.published(Page, title="New", slug="a")
+        new = self.published(Page, draft__title="New", slug="a")
         self.assertContains(self.get("/a/"), "New")
 
         # The address belongs to the page that had it last and that readers can open.
@@ -67,7 +65,7 @@ class FormerAddressTest(BlogCase):
         self.assertRedirects(self.get("/a/"), "/b/", 301, fetch_redirect_response=False)
 
         # The page that returned there and left again had it last.
-        new = self.published(Page, title="New", slug="a")
+        new = self.published(Page, draft__title="New", slug="a")
         new.take_address("c")
         old.take_address("a")
         old.take_address("b")
@@ -86,12 +84,3 @@ class FormerAddressTest(BlogCase):
         self.assertRedirects(
             self.get("/x-k3f9/"), "/hello-k3f9/", 301, fetch_redirect_response=False
         )
-
-    def test_the_migration_keeps_the_addresses_of_existing_pages(self):
-        page = self.moved("a")
-        Page.objects.create(site=self.site, title="Draft", slug="draft")
-        PageAddress.objects.all().delete()
-        migration = import_module("chapisho.migrations.0009_page_address")
-        with connection.schema_editor() as editor:
-            migration.add_addresses(apps, editor)
-        self.assertEqual(list(PageAddress.objects.values_list("slug", "page")), [("a", page.pk)])

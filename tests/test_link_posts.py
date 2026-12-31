@@ -7,6 +7,7 @@ from unittest import mock
 import mf2py
 from django.urls import reverse
 
+from tests.entries import update_draft
 from chapisho import outbound
 from chapisho.models import Post
 from chapisho.outbound import Answer
@@ -34,7 +35,7 @@ class NewLinkTest(PublishingCase):
         response = self.create()
         post = Post.objects.get()
         self.assertRedirects(response, self.url("edit", post))
-        self.assertEqual((post.kind, post.title, post.author), ("link", "A walk", user))
+        self.assertEqual((post.kind, post.draft.title, post.author), ("link", "A walk", user))
         self.assertEqual((post.reference, post.reference_title), (URL, "A walk"))
         self.assertEqual((post.reference_kind, post.status), ("repost", Status.DRAFT))
         # Somebody chose the page, so the draft is worth keeping without a comment.
@@ -44,13 +45,13 @@ class NewLinkTest(PublishingCase):
         self.sign_in(Role.AUTHOR)
         self.create(status=404)
         post = Post.objects.get()
-        self.assertEqual((post.title, post.reference), ("", URL))
+        self.assertEqual((post.draft.title, post.reference), ("", URL))
 
         # Readers need something to click.
-        Post.objects.update(content=written("Worth it"))
+        update_draft(post, content=written("Worth it"))
         self.act(post, "publish", reference=URL)
         post.refresh_from_db()
-        self.assertEqual(post.public_title, "eve.example")
+        self.assertEqual(post.title, "eve.example")
 
     def test_what_is_no_address_creates_nothing(self):
         self.sign_in(Role.AUTHOR)
@@ -87,7 +88,7 @@ class ShownLinkTest(BlogCase):
     def setUp(self):
         fields = {"reference": URL, "reference_title": "A walk", "reference_kind": "repost"}
         self.post = self.published(
-            Post, title="A <walk>", slug="walk", kind="link", text="Worth it", **fields
+            Post, draft__title="A <walk>", slug="walk", kind="link", text="Worth it", **fields
         )
 
     def test_the_title_leads_to_the_other_page(self):

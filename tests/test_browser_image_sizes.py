@@ -43,13 +43,15 @@ class ImageSizeTest(EditorCase):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         small, large = self.image(300, 300), self.image(1600, 400)
         post = self.new_post()
-        post.title, post.slug, post.cover = "Fog", "fog", {"image": small.pk, "caption": ""}
+        post.slug = "fog"
+        post.draft.title, post.draft.cover = "Fog", {"image": small.pk, "caption": ""}
         blocks = [{"type": "image", "image": small.pk, "size": size} for size in SIZES]
-        post.content = showing(
+        post.draft.content = showing(
             *blocks,
             {"type": "gallery", "images": [{"image": small.pk}]},
             {"type": "image", "image": large.pk, "size": "wide"},
         )
+        post.draft.save()
         post.publish(timezone.now())
         port = urlsplit(self.live_server_url).port
         self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
@@ -69,12 +71,12 @@ class ImageSizeTest(EditorCase):
     def test_the_editor(self):
         small, large = self.image(300, 300), self.image(1600, 400)
         post = self.new_post()
-        post.cover = {"image": small.pk, "caption": ""}
-        post.content = showing(
+        post.draft.cover = {"image": small.pk, "caption": ""}
+        post.draft.content = showing(
             *({"type": "image", "image": small.pk, "size": size} for size in SIZES),
             {"type": "image", "image": large.pk},
         )
-        post.save()
+        post.draft.save()
         self.open(post)
         blocks = self.text.locator("[data-block=image]")
         expect(blocks).to_have_count(4)
@@ -97,8 +99,8 @@ class ImageSizeTest(EditorCase):
 
     def test_the_dialog(self):
         post = self.new_post()
-        post.content = showing({"type": "image", "image": self.image(300, 300).pk})
-        post.save()
+        post.draft.content = showing({"type": "image", "image": self.image(300, 300).pk})
+        post.draft.save()
         self.open(post)
         self.text.get_by_role("button", name="Alt text missing").click()
         dialog = self.page.get_by_role("dialog", name="Image")

@@ -8,6 +8,7 @@ from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
 from chapisho.models import Folder, Image, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 
 
@@ -29,7 +30,9 @@ class SelectionTest(BrowserTestCase):
     def use(self, name: str) -> None:
         image = {"type": "image", "image": Image.objects.get(name=name).pk}
         content = {"root": {"type": "root", "children": [image]}}
-        baker.make(Post, site=self.site, title="Post", content=content, revision=1)
+        make_entry(
+            Post, site=self.site, draft__title="Post", draft__content=content, draft__revision=1
+        )
 
     def box(self, name: str) -> Locator:
         return self.page.get_by_role("checkbox", name=f"Select {name}")

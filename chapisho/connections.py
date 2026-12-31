@@ -150,7 +150,7 @@ def mastodon_default(request: HttpRequest, access: Access) -> HttpResponse:
 @site_view(Right.PUBLISH)
 @require_GET
 def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
-    """What Mastodon would show about the working copy, for details that nobody saved."""
+    """What Mastodon would show about the draft, for details that nobody saved."""
 
     post = get_object_or_404(access.posts().select_related("site"), pk=pk)
     if not access.may_publish(post):

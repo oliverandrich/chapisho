@@ -20,6 +20,7 @@ from PIL import ImageFilter
 from chapisho import cards, tasks
 from chapisho.cards import Card
 from chapisho.models import Image, Page, Post
+from tests.entries import make_entry
 from tests.test_blog import DAY
 from tests.test_images import srgb_profile
 from tests.test_media import showing, single
@@ -135,12 +136,13 @@ class SharedImageTest(MetaCase):
         red = self.upload("red.avif", (900, 1600))
         Image.objects.filter(pk=red.pk).update(alt="Waves")
         later = self.upload("later.jpg", color="green")
-        post = Post(site=self.site, title="Sea")
-        post.content = showing(
+        post = make_entry(Post, site=self.site, draft__title="Sea")
+        post.draft.content = showing(
             {"type": "image", "image": tiny.pk},
             {"type": "gallery", "images": [{"image": 0}, {"image": red.pk}]},
             {"type": "image", "image": later.pk},
         )
+        post.draft.save()
         post.publish(DAY)
 
         path = f"/{post.address}/"
@@ -162,14 +164,14 @@ class SharedImageTest(MetaCase):
 
     def test_transparent_parts_become_white(self):
         image = self.upload("clear.png", (1200, 630), (0, 0, 0, 0), "RGBA")
-        post = Post(site=self.site, title="Sea", content=single(image))
+        post = make_entry(Post, site=self.site, draft__title="Sea", draft__content=single(image))
         post.publish(DAY)
         self.assertEqual(color_at(self.image_of(f"/{post.address}/"), 5, 5), (255, 255, 255))
 
     def test_every_page_has_a_card_of_its_own(self):
         self.published().set_tags(["Sea"])
-        note = self.published(title="", slug="", kind="note", text="Just a thought")
-        self.published(Page, title="About", slug="about")
+        note = self.published(draft__title="", slug="", kind="note", text="Just a thought")
+        self.published(Page, draft__title="About", slug="about")
         paths = ("/", "/tag/sea/", "/archive/", "/about/", f"/{note.address}/")
         addresses = set()
         for path in paths:
@@ -187,9 +189,10 @@ class SharedImageTest(MetaCase):
         self.assertEqual(self.meta("/")["og:image"], before)
 
     def test_an_old_address_leads_to_the_new_image(self):
-        post = self.published(title="Fog")
+        post = self.published(draft__title="Fog")
         old = str(self.meta(f"/{post.address}/")["og:image"]).removeprefix("http://ada.example")
-        post.title = "Rain"
+        post.draft.title = "Rain"
+        post.draft.save()
         post.publish()
         new = str(self.meta(f"/{post.address}/")["og:image"]).removeprefix("http://ada.example")
 
@@ -200,27 +203,27 @@ class SharedImageTest(MetaCase):
         self.assertNotIn("immutable", response.get("Cache-Control", ""))
 
     def test_nobody_sees_the_card_of_a_draft_or_of_another_site(self):
-        post = self.published(title="Fog")
+        post = self.published(draft__title="Fog")
         path = str(self.meta(f"/{post.address}/")["og:image"]).removeprefix("http://ada.example")
         self.assertEqual(self.get(path, host="bob.example").status_code, 404)
         post.status = Post.Status.DRAFT
         post.save()
         self.assertEqual(self.get(path).status_code, 404)
 
-        draft = Post.objects.create(site=self.site, title="Draft")
+        draft = make_entry(Post, site=self.site, draft__title="Draft")
         draft.set_tags(["Hidden"])
         self.assertEqual(self.get("/card/tag/hidden/x.jpg").status_code, 404)
 
     def test_a_damaged_image_gives_way_to_a_card(self):
         image = self.upload()
-        post = Post(site=self.site, title="Sea", content=single(image))
+        post = make_entry(Post, site=self.site, draft__title="Sea", draft__content=single(image))
         post.publish(DAY)
         with default_storage.open(str(image.file.name), "wb") as file:
             file.write(b"no image")
         self.image_of(f"/{post.address}/")
 
     def test_a_drawn_card_is_stored_for_a_month(self):
-        post = self.published(title="Stored")
+        post = self.published(draft__title="Stored")
         self.image_of(f"/{post.address}/")
         folder = Path(settings.MEDIA_ROOT) / cards.FOLDER
         key = str(self.meta(f"/{post.address}/")["og:image"]).rpartition("/")[2]

@@ -8,6 +8,7 @@ from django.conf import settings
 from django.db import connections, transaction
 from django.test import SimpleTestCase, TransactionTestCase
 
+from tests.entries import make_entry
 from chapisho.models import Post, Site
 
 
@@ -16,13 +17,13 @@ class SiteLockTest(TransactionTestCase):
         """Runs in a thread, which has connections of its own."""
 
         try:
-            return Post.objects.create(site=site, title="Fog").pk
+            return make_entry(Post, site=site, draft__title="Fog").pk
         finally:
             connections.close_all()
 
     def test_new_posts_do_not_wait_for_a_change(self):
         site = Site.objects.create(name="ada", slug="ada")
-        post = Post.objects.create(site=site, title="Beach")
+        post = make_entry(Post, site=site, draft__title="Beach")
         with ThreadPoolExecutor(1) as pool, transaction.atomic():
             post.set_tags(["sea"])
             new = pool.submit(self.add_post, site)

@@ -16,7 +16,7 @@ from chapisho import content, images
 from chapisho.diff import Part, compare_blocks, mark_words
 from chapisho.models import Entry, Post, Site
 from chapisho.studio import blog_url
-from chapisho.versions import present_state, present_tag_names, sorted_tags
+from chapisho.versions import in_progress, present_state, present_tag_names, sorted_tags
 
 # Two slashes begin the address of another host.
 INNER_LINK = re.compile(r'href="/(?!/)')
@@ -66,7 +66,7 @@ def state_of_version(entry: Entry, version: Version) -> State:
 
 def state_of_entry(entry: Entry) -> State:
     tags = [tag.name for tag in sorted_tags(entry)]
-    return read_state(entry, present_state(entry) | {"slug": entry.slug}, tags)
+    return read_state(entry, present_state(in_progress(entry)) | {"slug": entry.slug}, tags)
 
 
 def read_state(entry: Entry, held: dict[str, Any], tags: list[str]) -> State:

@@ -13,6 +13,7 @@ from playwright.sync_api import FilePayload, Locator, Route, expect
 from chapisho import content, embeds, images
 from chapisho.embeds import Found
 from chapisho.models import Image, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_content import document
 from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
@@ -88,7 +89,7 @@ class EditorCase(BrowserTestCase):
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
 
     def new_post(self) -> Post:
-        post = Post.objects.create(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         self.open(post)
         return post
 
@@ -101,7 +102,7 @@ class EditorCase(BrowserTestCase):
         self.page.keyboard.press("ControlOrMeta+s")
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         post.refresh_from_db()
-        return content.render(post.content, images.pictures(self.site, post.content))
+        return content.render(post.draft.content, images.pictures(self.site, post.draft.content))
 
     def photo(self, kind: str = "JPEG") -> bytes:
         """Another image each time, as a site stores the same one only once."""
@@ -170,7 +171,7 @@ class WritingTest(EditorCase):
         self.page.keyboard.type("Hallo")
         expect(self.page.locator("#save-state")).to_have_text("Gespeichert")
 
-        self.assertIn("Hallo", json.dumps(Post.objects.get(pk=post.pk).content))
+        self.assertIn("Hallo", json.dumps(Post.objects.get(pk=post.pk).draft.content))
         width = self.page.evaluate("document.documentElement.scrollWidth")
         self.assertLessEqual(width, 360)
 
@@ -212,7 +213,7 @@ class WritingTest(EditorCase):
         self.assertIn("<blockquote><p>Hello</p></blockquote>", self.saved(post))
 
     def test_a_title_typed_before_the_scripts_arrive_is_saved(self):
-        post = Post.objects.create(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         held = []
         self.page.route("**/lexical.mjs", held.append)
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"), wait_until="commit")
@@ -225,7 +226,7 @@ class WritingTest(EditorCase):
         held[0].continue_()
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         post.refresh_from_db()
-        self.assertEqual(post.title, "Early")
+        self.assertEqual(post.draft.title, "Early")
 
     def test_opening_a_post_changes_nothing(self):
         post = self.new_post()
@@ -236,9 +237,9 @@ class WritingTest(EditorCase):
         self.open(post)
         self.text.click()
         self.page.wait_for_timeout(1500)
-        revision = post.revision
+        revision = post.draft.revision
         post.refresh_from_db()
-        self.assertEqual(post.revision, revision)
+        self.assertEqual(post.draft.revision, revision)
 
     def test_formats_and_blocks(self):
         post = self.new_post()
@@ -270,14 +271,14 @@ class WritingTest(EditorCase):
         )
 
     def test_the_block_menu_opens_at_its_line_without_moving_the_page(self):
-        post = Post(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         lines = [{"type": "paragraph", "children": []}]
         lines += [
             {"type": "paragraph", "children": [{"type": "text", "text": "x", "format": 0}]}
             for _number in range(40)
         ]
-        post.content = showing(*lines, {"type": "paragraph", "children": []})
-        post.save()
+        post.draft.content = showing(*lines, {"type": "paragraph", "children": []})
+        post.draft.save()
         self.open(post)
         menu = self.page.get_by_role("listbox", name="Insert a block")
 
@@ -308,7 +309,9 @@ class WritingTest(EditorCase):
     def test_the_block_menu_shows_all_blocks_wherever_its_line_is(self):
         self.page.set_viewport_size({"width": 1280, "height": 800})
         line = {"type": "paragraph", "children": []}
-        post = Post(site=self.site, author=self.user, content=showing(*[line] * 40))
+        post = make_entry(
+            Post, site=self.site, author=self.user, draft__content=showing(*[line] * 40)
+        )
         post.save()
         self.open(post)
         menu = self.page.get_by_role("listbox", name="Insert a block")
@@ -377,7 +380,7 @@ class WritingTest(EditorCase):
     def test_the_toolbar_fits_on_a_small_phone(self):
         if self.browser.browser_type.name == "firefox":
             self.skipTest("Firefox keeps the pointer of a mouse.")
-        post = Post.objects.create(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         page = self.new_page(
             storage_state=self.context.storage_state(),
             viewport={"width": 320, "height": 600},
@@ -504,7 +507,7 @@ class BlockTest(EditorCase):
         self.assertEqual(Image.objects.count(), 4)
 
         self.saved(post)
-        kinds = [node["type"] for node in post.content["root"]["children"]]
+        kinds = [node["type"] for node in post.draft.content["root"]["children"]]
         self.assertEqual(kinds, ["image", "gallery", "paragraph"])
 
     def test_a_refused_image_of_a_gallery_is_explained(self):
@@ -570,7 +573,7 @@ class BlockTest(EditorCase):
         self.assertIn('class="image wide"', html)
         self.assertIn("<figcaption>A caption</figcaption>", html)
         # The text names the image by its number.
-        self.assertNotIn("/media/", json.dumps(post.content))
+        self.assertNotIn("/media/", json.dumps(post.draft.content))
 
         self.open(post)
         shown = self.page.locator("[data-block=image] img")
@@ -590,7 +593,7 @@ class BlockTest(EditorCase):
         expect(self.page.locator("[data-tile]")).to_have_count(2)
 
         self.saved(post)
-        gallery = post.content["root"]["children"][0]
+        gallery = post.draft.content["root"]["children"][0]
         described = {"image": Image.objects.get(alt="the first").pk}
         self.assertEqual(gallery["images"][1], described)
         self.assertEqual(Image.objects.filter(alt="").count(), 2)
@@ -617,7 +620,7 @@ class BlockTest(EditorCase):
         expect(blocks).to_have_count(number)
 
         self.saved(post)
-        image = post.content["root"]["children"][0]
+        image = post.draft.content["root"]["children"][0]
         self.assertEqual((image["type"], image["size"]), ("image", "wide"))
 
     def test_enter_moves_an_image_of_a_gallery(self):
@@ -627,11 +630,11 @@ class BlockTest(EditorCase):
         self.upload("a.jpg", "b.jpg")
         expect(self.finished_tiles).to_have_count(2)
         self.saved(post)
-        before = post.content["root"]["children"]
+        before = post.draft.content["root"]["children"]
 
         self.finished_tiles.first.get_by_role("button", name="Move right").press("Enter")
         self.saved(post)
-        after = post.content["root"]["children"]
+        after = post.draft.content["root"]["children"]
         self.assertEqual(after[0]["images"], before[0]["images"][::-1])
         self.assertEqual(len(after), len(before))
 
@@ -643,7 +646,7 @@ class BlockTest(EditorCase):
         tiles = self.finished_tiles
         expect(tiles).to_have_count(3)
         self.saved(post)
-        before = post.content["root"]["children"][0]["images"]
+        before = post.draft.content["root"]["children"][0]["images"]
 
         # At the end the tile has one arrow left.
         tiles.first.get_by_role("button", name="Move right").focus()
@@ -656,15 +659,17 @@ class BlockTest(EditorCase):
             self.page.keyboard.press("Enter")
             expect(tiles.nth(place).get_by_role("button", name=name)).to_be_focused()
             self.saved(post)
-            images = post.content["root"]["children"][0]["images"]
+            images = post.draft.content["root"]["children"][0]["images"]
             self.assertEqual(images[place], before[0])
 
     def test_the_details_of_an_image_are_edited_beside_the_text(self):
         image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
         gallery = {"type": "gallery", "images": [{"image": image.pk}]}
-        post.content = showing({"type": "image", "image": image.pk, "caption": "Here"}, gallery)
-        post.save()
+        post.draft.content = showing(
+            {"type": "image", "image": image.pk, "caption": "Here"}, gallery
+        )
+        post.draft.save()
         self.open(post)
         page = self.page
         block = self.text.locator("[data-block=image]")
@@ -704,16 +709,16 @@ class BlockTest(EditorCase):
         image.refresh_from_db()
         self.assertEqual((image.alt, image.credit), ("Fog at sea", "Jane"))
         self.assertEqual(self.saved(post).count('alt="Fog at sea"'), 2)
-        self.assertNotIn("Fog", json.dumps(post.content))
+        self.assertNotIn("Fog", json.dumps(post.draft.content))
 
     def test_the_label_for_a_missing_alt_text_opens_the_details(self):
         image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
-        post.content = showing(
+        post.draft.content = showing(
             {"type": "image", "image": image.pk},
             {"type": "gallery", "images": [{"image": image.pk}]},
         )
-        post.save()
+        post.draft.save()
         self.open(post)
         for kind in ("image", "gallery"):
             with self.subTest(kind):
@@ -748,8 +753,8 @@ class BlockTest(EditorCase):
             with self.subTest(size=size):
                 image = stored_image(self.site, self.user, image_file(size))
                 post = self.new_post()
-                post.content = showing({"type": "image", "image": image.pk})
-                post.save()
+                post.draft.content = showing({"type": "image", "image": image.pk})
+                post.draft.save()
                 self.open(post)
                 self.text.get_by_role("button", name="Alt text missing").click()
                 dialog = self.page.get_by_role("dialog", name="Image")
@@ -796,15 +801,15 @@ class BlockTest(EditorCase):
         expect(self.finished_tiles).to_have_count(2)
         expect(self.text.locator("img[alt='Fog at sea']")).to_have_count(2)
         self.saved(post)
-        gallery = post.content["root"]["children"][0]
+        gallery = post.draft.content["root"]["children"][0]
         self.assertEqual(gallery["images"], [{"image": image.pk}] * 2)
         self.assertEqual(Image.objects.count(), 1)
 
     def test_the_details_of_an_image_deleted_meanwhile(self):
         image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
-        post.content = showing({"type": "image", "image": image.pk})
-        post.save()
+        post.draft.content = showing({"type": "image", "image": image.pk})
+        post.draft.save()
         self.open(post)
         self.text.locator("[data-block=image] img").click()
         image.delete()
@@ -995,15 +1000,17 @@ class BlockTest(EditorCase):
         for kind in ("rule", "image"):
             with self.subTest(kind):
                 post = self.new_post()
-                post.content = document({"type": "horizontalrule", "version": 1})
+                post.draft.content = document({"type": "horizontalrule", "version": 1})
                 if kind == "image":
-                    post.content = single(stored_image(self.site, self.user, image_file((600, 90))))
-                post.save()
+                    post.draft.content = single(
+                        stored_image(self.site, self.user, image_file((600, 90)))
+                    )
+                post.draft.save()
                 self.open(post)
                 self.click_below()
                 self.page.keyboard.type("Below")
                 self.assertTrue(self.saved(post).endswith("<p>Below</p>"))
-                self.assertEqual(len(post.content["root"]["children"]), 2)
+                self.assertEqual(len(post.draft.content["root"]["children"]), 2)
 
     def test_the_down_arrow_leaves_the_code_at_its_end(self):
         post = self.new_post()
@@ -1070,7 +1077,7 @@ class BlockTest(EditorCase):
         block.get_by_role("button", name="Wide").click()
         self.saved(post)
         image = Image.objects.get()
-        (node,) = [n for n in post.content["root"]["children"] if n["type"] == "embed"]
+        (node,) = [n for n in post.draft.content["root"]["children"] if n["type"] == "embed"]
         self.assertEqual(
             (node["image"], node["title"], node["size"]), (image.pk, "Sea and sun", "wide")
         )
@@ -1086,7 +1093,7 @@ class BlockTest(EditorCase):
     def test_a_page_that_lost_its_video_keeps_the_block(self):
         url = "https://sea.example/w/1"
         node = {"type": "embed", "version": 1, "url": url, "platform": "peertube", "title": "Fog"}
-        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         block.locator("[data-card] strong").click()
@@ -1101,7 +1108,7 @@ class BlockTest(EditorCase):
         image = stored_image(self.site, self.user, source)
         node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ"}
         node |= {"title": "Fog", "image": image.pk}
-        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         poster = block.locator("> img")
@@ -1140,12 +1147,12 @@ class BlockTest(EditorCase):
         with self.page.expect_response("**/embeds/"):
             held[0].continue_()
         self.saved(post)
-        embed = [n for n in post.content["root"]["children"] if n["type"] == "embed"]
+        embed = [n for n in post.draft.content["root"]["children"] if n["type"] == "embed"]
         self.assertEqual([(n["url"], n["image"], n["title"]) for n in embed], [("", 0, "")])
 
     def test_a_missing_preview_image_can_be_removed_and_loaded(self):
         node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ", "image": 999}
-        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         expect(block.get_by_role("alert").last).to_have_text("This image no longer exists.")
@@ -1154,11 +1161,11 @@ class BlockTest(EditorCase):
         block.get_by_role("button", name="Remove image").click()
         expect(block.locator("[data-card] [role=alert]")).to_be_empty()
         self.saved(post)
-        self.assertEqual(post.content["root"]["children"][0]["image"], 0)
+        self.assertEqual(post.draft.content["root"]["children"][0]["image"], 0)
 
     def test_a_video_from_before_the_preview_images(self):
         node = {"type": "embed", "version": 1, "url": "https://youtu.be/dQw4w9WgXcQ"}
-        post = Post.objects.create(site=self.site, author=self.user, content=document(node))
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=document(node))
         self.open(post)
         block = self.page.locator("[data-block=embed]")
         block.locator("[data-card] span").first.click()
@@ -1190,7 +1197,7 @@ class SavingTest(EditorCase):
         self.assertNotEqual(link.evaluate(surface), "rgba(0, 0, 0, 0)")
 
         post.refresh_from_db()
-        self.assertIn("newer", json.dumps(post.content))
+        self.assertIn("newer", json.dumps(post.draft.content))
         # The text of the older tab stays there to be copied.
         expect(other.locator("#text")).to_have_text("older")
 
@@ -1263,7 +1270,7 @@ class SavingTest(EditorCase):
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         expect(self.page.locator("#save-problem")).to_be_empty()
         post.refresh_from_db()
-        self.assertIn("wrong right", json.dumps(post.content))
+        self.assertIn("wrong right", json.dumps(post.draft.content))
 
     def test_the_shortcut_saves_from_a_field_of_a_block(self):
         self.new_post()
@@ -1305,7 +1312,7 @@ class SavingTest(EditorCase):
             self.page.keyboard.press("ControlOrMeta+s")
         self.page.goto(self.url("/studio/sites/ada/posts/"))
         post.refresh_from_db()
-        self.assertIn("quick", json.dumps(post.content))
+        self.assertIn("quick", json.dumps(post.draft.content))
 
 
 class KindTest(EditorCase):
@@ -1351,7 +1358,7 @@ class KindTest(EditorCase):
         # Nothing is written yet, so nothing is saved.
         self.page.wait_for_timeout(1300)
         post = Post.objects.get()
-        self.assertEqual(post.revision, 0)
+        self.assertEqual(post.draft.revision, 0)
 
         self.upload("a.jpg", "b.jpg")
         expect(self.finished_tiles).to_have_count(2)
@@ -1399,7 +1406,7 @@ class KindTest(EditorCase):
         upload = block.get_by_role("button", name="Upload")
         expect(upload).to_be_focused()
         self.saved(post)
-        node = post.content["root"]["children"][0]
+        node = post.draft.content["root"]["children"][0]
         self.assertEqual((node["image"], node["caption"]), (0, ""))
         # The description belongs to the image, which is still among the media.
         self.assertEqual(Image.objects.get().alt, "Fog")
@@ -1437,7 +1444,7 @@ class KindTest(EditorCase):
             self.skipTest("Firefox keeps the pointer of a mouse.")
         image = stored_image(self.site, self.user, image_file((900, 600)))
         state = showing({"type": "image", "image": image.pk})
-        post = Post.objects.create(site=self.site, author=self.user, content=state)
+        post = make_entry(Post, site=self.site, author=self.user, draft__content=state)
         page = self.new_page(
             storage_state=self.context.storage_state(),
             viewport={"width": 360, "height": 700},
@@ -1479,10 +1486,10 @@ class BlockPositionTest(EditorCase):
         first, second = (
             stored_image(self.site, self.user, image_file((900, 600), red=red)) for red in (0, 90)
         )
-        post.content = showing(
+        post.draft.content = showing(
             {"type": "image", "image": first.pk}, {"type": "image", "image": second.pk}
         )
-        post.save()
+        post.draft.save()
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
         shown = self.text.locator("[data-block=image] img")
         expect(shown).to_have_count(2)
@@ -1504,8 +1511,8 @@ class BlockPositionTest(EditorCase):
     def test_the_caret_before_an_image_shows_where_text_goes(self):
         post = self.new_post()
         image = stored_image(self.site, self.user, image_file((900, 600)))
-        post.content = showing({"type": "image", "image": image.pk})
-        post.save()
+        post.draft.content = showing({"type": "image", "image": image.pk})
+        post.draft.save()
         self.open(post)
         caret = self.text.locator(".block-caret")
         expect(self.text.locator("[data-block=image] img")).to_be_visible()
@@ -1526,8 +1533,8 @@ class BlockPositionTest(EditorCase):
     def test_forced_colors_frame_only_the_selected_image(self):
         post = self.new_post()
         image = stored_image(self.site, self.user, image_file((900, 600)))
-        post.content = showing({"type": "image", "image": image.pk})
-        post.save()
+        post.draft.content = showing({"type": "image", "image": image.pk})
+        post.draft.save()
         self.page.emulate_media(forced_colors="active")
         self.open(post)
         shown = self.text.locator("[data-block=image] .block-frame:has(img)")
@@ -1546,7 +1553,7 @@ class CodeLanguageTest(EditorCase):
 
     def language(self, post: Post) -> str | None:
         self.saved(post)
-        return post.content["root"]["children"][0].get("language")
+        return post.draft.content["root"]["children"][0].get("language")
 
     def new_code(self, start: str = "``` ") -> Post:
         post = self.new_post()
@@ -1791,8 +1798,8 @@ class CodeLanguageTest(EditorCase):
             | {"direction": None, "format": "", "indent": 0}
             for language in ("css", "go")
         )
-        post.content = document(first, second)
-        post.save()
+        post.draft.content = document(first, second)
+        post.draft.save()
         self.open(post)
         for number, name in ((0, "CSS"), (1, "Go")):
             with self.subTest(name):
@@ -1816,7 +1823,7 @@ class DiagramTest(EditorCase):
         """The HTML of the saved diagram on the page of the blog."""
 
         self.saved(post)
-        return content.render(post.content, {}, on_page=True)
+        return content.render(post.draft.content, {}, on_page=True)
 
     def test_a_diagram_follows_its_text(self):
         post = self.new_post()
@@ -1843,12 +1850,12 @@ class DiagramTest(EditorCase):
         self.assertIn("<figcaption>How it works</figcaption>", html)
 
     def test_the_text_shows_only_while_the_diagram_is_selected(self):
-        post = Post(site=self.site, author=self.user)
-        post.content = showing(
+        post = make_entry(Post, site=self.site, author=self.user)
+        post.draft.content = showing(
             {"type": "paragraph", "children": [{"type": "text", "text": "Above", "format": 0}]},
             {"type": "diagram", "code": "flowchart TD\nA[Idea]"},
         )
-        post.save()
+        post.draft.save()
         self.open(post)
         expect(self.drawing).to_contain_text("Idea")
         expect(self.code).to_be_hidden()
@@ -1925,12 +1932,12 @@ class DiagramTest(EditorCase):
         expect(self.code).to_be_hidden()
 
     def test_the_markdown_keeps_the_rest_of_the_line(self):
-        post = Post(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         words = [
             {"type": "text", "text": text, "format": bold} for text, bold in (("a", 0), ("Bold", 1))
         ]
-        post.content = showing({"type": "paragraph", "children": words})
-        post.save()
+        post.draft.content = showing({"type": "paragraph", "children": words})
+        post.draft.save()
         self.open(post)
         self.text.locator("p").click(position={"x": 1, "y": 10})
         self.page.keyboard.type("```mermaid ")

@@ -11,6 +11,7 @@ from django.utils import timezone
 from chapisho import blog, content, media
 from chapisho.models import Image, ImageUse, Page, Post, Site
 from chapisho.versions import versions
+from tests.entries import make_entry
 from tests.test_content import paragraph
 from tests.test_media import showing, single
 from tests.test_versions import VersionCase
@@ -40,9 +41,9 @@ class ImageUseTest(VersionCase):
         """The rows name what the contents hold."""
 
         entry.refresh_from_db()
-        public = content.with_cover(entry.public_content or {}, entry.public_cover)
+        public = content.with_cover(entry.content or {}, entry.cover)
         expected = {
-            Place.WORKING: entry.image_ids,
+            Place.WORKING: entry.draft.image_ids,
             Place.PUBLIC: content.image_ids(public) | ({entry.card_image_id} - {None}),
         }
         for place, numbers in expected.items():
@@ -60,9 +61,9 @@ class ImageUseTest(VersionCase):
         )
         for block in blocks:
             with self.subTest(block["type"]):
-                post = Post.objects.create(site=self.site, content=showing(block))
+                post = make_entry(Post, site=self.site, draft__content=showing(block))
                 self.assertEqual(self.rows(post, Place.WORKING), {"sea": None})
-        page = Page.objects.create(site=self.site, cover={"image": self.sea.pk})
+        page = make_entry(Page, site=self.site, draft__cover={"image": self.sea.pk})
         self.assertEqual(self.rows(page, Place.WORKING), {"sea": None})
 
     def test_only_the_placed_images_of_the_public_text_have_a_position(self):
@@ -70,7 +71,9 @@ class ImageUseTest(VersionCase):
         fetched = {"type": "bookmark", "image": self.fog.pk}
         again = {"type": "image", "image": self.tea.pk}
         state = showing(paragraph("Text"), gallery, fetched, again)
-        post = Post(site=self.site, content=state, cover={"image": self.fog.pk})
+        post = make_entry(
+            Post, site=self.site, draft__content=state, draft__cover={"image": self.fog.pk}
+        )
         post.publish()
         self.assertEqual(self.rows(post, Place.WORKING), dict.fromkeys(("tea", "sea", "fog")))
         self.assertEqual(self.rows(post, Place.PUBLIC), {"tea": 0, "sea": 1, "fog": None})
@@ -109,7 +112,7 @@ class ImageUseTest(VersionCase):
         self.assert_agrees(post)
 
     def test_the_trash_keeps_the_rows_and_a_deletion_takes_them(self):
-        post = Post(site=self.site, content=single(self.sea))
+        post = make_entry(Post, site=self.site, draft__content=single(self.sea))
         post.publish()
         Post.objects.filter(pk=post.pk).trash()
         self.assertEqual(self.rows(post, Place.WORKING), {"sea": None})
@@ -121,24 +124,24 @@ class ImageUseTest(VersionCase):
         other = Site.objects.create(name="Bob", slug="cleo")
         foreign = self.image("foreign", site=other)
         blocks = [{"type": "image", "image": number} for number in (foreign.pk, 999_999)]
-        post = Post.objects.create(site=self.site, content=showing(*blocks))
+        post = make_entry(Post, site=self.site, draft__content=showing(*blocks))
         self.assertFalse(ImageUse.objects.all().of(post).exists())
 
     def test_a_save_without_other_images_writes_nothing(self):
-        post = self.entry(author=self.people[Role.EDITOR], content=single(self.sea))
+        post = self.entry(author=self.people[Role.EDITOR], draft__content=single(self.sea))
         known = list(ImageUse.objects.values_list("pk", flat=True))
         self.save(post, content=showing(paragraph("More"), {"type": "image", "image": self.sea.pk}))
         self.assertEqual(list(ImageUse.objects.values_list("pk", flat=True)), known)
 
     def test_the_pages_read_no_text(self):
-        Post(site=self.site, content=single(self.sea)).publish()
+        make_entry(Post, site=self.site, draft__content=single(self.sea)).publish()
         with self.assertNumQueries(1) as found:
             blog.photos_of(self.site)
         with self.assertNumQueries(2) as others:
             media.use_counts([self.sea.pk])
             list(Image.objects.filter(media.in_use(self.site)))
         for query in (*found.captured_queries, *others.captured_queries):
-            self.assertNotIn("public_content", query["sql"])
+            self.assertNotIn('"content"', query["sql"])
 
 
 class MigrationTest(TransactionTestCase):

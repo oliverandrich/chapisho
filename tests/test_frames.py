@@ -7,6 +7,7 @@ from django.urls import reverse
 from model_bakery import baker
 
 from chapisho.models import Membership, Post, User
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_media import showing
 
@@ -23,10 +24,11 @@ class FramesTest(BlogCase):
         return self.client.post(reverse("change_frames", args=["ada"]), fields)
 
     def test_the_switch_in_the_studio(self):
-        post = Post(site=self.site, title="Fog", slug="fog")
-        post.content = showing(
+        post = make_entry(Post, site=self.site, draft__title="Fog", slug="fog")
+        post.draft.content = showing(
             {"type": "embed", "platform": "frame", "url": "https://music.example/1"}
         )
+        post.draft.save()
         post.publish()
         path = f"/{post.address}/"
         # A new blog tells nobody about its readers.
@@ -47,7 +49,7 @@ class FramesTest(BlogCase):
 
     @override_settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY, SECURE_CSP_REPORT_ONLY={})
     def test_only_the_editor_may_load_any_frame(self):
-        post = Post.objects.create(site=self.site, author=self.user)
+        post = make_entry(Post, site=self.site, author=self.user)
         for name, args, is_allowed in (
             ("edit_post", ["ada", post.pk], True),
             ("look_settings", ["ada"], False),

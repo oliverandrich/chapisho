@@ -24,10 +24,10 @@ from chapisho import content, images
 from chapisho.blog import find_entry
 from chapisho.comparison import Comparison, compare, lead_to_blog, state_of_entry, state_of_version
 from chapisho.lists import chosen
-from chapisho.models import Entry, EntryVersion, Post, User
+from chapisho.models import TEXT, Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
-from chapisho.versions import TEXT, about, holds, replace_text, versions
+from chapisho.versions import about, holds, in_progress, replace_text, versions
 from chapisho.writing import editable, entries, entry_url, entry_view
 
 
@@ -136,7 +136,7 @@ def shown_version(access: Access, entry: Entry, version: Version) -> dict[str, A
         else "",
         "lost_images": len(needed - pictures.keys()),
         "is_published": is_published(version),
-        "is_present": holds(version, entry),
+        "is_present": holds(version, in_progress(entry)),
     }
 
 
@@ -241,7 +241,7 @@ def locked(access: Access, model: type[Entry], pk: int) -> Entry:
 def restore_version(
     request: HttpRequest, access: Access, pk: int, model: type[Entry], version_pk: int
 ) -> HttpResponse:
-    """Puts the text of a version into the working copy. Readers see it after publishing."""
+    """Puts the text of a version into the draft. Readers see it after publishing."""
 
     entry = locked(access, model, pk)
     version = get_object_or_404(versions(entry), pk=version_pk)
@@ -255,11 +255,11 @@ def restore_version(
 def discard_changes(
     request: HttpRequest, access: Access, pk: int, model: type[Entry]
 ) -> HttpResponse:
-    """Puts the text that readers see into the working copy."""
+    """Puts the text that readers see into the draft."""
 
     entry = locked(access, model, pk)
     if may_discard(entry):
-        public = {name: getattr(entry, f"public_{name}") for name in TEXT}
+        public = {name: getattr(entry, name) for name in TEXT}
         replace_text(entry, public, access.user_id)
         messages.success(request, _("The unpublished changes are discarded."))
     return redirect(entry_url("edit", entry, query=request.GET))

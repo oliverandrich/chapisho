@@ -14,6 +14,7 @@ from chapisho import theme as themes
 from chapisho.blog import PER_PAGE
 from chapisho.forms import details_version
 from chapisho.models import Domain, Image, Membership, Page, Post, Series, Site, Tag
+from tests.entries import make_entry
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import showing, single
@@ -28,8 +29,8 @@ class TagPageTest(BlogCase):
         return post
 
     def test_a_tag_lists_its_posts(self):
-        post = self.tagged("Sea & Sun", "Travel", title="Beach")
-        self.tagged("Travel", title="Mountain")
+        post = self.tagged("Sea & Sun", "Travel", draft__title="Beach")
+        self.tagged("Travel", draft__title="Mountain")
 
         response = self.get(f"/{post.address}/")
         link = '<a href="/tag/sea-sun/" rel="tag">Sea &amp; Sun</a>'
@@ -44,7 +45,7 @@ class TagPageTest(BlogCase):
         self.site.description = document(paragraph("Notes from the coast"))
         self.site.save()
         for n in range(PER_PAGE + 1):
-            self.tagged("Sea", title=f"Post {n}")
+            self.tagged("Sea", draft__title=f"Post {n}")
         Tag.objects.update(description=document(paragraph("Waves <& wind>")))
 
         for theme in ("default", "plain"):
@@ -66,7 +67,7 @@ class TagPageTest(BlogCase):
 
     def test_a_tag_without_public_posts_does_not_exist(self):
         self.tagged("Secret", date=timezone.now() + timedelta(days=1))
-        draft = Post.objects.create(site=self.site, title="Draft")
+        draft = make_entry(Post, site=self.site, draft__title="Draft")
         draft.set_tags(["Hidden"])
         for path in ("/tag/secret/", "/tag/hidden/", "/tag/nothing/", "/tag/"):
             with self.subTest(path=path):
@@ -77,7 +78,7 @@ class TagPageTest(BlogCase):
 
     def test_a_long_tag_has_pages(self):
         for number in range(11):
-            self.tagged("Sea", title=f"Post {number}", date=DAY + timedelta(days=number))
+            self.tagged("Sea", draft__title=f"Post {number}", date=DAY + timedelta(days=number))
         self.assertContains(self.get("/tag/sea/"), 'href="/tag/sea/page/2/"')
         response = self.get("/tag/sea/page/2/")
         self.assertContains(response, "Post 0<")
@@ -98,12 +99,14 @@ class TagPageTest(BlogCase):
 
 class ArchiveTest(BlogCase):
     def test_every_post_stands_under_its_year(self):
-        self.published(title="Old", date=datetime(2024, 3, 1, tzinfo=UTC))
+        self.published(draft__title="Old", date=datetime(2024, 3, 1, tzinfo=UTC))
         # In Berlin, the new year has begun.
-        self.published(title="Party", date=datetime(2024, 12, 31, 23, 30, tzinfo=UTC))
-        self.published(title="", slug="", text="A note", date=datetime(2025, 5, 1, tzinfo=UTC))
-        self.published(Page, title="Imprint", slug="imprint")
-        Post.objects.create(site=self.site, title="Draft")
+        self.published(draft__title="Party", date=datetime(2024, 12, 31, 23, 30, tzinfo=UTC))
+        self.published(
+            draft__title="", slug="", text="A note", date=datetime(2025, 5, 1, tzinfo=UTC)
+        )
+        self.published(Page, draft__title="Imprint", slug="imprint")
+        make_entry(Post, site=self.site, draft__title="Draft")
         self.site.time_zone = "Europe/Berlin"
         self.site.save()
 
@@ -118,7 +121,7 @@ class ArchiveTest(BlogCase):
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
         for kind, name in (("photo", "Photo"), ("article", "Untitled")):
             with self.subTest(kind=kind):
-                post = Post(site=self.site, kind=kind, content=single(image))
+                post = make_entry(Post, site=self.site, kind=kind, draft__content=single(image))
                 post.publish()
                 found = words_of_link(self.get("/archive/").text, f"/{post.address}/")
                 self.assertEqual(found, name)
@@ -142,13 +145,25 @@ class ArchiveTest(BlogCase):
         ):
             with self.subTest(name):
                 Post.objects.all().delete()
-                post = Post(site=self.site, kind="photo", title=title, content=showing(*blocks))
+                post = make_entry(
+                    Post,
+                    site=self.site,
+                    kind="photo",
+                    draft__title=title,
+                    draft__content=showing(*blocks),
+                )
                 post.series = series
                 post.publish()
                 for path in ("/archive/", "/series/walks/"):
                     found = words_of_link(self.get(path).text, f"/{post.address}/")
                     self.assertEqual(found, name)
-                article = Post(site=self.site, title="Part", content=written("a"), series=series)
+                article = make_entry(
+                    Post,
+                    site=self.site,
+                    draft__title="Part",
+                    draft__content=written("a"),
+                    series=series,
+                )
                 article.publish()
                 found = words_of_link(self.get(f"/{article.address}/").text, f"/{post.address}/")
                 self.assertEqual(found, name)
@@ -158,7 +173,7 @@ class ArchiveTest(BlogCase):
         for kind, label in Post.Kind.choices:
             with self.subTest(kind=kind):
                 Post.objects.all().delete()
-                self.published(title="Fog", kind=kind)
+                self.published(draft__title="Fog", kind=kind)
                 [icon] = re.findall(r"<svg.*?</svg>", self.get("/archive/").text, re.DOTALL)
                 self.assertIn(f'role="img" aria-label="{label}"', icon)
                 icons.add(icon.partition(">")[2])
@@ -170,7 +185,7 @@ class ArchiveTest(BlogCase):
             ("x" * 90, "x" * 79 + "…"),
         ):
             with self.subTest(text):
-                self.published(title="", slug="", text=text, kind="note")
+                self.published(draft__title="", slug="", text=text, kind="note")
                 self.assertContains(self.get("/archive/"), f">{name}<")
 
     def test_the_archive_shows_the_day_alone(self):
@@ -192,7 +207,7 @@ class ArchiveTest(BlogCase):
             image = Image.objects.create(
                 site=self.site, file=f"images/{number}.jpg", width=4, height=3
             )
-            Post(site=self.site, kind="photo", content=single(image)).publish()
+            make_entry(Post, site=self.site, kind="photo", draft__content=single(image)).publish()
             counts.append(count())
         self.assertEqual(len(set(counts)), 1)
 
@@ -200,12 +215,11 @@ class ArchiveTest(BlogCase):
         posts = [
             Post(
                 site=self.site,
-                title=f"Post {n}.",
                 code=f"{n:04}",
                 status="published",
                 published_at=DAY + timedelta(days=n),
-                public_title=f"Post {n}.",
-                public_content=written("Text"),
+                title=f"Post {n}.",
+                content=written("Text"),
             )
             for n in range(101)
         ]
@@ -226,7 +240,7 @@ class ArchiveTest(BlogCase):
         self.assertContains(self.get(), 'href="/archive/"')
 
     def test_no_page_takes_the_address(self):
-        page = Page(site=self.site, title="Archive")
+        page = make_entry(Page, site=self.site, draft__title="Archive")
         page.save()
         page.take_address("")
         self.assertEqual(page.slug, "archive-2")
@@ -235,7 +249,7 @@ class ArchiveTest(BlogCase):
 class TagManagementTest(WritingCase):
     def setUp(self):
         super().setUp()
-        self.post = Post.objects.create(site=self.site, title="Hello", revision=1)
+        self.post = make_entry(Post, site=self.site, draft__title="Hello", draft__revision=1)
         self.post.set_tags(["Sea", "Sun"])
         self.sea, self.sun = Tag.objects.order_by("name")
 
@@ -294,7 +308,7 @@ class TagManagementTest(WritingCase):
         self.sign_in(Membership.Role.EDITOR)
         data = {
             "action": "save",
-            "revision": self.post.revision,
+            "revision": self.post.draft.revision,
             "version": details_version(self.post),
             "tags": "Sea, Sun",
         }
@@ -379,11 +393,11 @@ class TagManagementTest(WritingCase):
 
     def test_the_editor_suggests_only_tags_that_the_person_can_see(self):
         self.post.publish()
-        hidden = Post.objects.create(site=self.site, title="Draft")
+        hidden = make_entry(Post, site=self.site, draft__title="Draft")
         hidden.set_tags(["Secret"])
 
         author = self.sign_in(Membership.Role.AUTHOR)
-        own = Post.objects.create(site=self.site, author=author, title="Own")
+        own = make_entry(Post, site=self.site, author=author, draft__title="Own")
         own.set_tags(["Mine", "Sun"])
         response = self.client.get(self.url("edit", own))
         self.assertEqual(response.context["data"]["tags"], ["Sun", "Mine", "Sea"])

@@ -90,7 +90,9 @@ class StartPageForm(forms.ModelForm):
         pages = Page.everything.filter(site=site)
         shown = pages.filter(pk__in=Page.objects.filter(site=site).public())
         field = cast(PageField, self.fields["start_page"])
-        field.queryset = (shown | pages.filter(pk=site.start_page_id)).order_by("title")
+        field.queryset = (
+            (shown | pages.filter(pk=site.start_page_id)).with_drafts().order_by("draft__title")
+        )
         field.empty_label = _("Latest posts")
 
     def clean_start_page(self) -> Page | None:
@@ -497,7 +499,9 @@ class LinkForm(MenuLinkForm):
         super().__init__(*args, site=site, **kwargs)
 
         pages = cast(PageField, self.fields["page"])
-        pages.queryset = Page.objects.filter(site=site).written().order_by("title")
+        pages.queryset = (
+            Page.objects.filter(site=site).written().with_drafts().order_by("draft__title")
+        )
         pages.empty_label = _("Another address")
         self.fields["title"].help_text = _("Leave it empty to use the title of the page.")
 

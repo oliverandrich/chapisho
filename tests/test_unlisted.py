@@ -6,6 +6,7 @@ from django.urls import reverse
 from chapisho.announcing import announce_links
 from chapisho.forms import details_version
 from chapisho.models import CODE_LENGTH, SECRET_LENGTH, Mention, Page, Post, SentMention, Site, Tag
+from tests.entries import make_entry
 from tests.test_announcing import EVE, AnnouncingCase
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
@@ -14,7 +15,7 @@ from tests.test_writing import Role
 
 class UnlistedCase(BlogCase):
     def unlisted(self) -> Post:
-        post = self.published(title="Fog")
+        post = self.published(draft__title="Fog")
         post.set_unlisted(is_unlisted=True)
         post.save()
         return post
@@ -43,7 +44,7 @@ class ReadingTest(UnlistedCase):
     def test_no_list_names_it(self):
         Site.objects.filter(pk=self.site.pk).update(ai_bots="support")
         tag = Tag.objects.create(site=self.site, name="Sea", slug="sea")
-        hidden, public = self.unlisted(), self.published(title="Sun", slug="sun")
+        hidden, public = self.unlisted(), self.published(draft__title="Sun", slug="sun")
         for post in (hidden, public):
             post.tags.add(tag)
         paths = ("/", "/archive/", "/tag/sea/", "/feed.xml", "/feed.json", "/feed/articles.xml")
@@ -99,7 +100,7 @@ class ReadingTest(UnlistedCase):
 
     def test_no_page_takes_the_address_that_it_would_have_in_public(self):
         post = self.unlisted()
-        page = Page(site=self.site, title="Imprint")
+        page = make_entry(Page, site=self.site, draft__title="Imprint")
         self.assertTrue(page.is_taken(f"hello-{post.code}"))
 
 
@@ -124,7 +125,7 @@ class WebmentionTest(AnnouncingCase):
         self.assertEqual(self.get(path).status_code, 200)
 
     def test_nobody_learns_about_one_that_was_never_public(self):
-        post = Post(site=self.site, title="Fog", slug="fog")
+        post = make_entry(Post, site=self.site, draft__title="Fog", slug="fog")
         post.set_unlisted(is_unlisted=True)
         self.update(post, EVE)
         announce_links.call()

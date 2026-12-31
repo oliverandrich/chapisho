@@ -2,15 +2,13 @@
 """The feeds of a blog: valid Atom and JSON Feed with the whole text of each post."""
 
 from datetime import timedelta
-from importlib import import_module
 from typing import Any
 from xml.etree import ElementTree
 
-from django.apps import apps
-from django.db import connection
 from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
+from tests.entries import make_entry, update_draft
 from tests.test_content import document, node
 from tests.test_blog import DAY, BlogCase
 from tests.test_media import showing
@@ -44,7 +42,7 @@ class FeedCase(BlogCase):
 
 class FeedTest(FeedCase):
     def test_a_post_with_everything_a_reader_needs(self):
-        post = self.published(title="Sea & Sun", text="Whole <text>")
+        post = self.published(draft__title="Sea & Sun", text="Whole <text>")
         post.set_tags(["Travel"])
         link = f"http://ada.example/{post.address}/"
 
@@ -73,17 +71,19 @@ class FeedTest(FeedCase):
         self.assertEqual(item["id"], entry.findtext(f"{ATOM}id"))
 
     def test_only_what_readers_may_see(self):
-        self.published(title="Old")
-        self.published(title="New", date=DAY + timedelta(days=1))
-        self.published(title="Later", date=timezone.now() + timedelta(days=1))
-        self.published(Page, title="Imprint", slug="imprint")
-        Post.objects.create(site=self.site, title="Draft")
-        foreign = Post(site=self.other, title="Foreign", content=written("Text"))
+        self.published(draft__title="Old")
+        self.published(draft__title="New", date=DAY + timedelta(days=1))
+        self.published(draft__title="Later", date=timezone.now() + timedelta(days=1))
+        self.published(Page, draft__title="Imprint", slug="imprint")
+        make_entry(Post, site=self.site, draft__title="Draft")
+        foreign = make_entry(
+            Post, site=self.other, draft__title="Foreign", draft__content=written("Text")
+        )
         foreign.publish()
         self.assertEqual(self.titles("/feed.xml"), ["New", "Old"])
 
     def test_a_note_has_no_title(self):
-        self.published(title="", slug="", kind="note", text="Just a thought")
+        self.published(draft__title="", slug="", kind="note", text="Just a thought")
         self.assertNotIn("title", self.json()["items"][0])
         # Atom requires one.
         entry = self.atom().find(f"{ATOM}entry")
@@ -99,10 +99,11 @@ class FeedTest(FeedCase):
             {"type": "link", "url": url, "children": [link]}
             for url in ("/about/", "#top", "//cdn.example/x", "https://other.example/")
         ]
-        post = Post(site=self.site, title="Links")
-        post.content = showing(
+        post = make_entry(Post, site=self.site, draft__title="Links")
+        post.draft.content = showing(
             {"type": "image", "image": image.pk}, {"type": "paragraph", "children": links}
         )
+        post.draft.save()
         post.publish()
 
         html = self.json()["items"][0]["content_html"]
@@ -117,14 +118,14 @@ class FeedTest(FeedCase):
             self.assertIn(f'href="{url}"', html)
 
     def test_characters_that_xml_forbids_are_left_out(self):
-        post = self.published(title="A\x0bB", text="C\x1fD\ufffeE")
+        post = self.published(draft__title="A\x0bB", text="C\x1fD\ufffeE")
         post.set_tags(["F\x02G"])
         self.assertEqual(self.titles("/feed.xml"), ["AB"])
         self.assertIn("<p>CDE</p>", self.json()["items"][0]["content_html"])
 
     def test_the_newest_posts_only(self):
         for number in range(21):
-            self.published(title=f"P{number}", date=DAY + timedelta(days=number))
+            self.published(draft__title=f"P{number}", date=DAY + timedelta(days=number))
         self.assertEqual(self.titles("/feed.xml"), [f"P{n}" for n in range(20, 0, -1)])
 
     def test_an_unchanged_feed_is_not_sent_again(self):
@@ -146,7 +147,8 @@ class CodeTest(FeedCase):
     def test_only_the_page_shows_code_in_colors(self):
         post = self.published()
         code = {"type": "text", "text": "return 1", "format": 0}
-        post.content = document(node("code", code, language="python"))
+        post.draft.content = document(node("code", code, language="python"))
+        post.draft.save()
         post.publish(DAY)
 
         self.assertContains(self.get(f"/{post.address}/"), '<span class="code-keyword">return')
@@ -161,7 +163,8 @@ class IdentityTest(FeedCase):
 
         # The autosave changes the draft, and the address may change too.
         post.refresh_from_db()
-        post.title, post.slug = "Draft of an update", "other"
+        update_draft(post, title="Draft of an update")
+        post.slug = "other"
         post.save()
         after = self.json()["items"][0]
         self.assertEqual(after["id"], before["id"])
@@ -175,25 +178,16 @@ class IdentityTest(FeedCase):
 
     def test_a_planned_post_is_new_on_its_day(self):
         date = timezone.now() + timedelta(days=1)
-        self.assertEqual(self.published(date=date).public_updated_at, date)
-
-    def test_the_migration_dates_existing_posts(self):
-        post = self.published()
-        draft = Post.objects.create(site=self.site, title="Draft")
-        Post.objects.update(public_updated_at=None)
-        migration = import_module("chapisho.migrations.0010_public_updated_at")
-        with connection.schema_editor() as editor:
-            migration.add_dates(apps, editor)
-        post.refresh_from_db()
-        draft.refresh_from_db()
-        self.assertEqual((post.public_updated_at, draft.public_updated_at), (DAY, None))
+        self.assertEqual(self.published(date=date).updated_at, date)
 
 
 class ChoiceTest(FeedCase):
     def test_feeds_of_one_kind_or_tag(self):
-        self.published(title="Article").set_tags(["Sea"])
-        self.published(title="Note", kind="note", date=DAY + timedelta(days=1))
-        self.published(title="Photo", kind="photo", date=DAY + timedelta(days=2)).set_tags(["Sea"])
+        self.published(draft__title="Article").set_tags(["Sea"])
+        self.published(draft__title="Note", kind="note", date=DAY + timedelta(days=1))
+        self.published(draft__title="Photo", kind="photo", date=DAY + timedelta(days=2)).set_tags(
+            ["Sea"]
+        )
         for path, titles in (
             ("/feed/articles.xml", ["Article"]),
             ("/feed/notes.xml", ["Note"]),
@@ -215,7 +209,7 @@ class ChoiceTest(FeedCase):
         self.assertEqual(ids, [f"http://ada.example{path}" for path in paths])
 
     def test_unknown_feeds_are_missing(self):
-        draft = Post.objects.create(site=self.site, title="Draft")
+        draft = make_entry(Post, site=self.site, draft__title="Draft")
         draft.set_tags(["Secret"])
         for path in ("/feed/pages.xml", "/tag/secret/feed.xml", "/tag/nothing/feed.json"):
             with self.subTest(path=path):

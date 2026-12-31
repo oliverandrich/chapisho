@@ -44,7 +44,7 @@ class PhotoTest(LookCase):
 
     def post_of_author(self):
         if not hasattr(self, "entry"):
-            self.entry = self.published(title="Fog", author=self.author)
+            self.entry = self.published(draft__title="Fog", author=self.author)
         self.entry.refresh_from_db()
         return self.entry
 

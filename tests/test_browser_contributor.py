@@ -8,6 +8,7 @@ from model_bakery import baker
 from playwright.sync_api import expect
 
 from chapisho.models import Domain, Image, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import single
 from tests.utils import image_file, stored_image
@@ -34,12 +35,18 @@ class ContributorToReaderTest(BrowserTestCase):
         image = stored_image(self.site, self.contributor, image_file((900, 600)))
         Image.objects.filter(pk=image.pk).update(name="sea", alt="Fog")
         for author in (self.editor, self.contributor):
-            post = Post(site=self.site, author=author, title="Sea", content=single(image))
+            post = make_entry(
+                Post,
+                site=self.site,
+                author=author,
+                draft__title="Sea",
+                draft__content=single(image),
+            )
             if author == self.editor:
                 post.publish()
             else:
-                post.revision = 1
-                post.save()
+                post.draft.revision = 1
+                post.draft.save()
         self.context.clear_cookies()
         self.sign_in(self.contributor)
 
@@ -120,7 +127,7 @@ class ContributorToReaderTest(BrowserTestCase):
             Image, site=self.site, file="images/x.jpg", width=4, height=3, alt="The sea"
         )
         content = {"root": {"type": "root", "children": [{"type": "image", "image": image.pk}]}}
-        post = Post.objects.create(site=self.site, author=self.contributor, content=content)
+        post = make_entry(Post, site=self.site, author=self.contributor, draft__content=content)
         self.context.clear_cookies()
         self.sign_in(self.contributor)
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
@@ -180,7 +187,7 @@ class ContributorToReaderTest(BrowserTestCase):
         expect(self.page.locator("p[role=status]")).to_have_text("Published.")
 
         post = Post.objects.all().public().get()
-        self.assertEqual((post.public_title, post.slug), ("Our summer", "our-summer"))
+        self.assertEqual((post.title, post.slug), ("Our summer", "our-summer"))
 
         # A reader finds it on the blog.
         self.open_details()

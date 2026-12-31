@@ -19,6 +19,7 @@ from django.urls import reverse
 from chapisho import cards, sharing
 from chapisho.forms import SiteForm
 from chapisho.models import Image, Link, Membership, Page, Post, Site, Tag, User
+from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
@@ -56,8 +57,8 @@ class LinksTest(LookCase):
         return self.post("add_link", place, **{f"{place}-{key}": fields[key] for key in fields})
 
     def test_menu_and_footer_appear_on_every_page_of_the_blog(self):
-        about = self.published(Page, revision=1, title="About me", slug="about")
-        imprint = self.published(Page, revision=1, title="Imprint", slug="imprint")
+        about = self.published(Page, draft__revision=1, draft__title="About me", slug="about")
+        imprint = self.published(Page, draft__revision=1, draft__title="Imprint", slug="imprint")
         self.published()
         self.assertRedirects(self.add(page=about.pk), MENUS)
         self.add(title="Code", url="https://code.example/?a=1&b=2")
@@ -78,7 +79,7 @@ class LinksTest(LookCase):
         self.assertNotContains(self.get("/", host="bob.example"), "Code")
 
     def test_a_page_appears_only_while_readers_can_open_it(self):
-        page = Page.objects.create(site=self.site, title="Secret plan", revision=1)
+        page = make_entry(Page, site=self.site, draft__title="Secret plan", draft__revision=1)
         self.add(page=page.pk)
         self.assertNotContains(self.get(), "Secret plan")
         self.assertContains(self.client.get(MENUS), "Not published")
@@ -91,10 +92,10 @@ class LinksTest(LookCase):
         self.assertFalse(Link.objects.exists())
 
     def test_a_link_follows_the_title_that_readers_see(self):
-        page = self.published(Page, revision=1, title="Old", slug="about")
+        page = self.published(Page, draft__revision=1, draft__title="Old", slug="about")
         self.add(page=page.pk)
-        page.title = "New"
-        page.save()
+        page.draft.title = "New"
+        page.draft.save()
         self.assertContains(self.get(), ">Old</a>")
 
     def test_addresses_are_completed(self):
@@ -110,7 +111,7 @@ class LinksTest(LookCase):
                 self.assertEqual(Link.objects.latest("pk").url, stored)
 
     def test_an_unusable_link_says_why(self):
-        foreign = Page.objects.create(site=self.other, title="Foreign", revision=1)
+        foreign: Any = make_entry(Page, site=self.other, draft__title="Foreign", draft__revision=1)
         for fields, message in (
             ({}, "Choose a page or enter an address."),
             ({"url": "https://example.org"}, "This field is required."),
@@ -169,7 +170,7 @@ class IconTest(LookCase):
         return Pillow.open(Path(settings.MEDIA_ROOT) / path)
 
     def test_every_page_names_it_whatever_the_theme_is(self):
-        self.published(title="Fog", slug="fog")
+        self.published(draft__title="Fog", slug="fog")
         self.assertNotContains(self.get(), 'rel="icon"')
         self.assertRedirects(self.upload(), SETTINGS)
         for name in ("default", "plain"):
@@ -218,7 +219,7 @@ class IconTest(LookCase):
         self.assertContains(self.get(), "Coffee &amp; cats")
 
         for day in range(11):
-            self.published(title=f"P{day}")
+            self.published(draft__title=f"P{day}")
         self.assertNotContains(self.get("/page/2/"), "intro")
 
     def test_it_is_a_small_square_without_metadata(self):
@@ -341,7 +342,8 @@ class ReadingTimeTest(LookCase):
         kinds: list[dict[str, Any]] = [{"kind": "note", "title": ""}, {"kind": "photo"}]
         for fields in kinds:
             entry = self.published(**fields)
-            entry.content = single(image)
+            entry.draft.content = single(image)
+            entry.draft.save()
             entry.publish()
             self.assertNotContains(self.get(f"/{entry.address}/"), "minute")
         self.assertNotContains(self.get(), "minute")
@@ -361,7 +363,7 @@ class CardSettingsTest(LookCase):
         return Pillow.open(io.BytesIO(b64decode(found[1]))) if found else None
 
     def test_the_choices_reach_the_blog(self):
-        self.published(title="Fog").set_tags(["Sea"])
+        self.published(draft__title="Fog").set_tags(["Sea"])
         fields = {"card_style": "shapes", "card_palette": "teal"}
         self.assertRedirects(self.save(card_label="", **fields), CARDS)
         self.site.refresh_from_db()
@@ -382,7 +384,7 @@ class CardSettingsTest(LookCase):
         self.assertEqual(set(Site.CardPalette.values), set(cards.PALETTES))
 
     def test_the_preview_shows_choices_that_nobody_saved(self):
-        self.published(title="Fog")
+        self.published(draft__title="Fog")
         first, second = self.example(), self.example(card_style="shapes")
         assert first and second
         self.assertEqual(first.size, cards.SIZE)

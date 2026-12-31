@@ -27,7 +27,7 @@ class OverviewTest(WritingCase):
     def post(self, title: str, author: User | None = None, *, days: int | None = None, **fields):
         """A post of `author`. With `days` it is published that many days from now."""
 
-        post = self.entry(title=f"My {title}", slug=title.replace(" ", "-"), author=author)
+        post = self.entry(draft__title=f"My {title}", slug=title.replace(" ", "-"), author=author)
         if days is not None:
             post.publish(timezone.now() + timedelta(days=days))
         Post.objects.filter(pk=post.pk).update(**fields)
@@ -105,7 +105,7 @@ class OverviewTest(WritingCase):
         self.sign_in(Role.EDITOR)
         url, hint = reverse("site", args=["ada"]), "Write the first post."
         # Somebody opened the editor and wrote nothing.
-        self.entry(revision=0)
+        self.entry(draft__revision=0)
         self.assertContains(self.client.get(url), hint)
         self.assertEqual(self.sections(), {})
 

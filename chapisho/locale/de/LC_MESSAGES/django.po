@@ -3574,3 +3574,19 @@ msgstr "Diese Seiten verlinken auf %(handle)s. Trag sie dort in die Zusatzfelder
 
 msgid "Open your profile on Mastodon"
 msgstr "Dein Profil bei Mastodon öffnen"
+
+#: chapisho/models.py
+msgid "draft of a post"
+msgstr "Entwurf eines Beitrags"
+
+#: chapisho/models.py
+msgid "drafts of posts"
+msgstr "Entwürfe von Beiträgen"
+
+#: chapisho/models.py
+msgid "draft of a page"
+msgstr "Entwurf einer Seite"
+
+#: chapisho/models.py
+msgid "drafts of pages"
+msgstr "Entwürfe von Seiten"

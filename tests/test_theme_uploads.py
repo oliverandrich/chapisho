@@ -35,6 +35,7 @@ from chapisho.models import (
     User,
 )
 from chapisho.passwords import make_password
+from tests.entries import make_entry
 from tests.test_media import single
 from tests.test_site_themes import SETTINGS, SiteThemeCase
 
@@ -605,9 +606,9 @@ class SampleTest(UploadCase):
             site=self.site, post=post, source="https://a.example/", target="https://ada.example/",
             kind=Mention.Kind.REPLY, status=Mention.Status.SHOWN,
         )  # fmt: skip
-        self.published(Page, title="About", slug="about")
+        self.published(Page, draft__title="About", slug="about")
         image = Image.objects.create(site=self.site, file="images/x.jpg", width=4, height=3)
-        Post(site=self.site, kind="photo", content=single(image)).publish()
+        make_entry(Post, site=self.site, kind="photo", draft__content=single(image)).publish()
 
         seen: dict[str, Any] = {}
         real = theme.Theme.render

@@ -14,6 +14,7 @@ from model_bakery import baker
 from chapisho import blog
 from chapisho.content import MAX_HTML
 from chapisho.models import Domain, Image, Page, Post, Site, Tag
+from tests.entries import make_entry
 from tests.test_media import showing
 from tests.test_social_posts import SOCIAL_POST
 from tests.test_writing import written
@@ -29,8 +30,11 @@ class BlogCase(TestCase):
             Domain.objects.create(site=site, host=f"{site.slug}.example", is_primary=True)
 
     def published(self, model: type[Post | Page] = Post, text="Text", date=DAY, **fields: Any):
-        entry = model(**{"site": self.site, "title": "Hello", "slug": "hello"} | fields)
-        entry.content = written(text)
+        entry = make_entry(
+            model, **{"site": self.site, "draft__title": "Hello", "slug": "hello"} | fields
+        )
+        entry.draft.content = written(text)
+        entry.draft.save()
         entry.publish(date)
         return entry
 
@@ -40,21 +44,22 @@ class BlogCase(TestCase):
 
 class TimelineTest(BlogCase):
     def test_every_kind_in_one_timeline_newest_first(self):
-        self.published(title="Old", date=DAY - timedelta(days=1))
-        self.published(title="", slug="", text="A short note", kind="note", date=DAY)
-        self.published(title="Newest", date=DAY + timedelta(days=1))
+        self.published(draft__title="Old", date=DAY - timedelta(days=1))
+        self.published(draft__title="", slug="", text="A short note", kind="note", date=DAY)
+        self.published(draft__title="Newest", date=DAY + timedelta(days=1))
         html = self.get().content.decode()
         places = [html.index(text) for text in ("Newest", "A short note", "Old")]
         self.assertEqual(places, sorted(places))
 
     def test_only_what_readers_may_see(self):
-        self.published(title="Bobs", site=self.other)
-        self.published(Page, title="Imprint", slug="imprint")
-        self.published(title="Later", date=timezone.now() + timedelta(hours=1))
-        Post.objects.create(site=self.site, title="Draft", content=written("Draft"))
-        changed = self.published(title="Public", text="public words")
-        changed.title, changed.content = "Changed", written("changed words")
-        changed.save()
+        self.published(draft__title="Bobs", site=self.other)
+        self.published(Page, draft__title="Imprint", slug="imprint")
+        self.published(draft__title="Later", date=timezone.now() + timedelta(hours=1))
+        make_entry(Post, site=self.site, draft__title="Draft", draft__content=written("Draft"))
+        changed = self.published(draft__title="Public", text="public words")
+        changed.draft.title = "Changed"
+        changed.draft.content = written("changed words")
+        changed.draft.save()
 
         response = self.get()
         for text in ("Bobs", "Imprint", "Later", "Draft", "hanged"):
@@ -64,13 +69,13 @@ class TimelineTest(BlogCase):
     def test_the_linkleads_to_the_post(self):
         for title, slug in (("Hello", "hello"), ("", "")):
             with self.subTest(title):
-                post = self.published(title=title, slug=slug)
+                post = self.published(draft__title=title, slug=slug)
                 self.assertContains(self.get(), f'href="/{post.address}/"')
                 self.assertEqual(self.get(f"/{post.address}/").status_code, 200)
 
     def test_older_posts_have_pages(self):
         for number in range(3):
-            self.published(title=f"Post {number}", date=DAY + timedelta(days=number))
+            self.published(draft__title=f"Post {number}", date=DAY + timedelta(days=number))
 
         with mock.patch.object(blog, "PER_PAGE", 2):
             first, second = self.get(), self.get("/page/2/")
@@ -89,9 +94,10 @@ class TimelineTest(BlogCase):
     def test_the_number_of_queries_does_not_grow(self):
         image = baker.make(Image, site=self.site, file="images/x.jpg", width=4, height=3)
         for _ in range(4):
-            post = self.published(title="", slug="", kind="photo")
+            post = self.published(draft__title="", slug="", kind="photo")
             block = {"type": "image", "image": image.pk}
-            post.content = {"root": {"type": "root", "children": [block]}}
+            post.draft.content = {"root": {"type": "root", "children": [block]}}
+            post.draft.save()
             post.publish()
 
         # The host, the count, the posts, their tags, their images, the links of the site
@@ -127,20 +133,20 @@ class TimelineTest(BlogCase):
                     self.assertContains(self.get(path), link)
                 post.delete()
 
-        self.published(kind="note", title="")
+        self.published(kind="note", draft__title="")
         self.assertTrue(self.words("/").endswith("Text"))
 
     def test_long_notes_fit_on_one_page(self):
         for _ in range(3):
-            self.published(title="", slug="", kind="note", text="&" * (MAX_HTML // 5 - 100))
+            self.published(draft__title="", slug="", kind="note", text="&" * (MAX_HTML // 5 - 100))
         self.assertEqual(self.get().status_code, 200)
 
 
 class EntryPageTest(BlogCase):
     def test_a_post_shows_its_public_state(self):
-        post = self.published(title="<Hello>", text="First & last")
-        post.title, post.content = "Changed", written("changed")
-        post.save()
+        post = self.published(draft__title="<Hello>", text="First & last")
+        post.draft.title, post.draft.content = "Changed", written("changed")
+        post.draft.save()
 
         response = self.get(f"/{post.address}/")
         self.assertContains(response, "&lt;Hello&gt;</h1>")
@@ -159,10 +165,10 @@ class EntryPageTest(BlogCase):
                 self.assertEqual(response["Cache-Control"], "max-age=3600")
 
     def test_what_is_not_public_does_not_exist(self):
-        draft = Post.objects.create(site=self.site, slug="draft", content=written("x"))
+        draft = make_entry(Post, site=self.site, slug="draft", draft__content=written("x"))
         later = self.published(date=timezone.now() + timedelta(hours=1))
         foreign = self.published(site=self.other)
-        page = Page.objects.create(site=self.site, slug="about", content=written("x"))
+        page = make_entry(Page, site=self.site, slug="about", draft__content=written("x"))
         for entry in (draft, later, foreign, page):
             with self.subTest(entry):
                 self.assertEqual(self.get(f"/{entry.address}/").status_code, 404)
@@ -173,7 +179,7 @@ class EntryPageTest(BlogCase):
         self.assertEqual(self.get(f"/hello{post.code}/").status_code, 404)
 
     def test_a_page_has_no_date(self):
-        self.published(Page, title="About", slug="about", text="Who I am")
+        self.published(Page, draft__title="About", slug="about", text="Who I am")
         response = self.get("/about/")
         self.assertContains(response, "Who I am")
         self.assertNotContains(response, "<time")
@@ -188,8 +194,9 @@ class EntryPageTest(BlogCase):
         self.assertFalse(loads(f"/{plain.address}/"))
         self.assertFalse(loads("/"))
 
-        note = Post(site=self.site, kind="note")
-        note.content = showing({"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ"})
+        note = make_entry(Post, site=self.site, kind="note")
+        note.draft.content = showing({"type": "embed", "url": "https://youtu.be/dQw4w9WgXcQ"})
+        note.draft.save()
         note.publish()
         self.assertTrue(loads(f"/{note.address}/"))
         self.assertTrue(loads("/"))
@@ -210,8 +217,9 @@ class EntryPageTest(BlogCase):
         image = Image.objects.create(
             site=self.site, file="images/x.jpg", width=4, height=3, credit='Ada "<b>"'
         )
-        note = Post(site=self.site, kind="note")
-        note.content = showing({"type": "image", "image": image.pk})
+        note = make_entry(Post, site=self.site, kind="note")
+        note.draft.content = showing({"type": "image", "image": image.pk})
+        note.draft.save()
         note.publish()
         for path in (f"/{note.address}/", "/"):
             self.assertTrue(loads(path))
@@ -230,9 +238,10 @@ class EntryPageTest(BlogCase):
         self.assertIn("https://embed.bsky.app", everywhere)
         videos = []
         for host in ("b.example", "a.example:8443"):
-            post = Post(site=self.site, kind="note")
+            post = make_entry(Post, site=self.site, kind="note")
             url = f"https://{host}/w/abc"
-            post.content = showing({"type": "embed", "url": url, "platform": "peertube"})
+            post.draft.content = showing({"type": "embed", "url": url, "platform": "peertube"})
+            post.draft.save()
             post.publish()
             videos.append(post)
 
@@ -244,7 +253,9 @@ class EntryPageTest(BlogCase):
             self.assertEqual(frames("/archive/"), everywhere)
 
             # The original of a post is on the server of its author.
-            post = Post(site=self.site, kind="note", content=showing(SOCIAL_POST))
+            post = make_entry(
+                Post, site=self.site, kind="note", draft__content=showing(SOCIAL_POST)
+            )
             post.publish()
             self.assertEqual(frames(f"/{post.address}/"), [*everywhere, "https://social.example"])
 
@@ -277,7 +288,7 @@ class PageFrameTest(BlogCase):
         self.site.language, self.site.time_zone = "de", "Asia/Tokyo"
         self.site.ai_bots = Site.AIBots.SUPPORT
         self.site.save()
-        post = Post(site=self.site, kind="note", content=showing(SOCIAL_POST))
+        post = make_entry(Post, site=self.site, kind="note", draft__content=showing(SOCIAL_POST))
         post.publish()
 
         for path in ("/", f"/{post.address}/", f"/{post.address}.md", "/feed.xml"):

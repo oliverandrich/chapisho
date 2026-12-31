@@ -270,7 +270,7 @@ class BlogTest(WritingCase):
             for theme in ("default", "plain"):
                 with self.subTest(model=model, theme=theme):
                     Site.objects.filter(pk=self.site.pk).update(theme=theme)
-                    entry = self.entry(model, content=showing(block()), slug=f"a-{theme}")
+                    entry = self.entry(model, draft__content=showing(block()), slug=f"a-{theme}")
                     entry.publish(timezone.now())
                     policy, page = self.policy(f"/{entry.address}/")
                     digest = b64encode(sha256(custom_html.scoped(CSS).encode()).digest())
@@ -282,7 +282,7 @@ class BlogTest(WritingCase):
         # The CSS must not hide the script from the search for both.
         tricky = "/* <script> */ b { }"
         code = f'<style media="print">{tricky}</style><script type="module">a()\r\nb()</script>'
-        entry = self.entry(content=showing(block(code)), slug="c")
+        entry = self.entry(draft__content=showing(block(code)), slug="c")
         entry.publish(timezone.now())
         policy, page = self.policy(f"/{entry.address}/")
         [frame] = content.CODE_FRAME.finditer(page)
@@ -293,13 +293,13 @@ class BlogTest(WritingCase):
                 self.assertIn(f"'sha256-{digest}'", policy)
         self.assertNotIn("unsafe-inline", policy.split("script-src")[1].split(";")[0])
 
-        other = self.entry(content=written("a"), slug="b")
+        other = self.entry(draft__content=written("a"), slug="b")
         other.publish(timezone.now())
         self.assertNotIn("sha256", self.policy(f"/{other.address}/")[0])
 
     def test_the_frame_has_the_stylesheets_of_the_theme(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
-        entry = self.entry(content=showing(block("<script>a()</script>")), slug="a")
+        entry = self.entry(draft__content=showing(block("<script>a()</script>")), slug="a")
         entry.publish(timezone.now())
         for theme, style in (("default", "tailwind.css"), ("plain", "theme.css")):
             with self.subTest(theme):
@@ -314,7 +314,7 @@ class BlogTest(WritingCase):
             '<img src="/media/a.png" srcset="/media/a.png, /media/b.png 2x, //c.example/d.png 3x">'
             '<video poster="/media/c.png"></video><form action="/send/"></form><p>src="/x"</p>'
         )
-        self.entry(content=showing(block(html)), slug="a").publish(timezone.now())
+        self.entry(draft__content=showing(block(html)), slug="a").publish(timezone.now())
         feed = self.client.get("/feed.json", headers={"host": "ada.example"}).json()
         shown = feed["items"][0]["content_html"]
         root = "http://ada.example"
@@ -341,7 +341,7 @@ class RightTest(WritingCase):
                 self.assertEqual(response.status_code, expected)
 
     def test_an_author_keeps_moves_and_restores_the_block_of_an_editor(self):
-        post = self.entry(author=self.sign_in(Role.AUTHOR), content=showing(block()))
+        post = self.entry(author=self.sign_in(Role.AUTHOR), draft__content=showing(block()))
         shown = self.data(self.client.get(self.url("edit", post)))["shownCode"]
         moved = [*written("a")["root"]["children"], block(size="wide")]
         for content_, expected in (

@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<section id="cover" aria-label="{% translate 'Cover image' %}" class="group mx-auto mb-4 has-[figure:not([hidden])]:mt-6 pointer-coarse:has-[figure:not([hidden])]:mt-8 w-[min(100%-48px,720px)] rounded-md outline-offset-6 data-over:outline-2 data-over:outline-dashed data-over:outline-accent">
-    <div class="flex flex-wrap items-center gap-x-1 text-sm text-muted"{% if entry.cover %} hidden{% endif %}>
+    <div class="flex flex-wrap items-center gap-x-1 text-sm text-muted"{% if entry.draft.cover %} hidden{% endif %}>
         <span class="mr-2 inline-flex items-center gap-1.5">
             {% lucide "image" size=18 aria_hidden="true" %}
             {% translate "Cover image" %}
@@ -8,7 +8,7 @@
         <span aria-hidden="true">·</span>
         <button type="button" data-library class="cursor-pointer px-1.5 py-1.5 text-zinc-700 underline-offset-3 hover:underline dark:text-zinc-300">{% translate "From the media" %}</button>
     </div>
-    <figure class="group/cover"{% if not entry.cover %} hidden{% endif %}>
+    <figure class="group/cover"{% if not entry.draft.cover %} hidden{% endif %}>
         {# A click selects the image, as it does with a block in the text. #}
         <div data-picture tabindex="0" role="group" aria-label="{% translate 'Cover image' %}" class="block-frame relative mx-auto w-fit max-w-full rounded-md focus:outline-accent">
             <img alt="{{ cover_picture.alt|default:'' }}" draggable="false"{% if cover_picture %} src="{{ cover_picture.src }}" width="{{ cover_picture.width }}" height="{{ cover_picture.height }}"{% else %} hidden{% endif %} class="rounded-md group-aria-busy:animate-pulse">
@@ -21,7 +21,7 @@
             </div>
             <button type="button" data-undescribed class="missing-label cursor-pointer" hidden>{% translate "Alt text missing" %}</button>
         </div>
-        <input type="text" data-caption value="{{ entry.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">
+        <input type="text" data-caption value="{{ entry.draft.cover.caption|default:'' }}" maxlength="{{ cover_text_length }}" autocomplete="off" aria-label="{% translate 'Caption (optional)' %}" placeholder="{% translate 'Caption (optional)' %}" class="block w-full pt-2 text-center text-base outline-none placeholder:text-faint">
     </figure>
     <p data-problem role="alert" class="error-message mt-2 empty:hidden"></p>
 </section>

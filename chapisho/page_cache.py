@@ -58,7 +58,6 @@ OF_ENTRY = {"entry", "entry_markdown"}
 # Fields of which readers see nothing. A save that names others drops the pages.
 UNSEEN: dict[type[Model], set[str]] = {
     Entry: {
-        *("title", "excerpt", "cover", "content", "revision", "edited_by", "updated_at"),
         *("restored_from", "announced_at", *SEARCH_FIELDS),
     },
     Post: {"shares_on_mastodon", "mastodon_text"},
@@ -218,7 +217,7 @@ def renew_entries(entries: Iterable[Entry]) -> None:
     """Drop what shows these posts and pages, after a change that sent no signal."""
 
     # Nobody ever published the others.
-    found = [entry for entry in entries if entry.public_updated_at]
+    found = [entry for entry in entries if entry.updated_at]
     posts = [entry for entry in found if isinstance(entry, Post)]
     pages = [entry for entry in found if not isinstance(entry, Post)]
     # Each part of a series names the others.

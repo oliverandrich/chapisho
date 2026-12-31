@@ -9,6 +9,7 @@ from model_bakery import baker
 from playwright.sync_api import Route, expect
 
 from chapisho.models import Domain, Membership, Post, Site, User
+from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_bots import CHATGPT_USER, GPTBOT
 from tests.test_writing import written
@@ -30,7 +31,9 @@ class AIBotsTest(BrowserTestCase):
             site = Site.objects.create(name=name, slug=name)
             Domain.objects.create(site=site, host=f"{name}.localhost", is_primary=True)
             baker.make(Membership, user=admin, site=site, role="admin")
-            post = Post(site=site, title="Sea", content=written("Salt and wind"))
+            post = make_entry(
+                Post, site=site, draft__title="Sea", draft__content=written("Salt and wind")
+            )
             post.publish()
             address = f"http://{name}.localhost:{port}/{post.address}/"
 

@@ -12,6 +12,7 @@ from urllib.parse import parse_qs, urlsplit
 from django.urls import reverse
 from django.utils import timezone
 
+from tests.entries import update_draft
 from chapisho import crossposting, encryption, mastodon, outbound, tasks
 from chapisho.models import Domain, MastodonAccount, MastodonStatus, Page, Post, Site
 from chapisho.outbound import Answer
@@ -130,12 +131,12 @@ class SharingCase(PublishingCase):
         return response
 
     def share(self, **fields: Any) -> Post:
-        post: Any = self.draft(kind="note", title="", **fields)
+        post: Any = self.draft(kind="note", draft__title="", **fields)
         self.assertEqual(self.act(post, "publish", shares_on_mastodon="on").status_code, 302)
         return post
 
     def write(self, post: Post, text: str) -> None:
-        Post.objects.filter(pk=post.pk).update(content=written(text))
+        update_draft(post, content=written(text))
 
     def run_schedule(self, *, later: timedelta = timedelta()) -> None:
         now = timezone.now() + later
@@ -161,7 +162,7 @@ class PublishTest(SharingCase):
         self.assertEqual(self.server.calls.count("POST /api/v1/statuses"), 1)
 
     def test_the_rules_of_mastodon_hold_for_every_server(self):
-        post: Any = self.draft(kind="note", title="")
+        post: Any = self.draft(kind="note", draft__title="")
         self.write(post, "One sentence. " * 60)
         self.act(post, "publish", shares_on_mastodon="on")
         self.assertLessEqual(weight(self.server.texts[0]), 500)
@@ -196,7 +197,7 @@ class PublishTest(SharingCase):
         self.act(self.draft(), "publish", shares_on_mastodon="on", visibility="unlisted")
         Site.objects.filter(pk=self.site.pk).update(password="x")  # noqa: S106
         self.act(self.draft(), "publish", shares_on_mastodon="on")
-        page = self.entry(Page, content=written("Text"), slug="imprint")
+        page = self.entry(Page, draft__content=written("Text"), slug="imprint")
         self.act(page, "publish", shares_on_mastodon="on")
         self.run_schedule()
         self.assertEqual(self.server.calls, [])
@@ -205,7 +206,7 @@ class PublishTest(SharingCase):
         other = MastodonAccount.objects.create(site=self.other_site, server=HOST, username="bob")
         # The one changed last comes first.
         for site in (self.site, other.site):
-            post: Any = self.draft(kind="note", title="", site=site, shares_on_mastodon=True)
+            post: Any = self.draft(kind="note", draft__title="", site=site, shares_on_mastodon=True)
             post.publish(timezone.now())
         with mock.patch.object(crossposting, "MAX_STATUSES", 1):
             self.run_schedule()
@@ -217,7 +218,7 @@ class PublishTest(SharingCase):
         image.save()
         state = written("At sea")
         state["root"]["children"].append({"type": "image", "image": image.pk})
-        post: Any = self.entry(kind="photo", content=state)
+        post: Any = self.entry(kind="photo", draft__content=state)
         self.act(post, "publish", shares_on_mastodon="on")
         self.assertEqual(self.server.statuses["100"]["media_ids[]"], ["1"])
         self.assertIn(b"Ein Boot", self.server.media["1"])
@@ -225,7 +226,7 @@ class PublishTest(SharingCase):
             self.assertIn(file.read(), self.server.media["1"])
 
         # An edit names the image again, since the server removes it otherwise.
-        Post.objects.filter(pk=post.pk).update(title="Boat")
+        update_draft(post, title="Boat")
         self.act(post, "publish")
         self.assertEqual(self.server.statuses["100"]["media_ids[]"], ["1"])
         self.assertEqual(len(self.server.media), 1)
@@ -233,7 +234,7 @@ class PublishTest(SharingCase):
     def test_a_real_answer(self):
         self.server.found = [{"id": "7", "account": {"acct": "eve@other.example"}}]
         fields = {"reference": "https://web.other.example/@eve/123", "reference_kind": "reply"}
-        post: Any = self.draft(kind="note", title="")
+        post: Any = self.draft(kind="note", draft__title="")
         self.act(post, "publish", shares_on_mastodon="on", **fields)
         sent = self.server.statuses["100"]
         self.assertEqual(sent["in_reply_to_id"], "7")
@@ -241,7 +242,7 @@ class PublishTest(SharingCase):
 
     def test_an_answer_to_a_status_that_the_server_does_not_find(self):
         fields = {"reference": "https://other.example/@eve/123", "reference_kind": "reply"}
-        post: Any = self.draft(kind="note", title="")
+        post: Any = self.draft(kind="note", draft__title="")
         self.act(post, "publish", shares_on_mastodon="on", **fields)
         sent = self.server.statuses["100"]
         self.assertNotIn("in_reply_to_id", sent)
@@ -446,7 +447,7 @@ class FailureTest(SharingCase):
                 state = written("At sea")
                 state["root"]["children"].append({"type": "image", "image": image.pk})
                 Site.objects.update(requires_alt_texts=False)
-                post: Any = self.entry(kind="note", title="", content=state)
+                post: Any = self.entry(kind="note", draft__title="", draft__content=state)
                 self.server.failures = {"POST /api/v1/statuses": 0}
                 self.act(post, "publish", shares_on_mastodon="on")
                 self.server.failures = {}
@@ -485,7 +486,7 @@ class FailureTest(SharingCase):
         Site.objects.update(requires_alt_texts=False)
         state = written("At sea")
         state["root"]["children"].append({"type": "image", "image": image.pk})
-        post: Any = self.entry(kind="note", title="", content=state)
+        post: Any = self.entry(kind="note", draft__title="", draft__content=state)
         with self.lose_answers():
             self.act(post, "publish", shares_on_mastodon="on")
         self.assertEqual(self.server.statuses["100"]["media_ids[]"], ["1"])
@@ -531,7 +532,7 @@ class FailureTest(SharingCase):
         self.assertEqual(self.server.texts, ["Text"])
 
     def test_nothing_older_than_the_connection_is_shared(self):
-        post: Any = self.draft(kind="note", title="", shares_on_mastodon=True)
+        post: Any = self.draft(kind="note", draft__title="", shares_on_mastodon=True)
         post.publish(timezone.now() - timedelta(hours=1))
         self.run_schedule()
         self.assertEqual(self.server.texts, [])
@@ -628,7 +629,7 @@ class FormTest(SharingCase):
         self.assertEqual(post.mastodon_text, "Mine")
 
     def test_the_preview(self):
-        post = self.draft(title="Fog", kind="article")
+        post = self.draft(draft__title="Fog", kind="article")
         url = reverse("mastodon_preview", args=["ada", post.pk])
         response = self.client.get(url, {"tags": "Sea, Big Fog", "mastodon_text": ""})
         self.assertContains(response, "#Sea #BigFog")

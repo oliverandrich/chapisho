@@ -114,7 +114,7 @@ def move_part(request: HttpRequest, access: Access, pk: int, post_pk: int) -> Ht
     found = get_object_or_404(Series, site=access.site, pk=pk)
     part = get_object_or_404(Post, series=found, pk=post_pk)
 
-    parts = list(Post.objects.filter(series=found).in_series().defer("content", "public_content"))
+    parts = list(Post.objects.filter(series=found).in_series().defer("content"))
     move_by_one(parts, part, request.POST.get("direction"))
     for position, each in enumerate(parts, start=1):
         each.series_position = position

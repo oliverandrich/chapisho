@@ -8,8 +8,9 @@ from unittest import mock
 from django.urls import reverse
 from django.utils import timezone
 
+from tests.entries import update_draft
 from chapisho import images, tasks, versions
-from chapisho.models import EntryVersion, Image, Page, Post
+from chapisho.models import EntryVersion, Image, Page
 from chapisho.rights import Access
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
@@ -86,12 +87,12 @@ class PruneTest(FetchedCase):
             showing({"type": "bookmark", "url": "https://sea.example/", "image": image.pk})
             for image in shown
         )
-        self.entry(content=bookmark)
-        self.entry(Page, content=written("x"), public_content=public)
-        self.entry(content=trashed, trashed_at=timezone.now())
-        post = self.entry(content=version)
+        self.entry(draft__content=bookmark)
+        self.entry(Page, draft__content=written("x"), content=public)
+        self.entry(draft__content=trashed, trashed_at=timezone.now())
+        post = self.entry(draft__content=version)
         versions.record(post, EntryVersion.Reason.PUBLISHED, timezone.now(), self.user)
-        Post.objects.filter(pk=post.pk).update(content=written("x"))
+        update_draft(post, content=written("x"))
 
         self.prune()
         self.prune(days=1)
@@ -100,15 +101,15 @@ class PruneTest(FetchedCase):
     def test_another_use_begins_the_day_anew(self):
         image = self.fetched()
         self.prune()
-        post = self.entry(content=showing({"type": "embed", "image": image.pk}))
+        post = self.entry(draft__content=showing({"type": "embed", "image": image.pk}))
         self.prune(days=1)
-        Post.objects.filter(pk=post.pk).update(content=written("x"))
+        update_draft(post, content=written("x"))
         self.prune(days=2)
         self.assertTrue(Image.objects.exists())
 
     def test_an_undo_begins_the_day_anew(self):
         image = self.fetched()
-        post = self.entry(author=self.user, content=written("x"))
+        post = self.entry(author=self.user, draft__content=written("x"))
         self.prune()
         self.save(post, content=showing({"type": "embed", "image": image.pk}))
         post.refresh_from_db()

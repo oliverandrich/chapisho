@@ -22,6 +22,7 @@ from chapisho.administration import TASK_TITLES, error_line
 from chapisho.invitations import invite, open_invitations
 from chapisho.models import Installation, Membership, Post, Site, User
 from chapisho.schedules import DEFAULT_SCHEDULES, create_default_schedules
+from tests.entries import make_entry
 from tests.utils import tasks_of_the_project
 
 ACCOUNTS = "/studio/administration/accounts/"
@@ -166,7 +167,7 @@ class AccountsTest(AdministrationCase):
                 self.assertNotIn(planned, open_invitations(other))
 
     def test_posts_outlive_their_author(self):
-        post = baker.make(Post, site=self.site, author=self.person)
+        post = make_entry(Post, site=self.site, author=self.person)
         self.assertRedirects(self.client.post(f"{ACCOUNTS}{self.person.pk}/delete/"), ACCOUNTS)
         self.assertFalse(User.objects.filter(pk=self.person.pk).exists())
         post.refresh_from_db()
@@ -196,7 +197,7 @@ class AccountsTest(AdministrationCase):
 
     def test_a_change_of_the_rights_renews_the_pages_of_the_blogs(self):
         # The start page links to the accounts of its authors, but not to that of a blocked one.
-        baker.make(Post, site=self.site, author=self.person)
+        make_entry(Post, site=self.site, author=self.person)
         for action in ("block", "unblock", "promote", "demote"):
             with self.subTest(action):
                 version = Site.objects.get().pages_version

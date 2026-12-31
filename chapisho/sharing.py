@@ -6,7 +6,6 @@ cards.py draws the one for other sites.
 
 from collections.abc import Callable, Iterable
 from dataclasses import replace
-from typing import Any
 
 from django.http import HttpResponse
 from django.shortcuts import redirect
@@ -16,7 +15,7 @@ from django.utils.translation import gettext as _
 from chapisho import cards, content
 from chapisho.cards import Card
 from chapisho.images import DAMAGED, picture
-from chapisho.models import Entry, Image, Post, Site, Tag, User
+from chapisho.models import Entry, Image, Post, Site, Tag, Text, User
 
 ONE_YEAR = 60 * 60 * 24 * 365
 
@@ -64,9 +63,9 @@ def example_card(site: Site) -> Card:
     It shows where a photo would be, also if the author has none.
     """
 
-    posts = Post.objects.filter(site=site).public().exclude(public_title="")
+    posts = Post.objects.filter(site=site).public().exclude(title="")
     if post := posts.order_by("-published_at", "-pk").first():
-        title = post.share_title or post.public_title
+        title = post.share_title or post.title
         card = titled_card(site, title, post.code, post.author)
     else:
         card = titled_card(site, _("The first walk of the year"), "example")
@@ -79,16 +78,17 @@ def example_card(site: Site) -> Card:
 def entry_card(site: Site, entry: Entry) -> Card:
     """What somebody chose, the first image that readers see, or else a card with the title."""
 
-    return card_for(site, entry, entry.public_title, entry.public_shown_content)
+    return card_for(site, entry, entry)
 
 
 def draft_card(site: Site, entry: Entry) -> Card:
-    """The same for the working copy."""
+    """The same for the draft."""
 
-    return card_for(site, entry, entry.title, entry.shown_content)
+    return card_for(site, entry, entry.draft)
 
 
-def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
+def card_for(site: Site, entry: Entry, text: Text) -> Card:
+    title, state = text.title, text.shown_content
     if entry.is_start_page:
         # The title is a name for the studio, such as "Start". The page does not show it.
         title = site.name
@@ -120,13 +120,13 @@ def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
 def thumbnails(site: Site, entries: Iterable[Entry]) -> dict[int, content.Picture]:
     """The image to recognise each entry by in the studio, with the number of the entry as key.
 
-    It is chosen as for the card of the working copy. Small images count too, and an entry with
+    It is chosen as for the card of the draft. Small images count too, and an entry with
     a drawn card shows its first image.
     """
 
     candidates = {}
     for entry in entries:
-        numbers = [number for number, _title in content.shown_image_ids(entry.shown_content)]
+        numbers = [number for number, _title in content.shown_image_ids(entry.draft.shown_content)]
         if entry.card_image_id and not entry.card_is_drawn:
             numbers.insert(0, entry.card_image_id)
         candidates[entry.pk] = numbers

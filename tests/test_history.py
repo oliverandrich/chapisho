@@ -113,7 +113,7 @@ class TimelineTest(HistoryCase):
 
 class VersionPageTest(HistoryCase):
     def test_one_version_with_its_details(self):
-        post = self.draft(self.sign_in(Role.AUTHOR), excerpt="Short words")
+        post = self.draft(self.sign_in(Role.AUTHOR), draft__excerpt="Short words")
         self.act(post, "publish", slug="hello", tags="Sea", share_title="Look")
         (version,) = versions(post)
         response = self.client.get(self.version_url(post, version))
@@ -192,7 +192,7 @@ class VersionPageTest(HistoryCase):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         link = {"type": "link", "url": "/about/", "children": [{"type": "text", "text": "Me"}]}
         text = {"root": {"type": "root", "children": [{"type": "paragraph", "children": [link]}]}}
-        post = self.entry(author=self.sign_in(Role.AUTHOR), content=text)
+        post = self.entry(author=self.sign_in(Role.AUTHOR), draft__content=text)
         self.act(post, "publish")
         (version,) = versions(post)
         response = self.client.get(self.version_url(post, version))
@@ -201,7 +201,7 @@ class VersionPageTest(HistoryCase):
     def test_an_image_that_is_gone(self):
         values = {"file": "images/x.jpg", "width": 4, "height": 3, "alt": "Sea"}
         image = Image.objects.create(site=self.site, **values)
-        post = self.entry(author=self.sign_in(Role.AUTHOR), content=single(image))
+        post = self.entry(author=self.sign_in(Role.AUTHOR), draft__content=single(image))
         self.act(post, "publish")
         (version,) = versions(post)
         url = self.version_url(post, version)
