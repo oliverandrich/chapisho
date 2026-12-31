@@ -68,7 +68,7 @@ One account can hold a different role on each site.
 - Posts and pages are drafts, in review, scheduled or published.
 - Every published version is kept as long as its post or page. States from writing stay for 30 days.
 - A version can be compared with the one before it and with the present state.
-- A restored version changes the working copy. Readers see it after the next update.
+- A restored version changes the draft, its text and its details. Readers see it after the next update.
 - Posts have tags. Permalinks stay stable; a changed slug redirects.
 - A post has a random code of four characters, unique on its site, which never changes.
 - Its address is the slug and the code, such as `/my-post-k3f9/`. Without a title, the code stands alone.

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// Saves the working copy while somebody writes.
+// Saves the draft, its text and its details, while somebody works on it.
 import { coverOf } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
