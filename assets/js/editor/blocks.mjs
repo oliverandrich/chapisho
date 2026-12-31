@@ -76,6 +76,10 @@ class Block extends DecoratorNode {
                 "group/block relative select-none",
         });
         dom.dataset.block = this.getType();
+        // Lexical would take Enter for a new line in the text, and the browser would not press the button.
+        dom.addEventListener("keydown", (event) => {
+            if (event.key === "Enter" && event.target.closest("button, a")) event.stopPropagation();
+        });
         dom.sync = this.build(dom, editor, this.getKey());
         dom.sync(this);
         return dom;

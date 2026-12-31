@@ -569,6 +569,46 @@ class BlockTest(EditorCase):
         self.assertEqual(gallery["images"][1], described)
         self.assertEqual(Image.objects.filter(alt="").count(), 2)
 
+    def test_enter_presses_a_button_of_a_block(self):
+        post = self.new_post()
+        self.text.click()
+        self.write_lines("Before", "")
+        self.insert("image")
+        block = self.text.locator("[data-block=image]")
+        # Lexical puts an <img> of its own in front of a block at the start.
+        blocks = self.text.locator("> :is(p, figure)")
+        with self.page.expect_file_chooser() as chooser:
+            block.get_by_role("button", name="Upload").press("Enter")
+        file: FilePayload = {"name": "a.jpg", "mimeType": "image/jpeg", "buffer": self.photo()}
+        chooser.value.set_files(file)
+        expect(block).to_have_attribute("aria-busy", "false")
+        number = blocks.count()
+
+        block.get_by_role("button", name="Wide").press("Enter")
+        expect(block.get_by_role("button", name="Wide")).to_have_attribute("aria-pressed", "true")
+        block.get_by_role("button", name="Move up").press("Enter")
+        expect(blocks.first).to_have_attribute("data-block", "image")
+        expect(blocks).to_have_count(number)
+
+        self.saved(post)
+        image = post.content["root"]["children"][0]
+        self.assertEqual((image["type"], image["size"]), ("image", "wide"))
+
+    def test_enter_moves_an_image_of_a_gallery(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        self.upload("a.jpg", "b.jpg")
+        expect(self.finished_tiles).to_have_count(2)
+        self.saved(post)
+        before = post.content["root"]["children"]
+
+        self.finished_tiles.first.get_by_role("button", name="Move right").press("Enter")
+        self.saved(post)
+        after = post.content["root"]["children"]
+        self.assertEqual(after[0]["images"], before[0]["images"][::-1])
+        self.assertEqual(len(after), len(before))
+
     def test_the_details_of_an_image_are_edited_beside_the_text(self):
         image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()
