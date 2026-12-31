@@ -45,7 +45,7 @@ from django.utils.html import format_html
 
 from chapisho import blog
 from chapisho.middleware import BLOG_URLCONF
-from chapisho.models import Page, Post, Series, Site, Tag, User
+from chapisho.models import Domain, Page, Post, Series, Site, Tag, User
 from chapisho.page_cache import OF_ENTRY, release
 
 logger = structlog.get_logger(__name__)
@@ -72,11 +72,21 @@ START = re.compile(
 )
 
 
+# Behind what somebody just did, and in turn with the tasks for Mastodon.
+IN_BACKGROUND = -10
+
+
 @task
-def update_pages_of(site_pk: int) -> None:
+def update_pages_of(site_pk: int, *, is_repeated: bool = False) -> None:
     """Several changes in a row need one build. The tasks after it find nothing to do."""
 
-    update(site_pk)
+    try:
+        update(site_pk)
+    except Exception:
+        if not is_repeated:
+            raise
+        # A blog that fails each minute would fill the list of failed tasks.
+        logger.exception("page_files_failed", site=site_pk)
 
 
 def renew(sites: Iterable[int], **_kwargs: object) -> None:
@@ -90,8 +100,11 @@ def renew(sites: Iterable[int], **_kwargs: object) -> None:
         transaction.on_commit(partial(enqueue, pk))
 
 
-def enqueue(site_pk: int) -> None:
-    update_pages_of.enqueue(site_pk)
+def enqueue(site_pk: int, *, in_background: bool = False) -> None:
+    if in_background:
+        update_pages_of.using(priority=IN_BACKGROUND).enqueue(site_pk, is_repeated=True)
+    else:
+        update_pages_of.enqueue(site_pk)
 
 
 def forget(instance: Site, **_kwargs: object) -> None:
@@ -101,16 +114,40 @@ def forget(instance: Site, **_kwargs: object) -> None:
 
 
 def update_all() -> None:
-    """Bring the files of all blogs up to date."""
+    """Find the blogs whose files are outdated. Other tasks take their turn between two of them."""
 
     # A deleted blog has a folder if its task got lost.
     folders = {int(folder.name) for folder in (settings.PAGES_ROOT / VERSIONS).glob("*")}
     for site_pk in sorted(folders.union(Site.objects.values_list("pk", flat=True))):
         try:
-            update(site_pk)
+            if is_outdated(site_pk):
+                enqueue(site_pk, in_background=True)
         except Exception:
             # The next run tries it again.
             logger.exception("page_files_failed", site=site_pk)
+
+
+def find_site(site_pk: int) -> tuple[Site | None, Domain | None]:
+    """The blog and the domain that has files. A blog with a password has none."""
+
+    site = Site.objects.filter(pk=site_pk).first()
+    return site, site.primary_domain if site and not site.password else None
+
+
+def is_outdated(site_pk: int) -> bool:
+    folder = settings.PAGES_ROOT / VERSIONS / str(site_pk)
+    site, domain = find_site(site_pk)
+    if site is None:
+        return folder.exists()
+    if domain is None:
+        return any(folder.glob("*/"))
+
+    link = settings.PAGES_ROOT / domain.host
+    version = link.resolve()
+    manifest = read_manifest(version if link.is_symlink() else None)
+    if manifest["wanted"] != wanted_pages(site, domain.host):
+        return True
+    return not all((version / file_name(card)).exists() for card in manifest["cards"].values())
 
 
 def update(site_pk: int) -> None:
@@ -118,10 +155,12 @@ def update(site_pk: int) -> None:
 
     folder = settings.PAGES_ROOT / VERSIONS / str(site_pk)
     folder.mkdir(parents=True, exist_ok=True)
-    with locked(folder):
-        # Another worker may have built it meanwhile.
-        site = Site.objects.filter(pk=site_pk).first()
-        domain = site.primary_domain if site and not site.password else None
+    with locked(folder) as is_free:
+        if not is_free:
+            # The other worker looks for changes after its build, so none gets lost.
+            return
+
+        site, domain = find_site(site_pk)
         if site is None or domain is None:
             withdraw(site_pk)
             clear(folder)
@@ -147,16 +186,18 @@ def update(site_pk: int) -> None:
         is_complete = draw_cards(site, former)
     # Something may have been withdrawn during the build.
     withdraw(site_pk)
-    if not is_complete:
-        # Other tasks take their turn in between.
+    # Not a look at the manifest. It lacks the pages that failed, and would never fit.
+    site, domain = find_site(site_pk)
+    if site is None or domain is None or wanted_pages(site, domain.host) != wanted:
         enqueue(site_pk)
+    elif not is_complete:
+        enqueue(site_pk, in_background=True)
 
 
 def withdraw(site_pk: int) -> None:
     """Delete the files that nobody may see any more. Django answers these addresses then."""
 
-    site = Site.objects.filter(pk=site_pk).first()
-    domain = site.primary_domain if site and not site.password else None
+    site, domain = find_site(site_pk)
     folder = settings.PAGES_ROOT / VERSIONS / str(site_pk)
     for link in settings.PAGES_ROOT.glob("[!.]*"):
         if link.is_symlink() and link.resolve().parent == folder.resolve():
@@ -185,12 +226,16 @@ def withdraw(site_pk: int) -> None:
 
 
 @contextmanager
-def locked(folder: Path) -> Generator[None]:
-    """One build at a time. The system drops the lock if the worker dies."""
+def locked(folder: Path) -> Generator[bool]:
+    """One build at a time, or False if there is one. The system drops the lock of a dead worker."""
 
     with (folder / ".lock").open("w") as file:
-        fcntl.flock(file, fcntl.LOCK_EX)
-        yield
+        try:
+            fcntl.flock(file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            yield False
+        else:
+            yield True
 
 
 def clear(folder: Path, keep: Path | None = None) -> None:

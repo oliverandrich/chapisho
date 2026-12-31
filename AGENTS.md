@@ -54,6 +54,8 @@ Signals do both. `update()` and `bulk_update()` send none, so call `renew_entrie
 A theme must therefore show nothing about other posts on the page of a post. The box of a series is the exception, which `content.py` renders.
 `<package>/page_files.py` writes the same pages as files below `PAGES_ROOT`, which Caddy serves. Without that setting it does nothing.
 Only the worker writes them, after each change and once a minute. It compares `wanted_pages()` with the manifest of the present version.
+One worker builds a blog. Others leave it alone, and the first one looks for changes after its build.
+Each minute, every outdated blog becomes a task of its own, with a low priority, so other tasks run in between.
 A key there changes with everything that its page shows. A new list or feed belongs into `list_paths()`, and its address into the labels of `docker/caddy.yaml`.
 A build links unchanged pages to the former version. Then the symlink with the name of the host leads to the new folder.
 `release()` in `page_cache.py` is part of each key: a hash of the code, the templates and the installed packages.

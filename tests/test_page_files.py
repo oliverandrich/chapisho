@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The finished pages of a blog as files, which Caddy serves without Django."""
 
+import fcntl
 import os
 import re
 import shutil
@@ -16,6 +17,7 @@ from unittest import mock
 from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
+from django.tasks import default_task_backend
 from django.test import SimpleTestCase, override_settings
 from django.urls import get_urlconf, reverse
 from django.utils import timezone, translation
@@ -328,6 +330,51 @@ class UpdatedTest(PageFilesCase):
         self.assertEqual(self.fetched(), set())
         self.assertEqual((self.root / HOST).resolve(), before)
 
+    def test_a_second_worker_does_not_wait_for_the_first(self):
+        self.post.title = "Rain"
+        self.post.publish()
+        folder = self.root / page_files.VERSIONS / str(self.site.pk)
+        with (folder / ".lock").open("w") as file:
+            fcntl.flock(file, fcntl.LOCK_EX)
+            self.assertEqual(self.fetched(), set())
+        self.assertIn("/", self.fetched())
+
+    def test_a_change_during_a_build_is_built_too(self):
+        self.post.title = "Rain"
+        self.post.publish()
+        real = page_files.build
+
+        def interrupted(*args):
+            real(*args)
+            # The task of this change finds the lock taken and leaves.
+            if not Post.objects.filter(pk=self.other.pk, public_title="Snow").exists():
+                self.other.title = "Snow"
+                self.other.publish()
+
+        with mock.patch.object(page_files, "build", side_effect=interrupted) as build:
+            self.update()
+        self.assertEqual(build.call_count, 2)
+        self.assertIn("Snow", self.text("index.html"))
+
+    def test_each_outdated_blog_is_a_task_of_its_own(self):
+        carl, dora = (Site.objects.create(name=name, slug=name) for name in ("carl", "dora"))
+        for site in (carl, dora):
+            Domain.objects.create(site=site, host=f"{site.slug}.example", is_primary=True)
+        page_files.update(dora.pk)
+
+        with self.without_worker():
+            tasks.update_pages.func()
+            [result] = default_task_backend.results  # ty: ignore[missing-attribute]
+        self.assertEqual(result.args, [carl.pk])
+        self.assertLess(result.task.priority, page_files.update_pages_of.priority)
+        self.assertFalse((self.root / "carl.example").exists())
+
+    def test_a_missing_image_is_reason_for_a_task(self):
+        [name, *_others] = [name for name in self.names() if name.startswith("card/")]
+        (self.root / HOST / name).unlink()
+        tasks.update_pages.func()
+        self.assertIn(name, self.names())
+
     def test_a_changed_post(self):
         self.post.title = "Rain"
         self.post.publish()
@@ -458,7 +505,7 @@ class CardsTest(PageFilesCase):
             mock.patch.object(page_files, "enqueue") as enqueue,
         ):
             self.update()
-        enqueue.assert_called_once_with(self.site.pk)
+        enqueue.assert_called_once_with(self.site.pk, in_background=True)
         drawn = [name for name in self.names() if name.startswith("card/entry/p")]
         posts = [name for name in self.names() if re.match(r"p\d", name)]
         self.assertEqual(len(posts), 3)
