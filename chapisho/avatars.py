@@ -44,8 +44,10 @@ def fetch_avatar(site: int, person: str, address: str) -> None:
     replies = Mention.objects.filter(site=site, person=person, kind=Mention.Kind.REPLY)
     shown = replies.filter(status=Mention.Status.SHOWN)
     entries = set(Post.everything.select_related("site").filter(mentions__in=shown))
+    # The old picture is deleted at once, so no file of a page may name it any longer.
+    is_replaced = Avatar.objects.filter(site=site, person=person).exists()
     try:
-        with page_cache.dropping_entries(entries):
+        with page_cache.dropping_entries(entries, at_once=is_replaced):
             former = Avatar.objects.select_for_update().filter(site=site, person=person).first()
             if former:
                 transaction.on_commit(partial(default_storage.delete, str(former.file)))

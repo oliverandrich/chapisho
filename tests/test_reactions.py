@@ -17,7 +17,15 @@ from PIL import Image as Pillow
 from chapisho import blog, outbound, reactions
 from chapisho.mastodon import replace_account
 from chapisho.mentions import trusts
-from chapisho.models import Avatar, BlockedHost, MastodonAccount, MastodonStatus, Mention, Post
+from chapisho.models import (
+    Avatar,
+    BlockedHost,
+    MastodonAccount,
+    MastodonStatus,
+    Mention,
+    Post,
+    pages_outdated,
+)
 from tests.test_crossposting import HOST, Server, SharingCase
 from tests.test_writing import Role
 
@@ -175,6 +183,27 @@ class ReactionCase(SharingCase):
 
 
 class NotificationTest(ReactionCase):
+    def test_many_reactions_lead_to_one_build(self):
+        """update_pages() finds the new state of the post, so none needs a task of its own."""
+
+        before = Post.objects.get(pk=self.post.pk).page_version
+        reports = mock.Mock()
+        pages_outdated.connect(reports, weak=False)
+        self.addCleanup(pages_outdated.disconnect, reports)
+        for name in ("eve", "bob"):
+            self.server.react("favourite", name)
+        self.server.reply("ada", "An answer of the blog, which needs no approval")
+        self.collect()
+        self.assertEqual(Mention.objects.filter(status=Status.SHOWN).count(), 3)
+        self.assertTrue(Avatar.objects.exists())
+        self.assertNotEqual(Post.objects.get(pk=self.post.pk).page_version, before)
+        reports.assert_not_called()
+
+        # What somebody hides is gone at once.
+        reply = Mention.objects.get(kind=Kind.REPLY)
+        self.client.post(f"{MENTIONS}{reply.pk}/", {"action": "hide"})
+        reports.assert_called()
+
     def test_a_reply_waits_for_an_approval(self):
         self.server.reply("eve", "Nice <b>picture</b>")
         self.collect()
@@ -723,7 +752,12 @@ class AvatarTest(ReactionCase):
         former = self.path()
         address = f"https://{HOST}/cache/new.png"
         self.server.replies[number]["account"]["avatar_static"] = address
+        reports = mock.Mock()
+        pages_outdated.connect(reports, weak=False)
+        self.addCleanup(pages_outdated.disconnect, reports)
         self.look()
+        # The files of the pages must not name the deleted picture for a minute.
+        reports.assert_called_once()
         self.assertEqual(Avatar.objects.get().address, address)
         self.assertFalse(former.exists())
         self.assertTrue(self.path().exists())

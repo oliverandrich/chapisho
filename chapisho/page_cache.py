@@ -192,13 +192,17 @@ def dropping_pages(mentions: QuerySet[Mention]) -> Generator[None]:
 
 
 @contextmanager
-def dropping_entries(entries: Collection[Entry]) -> Generator[None]:
-    """As dropping_pages(), for entries whose mention may be new."""
+def dropping_entries(entries: Collection[Entry], *, at_once: bool = True) -> Generator[None]:
+    """As dropping_pages(), for entries whose mention may be new.
+
+    Without `at_once`, the files wait for update_pages(). Many reactions then lead to one build.
+    """
 
     with transaction.atomic():
         transaction.on_commit(partial(drop, entries))
         renew_versions(entries)
-        Site.objects.filter(pk__in={entry.site_id for entry in entries}).report()
+        if at_once:
+            Site.objects.filter(pk__in={entry.site_id for entry in entries}).report()
         yield
 
 

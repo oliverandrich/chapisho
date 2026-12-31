@@ -66,6 +66,8 @@ The labels name the AI bots. After an update of django-bots, `tests/test_page_fi
 Bots of a blog that blocks them get no file. Caddy asks Django then, which decides.
 A new model that a blog shows belongs to the signals in `apps.py`. A field that readers never see belongs to `UNSEEN`.
 Change a mention inside `dropping_pages()`, which drops the page of its post alone.
+What the worker collects from Mastodon uses `dropping_entries()` with `at_once=False`, so the files follow within a minute.
+A replaced avatar is the exception, since its old file is deleted at once.
 A page that must not be kept needs a `Cache-Control` header of its own, such as from `never_cache`.
 A page of a blog must not depend on the query, the language of the browser or a cookie, since the key names none of them.
 Browsers get `no-cache` and an `ETag`, so they ask each time and receive a 304 response.

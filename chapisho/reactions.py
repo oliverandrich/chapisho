@@ -206,7 +206,7 @@ def look_at_status(pk: int) -> None:
     except MastodonError as error:
         if error.status == HTTPStatus.NOT_FOUND:
             # Somebody deleted it there. The replies of others are still theirs.
-            with page_cache.dropping_entries({status.post}):
+            with page_cache.dropping_entries({status.post}, at_once=False):
                 same.update(problem=MastodonStatus.Problem.GONE)
             return
         failed(account, error)
@@ -416,7 +416,7 @@ class Reactions:
         if not is_visible:
             change()
             return
-        with page_cache.dropping_entries({self.post}):
+        with page_cache.dropping_entries({self.post}, at_once=False):
             change()
 
 
