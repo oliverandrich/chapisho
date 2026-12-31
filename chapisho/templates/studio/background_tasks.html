@@ -3,10 +3,10 @@
 {% block title %}{% translate "Regular tasks" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Regular tasks" %}</h1>
+    <h1 class="page-title">{% translate "Regular tasks" %}</h1>
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Chapisho runs these tasks by itself." %}</p>
 
-    <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    <ul class="mt-8 list-box">
         {% for row in rows %}
             {% with title=row.title schedule=row.schedule form=row.form %}
                 <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 hover:bg-zinc-50 dark:hover:bg-zinc-900">

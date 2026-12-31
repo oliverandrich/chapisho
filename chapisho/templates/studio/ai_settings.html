@@ -3,11 +3,11 @@
 {% block title %}{% translate "AI bots" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "AI bots" %}</h1>
+    <h1 class="page-title">{% translate "AI bots" %}</h1>
     {# Morphed, since a second choice may wait, and the waiting requests belong to the element. #}
     <form id="ai-bots" method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" hx-trigger="change, submit" hx-sync="this:queue last" hx-target="this" hx-select="#ai-bots" hx-select-oob="#messages" hx-swap="outerMorph" class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
         {% csrf_token %}
-        <div role="radiogroup" aria-label="{% translate 'AI bots' %}" class="group divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">{% for radio, explanation in form.explained %}
+        <div role="radiogroup" aria-label="{% translate 'AI bots' %}" class="list-box group">{% for radio, explanation in form.explained %}
             <label class="flex cursor-pointer gap-3 px-4 py-3">
                 <input type="radio" id="{{ radio.id_for_label }}" name="ai_bots" value="{{ radio.data.value }}"{% if radio.data.selected %} checked{% endif %} class="mt-1 size-4 shrink-0 accent-accent">
                 <span>

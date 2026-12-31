@@ -3,10 +3,10 @@
 {% block title %}{% translate "Accounts" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Accounts" %}</h1>
+    <h1 class="page-title">{% translate "Accounts" %}</h1>
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Everybody with an account here. A new person joins through an invitation on the team page of a site." %}</p>
 
-    <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    <ul class="mt-8 list-box">
         {% for account in accounts %}
             {% with name=account.unique_name %}
                 <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 has-[button]:hover:bg-zinc-50 dark:has-[button]:hover:bg-zinc-900">

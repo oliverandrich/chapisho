@@ -65,6 +65,16 @@
   @apply cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400;
 }
 
+/* The heading of a page of the studio. */
+@utility page-title {
+  @apply text-2xl font-bold tracking-tight sm:text-3xl;
+}
+
+/* The frame around the rows of a list. */
+@utility list-box {
+  @apply divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800;
+}
+
 /* The state of an entry or of a webmention. */
 @utility badge {
   @apply inline-flex flex-none items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium whitespace-nowrap;

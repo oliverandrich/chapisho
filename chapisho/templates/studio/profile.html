@@ -30,7 +30,7 @@
             <h2 id="links-heading" class="text-lg font-semibold">{% translate "Your links" %}</h2>
             <p class="mt-1 text-sm text-muted">{% translate "Where people find you elsewhere. Blogs show them as icons." %}</p>
             {# The list swaps alone, so a new link that somebody is typing stays. #}
-            <ul id="profile-links" hx-target:inherited="#profile-links" hx-select:inherited="#profile-links" class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for link in links %}
+            <ul id="profile-links" hx-target:inherited="#profile-links" hx-select:inherited="#profile-links" class="mt-4 list-box empty:hidden">{% for link in links %}
                 {% url 'move_profile_link' link.pk as move_url %}
                 {% url 'delete_profile_link' link.pk as delete_url %}
                 {% include "studio/_link_row.html" %}

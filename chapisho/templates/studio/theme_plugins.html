@@ -3,7 +3,7 @@
 {% block title %}{% translate "Themes" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Themes" %}</h1>
+    <h1 class="page-title">{% translate "Themes" %}</h1>
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "What holds for the uploaded themes of all blogs." %}</p>
     <div class="mt-8 max-w-xl">
         {% url 'theme_plugins' as url %}

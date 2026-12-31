@@ -3,7 +3,7 @@
 {% block title %}{% translate "Team" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Team" %}</h1>
+    <h1 class="page-title">{% translate "Team" %}</h1>
     {% if link %}
         <section class="mt-8 max-w-xl rounded-xl border border-zinc-200 p-4 dark:border-zinc-800" aria-labelledby="link-heading">
             <h2 id="link-heading" class="font-semibold">{% translate "Invitation link" %}</h2>
@@ -15,7 +15,7 @@
         </section>
     {% endif %}
 
-    <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for member in members %}
+    <ul class="mt-8 list-box empty:hidden">{% for member in members %}
         <li class="relative flex min-h-13 items-center gap-4 px-4 py-2 has-[button]:hover:bg-zinc-50 dark:has-[button]:hover:bg-zinc-900">
             {% include "studio/_avatar.html" with person=member.user size="size-8 text-sm" only %}
             <p class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-3">
@@ -60,7 +60,7 @@
     {% if planned %}
         <section class="mt-12" aria-labelledby="open-heading">
             <h2 id="open-heading" class="text-lg font-semibold">{% translate "Open invitations" %}</h2>
-            <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+            <ul class="mt-4 list-box">
                 {% for each in planned %}
                     <li class="flex items-center gap-4 px-4 py-3">
                         <div class="min-w-0 flex-1">

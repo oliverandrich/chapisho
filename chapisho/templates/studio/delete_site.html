@@ -3,7 +3,7 @@
 {% block title %}{% translate "Delete the site" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Delete the site" %}</h1>
+    <h1 class="page-title">{% translate "Delete the site" %}</h1>
     <form method="post" class="mt-6 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}
         <p>{% blocktranslate with name=site.name %}This removes <strong>{{ name }}</strong> with everything in it, for good. Type its name to confirm.{% endblocktranslate %}</p>

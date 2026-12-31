@@ -4,7 +4,7 @@
 
 {% block page %}
     <div class="flex flex-wrap items-center justify-between gap-4">
-        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Failures" %}</h1>
+        <h1 class="page-title">{% translate "Failures" %}</h1>
         {% if rows %}
             <button type="button" popovertarget="delete-all" class="button-delete text-sm">{% translate "Delete all" %}</button>
             <div id="delete-all" popover class="popup-panel text-sm">
@@ -19,7 +19,7 @@
     </div>
     {% if rows %}
         <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "What went wrong in the background. Each entry disappears by itself after two weeks." %}</p>
-        <ul class="mt-8 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+        <ul class="mt-8 list-box">
             {% for title, result, error in rows %}
                 <li class="flex items-start gap-4 px-4 py-2">
                     <details class="min-w-0 flex-1">

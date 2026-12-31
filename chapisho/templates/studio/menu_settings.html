@@ -3,7 +3,7 @@
 {% block title %}{% translate "Menus" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Menus" %}</h1>
+    <h1 class="page-title">{% translate "Menus" %}</h1>
     {% for place in places %}
         {% include "studio/_links.html" %}
     {% endfor %}

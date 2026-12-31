@@ -3,7 +3,7 @@
 {% block list %}
     {% translate "The posts stay and lose these series." as effect %}
     {% include "studio/_selection.html" with actions="studio/_delete_selected.html" %}
-    <ul class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-800 dark:border-zinc-800">
+    <ul class="mt-4 list-box">
         {% for series in rows %}
             {% translate "The posts stay and lose this series." as effect %}
             {% url 'edit_series' site.slug series.pk as edit_url %}

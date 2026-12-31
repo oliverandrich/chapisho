@@ -3,7 +3,7 @@
 {% block title %}{% translate "General" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "General" %}</h1>
+    <h1 class="page-title">{% translate "General" %}</h1>
     {# It swaps only itself, so the form below keeps what nobody saved yet. #}
     <section id="icon" hx-target:inherited="#icon" hx-select:inherited="#icon" hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages,#site-switcher" class="mt-8 max-w-xl" aria-label="{% translate 'Icon of the blog' %}">
         <h2 class="text-sm font-medium">{% translate "Icon of the blog" %}</h2>

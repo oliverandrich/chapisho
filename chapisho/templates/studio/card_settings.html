@@ -3,7 +3,7 @@
 {% block title %}{% translate "Preview images" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Preview images" %}</h1>
+    <h1 class="page-title">{% translate "Preview images" %}</h1>
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "When somebody shares a post, other sites show a preview image with it. If the post has a suitable image, they take that one. Otherwise Chapisho draws a card with the title. Here you choose how this card looks." %}</p>
     <form id="cards" method="post" action="{% url 'card_settings' site.slug %}" enctype="multipart/form-data" class="group mt-8 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}

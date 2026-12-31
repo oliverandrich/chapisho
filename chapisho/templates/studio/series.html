@@ -10,7 +10,7 @@
         {% lucide "arrow-left" size=16 aria_hidden="true" %}
         {% translate "Series" context "several" %}
     </a>
-    <h1 class="mt-2 text-2xl font-bold tracking-tight wrap-anywhere sm:text-3xl">{{ title }}</h1>
+    <h1 class="mt-2 page-title wrap-anywhere">{{ title }}</h1>
     {% if public_url %}<p class="mt-1 text-sm wrap-anywhere"><a href="{{ public_url }}" target="_blank" rel="noopener" class="text-accent hover:underline">{{ public_url }}</a></p>{% endif %}
     <form method="post" class="mt-8 flex max-w-xl flex-col gap-5" novalidate>
         {% csrf_token %}
@@ -30,7 +30,7 @@
     <section id="parts" hx-target:inherited="#parts" hx-select:inherited="#parts" hx-swap:inherited="outerHTML" class="mt-12 max-w-xl" aria-labelledby="parts-heading">
         <h2 id="parts-heading" class="text-lg font-semibold">{% translate "Posts of the series" %}</h2>
         <p class="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{% translate "Readers see the published ones in this order." %}</p>
-        <ol class="mt-4 divide-y divide-zinc-200 rounded-xl border border-zinc-200 empty:hidden dark:divide-zinc-800 dark:border-zinc-800">{% for part in parts %}
+        <ol class="mt-4 list-box empty:hidden">{% for part in parts %}
             {% url 'move_part' site.slug series.pk part.pk as move_url %}
             <li class="flex items-center gap-4 px-4 py-2">
                 <div class="flex min-w-0 flex-1 flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere">

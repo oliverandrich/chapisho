@@ -3,7 +3,7 @@
 {% block title %}{% translate "Password of the blog" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "Password of the blog" %}</h1>
+    <h1 class="page-title">{% translate "Password of the blog" %}</h1>
     <form method="post" action="{% url 'access_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col items-start gap-5 *:w-full" novalidate>
         {% csrf_token %}
         {% include "studio/_password.html" with field=form.password is_set=site.password remover=form.removes_password %}

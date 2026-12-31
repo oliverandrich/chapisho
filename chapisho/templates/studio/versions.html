@@ -19,7 +19,7 @@
             {% translate "All versions" %}
         </a>
     {% endif %}
-    <h1 class="mt-2 text-2xl font-bold tracking-tight sm:text-3xl{% if is_chosen %} max-lg:hidden{% endif %}">{% translate "Versions" %}</h1>
+    <h1 class="mt-2 page-title{% if is_chosen %} max-lg:hidden{% endif %}">{% translate "Versions" %}</h1>
 
     {% if days %}
         <p class="mt-2 text-sm text-muted{% if is_chosen %} max-lg:hidden{% endif %}">{% blocktranslate count days=expiry_days %}Versions from writing are deleted after {{ days }} day. Published ones stay.{% plural %}Versions from writing are deleted after {{ days }} days. Published ones stay.{% endblocktranslate %}</p>

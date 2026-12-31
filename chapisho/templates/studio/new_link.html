@@ -3,7 +3,7 @@
 {% block title %}{% translate "New link" %}{% endblock %}
 
 {% block page %}
-    <h1 class="text-2xl font-bold tracking-tight sm:text-3xl">{% translate "New link" %}</h1>
+    <h1 class="page-title">{% translate "New link" %}</h1>
     {# The editor's modules run once per page load, so the way to it is not boosted. #}
     <form method="post" class="mt-8 flex max-w-xl flex-col gap-5" hx-boost="false" novalidate>
         {% csrf_token %}
