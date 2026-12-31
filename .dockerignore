@@ -8,3 +8,7 @@ docker/Dockerfile
 .venv
 justfile
 tests
+# What a local installation wrote.
+logs
+media
+uploaded_themes
