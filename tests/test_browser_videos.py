@@ -125,7 +125,10 @@ class VideoTest(BrowserTestCase):
                     sandbox = (player.get_attribute("sandbox") or "").split()
                     self.assertIn("allow-same-origin", sandbox)
                     self.assertNotIn("allow-top-navigation", sandbox)
-                    box = free.locator("iframe").bounding_box()
+                    # The request of the second frame must not arrive during the next round.
+                    second = free.locator("iframe")
+                    expect(second.content_frame.get_by_text("The player")).to_be_visible()
+                    box = second.bounding_box()
                     assert box
                     self.assertAlmostEqual(box["width"] / box["height"], 16 / 9, places=1)
 
