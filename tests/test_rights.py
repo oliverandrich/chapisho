@@ -15,7 +15,7 @@ Role = Membership.Role
 
 class RoleTest(SimpleTestCase):
     def test_what_each_role_may_do(self):
-        # The table of docs/scope.md, written out so a change of it shows up here.
+        # The table of SCOPE.md, written out so a change of it shows up here.
         expected = {
             Role.CONTRIBUTOR: {"write"},
             Role.AUTHOR: {"write", "publish"},
