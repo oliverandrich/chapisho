@@ -16,7 +16,8 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from chapisho import social
-from chapisho.blog import list_url, verified_accounts
+from chapisho.addresses import list_url
+from chapisho.blog import verified_accounts
 from chapisho.forms import PhotoForm, ProfileForm, ProfileLinkForm
 from chapisho.mastodon import verification_url
 from chapisho.models import AuthorAddress, Domain, Post, ProfileLink, Site, User

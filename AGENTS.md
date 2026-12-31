@@ -149,9 +149,10 @@ Words are compared in text blocks only. Images, code and embeds count as added o
 The utility `entry-text` in `app.css` styles the HTML of `content.py` in the studio.
 `<package>/preview.py` shows the draft on the blog's domain, through a signed link that expires after a week.
 `<package>/blog.py` serves the timeline, posts and pages, and `<package>/theme.py` renders them.
+`<package>/addresses.py` builds the addresses of a blog and finds what stands there. `<package>/theme_data.py` holds what a theme gets.
 A theme is a folder such as `<package>/themes/default`, with `templates`, `locales` and `assets`.
 Its templates are Liquid, since a theme may come from anybody. They get plain values, never a model.
-`site_data()` and `entry_data()` in `blog.py` list everything a theme gets.
+`site_data()` and `entry_data()` in `theme_data.py` list everything a theme gets.
 `archive_data()` does so for the archive and for a series. `name_of_post()` names a post without a title: a photo by its caption, its words or the description of its first image.
 The filter `date` knows the forms `long`, `short`, `day` without the year, and `iso`.
 `photos()` in `blog.py` shows the images of all public posts at `/photos/`, each one once, with a link to the newest post that shows it.
@@ -200,7 +201,7 @@ A video shows its preview image, and a click loads the original. X names no imag
 A post that not everybody may read, and one without words and images, becomes a bookmark. Bluesky's oEmbed refuses posts for signed-in people.
 Pixelfed, Friendica and Misskey offer no public API like Mastodon's, so their posts become bookmarks.
 A button of `embeds.mjs` loads the original in a frame. Each site reports the height of its frame in a message of its own form.
-A date in the text needs `localized()` from `blog.py` around `content.render()`, since the browser of a reader chooses the language otherwise.
+A date in the text needs `localized()` from `theme_data.py` around `content.render()`, since the browser of a reader chooses the language otherwise.
 `bookmarks.py` reads a page of another site for a card. Its image never stands for the own post.
 Only a page shows the card. `content.render()` without `on_page` writes its words, for feeds and for Markdown.
 `sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
@@ -259,7 +260,7 @@ A new reply brings the post back to the frequent looks, since the account hears 
 Replies wait for an approval, which holds for the person alone. An answer of the blog's account approves the reply above it, once. A `BlockedHost` with an "@" in front is a person.
 `Mention.source` holds numbers of the server only. `discard()` empties the row and keeps it, or the next look would bring the reply back.
 Change a mention that readers see inside `dropping_entries()`, if its row may be new.
-`mention_data()` in `blog.py` gives a theme the replies in the order of the conversation, each with its `depth` and the name of whom it answers in `to`.
+`mention_data()` in `theme_data.py` gives a theme the replies in the order of the conversation, each with its `depth` and the name of whom it answers in `to`.
 `mentions.networks` holds the name of each network, the address of the post there and the numbers of `likes` and `reposts`. Readers see no names of these people.
 `Mention.origin` tells where a reaction comes from. A theme gets it as `on` in each reply, the name of the network or the host of a webmention.
 A change of a `MastodonStatus` that adds or removes its address needs `dropping_entries()`, since the page links to it.
@@ -273,8 +274,8 @@ Tests of it never reach a real server: `Server` in `tests/test_crossposting.py` 
 Foreign HTML may be built to take long to parse. `microformats.py` stays linear, which mf2py, Beautiful Soup and html5lib do not.
 In a theme, no argument of `render` may have the name of the rendered file, since Liquid drops it.
 `entry.author` holds the person of a post: `name`, `url`, `bio`, `photo`, `links` and `handle`, or nothing. `url` is empty without a page. `Site.shows_authors` turns it on.
-`author_of()` in `blog.py` decides whom the blog names, for themes and feeds alike.
-`/author/<slug>/` shows a person and their posts on this blog, with the template `timeline` and `author` in its data. `find_author()` decides who has such a page.
+`author_of()` in `theme_data.py` decides whom the blog names, for themes and feeds alike.
+`/author/<slug>/` shows a person and their posts on this blog, with the template `timeline` and `author` in its data. `find_author()` in `addresses.py` decides who has such a page.
 `linked_accounts()` adds a link with `rel="me"` to its head, so Mastodon can verify it. The start page gets those of all authors in the team, through `verified_accounts()`, while `Site.verifies_authors` is on.
 `User.slug` is the address of that page, the same on each blog, made from the name and never from the username. `AuthorAddress` keeps the former ones, which redirect.
 `sharing_tags()` names an account on Mastodon in `fediverse:creator`: that of the author, from the links in their profile, or else that of the blog.
@@ -289,7 +290,7 @@ A theme marks its pages up with [microformats2](https://microformats.org/wiki/mi
 A setting is worth it only if two blogs with the same theme want it different. The layout, such as excerpts or whole texts in lists, belongs to the theme.
 `Site.theme_settings` stores the values by the name of the theme. `Theme.values()` falls back to the default for each one that does not fit.
 A color that somebody changed reaches the CSS as `--setting-<key>`, with a readable tone as `--setting-<key>-light` and `--setting-<key>-dark`, which the browser computes. The theme gives its default as the fallback of `var()`.
-A setting of the type `image` has no default. It holds the number of an `Image`, which `theme_images()` in `blog.py` turns into its data for the template, or into nothing.
+A setting of the type `image` has no default. It holds the number of an `Image`, which `theme_images()` in `theme_data.py` turns into its data for the template, or into nothing.
 Each image has a form of its own in the studio and stays when the other settings go back to their defaults. The media page counts it as used, also for a theme that is not shown.
 Templates get them as `settings.<key>`, but a file of `render` only if it is passed on. The form on the page "Look" is a `ThemeForm`.
 `site_themes.py` finds the themes of a site: those of Chapisho and each `UploadedTheme`, which belongs to one site. Code that shows a blog loads a theme there, not with `theme.load()`.
@@ -311,7 +312,7 @@ The address of a post is its slug and its `code`, such as `/my-post-k3f9/`, or t
 The code finds the post, and any other slug in front of it redirects.
 `Post.is_unlisted` takes a post out of every list, feed and the sitemap. Its address ends with the longer `Post.secret` then.
 `EntryQuerySet.public()` leaves such posts out. `reachable()` includes them, for the page and the card of the post and for the studio.
-`find_entry()` finds them only for a caller that passes `with_unlisted`. They have no Markdown version and neither send nor accept webmentions.
+`find_entry()` in `addresses.py` finds them only for a caller that passes `with_unlisted`. They have no Markdown version and neither send nor accept webmentions.
 Versions do not hold this choice, so a restoration never makes a post public.
 `Post.password` puts a form in front of an unlisted post, the template `password` of the theme, which gets nothing about the post.
 `<package>/passwords.py` remembers a reader in a cookie, whose signature contains the password.
@@ -338,7 +339,7 @@ The browser starts that element itself, also after a swap by htmx. Its box has n
 `<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and its first publication there adds it at the end. Only published parts have a place.
 `usable_series()` in `details.py` leaves out a series whose posts are all hidden from the account, as `suggested_tags()` does with tags.
 The lists of tags and series count posts that have them in the draft alone too, so none of them counts as unused. A renamed or deleted tag raises the `revision` of these drafts.
-The content stores the place of the box alone, as the node `series`. `series_box()` in `blog.py` finds the parts that readers can open.
+The content stores the place of the box alone, as the node `series`. `series_box()` in `theme_data.py` finds the parts that readers can open.
 `content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.
 Each part shows the others, so `renew_entries()` renews all parts of a series. A post that changes its series needs it for the former one too.
 Versions do not hold the series, since a restoration would change the pages of other posts.

@@ -16,7 +16,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_http_methods, require_safe
 from html_to_markdown import ConversionOptions, HighlightStyle, convert
 
-from chapisho import blog, content, images
+from chapisho import addresses, blog, content, images, theme_data
 from chapisho.bots import is_ai_bot
 from chapisho.feeds import clean
 from chapisho.middleware import SiteRequest, short_redirect
@@ -57,7 +57,7 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     """A post or page, as HTML or as Markdown."""
 
     def find() -> Entry | None:
-        found = blog.find_entry(request.current_site, address)
+        found = addresses.find_entry(request.current_site, address)
         return found if found and found.address == address else None
 
     return negotiated(request, find, lambda: blog.entry(request, address))
@@ -68,7 +68,7 @@ def home(request: SiteRequest) -> HttpResponse:
     """The start of the blog. A page that stands there has a Markdown version too."""
 
     return negotiated(
-        request, lambda: blog.start_page(request.current_site), lambda: blog.home(request)
+        request, lambda: addresses.start_page(request.current_site), lambda: blog.home(request)
     )
 
 
@@ -92,12 +92,12 @@ def entry_markdown(request: SiteRequest, address: str) -> HttpResponse:
     """The Markdown at an address of its own, for everybody."""
 
     require_support(request.current_site)
-    found = blog.find_entry(request.current_site, address)
+    found = addresses.find_entry(request.current_site, address)
     if found is None:
         raise Http404
 
     if found.address != address:
-        return short_redirect(blog.markdown_path(found))
+        return short_redirect(addresses.markdown_path(found))
     return markdown_page(request, found)
 
 
@@ -108,8 +108,8 @@ def require_support(site: Site) -> None:
 
 def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     site = request.current_site
-    url = request.build_absolute_uri(blog.entry_path(entry))
-    author = blog.author_of(entry)
+    url = request.build_absolute_uri(addresses.entry_path(entry))
+    author = theme_data.author_of(entry)
     # The title of a start page is a name for the studio, and HTML shows no heading either.
     heading = "" if entry.is_start_page else entry.title
     details = {
@@ -133,8 +133,8 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
 
     shown = entry.shown_content
     title = format_html("<h1>{}</h1>", heading) if heading else ""
-    with blog.localized(site):
-        series = blog.series_of(entry)
+    with theme_data.localized(site):
+        series = theme_data.series_of(entry)
         html = content.render(shown, images.pictures(site, shown), series=series)
     text = "\n".join(["---", *lines, "---", "", markdown(title + html, url)])
     response = text_response(site, text, "text/markdown")
@@ -185,7 +185,11 @@ def overview(request: SiteRequest) -> HttpResponse:
             return SafeString()
 
         rows = (
-            (request.build_absolute_uri(blog.markdown_path(entry)), entry_name(entry), date(entry))
+            (
+                request.build_absolute_uri(addresses.markdown_path(entry)),
+                entry_name(entry),
+                date(entry),
+            )
             for entry in entries
         )
         items = format_html_join("", '<li><a href="{}">{}</a>{}</li>', rows)

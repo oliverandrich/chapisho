@@ -33,7 +33,7 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST, require_safe
 from markupsafe import Markup
 
-from chapisho import blog, content, site_themes, theme, theme_styles
+from chapisho import content, site_themes, theme, theme_data, theme_styles
 from chapisho.forms import UploadThemeForm
 from chapisho.models import Installation, Link, Post, Site, UploadedTheme
 from chapisho.rights import Access, Right, site_view
@@ -306,7 +306,7 @@ def try_out(site: Site, files: Files, folder: Path, address: str) -> None:
     # A template may treat a chosen image and a missing one differently.
     images = {each.key: PICTURE for each in found.settings if each.type == "image"}
     variants = [found.values(None) | shown for shown in ({}, images)]
-    with blog.localized(site):
+    with theme_data.localized(site):
         for page, data in sample_pages(site):
             for values in variants if images else variants[:1]:
                 with naming(f"templates/{page}.liquid"):
@@ -348,7 +348,7 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
     item = link | {"is_current": True}
     links = {place: [icon_link if place == Link.Place.SOCIAL else item] for place in Link.Place}
     frame = {
-        "site": blog.site_data(site) | {"description": text, "icon": icon, **links},
+        "site": theme_data.site_data(site) | {"description": text, "icon": icon, **links},
         "content_for_head": Markup(""),
         "notice": "Example",
     }

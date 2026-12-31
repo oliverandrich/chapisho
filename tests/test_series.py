@@ -11,8 +11,8 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho import sharing
-from chapisho.blog import series_box
 from chapisho.models import Image, Membership, Page, Post, Series, Site, User
+from chapisho.theme_data import series_box
 from tests.entries import make_entry, save_both, update_draft
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph

@@ -35,7 +35,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBase
 from django.middleware.http import ConditionalGetMiddleware
 from django.utils.cache import has_vary_header, patch_cache_control, set_response_etag
 
-from chapisho import blog, bots
+from chapisho import addresses, bots
 from chapisho.markdown_pages import wants_markdown
 from chapisho.middleware import SiteRequest
 from chapisho.models import (
@@ -132,7 +132,7 @@ def path_names(path: str) -> list[str]:
     """What an entry at this path may be called, see entry_names()."""
 
     address = path.strip("/").removesuffix(".md").lower()
-    match = blog.POST_ADDRESS.fullmatch(address)
+    match = addresses.POST_ADDRESS.fullmatch(address)
     return [address, match[1]] if match else [address]
 
 
@@ -142,7 +142,7 @@ def entry_names(entry: Entry) -> list[str]:
     if isinstance(entry, Post):
         return [name for name in (entry.code, entry.secret) if name]
     # The Markdown of the start page stays at its own address.
-    return [blog.entry_path(entry).strip("/"), entry.slug]
+    return [addresses.entry_path(entry).strip("/"), entry.slug]
 
 
 def change_keys(site_id: int, names: Iterable[str]) -> list[str]:

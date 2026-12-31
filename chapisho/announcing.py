@@ -17,7 +17,7 @@ from django.db.models import F, Q
 from django.tasks import task
 from django.utils import timezone
 
-from chapisho import blog, content, outbound
+from chapisho import addresses, content, outbound
 from chapisho.mentions import PAGE_TYPES, find_target, host_of, is_usable
 from chapisho.microformats import Element, base_of, join, parse
 from chapisho.models import Domain, Entry, EntryQuerySet, Page, Post, SentMention
@@ -67,7 +67,7 @@ def note_links(model: type[Post] | type[Page], pk: int) -> None:
 
     found = open_entries(model).select_for_update(of=("self",), skip_locked=True)
     entry = found.select_related("site").filter(pk=pk).first()
-    source = blog_url(entry.site, blog.entry_path(entry)) if entry else None
+    source = blog_url(entry.site, addresses.entry_path(entry)) if entry else None
     if entry is None or source is None:
         return
 

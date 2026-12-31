@@ -43,7 +43,7 @@ from django.urls import resolve, reverse
 from django.utils.csp import CSP
 from django.utils.html import format_html
 
-from chapisho import blog
+from chapisho import addresses, blog
 from chapisho.middleware import BLOG_URLCONF
 from chapisho.models import Domain, Page, Post, Series, Site, Tag, User
 from chapisho.page_cache import OF_ENTRY, release
@@ -259,7 +259,7 @@ def wanted_pages(site: Site, host: str) -> dict[str, str]:
     posts = Post.objects.filter(site=site).reachable().filter(password="").order_by("pk")
     names = ("pk", "slug", "code", "secret", "is_unlisted", "page_version", "series", "site")
     posts = list(posts.only(*names))
-    start = blog.start_page(site)
+    start = addresses.start_page(site)
 
     # A page that is due may appear in each menu.
     everywhere = (release(), site.pages_version, host, [page.pk for page in pages])
@@ -306,7 +306,7 @@ def list_paths(site: Site, number: int, photos: int, *, has_start_page: bool) ->
 
     def pages(name: str, items: int, per_page: int, *args: str) -> list[str]:
         numbers = range(1, max(ceil(items / per_page), 1) + 1)
-        return [blog.list_url(name, each, *args) for each in numbers]
+        return [addresses.list_url(name, each, *args) for each in numbers]
 
     posts = Post.objects.filter(site=site).public()
     tags = Tag.objects.filter(posts__in=posts).annotate(number=Count("posts"))
@@ -358,7 +358,7 @@ def build(site: Site, new: Path, wanted: dict[str, str], former: Path | None, kn
                     cards[path] = match[1].decode()
         done[path] = page_key
 
-    start = blog.start_page(site)
+    start = addresses.start_page(site)
     if start:
         # Caddy answers the address of the start with it too. Most blogs have no Markdown.
         with suppress(FileNotFoundError):

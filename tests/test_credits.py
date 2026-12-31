@@ -9,7 +9,7 @@ from typing import Any
 from django.test import SimpleTestCase
 from django.utils import timezone
 
-from chapisho import blog, images
+from chapisho import images, theme_data
 from chapisho.content import plain_text, render
 from chapisho.forms import ImageForm
 from chapisho.models import Image, Post, Site
@@ -85,7 +85,7 @@ class PageTest(BlogCase):
                     self.assertEqual(found, f'{start}<small class="credit">{LINK}</small>')
 
     def test_a_theme_gets_no_date_of_the_texts(self):
-        data = blog.picture_data(images.picture(self.image()))
+        data = theme_data.picture_data(images.picture(self.image()))
         self.assertEqual(data["credit"], "Jane")
         self.assertNotIn("texts_changed_at", data)
 

@@ -371,7 +371,7 @@ class Theme:
     def values(self, stored: object) -> dict[str, Any]:
         """The value of each setting: the stored one if it still fits, or else the default.
 
-        That of an image is its number. blog.py replaces it before a template sees it.
+        That of an image is its number. theme_data.py replaces it before a template sees it.
         """
 
         stored = stored if isinstance(stored, dict) else {}

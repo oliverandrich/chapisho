@@ -14,7 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from PIL import Image as Pillow
 
-from chapisho import blog, outbound, reactions
+from chapisho import outbound, reactions, theme_data
 from chapisho.mastodon import replace_account
 from chapisho.mentions import trusts
 from chapisho.models import (
@@ -551,11 +551,11 @@ class PersonTest(ReactionCase):
         self.server.reply("eve", "One")
         self.look()
         Mention.objects.update(status=Status.SHOWN)
-        with mock.patch.object(blog, "MENTIONS_LENGTH", 2):
+        with mock.patch.object(theme_data, "MENTIONS_LENGTH", 2):
             for name in ("bob", "cleo", "dan"):
                 self.server.react("favourite", name)
             self.look()
-            data = blog.mention_data(Post.objects.get(pk=self.post.pk))
+            data = theme_data.mention_data(Post.objects.get(pk=self.post.pk))
         self.assertEqual((len(data["replies"]), data["networks"][0]["likes"]), (1, 3))
 
     def test_another_account_begins_anew(self):
@@ -595,7 +595,7 @@ class DisplayTest(ReactionCase):
         Mention.objects.filter(status=Status.WAITING).update(status=Status.SHOWN)
 
     def found_data(self) -> dict[str, Any]:
-        return blog.mention_data(Post.objects.get(pk=self.post.pk))
+        return theme_data.mention_data(Post.objects.get(pk=self.post.pk))
 
     def lines(self) -> list[tuple[str, int, str]]:
         """The text of each reply, its depth and whom it answers."""
@@ -682,7 +682,7 @@ class DisplayTest(ReactionCase):
         self.act(self.post, "publish", visibility="unlisted")
         post = Post.objects.get(pk=self.post.pk)
         self.assertTrue(post.is_unlisted)
-        self.assertEqual(blog.mention_data(post)["networks"], [])
+        self.assertEqual(theme_data.mention_data(post)["networks"], [])
 
     def test_a_new_status_renews_the_page(self):
         post = self.draft(kind="note", draft__title="")

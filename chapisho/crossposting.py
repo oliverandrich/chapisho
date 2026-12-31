@@ -24,7 +24,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
 from chapisho import encryption
-from chapisho.blog import entry_path
+from chapisho.addresses import entry_path
 from chapisho.mastodon import MastodonError, call, text_of
 from chapisho.models import Image, MastodonAccount, MastodonStatus, Post
 from chapisho.page_cache import dropping_entries

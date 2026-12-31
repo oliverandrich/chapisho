@@ -11,7 +11,7 @@ from django.shortcuts import redirect
 from django.utils.cache import add_never_cache_headers
 from django.utils.deprecation import MiddlewareMixin
 
-from chapisho import blog, passwords
+from chapisho import addresses, blog, passwords
 from chapisho.middleware import SiteRequest
 from chapisho.models import Post, Site
 
@@ -37,7 +37,7 @@ def is_file(request: HttpRequest) -> bool:
 
 
 def is_unlisted(site: Site, address: str) -> bool:
-    found = blog.find_entry(site, address, with_unlisted=True)
+    found = addresses.find_entry(site, address, with_unlisted=True)
     return isinstance(found, Post) and found.is_unlisted
 
 
@@ -67,7 +67,7 @@ class SitePasswordMiddleware(MiddlewareMixin):
         if request.method != "POST" and passwords.is_known(request, site):
             return None
 
-        is_gone = name == "entry" and blog.is_withdrawn(site, kwargs["address"])
+        is_gone = name == "entry" and addresses.is_withdrawn(site, kwargs["address"])
         status = HTTPStatus.GONE if is_gone else HTTPStatus.OK
         return blog.password_page(cast(SiteRequest, request), site, status=status)
 

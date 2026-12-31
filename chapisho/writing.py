@@ -53,13 +53,8 @@ from chapisho import (
     sharing,
     versions,
 )
-from chapisho.blog import (
-    entry_data,
-    entry_path,
-    link_title,
-    series_box,
-    theme_stylesheets,
-)
+from chapisho.addresses import entry_path
+from chapisho.blog import link_title, theme_stylesheets
 from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
 from chapisho.details import (
     details_form,
@@ -77,6 +72,7 @@ from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
 from chapisho.search import Search
 from chapisho.studio import blog_url, site_page
+from chapisho.theme_data import entry_data, series_box
 
 PER_PAGE = 50
 # In the filter for the status, although it is none: a restored entry has the one it had.

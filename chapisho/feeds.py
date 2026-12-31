@@ -16,19 +16,11 @@ from django.utils.translation import pgettext
 from django.views.decorators.http import require_safe
 
 from chapisho import content, images
-from chapisho.blog import (
-    FeedChoice,
-    author_of,
-    entry_path,
-    feed_title,
-    feed_url,
-    find_author,
-    list_url,
-    localized,
-    series_of,
-)
+from chapisho.addresses import FeedChoice, entry_path, feed_url, find_author, list_url
+from chapisho.blog import feed_title
 from chapisho.middleware import SiteRequest, short_redirect
 from chapisho.models import Post, Tag
+from chapisho.theme_data import author_of, localized, series_of
 
 LENGTH = 20
 

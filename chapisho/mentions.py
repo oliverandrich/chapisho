@@ -16,7 +16,7 @@ from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
-from chapisho import blog, content, outbound, page_cache
+from chapisho import addresses, content, outbound, page_cache
 from chapisho.hosts import covering_hosts, normalize_host
 from chapisho.microformats import MAX_URL, Description, describe
 from chapisho.middleware import SiteRequest, find_domain
@@ -68,8 +68,8 @@ def find_target(site: Site, target: str) -> Entry | None:
 
     address = unquote(urlsplit(target).path).strip("/")
     if not address:
-        return blog.start_page(site)
-    return blog.find_entry(site, address) if is_usable(address) else None
+        return addresses.start_page(site)
+    return addresses.find_entry(site, address) if is_usable(address) else None
 
 
 @csrf_exempt

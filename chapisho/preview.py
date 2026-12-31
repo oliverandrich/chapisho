@@ -18,11 +18,12 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from chapisho import images, passwords, site_themes
-from chapisho.blog import blog_page, entry_data, home_data, series_box, unlisted
+from chapisho.blog import blog_page, home_data, unlisted
 from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, UploadedTheme, User
 from chapisho.rights import Access, Right, find_access, site_view
 from chapisho.studio import blog_url, submitted_theme_form
+from chapisho.theme_data import entry_data, series_box
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)

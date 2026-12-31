@@ -16,7 +16,7 @@ from django.utils.translation import gettext_lazy as _lazy
 from django.utils.translation import ngettext, pgettext
 from django.views.decorators.http import require_POST
 
-from chapisho.blog import list_url
+from chapisho.addresses import list_url
 from chapisho.forms import TagForm
 from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.models import Post, PostDraft, Site, Tag, containing_words

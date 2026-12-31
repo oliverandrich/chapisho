@@ -21,7 +21,7 @@ from django.views.decorators.http import require_POST
 from reversion.models import Version
 
 from chapisho import content, images
-from chapisho.blog import find_entry
+from chapisho.addresses import find_entry
 from chapisho.comparison import (
     Comparison,
     compare,

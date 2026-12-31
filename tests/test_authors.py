@@ -11,7 +11,7 @@ from django.urls import reverse
 from model_bakery import baker
 
 from chapisho import microformats, theme
-from chapisho.blog import PER_PAGE, author_data
+from chapisho.blog import PER_PAGE
 from chapisho.models import (
     AuthorAddress,
     MastodonAccount,
@@ -22,6 +22,7 @@ from chapisho.models import (
     Site,
     User,
 )
+from chapisho.theme_data import author_data
 from tests.entries import make_entry
 from tests.test_site_look import LOOK, LookCase
 

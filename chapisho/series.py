@@ -12,7 +12,7 @@ from django.utils.translation import ngettext, pgettext
 from django.views.decorators.http import require_POST
 
 from chapisho import page_cache
-from chapisho.blog import list_url
+from chapisho.addresses import list_url
 from chapisho.forms import NewSeriesForm, SeriesForm
 from chapisho.lists import filtered, search_words, selected
 from chapisho.models import Post, Series, Site, containing_words, unused_slug

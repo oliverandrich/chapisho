@@ -5,10 +5,7 @@ import json
 import logging
 import re
 from base64 import b64encode
-from collections import defaultdict
-from collections.abc import Generator, Iterable, Sequence
-from contextlib import contextmanager
-from dataclasses import asdict, replace
+from collections.abc import Sequence
 from datetime import datetime
 from hashlib import sha256
 from html import unescape
@@ -25,7 +22,7 @@ from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.templatetags.static import static
 from django.urls import reverse
-from django.utils import timezone, translation
+from django.utils import timezone
 from django.utils.cache import add_never_cache_headers
 from django.utils.csp import CSP
 from django.utils.text import Truncator
@@ -45,6 +42,17 @@ from chapisho import (
     social,
     theme,
 )
+from chapisho.addresses import (
+    FeedChoice,
+    card_url,
+    entry_path,
+    feed_url,
+    find_author,
+    find_entry,
+    is_withdrawn,
+    list_url,
+    start_page,
+)
 from chapisho.bots import AMBIGUOUS, refused_names
 from chapisho.cards import Card
 from chapisho.lists import search_words
@@ -56,26 +64,16 @@ from chapisho.middleware import (
     short_redirect,
 )
 from chapisho.models import (
-    CODE_LENGTH,
     SEARCH_FIELDS,
-    SECRET_LENGTH,
-    Avatar,
-    Draft,
     Entry,
     EntryQuerySet,
     HourlyCount,
     Image,
     ImageUse,
-    Link,
     MastodonAccount,
-    MastodonStatus,
-    Mention,
     Page,
     Post,
-    PostDetails,
-    PostDraft,
     ProfileLink,
-    SentMention,
     Series,
     Site,
     Tag,
@@ -83,6 +81,22 @@ from chapisho.models import (
 )
 from chapisho.policy import extend
 from chapisho.search import Search
+from chapisho.theme_data import (
+    DESCRIPTION_LENGTH,
+    archive_data,
+    first_images,
+    localized,
+    mention_data,
+    name_of_post,
+    page_data,
+    person_data,
+    picture_data,
+    public_data,
+    series_data,
+    site_data,
+    tag_data,
+    theme_images,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -94,12 +108,7 @@ PER_SEARCH_PAGE = 20
 # From one address, against programs that search without an end.
 SEARCHES_PER_HOUR = 60
 SEARCH_LENGTH = 200
-# For a post without a title.
-NAME_LENGTH = 80
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
-DESCRIPTION_LENGTH = 200
-# The newest ones below an entry.
-MENTIONS_LENGTH = 200
 
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
@@ -122,81 +131,6 @@ PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The end of the address of a later page in a list.
 NUMBERED = re.compile(r"page/\d+/$", re.ASCII)
-# The code of a post, alone or behind its slug.
-POST_ADDRESS = re.compile(
-    rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}}|[a-z0-9]{{{SECRET_LENGTH}}})", re.IGNORECASE
-)
-
-
-def icon_link_data(link: Link | ProfileLink) -> dict[str, Any]:
-    """What a theme gets of a link to a profile, of the site or of a person."""
-
-    return {
-        "title": str(link),
-        "url": link.url,
-        "icon": link.icon,
-        "is_profile": social.service(link.service).is_profile,
-    }
-
-
-def picture_data(picture: content.Picture) -> dict[str, Any]:
-    """What a theme gets of an image. The date is for the feeds."""
-
-    data = asdict(picture)
-    del data["texts_changed_at"]
-    return data
-
-
-def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[str, Any]:
-    """What a theme gets about the site: its name, its icon and its links.
-
-    Those to `path` in the menu and the footer are marked as the present page.
-    A reader who does not know the password of the site gets its name alone.
-    """
-
-    links: dict[str, list[dict[str, Any]]] = {place.value: [] for place in Link.Place}
-    data = {
-        "name": site.name,
-        "description": "",
-        "language": site.language,
-        "icon": None,
-        # A blog with a password has no feeds.
-        "feed_url": "" if site.password else feed_url("atom"),
-        **links,
-    }
-    if is_locked:
-        return data
-
-    found = Link.objects.filter(site=site).select_related("page__site")
-    unused = ("content", *SEARCH_FIELDS)
-    for link in found.defer(*(f"page__{name}" for name in unused)):
-        if link.service:
-            links[link.place].append(icon_link_data(link))
-        elif link.page is None:
-            shown = {"title": link.title, "url": link.url, "is_current": link.url == path}
-            links[link.place].append(shown)
-        elif link.page.is_reachable:
-            title = link.title or link.page.title or link.page.address
-            url = entry_path(link.page)
-            links[link.place].append({"title": title, "url": url, "is_current": url == path})
-
-    icon = site.icon_image(site_icon.MEDIUM) if site.icon else None
-    return data | links | {"description": Markup(site.description_html), "icon": icon}
-
-
-# Every post, those of one kind, of one tag or of one person.
-type FeedChoice = Post.Kind | Tag | User | None
-
-
-def feed_url(form: str, choice: FeedChoice = None) -> str:
-    """The path of a feed in the format `form`, "atom" or "json", for the posts of `choice`."""
-
-    if isinstance(choice, Tag | User):
-        name = "tag" if isinstance(choice, Tag) else "author"
-        return reverse(f"{name}_{form}", args=[choice.slug], urlconf=BLOG_URLCONF)
-    if choice:
-        return reverse(f"kind_{form}", args=[choice.value], urlconf=BLOG_URLCONF)
-    return reverse(form, urlconf=BLOG_URLCONF)
 
 
 def feed_title(site: Site, choice: FeedChoice = None) -> str:
@@ -275,24 +209,6 @@ def link_title(entry: dict[str, Any]) -> str:
 
     words = entry["share_title"] or entry["title"] or Truncator(entry["excerpt"]).chars(60)
     return words or (entry["reference"] or {"title": ""})["title"]
-
-
-def card_url(card: Card, data: dict[str, Any]) -> str:
-    """The path of the image for the page that `data` describes."""
-
-    if "entry" in data:
-        address = data["entry"]["address"]
-        return reverse("entry_card", args=[address, card.key], urlconf=BLOG_URLCONF)
-    if "tag" in data:
-        slug = data["tag"]["url"].strip("/").rpartition("/")[2]
-        return reverse("tag_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
-    if "series" in data:
-        slug = data["series"]["url"].strip("/").rpartition("/")[2]
-        return reverse("series_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
-    if "author" in data:
-        slug = data["author"]["url"].strip("/").rpartition("/")[2]
-        return reverse("author_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
-    return reverse("site_card", args=[card.key], urlconf=BLOG_URLCONF)
 
 
 def head(
@@ -450,20 +366,6 @@ def lightbox(data: dict[str, Any]) -> Markup:
     ).format(static("css/lightbox.css"), static("js/lightbox.mjs"), attributes)
 
 
-def theme_images(site: Site, found: theme.Theme, stored: object) -> dict[str, Any]:
-    """What a theme gets for each of its settings for an image, or nothing without one."""
-
-    chosen = found.images(stored)
-    if not chosen:
-        return {}
-
-    shown = Image.objects.filter(site=site, pk__in=chosen.values()).in_bulk()
-    return {
-        key: picture_data(images.picture(shown[pk])) if pk in shown else None
-        for key, pk in chosen.items()
-    }
-
-
 def themed(
     site: Site, name: str, template: str, data: dict[str, Any], *, is_locked: bool = False
 ) -> str:
@@ -500,14 +402,6 @@ def render(site: Site, template: str, data: dict[str, Any], *, is_locked: bool =
             chosen.update(theme_error=site.theme_error)
 
     return themed(site, theme.DEFAULT, template, data, is_locked=is_locked)
-
-
-@contextmanager
-def localized(site: Site) -> Generator[None]:
-    """Write dates as the readers of the site expect them, whatever their browser asks for."""
-
-    with translation.override(site.language), timezone.override(site.time_zone):
-        yield
 
 
 def blog_page(
@@ -625,329 +519,6 @@ def source_hash(code: str) -> str:
     return f"'sha256-{b64encode(sha256(code.encode()).digest()).decode()}'"
 
 
-def entry_path(entry: Entry, address: str | None = None) -> str:
-    """The path on the blog, or "" for a page that has no address yet.
-
-    `address` replaces the one that readers know, such as with that of the draft.
-    """
-
-    address = entry.address if address is None else address
-    if not address:
-        return ""
-    if entry.is_start_page:
-        return list_url("home", 1)
-    return reverse("entry", args=[address], urlconf=BLOG_URLCONF)
-
-
-def markdown_path(entry: Entry) -> str:
-    return reverse("entry_markdown", args=[entry.address], urlconf=BLOG_URLCONF)
-
-
-def tag_data(tag: Tag) -> dict[str, str]:
-    return {
-        "name": tag.name,
-        "url": list_url("tag", 1, tag.slug),
-        "description": Markup(tag.description_html),
-    }
-
-
-def series_data(series: Series) -> dict[str, str]:
-    return {
-        "name": series.name,
-        "url": list_url("series", 1, series.slug),
-        "description": Markup(series.description_html),
-    }
-
-
-def series_of(text: Entry | Draft) -> content.SeriesBox | None:
-    """The series of a post or of its draft, without its parts."""
-
-    series = text.shown_series if isinstance(text, Post | PostDraft) else None
-    if series is None:
-        return None
-    return content.SeriesBox(series.name, list_url("series", 1, series.slug), series.shows_box)
-
-
-def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | None:
-    """The same with the public parts. The draft sees itself among them in any case."""
-
-    post = cast(Post, entry)
-    series = series_of(entry if is_public else entry.draft)
-    if series is None:
-        return None
-
-    # A new series has no number and no parts.
-    found = Post.objects.filter(series=post.series_id if is_public else post.draft.series_id)
-    shown = Q(pk__in=found.public().values("pk"))
-    if not is_public:
-        shown |= Q(pk=entry.pk)
-    posts = [] if post.draft.new_series and not is_public else list(found.filter(shown).in_series())
-    if not is_public and post not in posts:
-        # Publishing puts it there.
-        posts.append(post)
-    first = first_images(entry.site, posts)
-    parts = [
-        content.Part(
-            entry.label
-            if post == entry and not is_public
-            else name_of_post(post, first.get(post.pk)),
-            entry_path(post),
-            is_current=post == entry,
-        )
-        for post in posts
-    ]
-    # The page of the series does not exist either then.
-    return replace(series, parts=parts) if parts else None
-
-
-def entry_data(
-    entry: Entry,
-    pictures: dict[int, content.Picture],
-    *,
-    is_public: bool = True,
-    series: content.SeriesBox | None = None,
-) -> dict[str, Any]:
-    """What a theme gets about a post or page: the version of its readers or the draft.
-
-    Only the page of a post passes its `series`, since lists leave the box out.
-    """
-
-    text = entry if is_public else entry.draft
-    state, excerpt = text.content, text.excerpt
-    with localized(entry.site):
-        html = content.render(state, pictures, on_page=True, series=series)
-    of_post = text if isinstance(text, Post | PostDraft) else None
-    is_unlisted = of_post is not None and of_post.is_unlisted
-    # The page of a tag does not show an unlisted post, and may not exist without it.
-    tags = of_post.shown_tags if of_post and not is_unlisted else []
-    return {
-        "is_unlisted": is_unlisted,
-        "is_start_page": entry.is_start_page,
-        "kind": entry.kind if isinstance(entry, Post) else "page",
-        "title": text.title,
-        "url": entry_path(entry, text.address),
-        # Unlike the URL, it stays the same for a start page.
-        "address": text.address,
-        "reference": reference_data(of_post),
-        "author": author_data(entry),
-        "date": text.published_at or timezone.now(),
-        "updated": entry.updated_at or text.published_at,
-        "images": [picture_data(picture) for picture in content.shown_images(state, pictures)],
-        "cover": cover_data(entry, text.cover, pictures),
-        "content": Markup(html),
-        # The first words of the text would stand there twice.
-        "lead": excerpt,
-        "excerpt": excerpt or content.teaser(html, Entry.EXCERPT_LENGTH),
-        # Search engines cut a longer one, but that of the author stays whole.
-        "description": text.share_description
-        or excerpt
-        or content.teaser(html, DESCRIPTION_LENGTH),
-        "share_title": text.share_title,
-        "minutes": content.reading_minutes(content.plain_text(html)),
-        "tags": [tag_data(tag) for tag in tags],
-    }
-
-
-def cover_data(
-    entry: Entry, cover: dict, pictures: dict[int, content.Picture]
-) -> dict[str, Any] | None:
-    """The image above the text, if the site uses covers."""
-
-    picture = pictures.get(cover.get("image", 0))
-    if picture is None or not entry.may_have_cover:
-        return None
-    return picture_data(picture) | {"caption": cover.get("caption", "")}
-
-
-def reference_data(post: PostDetails | None) -> dict[str, str] | None:
-    """The page that a post answers, likes or shares. Its title comes from there."""
-
-    if post is None or not post.reference:
-        return None
-    return {
-        "kind": post.reference_kind,
-        "url": post.reference,
-        "title": post.reference_name,
-        "host": post.reference_host,
-    }
-
-
-def author_of(entry: Entry) -> User | None:
-    """The person the blog names. The username is the login, so it is no substitute for a name."""
-
-    if not isinstance(entry, Post) or not entry.site.shows_authors:
-        return None
-    return entry.author if entry.author and entry.author.name else None
-
-
-def author_data(entry: Entry) -> dict[str, Any] | None:
-    author = author_of(entry)
-    if author is None:
-        return None
-
-    # Without a public post, the person has no page. An unlisted one or a draft may be the only one.
-    is_public = isinstance(entry, Post) and entry.is_reachable and not entry.is_unlisted
-    url = list_url("author", 1, author.slug) if author.slug and is_public else ""
-    return person_data(entry.site, author, url)
-
-
-def person_data(site: Site, author: User, url: str) -> dict[str, Any]:
-    """What a theme gets about a person. `url` leads to their page on the blog."""
-
-    # The view runs in the language that the browser asks for.
-    found = author.links.all()  # ty: ignore[missing-attribute]
-    with translation.override(site.language):
-        links = [icon_link_data(link) for link in found]
-    return {
-        "name": author.name,
-        "url": url,
-        "bio": author.bio,
-        "photo": author.photo.url if author.photo else "",
-        "links": links,
-        "handle": next((link.handle for link in found if link.handle), ""),
-    }
-
-
-def page_data(request: SiteRequest, entry: Entry) -> dict[str, Any]:
-    """The same for the page of its own."""
-
-    site = request.current_site
-    pictures = images.pictures(site, entry.shown_content)
-    # An unlisted post stays open on a locked blog, but the titles of the others do not.
-    series = None if passwords.is_locked(request, site) else series_box(entry)
-    return entry_data(entry, pictures, series=series)
-
-
-def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
-    contents = (entry.shown_content for entry in entries)
-    pictures = images.pictures(request.current_site, *contents)
-    return [entry_data(entry, pictures) for entry in entries]
-
-
-def mention_data(entry: Entry) -> dict[str, Any]:
-    """The approved reactions to a post or page. The words in them come from strangers."""
-
-    field = "post" if isinstance(entry, Post) else "page"
-    shown = Mention.objects.filter(**{field: entry}, status=Mention.Status.SHOWN)
-    names = {"likes": Mention.Kind.LIKE, "reposts": Mention.Kind.REPOST}
-    # Each has a limit of its own, so that many of one kind leave room for the replies.
-    replies = shown.exclude(kind__in=names.values())[:MENTIONS_LENGTH]
-    # Of those on a network, readers see the number alone.
-    named = shown.filter(origin=Mention.Origin.WEBMENTION)
-    people = {name: named.filter(kind=kind)[:MENTIONS_LENGTH] for name, kind in names.items()}
-    return {
-        "replies": reply_data(entry, list(replies)),
-        "networks": network_data(entry, shown),
-        **{
-            name: [{"name": each.author_name or each.host, "url": each.url} for each in found]
-            for name, found in people.items()
-        },
-    }
-
-
-def network_data(entry: Entry, shown: QuerySet[Mention]) -> list[dict[str, Any]]:
-    """The networks that a post is on, and how many people like and share it there."""
-
-    if not isinstance(entry, Post):
-        return []
-    found = MastodonStatus.objects.filter(post=entry).exclude(status_id="").exclude(url="")
-    status = found.exclude(problem=MastodonStatus.Problem.GONE).first()
-    if status is None:
-        return []
-
-    # Those of a former status are not on the page behind the link.
-    people = shown.filter(source__startswith=f"{status.source}/")
-    return [
-        {
-            "name": Mention.Origin.MASTODON.label,
-            "url": status.url,
-            "likes": people.filter(kind=Mention.Kind.LIKE).count(),
-            "reposts": people.filter(kind=Mention.Kind.REPOST).count(),
-        }
-    ]
-
-
-def reply_data(entry: Entry, replies: list[Mention]) -> list[dict[str, Any]]:
-    """The replies in the order of the conversation, each with its `depth` below the post.
-
-    Liquid has no recursion for a tree that is safe with the replies of strangers.
-    """
-
-    known = {reply.source: reply for reply in replies}
-    # Readers may not see a reply that another one answers.
-    parents = {}
-    if any(reply.answers for reply in replies):
-        parents = dict(entry.mentions.exclude(answers="").values_list("source", "answers"))  # ty: ignore[missing-attribute]
-
-    def above(reply: Mention) -> str:
-        """The next reply above that readers see."""
-
-        passed = {reply.source}
-        source = reply.answers
-        while source and source not in known:
-            if source in passed:
-                return ""
-            passed.add(source)
-            source = parents.get(source, "")
-        return source
-
-    below = defaultdict(list)
-    # The oldest first, since a conversation starts there.
-    for reply in sorted(replies, key=lambda reply: reply.published_at or reply.received_at):
-        below[above(reply)].append(reply)
-
-    people = {reply.person for reply in replies if reply.person}
-    avatars = Avatar.objects.filter(site=entry.site_id, person__in=people)
-    pictures = {avatar.person: avatar.file.url for avatar in avatars}
-
-    data = []
-    waiting = [(reply, 0) for reply in reversed(below.pop("", []))]
-    while waiting or below:
-        if not waiting:
-            # Replies that answer each other in a circle, which no server should send.
-            waiting = [(each, 0) for each in reversed(below.pop(next(iter(below))))]
-        reply, depth = waiting.pop()
-        waiting += [(each, depth + 1) for each in reversed(below.pop(reply.source, []))]
-        answered = known.get(reply.answers)
-        data.append(
-            {
-                "name": name_of(reply),
-                "url": reply.url,
-                "title": reply.title,
-                "warning": reply.warning,
-                "text": reply.text,
-                "date": reply.published_at or reply.received_at,
-                "avatar": pictures.get(reply.person, ""),
-                "attachments": reply.attachments,
-                "is_own": reply.is_own,
-                "depth": depth,
-                "to": name_of(answered) if answered else "",
-                "on": place_of(reply),
-            }
-        )
-    return data
-
-
-def name_of(mention: Mention) -> str:
-    return mention.author_name or mention.person or mention.host
-
-
-def place_of(mention: Mention) -> str:
-    """The network of a reply, or the site that sent it unless its host is the name already."""
-
-    if mention.origin != Mention.Origin.WEBMENTION:
-        return mention.get_origin_display()
-    return mention.host.removeprefix("www.") if name_of(mention) != mention.host else ""
-
-
-def list_url(name: str, number: int, *args: str) -> str:
-    """The path of page `number` of a list. The first page has no number."""
-
-    if number == 1:
-        return reverse(name, args=args, urlconf=BLOG_URLCONF)
-    return reverse(f"{name}_page", args=[*args, number], urlconf=BLOG_URLCONF)
-
-
 def list_page(
     posts: EntryQuerySet, per_page: int, number: int | None, name: str, *args: str
 ) -> tuple[list[Post], dict[str, str | None]]:
@@ -1000,15 +571,6 @@ def latest(request: SiteRequest, number: int | None = None) -> HttpResponse:
     if number == 1:
         return short_redirect(list_url("blog", 1))
     return timeline(request, number, "blog")
-
-
-def start_page(site: Site) -> Page | None:
-    """The page at the start of the blog, if readers can open it."""
-
-    if site.start_page_id is None:
-        return None
-    pages = Page.objects.filter(site=site).public().select_related("site")
-    return pages.filter(pk=site.start_page_id).first()
 
 
 def timeline(request: SiteRequest, number: int | None, name: str) -> HttpResponse:
@@ -1069,16 +631,6 @@ def verified_accounts(site: Site) -> list[str]:
     links = ProfileLink.objects.filter(user__in=people.exclude(name=""), service="mastodon")
     links = links.order_by("user", "position", "pk")
     return [social.account_url(link.handle) for link in links if link.handle]
-
-
-def find_author(site: Site, slug: str) -> User:
-    """The person with this address, or with this former one, who has a page on the blog."""
-
-    if not site.shows_authors:
-        raise Http404
-    posts = Post.objects.filter(site=site).public()
-    people = User.objects.filter(pk__in=posts.values("author")).exclude(name="").exclude(slug=None)
-    return get_object_or_404(people.filter(Q(slug=slug) | Q(addresses__slug=slug)).distinct())
 
 
 @require_safe
@@ -1270,80 +822,6 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
     }
     card = sharing.series_card(request.current_site, found)
     return blog_page(request, "series", data, card=card)
-
-
-def first_images(site: Site, posts: Iterable[Post]) -> dict[int, content.Picture]:
-    """The first image of each photo, with the number of the post as key."""
-
-    # The preview of a series holds a post that may never have been public.
-    photos = [post for post in posts if post.kind == Post.Kind.PHOTO and post.content]
-    pictures = images.pictures(site, *(post.content for post in photos))
-    shown = {post.pk: content.shown_images(post.content, pictures) for post in photos}
-    return {pk: first for pk, found in shown.items() if (first := next(found, None))}
-
-
-def name_of_post(post: Post, image: content.Picture | None) -> str:
-    """Notes have no title, and photos may have no words but those about their images."""
-
-    if post.title:
-        return post.title
-
-    names = (
-        content.first_caption(post.content) if post.kind == Post.Kind.PHOTO else "",
-        content.plain_text(content.render(post.content, {})),
-        image.alt if image else "",
-    )
-    name = next((name for name in names if name.strip()), "")
-    return content.whole_words(name, NAME_LENGTH) or post.reference_name
-
-
-def archive_data(post: Post, image: content.Picture | None) -> dict[str, Any]:
-    """What a theme gets of a post in the archive. `image` may name a photo without a title."""
-
-    return {
-        "kind": post.kind,
-        "title": name_of_post(post, image),
-        "url": entry_path(post),
-        "date": post.published_at,
-    }
-
-
-def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entry | None:
-    """The public post or page at `address`, or the one that a former address belongs to.
-
-    Only a caller for readers who have the link asks for unlisted posts as well.
-    """
-
-    pages = Page.objects.filter(site=site).public().select_related("site")
-    if page := pages.filter(slug=address).first():
-        return page
-
-    post = None
-    if match := POST_ADDRESS.fullmatch(address):
-        ending = match[1].lower()
-        posts = Post.objects.filter(site=site)
-        if len(ending) == SECRET_LENGTH:
-            posts = posts.filter(secret=ending)
-            posts = posts.reachable() if with_unlisted else posts.public()
-        else:
-            posts = posts.filter(code=ending).public()
-        post = posts.select_related("site").first()
-    if post and post.address == address:
-        return post
-
-    # The end of a former address may look like the code of a post.
-    former = pages.filter(addresses__slug=address).order_by("-addresses__used_at")
-    return former.first() or post
-
-
-def is_withdrawn(site: Site, address: str) -> bool:
-    """Whether other sites learned that the entry is gone.
-
-    They delete a mention only if the address says that it is gone for good.
-    """
-
-    gone = SentMention.objects.filter(site=site, is_withdrawn=True)
-    return gone.filter(source__endswith=f"/{address}/").exists()
 
 
 @require_http_methods(["GET", "HEAD", "POST"])

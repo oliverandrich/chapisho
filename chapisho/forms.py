@@ -20,7 +20,7 @@ from ithibati import conf
 from ithibati.validators import AddressValidator
 
 from chapisho import cards, content, images, passwords, site_icon, social, theme
-from chapisho.blog import list_url
+from chapisho.addresses import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
 from chapisho.models import (
