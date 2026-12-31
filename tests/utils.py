@@ -52,7 +52,8 @@ def site_patterns(resolver: URLResolver, prefix: str = ""):
         route = prefix + str(pattern.pattern)
         if isinstance(pattern, URLResolver):
             yield from site_patterns(pattern, route)
-        elif isinstance(pattern, URLPattern) and "site" in pattern.pattern.converters:
+        # An including pattern may name the site.
+        elif isinstance(pattern, URLPattern) and "<slug:site>" in route:
             yield route, pattern
 
 
@@ -99,6 +100,8 @@ def site_urls(slug: str) -> list[tuple[str, str]]:
         others = dict.fromkeys(pattern.pattern.converters.keys() - {"site"}, 1)
         urls.append((pattern.name, reverse(pattern.name, kwargs={"site": slug, **others})))
 
+    # A test that looks at none of them would pass.
+    assert urls
     return urls
 
 

@@ -7,7 +7,7 @@ from urllib.parse import urlsplit
 
 from django.conf import settings
 from django.conf.urls.static import static
-from django.urls import include, path, re_path
+from django.urls import URLPattern, include, path, re_path
 from django.views.generic import RedirectView, TemplateView
 
 from chapisho import (
@@ -33,8 +33,172 @@ from chapisho import (
     writing,
 )
 from chapisho.middleware import STUDIO_PATH
-from chapisho.models import Page, Post
+from chapisho.models import Entry, Page, Post
 from chapisho.views import closed, favicon, serve_static, studio_robots
+
+
+def entry_urlpatterns(model: type[Entry]) -> list[URLPattern]:
+    """The routes that posts and pages share. Their names end with the kind."""
+
+    kind, kwargs = model._meta.model_name, {"model": model}
+    return [
+        path("", writing.listing, kwargs, name=f"{kind}s"),
+        path("selected/", publishing.change_entries, kwargs, name=f"change_{kind}s"),
+        path("new/", writing.new_entry, kwargs, name=f"new_{kind}"),
+        path("<int:pk>/", writing.edit, kwargs, name=f"edit_{kind}"),
+        path("<int:pk>/save/", writing.save, kwargs, name=f"save_{kind}"),
+        path("<int:pk>/change/", publishing.change_entry, kwargs, name=f"change_{kind}"),
+        path("<int:pk>/card/", writing.show_card, kwargs, name=f"card_{kind}"),
+        path("<int:pk>/preview/", preview.open_preview, kwargs, name=f"preview_{kind}"),
+        path("<int:pk>/versions/", history.show_versions, kwargs, name=f"versions_{kind}"),
+        path(
+            "<int:pk>/versions/<int:version_pk>/",
+            history.show_versions,
+            kwargs,
+            name=f"version_{kind}",
+        ),
+        path(
+            "<int:pk>/versions/<int:version_pk>/delete/",
+            history.delete_version,
+            kwargs,
+            name=f"delete_version_{kind}",
+        ),
+        path(
+            "<int:pk>/versions/<int:version_pk>/restore/",
+            history.restore_version,
+            kwargs,
+            name=f"restore_version_{kind}",
+        ),
+        path("<int:pk>/discard/", history.discard_changes, kwargs, name=f"discard_{kind}"),
+    ]
+
+
+# Everything about one site. Each of these views gets its address as `site`.
+site_urlpatterns = [
+    path("", overview.overview, name="site"),
+    path("delete/", studio.delete_site, name="delete_site"),
+    path("settings/", studio.site_settings, name="site_settings"),
+    path("settings/icon/", studio.change_icon, name="change_icon"),
+    path("settings/icon/remove/", studio.remove_icon, name="remove_icon"),
+    path("settings/access/", studio.access_settings, name="access_settings"),
+    path("settings/writing/", studio.writing_settings, name="writing_settings"),
+    path("settings/look/", studio.look_settings, name="look_settings"),
+    path("settings/look/start/", studio.change_start_page, name="change_start_page"),
+    path("settings/look/covers/", studio.change_covers, name="change_covers"),
+    path("settings/look/authors/", studio.change_authors, name="change_authors"),
+    path("settings/look/verification/", studio.change_verification, name="change_verification"),
+    path("settings/look/frames/", studio.change_frames, name="change_frames"),
+    path("settings/look/themes/<slug:name>/", studio.choose_theme, name="choose_theme"),
+    path(
+        "settings/look/themes/<slug:name>/preview/",
+        preview.open_theme_preview,
+        name="preview_theme",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/settings/",
+        studio.change_theme_settings,
+        name="change_theme_settings",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/images/<slug:key>/",
+        studio.change_theme_image,
+        name="change_theme_image",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/images/<slug:key>/remove/",
+        studio.remove_theme_image,
+        name="remove_theme_image",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/settings/preview/",
+        preview.link_theme_preview,
+        name="link_theme_preview",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/waiting/",
+        preview.open_waiting_preview,
+        name="preview_waiting_theme",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/take-over/",
+        theme_uploads.take_over_theme,
+        name="take_over_theme",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/discard/",
+        theme_uploads.discard_theme,
+        name="discard_theme",
+    ),
+    path(
+        "settings/look/themes/<slug:name>/delete/", theme_uploads.delete_theme, name="delete_theme"
+    ),
+    path(
+        "settings/look/themes/<slug:name>/download/",
+        theme_uploads.download_theme,
+        name="download_theme",
+    ),
+    path("settings/look/upload/", theme_uploads.upload_theme, name="upload_theme"),
+    path("settings/preview-images/", studio.card_settings, name="card_settings"),
+    path("settings/preview-images/example/", studio.preview_card, name="preview_card"),
+    path("settings/menus/", studio.menu_settings, name="menu_settings"),
+    path("settings/menus/<slug:place>/", studio.add_link, name="add_link"),
+    path("settings/menus/<int:pk>/move/", studio.move_link, name="move_link"),
+    path("settings/menus/<int:pk>/delete/", studio.delete_link, name="delete_link"),
+    path("settings/ai-bots/", studio.ai_settings, name="ai_settings"),
+    path("settings/mastodon/", connections.mastodon_settings, name="mastodon_settings"),
+    path("settings/mastodon/callback/", connections.mastodon_callback, name="mastodon_callback"),
+    path(
+        "settings/mastodon/disconnect/", connections.disconnect_mastodon, name="disconnect_mastodon"
+    ),
+    path("settings/mastodon/default/", connections.mastodon_default, name="mastodon_default"),
+    path("settings/mastodon/credit/", connections.mastodon_credit, name="mastodon_credit"),
+    path("posts/<int:pk>/mastodon/", connections.mastodon_preview, name="mastodon_preview"),
+    path("settings/domains/", studio.domain_settings, name="domain_settings"),
+    path("settings/domains/add/", studio.add_domain, name="add_domain"),
+    path("settings/domains/<int:pk>/primary/", studio.make_primary, name="make_primary"),
+    path("settings/domains/<int:pk>/delete/", studio.delete_domain, name="delete_domain"),
+    path("team/", team.team, name="team"),
+    path("team/<int:pk>/role/", team.change_role, name="change_role"),
+    path("team/<int:pk>/remove/", team.remove_member, name="remove_member"),
+    path(
+        "team/invitations/<int:pk>/withdraw/", team.withdraw_invitation, name="withdraw_invitation"
+    ),
+    path("posts/new/link/", writing.new_link, name="new_link"),
+    path("embeds/", embeds.load_embed, name="load_embed"),
+    path("bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),
+    path("diagrams/", writing.draw_diagram, name="draw_diagram"),
+    path("code/", writing.check_code, name="check_code"),
+    path("code/frame/", writing.code_frame, name="code_frame"),
+    path("images/", images.upload_image, name="upload_image"),
+    path("images/<int:pk>/", images.image_data, name="image"),
+    path("media/", media.media, name="media"),
+    path("media/<int:pk>/", media.edit_image, name="edit_image"),
+    path("media/choose/", media.choose_images, name="choose_images"),
+    path("media/delete/", media.delete_images, name="delete_images"),
+    path("media/view/", media.choose_view, name="media_view"),
+    path("media/move/", folders.move_images, name="move_images"),
+    path("media/folders/", folders.create_folder, name="create_folder"),
+    path("media/folders/<int:pk>/rename/", folders.rename_folder, name="rename_folder"),
+    path("media/folders/<int:pk>/delete/", folders.delete_folder, name="delete_folder"),
+    path("mentions/", moderation.mentions, name="mentions"),
+    path("mentions/selected/", moderation.change_mentions, name="change_mentions"),
+    path("mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
+    path("mentions/<int:pk>/answer/", moderation.answer_mention, name="answer_mention"),
+    path("mentions/<int:pk>/answer/count/", moderation.count_answer, name="count_answer"),
+    path("mentions/checked/", moderation.decided_mentions, name="decided_mentions"),
+    path("mentions/blocked/", moderation.blocked_hosts, name="blocked_hosts"),
+    path("mentions/blocked/<int:pk>/", moderation.lift_block, name="lift_block"),
+    path("tags/", tags.tags, name="tags"),
+    path("tags/selected/", tags.delete_tags, name="delete_tags"),
+    path("tags/<int:pk>/", tags.edit_tag, name="edit_tag"),
+    path("series/", series.series, name="series"),
+    path("series/new/", series.add_series, name="add_series"),
+    path("series/selected/", series.delete_series, name="delete_series"),
+    path("series/<int:pk>/", series.edit_series, name="edit_series"),
+    path("series/<int:pk>/parts/<int:post_pk>/move/", series.move_part, name="move_part"),
+    path("posts/", include(entry_urlpatterns(Post))),
+    path("pages/", include(entry_urlpatterns(Page))),
+]
 
 # Everything below /studio/, since a blog may share the domain; see middleware.py.
 studio_urlpatterns = [
@@ -48,319 +212,7 @@ studio_urlpatterns = [
         name="manifest",
     ),
     path("new-site/", studio.new_site, name="new_site"),
-    path("sites/<slug:site>/", overview.overview, name="site"),
-    path("sites/<slug:site>/delete/", studio.delete_site, name="delete_site"),
-    path("sites/<slug:site>/settings/", studio.site_settings, name="site_settings"),
-    path("sites/<slug:site>/settings/icon/", studio.change_icon, name="change_icon"),
-    path("sites/<slug:site>/settings/icon/remove/", studio.remove_icon, name="remove_icon"),
-    path("sites/<slug:site>/settings/access/", studio.access_settings, name="access_settings"),
-    path("sites/<slug:site>/settings/writing/", studio.writing_settings, name="writing_settings"),
-    path("sites/<slug:site>/settings/look/", studio.look_settings, name="look_settings"),
-    path(
-        "sites/<slug:site>/settings/look/start/", studio.change_start_page, name="change_start_page"
-    ),
-    path("sites/<slug:site>/settings/look/covers/", studio.change_covers, name="change_covers"),
-    path("sites/<slug:site>/settings/look/authors/", studio.change_authors, name="change_authors"),
-    path(
-        "sites/<slug:site>/settings/look/verification/",
-        studio.change_verification,
-        name="change_verification",
-    ),
-    path("sites/<slug:site>/settings/look/frames/", studio.change_frames, name="change_frames"),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/",
-        studio.choose_theme,
-        name="choose_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/preview/",
-        preview.open_theme_preview,
-        name="preview_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/settings/",
-        studio.change_theme_settings,
-        name="change_theme_settings",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/images/<slug:key>/",
-        studio.change_theme_image,
-        name="change_theme_image",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/images/<slug:key>/remove/",
-        studio.remove_theme_image,
-        name="remove_theme_image",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/settings/preview/",
-        preview.link_theme_preview,
-        name="link_theme_preview",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/waiting/",
-        preview.open_waiting_preview,
-        name="preview_waiting_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/take-over/",
-        theme_uploads.take_over_theme,
-        name="take_over_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/discard/",
-        theme_uploads.discard_theme,
-        name="discard_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/delete/",
-        theme_uploads.delete_theme,
-        name="delete_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/themes/<slug:name>/download/",
-        theme_uploads.download_theme,
-        name="download_theme",
-    ),
-    path(
-        "sites/<slug:site>/settings/look/upload/", theme_uploads.upload_theme, name="upload_theme"
-    ),
-    path("sites/<slug:site>/settings/preview-images/", studio.card_settings, name="card_settings"),
-    path(
-        "sites/<slug:site>/settings/preview-images/example/",
-        studio.preview_card,
-        name="preview_card",
-    ),
-    path("sites/<slug:site>/settings/menus/", studio.menu_settings, name="menu_settings"),
-    path("sites/<slug:site>/settings/menus/<slug:place>/", studio.add_link, name="add_link"),
-    path("sites/<slug:site>/settings/menus/<int:pk>/move/", studio.move_link, name="move_link"),
-    path(
-        "sites/<slug:site>/settings/menus/<int:pk>/delete/", studio.delete_link, name="delete_link"
-    ),
-    path("sites/<slug:site>/settings/ai-bots/", studio.ai_settings, name="ai_settings"),
-    path(
-        "sites/<slug:site>/settings/mastodon/",
-        connections.mastodon_settings,
-        name="mastodon_settings",
-    ),
-    path(
-        "sites/<slug:site>/settings/mastodon/callback/",
-        connections.mastodon_callback,
-        name="mastodon_callback",
-    ),
-    path(
-        "sites/<slug:site>/settings/mastodon/disconnect/",
-        connections.disconnect_mastodon,
-        name="disconnect_mastodon",
-    ),
-    path(
-        "sites/<slug:site>/settings/mastodon/default/",
-        connections.mastodon_default,
-        name="mastodon_default",
-    ),
-    path(
-        "sites/<slug:site>/settings/mastodon/credit/",
-        connections.mastodon_credit,
-        name="mastodon_credit",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/mastodon/",
-        connections.mastodon_preview,
-        name="mastodon_preview",
-    ),
-    path("sites/<slug:site>/settings/domains/", studio.domain_settings, name="domain_settings"),
-    path("sites/<slug:site>/settings/domains/add/", studio.add_domain, name="add_domain"),
-    path(
-        "sites/<slug:site>/settings/domains/<int:pk>/primary/",
-        studio.make_primary,
-        name="make_primary",
-    ),
-    path(
-        "sites/<slug:site>/settings/domains/<int:pk>/delete/",
-        studio.delete_domain,
-        name="delete_domain",
-    ),
-    path("sites/<slug:site>/team/", team.team, name="team"),
-    path("sites/<slug:site>/team/<int:pk>/role/", team.change_role, name="change_role"),
-    path("sites/<slug:site>/team/<int:pk>/remove/", team.remove_member, name="remove_member"),
-    path(
-        "sites/<slug:site>/team/invitations/<int:pk>/withdraw/",
-        team.withdraw_invitation,
-        name="withdraw_invitation",
-    ),
-    path("sites/<slug:site>/posts/", writing.listing, {"model": Post}, name="posts"),
-    path(
-        "sites/<slug:site>/posts/selected/",
-        publishing.change_entries,
-        {"model": Post},
-        name="change_posts",
-    ),
-    path("sites/<slug:site>/posts/new/", writing.new_entry, {"model": Post}, name="new_post"),
-    path("sites/<slug:site>/posts/new/link/", writing.new_link, name="new_link"),
-    path("sites/<slug:site>/posts/<int:pk>/", writing.edit, {"model": Post}, name="edit_post"),
-    path("sites/<slug:site>/posts/<int:pk>/save/", writing.save, {"model": Post}, name="save_post"),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/change/",
-        publishing.change_entry,
-        {"model": Post},
-        name="change_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/card/",
-        writing.show_card,
-        {"model": Post},
-        name="card_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/preview/",
-        preview.open_preview,
-        {"model": Post},
-        name="preview_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/versions/",
-        history.show_versions,
-        {"model": Post},
-        name="versions_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/",
-        history.show_versions,
-        {"model": Post},
-        name="version_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/delete/",
-        history.delete_version,
-        {"model": Post},
-        name="delete_version_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/versions/<int:version_pk>/restore/",
-        history.restore_version,
-        {"model": Post},
-        name="restore_version_post",
-    ),
-    path(
-        "sites/<slug:site>/posts/<int:pk>/discard/",
-        history.discard_changes,
-        {"model": Post},
-        name="discard_post",
-    ),
-    path("sites/<slug:site>/pages/", writing.listing, {"model": Page}, name="pages"),
-    path(
-        "sites/<slug:site>/pages/selected/",
-        publishing.change_entries,
-        {"model": Page},
-        name="change_pages",
-    ),
-    path("sites/<slug:site>/pages/new/", writing.new_entry, {"model": Page}, name="new_page"),
-    path("sites/<slug:site>/pages/<int:pk>/", writing.edit, {"model": Page}, name="edit_page"),
-    path("sites/<slug:site>/pages/<int:pk>/save/", writing.save, {"model": Page}, name="save_page"),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/change/",
-        publishing.change_entry,
-        {"model": Page},
-        name="change_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/card/",
-        writing.show_card,
-        {"model": Page},
-        name="card_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/preview/",
-        preview.open_preview,
-        {"model": Page},
-        name="preview_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/versions/",
-        history.show_versions,
-        {"model": Page},
-        name="versions_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/",
-        history.show_versions,
-        {"model": Page},
-        name="version_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/delete/",
-        history.delete_version,
-        {"model": Page},
-        name="delete_version_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/versions/<int:version_pk>/restore/",
-        history.restore_version,
-        {"model": Page},
-        name="restore_version_page",
-    ),
-    path(
-        "sites/<slug:site>/pages/<int:pk>/discard/",
-        history.discard_changes,
-        {"model": Page},
-        name="discard_page",
-    ),
-    path("sites/<slug:site>/embeds/", embeds.load_embed, name="load_embed"),
-    path("sites/<slug:site>/bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),
-    path("sites/<slug:site>/diagrams/", writing.draw_diagram, name="draw_diagram"),
-    path("sites/<slug:site>/code/", writing.check_code, name="check_code"),
-    path("sites/<slug:site>/code/frame/", writing.code_frame, name="code_frame"),
-    path("sites/<slug:site>/images/", images.upload_image, name="upload_image"),
-    path("sites/<slug:site>/images/<int:pk>/", images.image_data, name="image"),
-    path("sites/<slug:site>/media/", media.media, name="media"),
-    path("sites/<slug:site>/media/<int:pk>/", media.edit_image, name="edit_image"),
-    path("sites/<slug:site>/media/choose/", media.choose_images, name="choose_images"),
-    path("sites/<slug:site>/media/delete/", media.delete_images, name="delete_images"),
-    path("sites/<slug:site>/media/view/", media.choose_view, name="media_view"),
-    path("sites/<slug:site>/media/move/", folders.move_images, name="move_images"),
-    path("sites/<slug:site>/media/folders/", folders.create_folder, name="create_folder"),
-    path(
-        "sites/<slug:site>/media/folders/<int:pk>/rename/",
-        folders.rename_folder,
-        name="rename_folder",
-    ),
-    path(
-        "sites/<slug:site>/media/folders/<int:pk>/delete/",
-        folders.delete_folder,
-        name="delete_folder",
-    ),
-    path("sites/<slug:site>/mentions/", moderation.mentions, name="mentions"),
-    path(
-        "sites/<slug:site>/mentions/selected/", moderation.change_mentions, name="change_mentions"
-    ),
-    path("sites/<slug:site>/mentions/<int:pk>/", moderation.change_mention, name="change_mention"),
-    path(
-        "sites/<slug:site>/mentions/<int:pk>/answer/",
-        moderation.answer_mention,
-        name="answer_mention",
-    ),
-    path(
-        "sites/<slug:site>/mentions/<int:pk>/answer/count/",
-        moderation.count_answer,
-        name="count_answer",
-    ),
-    path(
-        "sites/<slug:site>/mentions/checked/", moderation.decided_mentions, name="decided_mentions"
-    ),
-    path("sites/<slug:site>/mentions/blocked/", moderation.blocked_hosts, name="blocked_hosts"),
-    path("sites/<slug:site>/mentions/blocked/<int:pk>/", moderation.lift_block, name="lift_block"),
-    path("sites/<slug:site>/tags/", tags.tags, name="tags"),
-    path("sites/<slug:site>/tags/selected/", tags.delete_tags, name="delete_tags"),
-    path("sites/<slug:site>/tags/<int:pk>/", tags.edit_tag, name="edit_tag"),
-    path("sites/<slug:site>/series/", series.series, name="series"),
-    path("sites/<slug:site>/series/new/", series.add_series, name="add_series"),
-    path("sites/<slug:site>/series/selected/", series.delete_series, name="delete_series"),
-    path("sites/<slug:site>/series/<int:pk>/", series.edit_series, name="edit_series"),
-    path(
-        "sites/<slug:site>/series/<int:pk>/parts/<int:post_pk>/move/",
-        series.move_part,
-        name="move_part",
-    ),
+    path("sites/<slug:site>/", include(site_urlpatterns)),
     path("profile/", profile.profile, name="profile"),
     path("profile/photo/", profile.photo, name="photo"),
     path("profile/photo/delete/", profile.remove_photo, name="remove_photo"),

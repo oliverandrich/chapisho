@@ -37,7 +37,8 @@ A reusable app or a clearly separate domain justifies one. File size alone does 
 
 One installation serves the studio and any number of blogs.
 `<package>/middleware.py` selects between them by the request's host, and by the path on the host of `SITE_URL`.
-That host serves the studio below `/studio/`, with `<package>/urls.py`. A new route of the studio belongs into `studio_urlpatterns` there.
+That host serves the studio below `/studio/`, with `<package>/urls.py`. A new route of the studio belongs into `studio_urlpatterns` there, and one about a site into `site_urlpatterns`.
+`entry_urlpatterns()` holds those that posts and pages share, such as `edit_post` and `edit_page`.
 A site may have the same host as its domain, and its blog serves all other paths then. Without one, `/` leads to the studio.
 A link from the studio to a blog needs `target="_blank"` or `hx-boost="false"`, or htmx puts the blog into the page.
 A site's primary domain serves its blog, with `<package>/blog_urls.py`, and `request.current_site` names the site.
