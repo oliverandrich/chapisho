@@ -1443,12 +1443,18 @@ class HomeSitemap(Sitemap):
 
 
 class EntrySitemap(Sitemap):
-    def __init__(self, entries: EntryQuerySet) -> None:
-        found = entries.public().select_related("site")
-        self.entries = found.defer("content", "public_content")
+    """Needs entries that know their site already, such as `site.posts`."""
 
-    def items(self) -> EntryQuerySet:
-        return self.entries.order_by("-published_at", "-pk")
+    # What the address and the date of an entry come from.
+    FIELDS = ("site", "slug", "status", "published_at", "public_updated_at", "trashed_at")
+
+    def __init__(self, entries: EntryQuerySet, *more: str) -> None:
+        found = entries.public().only(*self.FIELDS, *more)
+        # A list, since Django reads the items three times.
+        self.entries = list(found.order_by("-published_at", "-pk"))
+
+    def items(self) -> list[Entry]:
+        return self.entries
 
     def location(self, item: Entry) -> str:
         return entry_path(item)
@@ -1462,8 +1468,8 @@ def sitemap(request: SiteRequest) -> HttpResponse:
     site = request.current_site
     sections = {
         "home": HomeSitemap(site),
-        "pages": EntrySitemap(Page.objects.filter(site=site)),
-        "posts": EntrySitemap(Post.objects.filter(site=site)),
+        "pages": EntrySitemap(site.pages),  # ty: ignore[missing-attribute]
+        "posts": EntrySitemap(site.posts, "code", "secret", "is_unlisted"),  # ty: ignore[missing-attribute]
     }
     return sitemap_view(request, sections)
 

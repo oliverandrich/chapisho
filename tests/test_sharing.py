@@ -5,7 +5,9 @@ from datetime import timedelta
 from html.parser import HTMLParser
 from xml.etree import ElementTree
 
+from django.db import connection
 from django.test import TestCase, override_settings
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho.models import Image, Page, Post
@@ -133,6 +135,22 @@ class CrawlerTest(BlogCase):
         )
         day = timezone.localtime(post.public_updated_at).date()
         self.assertEqual(found[f"http://ada.example/{post.address}/"], day.isoformat())
+
+    def test_the_sitemap_reads_each_entry_once_and_no_text(self):
+        self.published()
+        self.published(Page, title="Hello", slug="hello")
+        with CaptureQueriesContext(connection) as few:
+            self.get("/sitemap.xml")
+        for table in ("chapisho_post", "chapisho_page"):
+            queries = [each["sql"] for each in few if f'FROM "{table}"' in each["sql"]]
+            self.assertEqual(len(queries), 1, queries)
+            self.assertNotIn("public_title", queries[0])
+
+        for number in range(5):
+            self.published(title=f"P{number}")
+            self.published(Page, title=f"S{number}", slug=f"s{number}")
+        with self.assertNumQueries(len(few)):
+            self.assertEqual(self.get("/sitemap.xml").text.count("<loc>"), 13)
 
     def test_robots_find_the_sitemap(self):
         response = self.get("/robots.txt")
