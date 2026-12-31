@@ -5,7 +5,7 @@
         <p class="text-sm text-zinc-600 dark:text-zinc-400">{% if link.page %}{% translate "Page" %}{% if not link.page.is_reachable %} · {% translate "Not published, so the blog leaves it out" %}{% endif %}{% else %}{{ link.url }}{% endif %}</p>
     </div>
     <div class="-mr-2 flex flex-none">
-        {% include "studio/_move_buttons.html" with item=link %}
+        {% include "studio/_move_buttons.html" with item=link key=link.pk %}
         {% blocktranslate asvar label with host=link %}Remove {{ host }}{% endblocktranslate %}
         {% translate "Remove" as title %}
         {% include "studio/_remove_button.html" with url=delete_url %}

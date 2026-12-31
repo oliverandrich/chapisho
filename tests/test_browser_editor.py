@@ -635,6 +635,30 @@ class BlockTest(EditorCase):
         self.assertEqual(after[0]["images"], before[0]["images"][::-1])
         self.assertEqual(len(after), len(before))
 
+    def test_a_moved_image_of_a_gallery_keeps_the_focus(self):
+        post = self.new_post()
+        self.text.click()
+        self.insert("gallery")
+        self.upload("a.jpg", "b.jpg", "c.jpg")
+        tiles = self.finished_tiles
+        expect(tiles).to_have_count(3)
+        self.saved(post)
+        before = post.content["root"]["children"][0]["images"]
+
+        # At the end the tile has one arrow left.
+        tiles.first.get_by_role("button", name="Move right").focus()
+        for place, name in (
+            (1, "Move right"),
+            (2, "Move left"),
+            (1, "Move left"),
+            (0, "Move right"),
+        ):
+            self.page.keyboard.press("Enter")
+            expect(tiles.nth(place).get_by_role("button", name=name)).to_be_focused()
+            self.saved(post)
+            images = post.content["root"]["children"][0]["images"]
+            self.assertEqual(images[place], before[0])
+
     def test_the_details_of_an_image_are_edited_beside_the_text(self):
         image = stored_image(self.site, self.user, image_file((600, 400)))
         post = self.new_post()

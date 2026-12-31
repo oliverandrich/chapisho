@@ -37,7 +37,7 @@
                     <a href="{% url 'edit_post' site.slug part.pk %}" hx-boost="false" class="font-medium hover:underline">{{ part.label }}</a>
                     {% include "studio/_state.html" with entry=part %}
                 </div>
-                {% include "studio/_move_buttons.html" with item=part.label %}
+                {% include "studio/_move_buttons.html" with item=part.label key=part.pk %}
             </li>
         {% endfor %}</ol>
         {% if not parts %}<p class="mt-4 text-sm text-zinc-600 dark:text-zinc-400">{% translate "No post yet. Choose the series in the details of a post." %}</p>{% endif %}

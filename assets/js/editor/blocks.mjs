@@ -545,6 +545,12 @@ export class GalleryNode extends Block {
                 images.splice(to, 0, ...images.splice(from, 1));
                 node.__images = images;
             });
+        // The place and the direction of a tile that an arrow moved, until the tiles are drawn.
+        let pushed = null;
+        const push = (from, step) => {
+            pushed = { to: from + step, step };
+            reorder(from, from + step);
+        };
         const tile = (item, index, last) => {
             const image = el("img", {
                 className: "block h-full min-h-30 w-full cursor-grab rounded-md object-cover",
@@ -570,18 +576,20 @@ export class GalleryNode extends Block {
             const TILE_BUTTON = {
                 className: "grid size-8 place-items-center rounded-md bg-zinc-900/85 text-base text-white",
             };
+            const left = index
+                ? button(gettext("Move left"), "←", () => push(index, -1), TILE_BUTTON)
+                : null;
+            const right = last
+                ? null
+                : button(gettext("Move right"), "→", () => push(index, 1), TILE_BUTTON);
+            arrows.push([left, right]);
             cell.append(
                 el(
                     "div",
                     {
                         className: `absolute top-2 right-2 flex gap-1 ${ON_TILE}`,
                     },
-                    ...(index
-                        ? [button(gettext("Move left"), "←", () => reorder(index, index - 1), TILE_BUTTON)]
-                        : []),
-                    ...(last
-                        ? []
-                        : [button(gettext("Move right"), "→", () => reorder(index, index + 1), TILE_BUTTON)]),
+                    ...[left, right].filter(Boolean),
                     edit,
                     button(
                         gettext("Remove image"),
@@ -618,8 +626,9 @@ export class GalleryNode extends Block {
             return cell;
         };
 
-        // The buttons and labels for the details of the drawn tiles, in the same order.
+        // The controls for the details and the arrows of the drawn tiles, in the same order.
         let edits = [];
+        let arrows = [];
         let drawn = null;
         return (node) => {
             const pending = uploads.get(key);
@@ -636,11 +645,18 @@ export class GalleryNode extends Block {
             const state = JSON.stringify(images);
             if (state !== drawn) {
                 edits = [];
+                arrows = [];
                 rows.replaceChildren(
                     ...images.map((item, index) => tile(item, index, index === images.length - 1)),
                 );
             }
             drawn = state;
+            // The pressed arrow is gone. At the end of the row the other one takes its place.
+            if (pushed) {
+                const [left, right] = arrows[pushed.to] ?? [];
+                (pushed.step < 0 ? (left ?? right) : (right ?? left))?.focus();
+                pushed = null;
+            }
             // Apart from the tiles. The focus returns from the dialog to the pressed button.
             stored.forEach((image, index) => {
                 syncDetails(edits[index], node.__images[index].image);
