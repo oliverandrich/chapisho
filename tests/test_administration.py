@@ -141,6 +141,10 @@ class AccountsTest(AdministrationCase):
 
         self.change("unblock")
         self.assertTrue(self.person.is_active)
+        # The former sessions stay over, such as one on a stolen device.
+        self.assertEqual(other.get("/studio/sites/sea/").status_code, 302)
+        other.force_login(self.person)
+        self.assertEqual(other.get("/studio/sites/sea/").status_code, 200)
 
     def test_an_account_becomes_a_superadmin_and_loses_it_again(self):
         self.change("promote")

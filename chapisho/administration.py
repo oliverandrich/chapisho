@@ -136,6 +136,8 @@ def change_account(request: HttpRequest, pk: int) -> HttpResponse:
     match request.POST.get("action"):
         case "block":
             user.is_active = False
+            # Changes the hash that each session carries, so none returns with "unblock".
+            user.set_unusable_password()
             text = _("%(name)s is blocked.")
         case "unblock":
             user.is_active = True
@@ -151,7 +153,7 @@ def change_account(request: HttpRequest, pk: int) -> HttpResponse:
 
     # ithibati sets both for the first account.
     user.is_staff = user.is_superuser
-    user.save(update_fields=["is_active", "is_staff", "is_superuser"])
+    user.save(update_fields=["is_active", "is_staff", "is_superuser", "password"])
     withdraw_of_sender(user)
     if not user.is_active:
         close_streams(user=user)
