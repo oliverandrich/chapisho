@@ -9,7 +9,7 @@ from django.test import SimpleTestCase, TransactionTestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho import media, outbound, sharing
+from chapisho import media, microformats, outbound, sharing
 from chapisho.announcing import foreign_links
 from chapisho.content import ContentError, image_ids, is_empty, links, render, teaser
 from chapisho.microformats import Preview, preview_of
@@ -47,6 +47,11 @@ def page(*metas: tuple[str, str], title: str = "") -> bytes:
 class PreviewTest(SimpleTestCase):
     def read(self, html: bytes) -> Preview:
         return preview_of(html, headers(), URL)
+
+    def test_a_page_is_parsed_once(self):
+        with mock.patch.object(microformats, "parse", wraps=microformats.parse) as parse:
+            self.assertEqual(self.read(page(title="Boats")).title, "Boats")
+        parse.assert_called_once()
 
     def test_a_page_with_open_graph(self):
         html = page(

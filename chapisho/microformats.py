@@ -203,8 +203,7 @@ def describe(
     `is_target` tells whether an address leads to the entry.
     """
 
-    page = parse(html, headers)
-    elements = [each for each in page.walk() if isinstance(each, Element)]
+    elements = elements_of(html, headers)
     base = base_of(elements, url)
 
     links = (
@@ -226,7 +225,14 @@ def describe(
 def title_of(html: bytes, headers: Message) -> str:
     """What the page calls itself, or an empty string."""
 
-    elements = [each for each in parse(html, headers).walk() if isinstance(each, Element)]
+    return title_among(elements_of(html, headers))
+
+
+def elements_of(html: bytes, headers: Message) -> list[Element]:
+    return [each for each in parse(html, headers).walk() if isinstance(each, Element)]
+
+
+def title_among(elements: list[Element]) -> str:
     for element in elements:
         # This one comes without the name of the site.
         if element.name == "meta" and element.attributes.get("property") == "og:title":
@@ -256,7 +262,7 @@ class Preview:
 def preview_of(html: bytes, headers: Message, url: str) -> Preview:
     """What the page at `url` says about itself, in Open Graph or in plain HTML."""
 
-    elements = [each for each in parse(html, headers).walk() if isinstance(each, Element)]
+    elements = elements_of(html, headers)
     metas: dict[str, str] = {}
     for element in elements:
         if element.name == "meta":
@@ -273,7 +279,7 @@ def preview_of(html: bytes, headers: Message, url: str) -> Preview:
     if not image.startswith(("http://", "https://")) or content.UNSTORABLE.search(image):
         image = ""
     return Preview(
-        title_of(html, headers),
+        title_among(elements),
         content.fitting_line(
             first("og:description", "description", "twitter:description"), DESCRIPTION_LENGTH
         ),
