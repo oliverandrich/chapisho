@@ -7,6 +7,7 @@
     },
     "author": "Autor*in",
     "blog": "Blog",
+    "feed": "Feed",
     "footer": "Fußzeile",
     "in_answer_to": "als Antwort an {name}",
     "in_reply_to": "Antwort auf",

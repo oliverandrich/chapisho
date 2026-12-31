@@ -24,7 +24,7 @@
         </main>
         <footer class="column mt-16 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-t border-line pt-8 pb-12 text-sm text-quiet">
             <span>{{ site.name }}</span>
-            <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent" href="{{ item.url }}">{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">Feed</a>{% endif %}</nav>
+            <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}</nav>
             {% if site.social.size > 0 %}
                 <nav class="-ml-2.5 flex basis-full flex-wrap gap-x-1" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
             {% endif %}

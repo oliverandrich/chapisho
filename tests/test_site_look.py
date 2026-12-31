@@ -73,6 +73,8 @@ class LinksTest(LookCase):
         about_page = without_classes(self.get("/about/").text)
         self.assertIn('<a href="/about/" aria-current="page">About me</a>', about_page)
         self.assertIn('<a href="/about/">About me</a>', without_classes(self.get("/").text))
+        imprint_page = without_classes(self.get("/imprint/").text)
+        self.assertIn('<a href="/imprint/" aria-current="page">Legal</a>', imprint_page)
         self.assertNotContains(self.get("/", host="bob.example"), "Code")
 
     def test_a_page_appears_only_while_readers_can_open_it(self):
