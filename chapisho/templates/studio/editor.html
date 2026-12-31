@@ -10,6 +10,7 @@
 {% block content %}
     {# Not boosted: the way back is a page load, which asks before it drops unsaved changes. #}
     <div hx-boost:inherited="false" class="editor-page group/page min-h-screen bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100">
+        {% include "studio/_skip_link.html" %}
         {# Enter in a field presses the first button of its form. A disabled one sends nothing. #}
         <button form="details-form" disabled hidden></button>
         <header class="sticky top-0 z-20 flex h-14 items-center gap-1 sm:gap-4 bg-white/90 px-4 backdrop-blur dark:bg-zinc-950/90">
@@ -51,7 +52,7 @@
             </div>
         </div>
 
-        <main class="editor overflow-x-clip pt-10" data-editor>
+        <main id="content" class="editor scroll-mt-14 overflow-x-clip pt-10" data-editor>
             <div class="mx-auto max-w-3xl px-4">{% include "studio/_messages.html" %}
                 {% if restoration_notice %}<p role="status" class="mb-6 rounded-md bg-zinc-100 px-3 py-2 dark:bg-zinc-800">{{ restoration_notice }}</p>{% endif %}
             </div>

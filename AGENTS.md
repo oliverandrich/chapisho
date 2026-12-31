@@ -492,6 +492,7 @@ htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in
 A view whose answer stands at the top sends `HX-Reswap: innerHTML show:top` instead.
 Messages float above the page, so they need no scrolling.
 `assets/js/select.js` loads the page anew if an answer lacks the part that `hx-select` names.
+`studio/_skip_link.html` is the first element of a page with a navigation. It leads the keyboard to `#content`, and so do the links of the themes.
 A list whose rows can be selected includes `_select.html` in each row and `_selection.html` once. With `selection_url`, `_list.html` loads `assets/js/selection.js`. `lists.selected()` reads the keys. `_delete_selected.html` is its button that deletes.
 `_move_buttons.html` holds the arrows of a list that somebody orders. Its `key` gives each one an `id`, so htmx keeps the focus after a move.
 The folders of the media page are in `folders.py`. A folder changes no address of an image.

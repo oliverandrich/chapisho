@@ -1,6 +1,9 @@
 /* SPDX-License-Identifier: AGPL-3.0-or-later */
 :root { color-scheme: light dark; }
 body { max-width: 38rem; margin: 0 auto; padding: 1.5rem; font: 1.125rem/1.6 Georgia, serif; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
+/* The first link of each page, for the keyboard. Nobody sees it without the focus. */
+.skip { position: fixed; top: 0.5rem; left: 0.5rem; border: 1px solid; padding: 0.5rem 1rem; background: Canvas; }
+.skip:not(:focus) { width: 1px; height: 1px; border: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 h1, h2, h3 { line-height: 1.25; }
 h1 { font-size: 1.75rem; }
 h2 { font-size: 1.35rem; }

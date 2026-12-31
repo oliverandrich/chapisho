@@ -9,11 +9,12 @@
         {{ content_for_head }}
     </head>
     <body>
+        <a class="skip" href="#content">{{ 'skip' | t }}</a>
         {% if notice %}<p class="notice">{{ notice }}</p>{% endif %}
         <header>
             <p><a href="/">{{ site.name }}</a></p>
         </header>
-        <main>
+        <main id="content">
 {{ content_for_layout }}
         </main>
         <footer>
