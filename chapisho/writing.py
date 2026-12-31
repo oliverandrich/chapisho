@@ -357,8 +357,8 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         period = ""
     start = span[0] if span else None
 
-    if query and not is_trash:
-        found = search.ranked(found)
+    if search.wanted and not is_trash:
+        found = found.order_by(search.rank.desc(), "-updated_at", "-pk")
     # Counting the entries apart from loading them would search all texts twice.
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
         request.GET.get("page")

@@ -58,10 +58,12 @@ from chapisho.models import (
     Image,
     ImageUse,
     CODE_LENGTH,
+    SEARCH_FIELDS,
     SECRET_LENGTH,
     Avatar,
     Entry,
     EntryQuerySet,
+    HourlyCount,
     Link,
     MastodonStatus,
     Mention,
@@ -75,7 +77,9 @@ from chapisho.models import (
     Tag,
     User,
 )
+from chapisho.lists import search_words
 from chapisho.policy import extend
+from chapisho.search import Search
 
 logger = logging.getLogger(__name__)
 
@@ -83,6 +87,10 @@ PER_PAGE = 10
 PER_ARCHIVE_PAGE = 100
 # Full rows of three and of four.
 PER_PHOTOS_PAGE = 60
+PER_SEARCH_PAGE = 20
+# From one address, against programs that search without an end.
+SEARCHES_PER_HOUR = 60
+SEARCH_LENGTH = 200
 # For a post without a title.
 NAME_LENGTH = 80
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
@@ -157,7 +165,7 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
         return data
 
     found = Link.objects.filter(site=site).select_related("page__site")
-    unused = ("content", "public_content", "search_text", "search_vector")
+    unused = ("content", "public_content", *SEARCH_FIELDS)
     for link in found.defer(*(f"page__{name}" for name in unused)):
         if link.service:
             links[link.place].append(icon_link_data(link))
@@ -1141,6 +1149,86 @@ def photos_of(site: Site) -> list[tuple[int, int]]:
     found = ImageUse.objects.filter(pk__in=newest.values("pk"))
     found = found.order_by("-post__published_at", "-post_id", "position")
     return list(found.values_list("image", "post"))
+
+
+@require_safe
+def search(request: SiteRequest) -> HttpResponse:
+    """The public posts and pages that fit a query, the best ones first."""
+
+    site = request.current_site
+    if Page.objects.filter(site=site, slug="search").public().exists():
+        # A page may have got this address before it was reserved.
+        return entry(request, "search")
+
+    query = search_words(request)[:SEARCH_LENGTH]
+    data: dict[str, Any] = {
+        "query": query, "problem": "", "number": 0, "hits": [],
+        "previous_url": None, "next_url": None,
+    }  # fmt: skip
+    status = HTTPStatus.OK
+    if query:
+        if HourlyCount.admits(f"searches from {passwords.reader_key(request)}", SEARCHES_PER_HOUR):
+            data |= search_data(site, query, request.GET.get("page"))
+        else:
+            data["problem"], status = "too_many_searches", HTTPStatus.TOO_MANY_REQUESTS
+
+    response = blog_page(request, "search", data, card=sharing.site_card(site), status=status)
+    # The page cache knows no query.
+    add_never_cache_headers(response)
+    return unlisted(response)
+
+
+def search_data(site: Site, query: str, number: str | None) -> dict[str, Any]:
+    """One page of the hits. Any `number` that is none leads to the first page."""
+
+    asked = Search(query, site.language, is_public=True)
+    models = (Post, Page)
+    found = []
+    for model in models:
+        entries = model.objects.filter(site=site).public().filter(asked.condition)
+        rows = entries.order_by().values_list(asked.rank, "published_at", "pk")
+        found += [(*row, model) for row in rows]
+    found.sort(key=lambda row: row[:3], reverse=True)
+
+    page = Paginator(found, PER_SEARCH_PAGE).get_page(number)
+    shown, passages = {}, {}
+    for model in models:
+        chosen = model.objects.filter(pk__in=[row[2] for row in page if row[3] is model])
+        entries = chosen.defer("content", *SEARCH_FIELDS).select_related("site")
+        shown |= {(model, each.pk): each for each in entries}
+        passages |= {(model, pk): each for pk, each in asked.passages(chosen).items()}
+
+    # An entry may be gone since the first query.
+    keys = [(row[3], row[2]) for row in page if (row[3], row[2]) in shown]
+    images = first_images(site, [shown[key] for key in keys if key[0] is Post])
+    hits = []
+    for key in keys:
+        entry = shown[key]
+        if isinstance(entry, Post):
+            hit = archive_data(entry, images.get(entry.pk))
+        else:
+            # The title of the start page is a name for the studio. Pages show no date.
+            title = site.name if entry.is_start_page else entry.public_title
+            hit = {"kind": "page", "title": title, "url": entry_path(entry), "date": None}
+        hits.append(hit | {"passage": passage_html(passages.get(key, []))})
+
+    def url(number: int) -> str:
+        values = {"q": query} | ({"page": number} if number > 1 else {})
+        return reverse("search", urlconf=BLOG_URLCONF, query=values)
+
+    return {
+        "number": len(found),
+        "hits": hits,
+        "previous_url": url(page.previous_page_number()) if page.has_previous() else None,
+        "next_url": url(page.next_page_number()) if page.has_next() else None,
+    }
+
+
+def passage_html(pieces: list[str]) -> Markup:
+    """The words that Search.passages() found, with <mark> elements."""
+
+    mark = Markup("<mark>{}</mark>")
+    return Markup("").join(mark.format(piece) if n % 2 else piece for n, piece in enumerate(pieces))
 
 
 @require_safe

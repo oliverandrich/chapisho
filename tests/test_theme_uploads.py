@@ -623,6 +623,7 @@ class SampleTest(UploadCase):
                 "/about/",
                 "/archive/",
                 "/photos/",
+                "/search/?q=text",
                 "/series/coast/",
                 "/tag/sea/",
                 "/author/ada/",
@@ -632,9 +633,7 @@ class SampleTest(UploadCase):
             type(self.site).objects.update(password=make_password("secret"))
             self.get()
 
-        self.assertEqual(
-            sorted(seen), sorted(name for name in theme_uploads.PAGES if name != "layout")
-        )
+        self.assertEqual(sorted(seen), sorted({*theme_uploads.PAGES, "search"} - {"layout"}))
         samples: dict[str, list] = {}
         for template, data in theme_uploads.sample_pages(self.site):
             samples.setdefault(template, []).append(data)

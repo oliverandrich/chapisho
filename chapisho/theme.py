@@ -432,6 +432,9 @@ class Theme:
             text = text.replace(mark, value)
         return text
 
+    def has_template(self, name: str) -> bool:
+        return (self.folder / "templates" / f"{name}.liquid").is_file()
+
     def render(self, template: str, data: Mapping[str, Any]) -> str:
         """The page `template` inside the layout, which gets its name too.
 
@@ -441,7 +444,10 @@ class Theme:
         data = {**data, "template": template}
         token = steps.set([MAX_STEPS])
         try:
-            page = self.environment.get_template(template).render(data)
+            # Themes from before the search have no template for it.
+            is_missing = template == "search" and not self.has_template(template)
+            source = load(DEFAULT) if is_missing else self
+            page = source.environment.get_template(template).render(data)
             layout = self.environment.get_template("layout")
             return layout.render({**data, "content_for_layout": Markup(page)})
         finally:

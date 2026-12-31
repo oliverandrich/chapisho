@@ -83,12 +83,17 @@ def network_of(request: HttpRequest) -> str:
     return str(ip_network((address, 64), strict=False))
 
 
+def reader_key(request: HttpRequest) -> str:
+    """Stands for the address of the reader in a HourlyCount, since the database holds none."""
+
+    reader = salted_hmac("chapisho.password.reader", network_of(request), algorithm="sha256")
+    return reader.hexdigest()[:32]
+
+
 def problem_with(request: HttpRequest, protected: Protected) -> str:
     """The key of a text in the theme, or "" for the right password."""
 
-    # The database holds no address, only this key.
-    reader = salted_hmac("chapisho.password.reader", network_of(request), algorithm="sha256")
-    key = f"passwords of {cookie_name(protected)} from {reader.hexdigest()[:32]}"
+    key = f"passwords of {cookie_name(protected)} from {reader_key(request)}"
     # Counted before the comparison, so attempts at the same time cannot exceed the limit.
     if not HourlyCount.admits(key, PER_HOUR):
         return "too_many_attempts"

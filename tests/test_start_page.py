@@ -202,7 +202,16 @@ class StudioTest(StartPageCase):
         shown = re.findall(r"<hr>|(?<=>)[^<>]+(?=</option>)", select)
         self.assertEqual(
             shown,
-            ["Latest posts", "Archive", "Photos", "<hr>", "Welcome", "<hr>", "Another address"],
+            [
+                "Latest posts",
+                "Archive",
+                "Photos",
+                "Search",
+                "<hr>",
+                "Welcome",
+                "<hr>",
+                "Another address",
+            ],
         )
 
         # Without a page, one line is enough.

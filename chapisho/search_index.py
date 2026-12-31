@@ -37,7 +37,9 @@ def vector_of(language: str, title: Combinable, excerpt: Combinable, text: Combi
     )
 
 
-def stored_vector(language: str):
-    """The same from the columns of a row, for update()."""
+def stored_vector(language: str, prefix: str = ""):
+    """The same from the columns of a row, for update(). `prefix` is "public_" or nothing."""
 
-    return vector_of(language, F("title"), F("excerpt"), F("search_text"))
+    return vector_of(
+        language, *(F(f"{prefix}{name}") for name in ("title", "excerpt", "search_text"))
+    )

@@ -398,6 +398,18 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
         years = [{"year": now.year, "photos": photos}] if shown else []
         yield "photos", frame | around | {"years": years}
 
+    hits = [
+        {key: each[key] for key in ("kind", "title", "url", "date")} | {"passage": passage}
+        for each in [*posts, entries[len(kinds) - 1] | {"date": None}]
+        for passage in (Markup("A <mark>word</mark>"), Markup(""))
+    ]
+    urls = {"previous_url": "/search/?q=word", "next_url": "/search/?q=word&page=3"}
+    found = {"query": "word", "problem": "", "number": 60, "hits": hits} | urls
+    nothing = {"query": "word", "problem": "", "number": 0, "hits": []} | dict.fromkeys(urls)
+    yield "search", frame | found
+    for shown in ({}, {"query": ""}, {"problem": "too_many_searches"}):
+        yield "search", frame | nothing | shown
+
     items = [{key: each[key] for key in ("kind", "title", "url", "date", "lead")} for each in posts]
     yield "series", frame | {"series": {"name": "Example", "description": text}, "parts": items}
 

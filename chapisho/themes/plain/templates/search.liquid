@@ -1,0 +1,24 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<h1>{{ 'search' | t }}</h1>
+<form class="search" action="/search/" role="search">
+    <input name="q" type="search" value="{{ query }}" aria-label="{{ 'search' | t }}" maxlength="200"{% if query == blank %} autofocus{% endif %}>
+    <button>{{ 'search_now' | t }}</button>
+</form>
+{% if problem != blank %}
+    <p class="problem" role="alert">{{ problem | t }}</p>
+{% elsif query != blank %}
+    <p>{% if number > 0 %}{{ 'results' | t: count: number }}{% else %}{{ 'no_results' | t }}{% endif %}</p>
+    {% for hit in hits %}
+        <article>
+            <h2><a href="{{ hit.url }}">{% if hit.title != blank %}{{ hit.title }}{% elsif hit.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a></h2>
+            {% if hit.passage != blank %}<p>… {{ hit.passage }} …</p>{% endif %}
+            {% if hit.date %}<p><time datetime="{{ hit.date | date: 'iso' }}">{{ hit.date | date }}</time></p>{% endif %}
+        </article>
+    {% endfor %}
+    {% if previous_url or next_url %}
+        <nav class="pages" aria-label="{{ 'results' | t: count: number }}">
+            {% if previous_url %}<a href="{{ previous_url }}" rel="prev">{{ 'previous' | t }}</a>{% endif %}
+            {% if next_url %}<a href="{{ next_url }}" rel="next">{{ 'next' | t }}</a>{% endif %}
+        </nav>
+    {% endif %}
+{% endif %}

@@ -17,6 +17,7 @@ from django.template.loader import render_to_string
 from django.utils import timezone, translation
 from django.utils.functional import Promise
 from django.utils.translation import gettext_lazy as _
+from django.utils.translation import pgettext_lazy
 from ithibati import conf
 from ithibati.validators import AddressValidator
 
@@ -475,6 +476,7 @@ class TargetField(PageField):
         "blog": _("Latest posts"),
         "archive": _("Archive"),
         "photos": _("Photos"),
+        "search": pgettext_lazy("page of a blog", "Search"),
     }
     iterator = TargetIterator
     widget = GroupedSelect

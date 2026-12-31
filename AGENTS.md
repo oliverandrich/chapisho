@@ -98,7 +98,10 @@ A theme gets the classes `left` and `right`. In a grid `float` has no effect, so
 `<package>/search.py` searches posts and pages. `search_index.py` holds what the database stores for it.
 `Entry.search_vector` finds the forms of a word, by the rules of `Site.language`. `Entry.search_text` finds parts of words, through `pg_trgm`.
 `Entry.save()` writes both. A field of a post that the search reads besides belongs into `SEARCHED_TOO`, so never change one with `update()`.
-The task `renew_search` follows a change of the language. Both fields hold the working copy, so nothing for readers may use them.
+Both hold the working copy, so nothing for readers may use them. `public_search_text` and `public_search_vector` hold what readers see, without the caption of a cover.
+The task `renew_search` follows a change of the language.
+`search()` in `blog.py` serves `/search/` with the template `search`. No cache and no file keeps it, and one address has `SEARCHES_PER_HOUR`.
+A theme gets the `hits`, each with a `passage` as HTML. `Theme.render()` takes the template of the default theme if a theme has none.
 All other lists search short texts with `containing_words()`.
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.

@@ -753,11 +753,15 @@ class EntryQuerySet(models.QuerySet):
         return self.filter(revision__gt=0)
 
 
+# What Entry.save() writes for search.py.
+SEARCH_FIELDS = ("search_text", "search_vector", "public_search_text", "public_search_vector")
+
+
 class EntryManager(models.Manager.from_queryset(EntryQuerySet)):  # ty: ignore[unsupported-base]
     """Leaves out the fields for the search, which are long and which only the database reads."""
 
     def get_queryset(self):
-        return super().get_queryset().defer("search_text", "search_vector")
+        return super().get_queryset().defer(*SEARCH_FIELDS)
 
 
 class KeptEntryManager(EntryManager):
@@ -853,6 +857,9 @@ class Entry(models.Model):
     public_content = models.JSONField(null=True, editable=False)
     public_excerpt = models.CharField(max_length=EXCERPT_LENGTH, blank=True, editable=False)
     public_cover = models.JSONField(default=dict, editable=False)
+    # The same as the two above for the search of the readers.
+    public_search_text = models.TextField(blank=True, editable=False)
+    public_search_vector = SearchVectorField(null=True, editable=False)
     # The last change that readers saw. updated_at would tell them about work on a draft.
     public_updated_at = models.DateTimeField(null=True, editable=False)
 
@@ -876,9 +883,14 @@ class Entry(models.Model):
         ordering = ["-updated_at", "-pk"]
         indexes = [
             GinIndex(fields=["search_vector"], name="%(class)s_search_vector"),
+            GinIndex(fields=["public_search_vector"], name="%(class)s_public_vector"),
             # `icontains` compares in upper case.
             GinIndex(
                 OpClass(Upper("search_text"), name="gin_trgm_ops"), name="%(class)s_search_text"
+            ),
+            GinIndex(
+                OpClass(Upper("public_search_text"), name="gin_trgm_ops"),
+                name="%(class)s_public_text",
             ),
         ]
         constraints = [
@@ -894,18 +906,37 @@ class Entry(models.Model):
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
-        texts = ("title", "excerpt", "content", "cover", *self.SEARCHED_TOO)
-        if fields is None or not set(fields).isdisjoint(texts):
-            self.search_text = search_text(*(getattr(self, name) for name in texts))
-            values = (models.Value(text) for text in (self.title, self.excerpt, self.search_text))
-            self.search_vector = vector_of(self.site.language, *values)
-            if fields is not None:
-                kwargs["update_fields"] = {*fields, "search_text", "search_vector"}
-
         changed = None if fields is None else set(fields)
+        written = self.fill_search(changed)
+        if fields is not None:
+            kwargs["update_fields"] = {*fields, *written}
+
         with transaction.atomic():
             super().save(*args, **kwargs)
             self.store_image_uses(changed)
+
+    def fill_search(self, changed: set[str] | None) -> set[str]:
+        """Set the fields for the search whose texts are saved, and return their names."""
+
+        others = [getattr(self, name) for name in self.SEARCHED_TOO]
+        written = set()
+        names = {"title", "excerpt", "content", "cover", *self.SEARCHED_TOO}
+        if changed is None or changed & names:
+            text = search_text(self.title, self.excerpt, self.content, self.cover, *others)
+            values = (models.Value(each) for each in (self.title, self.excerpt, text))
+            self.search_text, self.search_vector = text, vector_of(self.site.language, *values)
+            written |= {"search_text", "search_vector"}
+
+        names = {"public_title", "public_excerpt", "public_content", *self.SEARCHED_TOO}
+        if changed is None or changed & names:
+            title, excerpt = self.public_title, self.public_excerpt
+            # Without the cover, since a blog may hide it and its caption.
+            text = search_text(title, excerpt, self.public_content, {}, *others)
+            values = (models.Value(each) for each in (title, excerpt, text))
+            self.public_search_text = text
+            self.public_search_vector = vector_of(self.site.language, *values)
+            written |= {"public_search_text", "public_search_vector"}
+        return written
 
     def store_image_uses(self, changed: set[str] | None) -> None:
         """Renew the rows of ImageUse for the places whose fields were saved, None for all."""
@@ -1246,7 +1277,7 @@ class Page(Entry):
     """An entry outside the timeline, such as an imprint. No feed contains it."""
 
     # The server answers there itself.
-    RESERVED = ("archive", "blog", "media", "photos", "static", "studio", "webmention")
+    RESERVED = ("archive", "blog", "media", "photos", "search", "static", "studio", "webmention")
 
     class Meta(Entry.Meta):
         verbose_name = _("page")
@@ -1438,7 +1469,7 @@ class MentionQuerySet(models.QuerySet):
     def with_entries(self):
         """Loads what names an entry and leads to it. A title may come from the content."""
 
-        unused = ("search_text", "search_vector", "public_content")
+        unused = (*SEARCH_FIELDS, "public_content")
         return self.select_related("post__site", "page__site").defer(
             *(f"{entry}__{name}" for entry in ("post", "page") for name in unused)
         )

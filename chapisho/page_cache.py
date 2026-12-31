@@ -39,6 +39,7 @@ from chapisho import blog, bots
 from chapisho.markdown_pages import wants_markdown
 from chapisho.middleware import SiteRequest
 from chapisho.models import (
+    SEARCH_FIELDS,
     Entry,
     Image,
     MastodonAccount,
@@ -58,7 +59,7 @@ OF_ENTRY = {"entry", "entry_markdown"}
 UNSEEN: dict[type[Model], set[str]] = {
     Entry: {
         *("title", "excerpt", "cover", "content", "revision", "edited_by", "updated_at"),
-        *("restored_from", "announced_at", "search_text", "search_vector"),
+        *("restored_from", "announced_at", *SEARCH_FIELDS),
     },
     Post: {"shares_on_mastodon", "mastodon_text"},
     Image: {"unused_since", "is_fetched", "name", "created_at", "folder", "fingerprint"},

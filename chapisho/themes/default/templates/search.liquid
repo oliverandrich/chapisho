@@ -1,0 +1,26 @@
+{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+<div class="column mt-4 mb-10">
+    <h1 class="wrap-anywhere">{{ 'search' | t }}</h1>
+    <form class="mt-6 flex flex-wrap gap-2" action="/search/" role="search">
+        <input class="min-w-0 flex-[1_1_12rem] rounded-lg border border-quiet px-3 py-2 text-strong" name="q" type="search" value="{{ query }}" aria-label="{{ 'search' | t }}" maxlength="200"{% if query == blank %} autofocus{% endif %}>
+        <button class="cursor-pointer rounded-full bg-accent px-6 py-2 font-semibold text-back focus-visible:outline-2 focus-visible:outline-offset-3 focus-visible:outline-accent">{{ 'search_now' | t }}</button>
+    </form>
+    {% if problem != blank %}
+        <p class="mt-6 text-problem" role="alert">{{ problem | t }}</p>
+    {% elsif query != blank %}
+        <p class="mt-6 mb-4 text-sm text-quiet">{% if number > 0 %}{{ 'results' | t: count: number }}{% else %}{{ 'no_results' | t }}{% endif %}</p>
+        {% for hit in hits %}
+            <article class="border-t border-line py-5 wrap-anywhere">
+                <h2 class="text-xl/tight"><a class="text-inherit no-underline hover:text-accent" href="{{ hit.url }}">{% if hit.title != blank %}{{ hit.title }}{% elsif hit.kind == 'photo' %}{{ 'photo' | t }}{% else %}{{ 'untitled' | t }}{% endif %}</a></h2>
+                {% if hit.passage != blank %}<p class="mt-2">… {{ hit.passage }} …</p>{% endif %}
+                {% if hit.date %}<p class="mt-2 text-sm text-quiet"><time datetime="{{ hit.date | date: 'iso' }}">{{ hit.date | date }}</time></p>{% endif %}
+            </article>
+        {% endfor %}
+        {% if previous_url or next_url %}
+            <nav class="flex justify-between gap-4 border-t border-line pt-8" aria-label="{{ 'results' | t: count: number }}">
+                <span>{% if previous_url %}<a href="{{ previous_url }}" rel="prev">{{ 'previous' | t }}</a>{% endif %}</span>
+                <span>{% if next_url %}<a href="{{ next_url }}" rel="next">{{ 'next' | t }}</a>{% endif %}</span>
+            </nav>
+        {% endif %}
+    {% endif %}
+</div>

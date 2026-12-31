@@ -13,7 +13,7 @@ from itertools import islice
 from operator import and_, or_
 
 from django.contrib.postgres.search import SearchHeadline, SearchQuery, SearchRank
-from django.db.models import F, Q, QuerySet, Value
+from django.db.models import Expression, F, Q, QuerySet, Value
 from django.db.models.functions import Length, Substr
 from django.tasks import task
 
@@ -42,8 +42,9 @@ class Term:
         kind = "phrase" if self.is_phrase else "plain"
         return SearchQuery(self.text, config=config, search_type=kind)
 
-    def as_condition(self, config: str) -> Q:
-        found = Q(search_vector=self.as_query(config)) | Q(search_text__icontains=self.text)
+    def as_condition(self, config: str, prefix: str) -> Q:
+        found = Q((f"{prefix}search_vector", self.as_query(config)))
+        found |= Q((f"{prefix}search_text__icontains", self.text))
         return ~found if self.is_excluded else found
 
 
@@ -69,9 +70,13 @@ def read_terms(query: str) -> list[list[Term]]:
 
 
 class Search:
-    """A query of somebody, for the entries of a blog in this language."""
+    """A query of somebody, for the entries of a blog in this language.
 
-    def __init__(self, query: str, language: str) -> None:
+    It reads the working copy, or with `is_public` what readers see.
+    """
+
+    def __init__(self, query: str, language: str, *, is_public: bool = False) -> None:
+        self.prefix = "public_" if is_public else ""
         self.config = config_of(language)
         self.groups = read_terms(query)
         self.wanted = [term for group in self.groups for term in group if not term.is_excluded]
@@ -79,7 +84,7 @@ class Search:
     @property
     def condition(self) -> Q:
         groups = (
-            reduce(and_, (term.as_condition(self.config) for term in group))
+            reduce(and_, (term.as_condition(self.config, self.prefix) for term in group))
             for group in self.groups
         )
         return reduce(or_, groups, Q())
@@ -90,13 +95,13 @@ class Search:
 
         return reduce(or_, (term.as_query(self.config) for term in self.wanted))
 
-    def ranked(self, found: QuerySet) -> QuerySet:
-        """The best ones first. Those with parts of words alone have the rank 0."""
+    @property
+    def rank(self) -> Expression:
+        """How well an entry fits, or 0 if it has nothing but parts of words."""
 
         if not self.wanted:
-            return found
-        rank = SearchRank(F("search_vector"), self.any_word)
-        return found.order_by(rank.desc(), *found.model._meta.ordering)
+            return Value(0.0)
+        return SearchRank(F(f"{self.prefix}search_vector"), self.any_word)
 
     def passages(self, found: QuerySet) -> dict[int, list[str]]:
         """The place in each text that fits the query. Every second piece is a found word.
@@ -109,7 +114,7 @@ class Search:
             return {}
 
         # The text starts with the title.
-        text = Substr("search_text", Length("title") + Value(1))
+        text = Substr(f"{self.prefix}search_text", Length(f"{self.prefix}title") + Value(1))
         headline = SearchHeadline(
             text,
             self.any_word,
@@ -151,4 +156,7 @@ def renew_search(site_pk: int) -> None:
     for model in (Post, Page):
         entries = model.everything.filter(site=site_pk)
         # Not save(), which would read each text and change updated_at.
-        entries.update(search_vector=stored_vector(language))
+        entries.update(
+            search_vector=stored_vector(language),
+            public_search_vector=stored_vector(language, "public_"),
+        )

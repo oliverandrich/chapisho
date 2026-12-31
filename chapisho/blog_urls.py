@@ -39,6 +39,7 @@ urlpatterns = [
     path("favicon.ico", site_icon.favicon, name="favicon"),
     path("archive/", blog.archive, name="archive"),
     path("archive/page/<int:number>/", blog.archive, name="archive_page"),
+    path("search/", blog.search, name="search"),
     path("photos/", blog.photos, name="photos"),
     path("photos/page/<int:number>/", blog.photos, name="photos_page"),
     path("card/<str:key>.jpg", blog.site_card, name="site_card"),

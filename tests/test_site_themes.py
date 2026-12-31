@@ -77,6 +77,7 @@ class ChoiceTest(SiteThemeCase):
             "/about/": "About",
             "/archive/": "Hello",
             "/photos/": "Nothing here yet.",
+            "/search/?q=hello": "Hello",
             "/tag/sea/": "Hello",
             "/nothing/": "not found",
         }

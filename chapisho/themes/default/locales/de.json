@@ -24,6 +24,8 @@
     },
     "more_posts": "Weitere Beiträge",
     "newer": "Neuere Beiträge",
+    "next": "Weiter",
+    "no_results": "Nichts gefunden.",
     "not_found": "Seite nicht gefunden",
     "note": "Notiz",
     "nothing_yet": "Hier ist noch nichts.",
@@ -33,6 +35,7 @@
     "password": "Passwort",
     "photo": "Foto",
     "photos": "Fotos",
+    "previous": "Zurück",
     "protected": "Dieser Beitrag braucht ein Passwort",
     "protected_blog": "Dieses Blog braucht ein Passwort",
     "reactions": "Reaktionen",
@@ -41,6 +44,12 @@
         "one": "{count} Mal geteilt",
         "other": "{count} Mal geteilt"
     },
+    "results": {
+        "one": "{count} Treffer",
+        "other": "{count} Treffer"
+    },
+    "search": "Suche",
+    "search_now": "Suchen",
     "setting_accent": "Akzentfarbe",
     "setting_accent_hint": "Für Links, Daten und Knöpfe. Das Blog macht sie dunkler oder heller, wo der Text sonst schwer zu lesen wäre.",
     "shared": "Geteilt:",
@@ -51,6 +60,7 @@
     "theme_name": "Standard",
     "to_the_start": "Zur Startseite",
     "too_many_attempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
+    "too_many_searches": "Zu viele Suchen. Bitte versuche es in einer Stunde noch einmal.",
     "untitled": "Ohne Titel",
     "wrong_password": "Das Passwort stimmt nicht."
 }

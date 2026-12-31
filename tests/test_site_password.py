@@ -161,7 +161,8 @@ class MachineTest(LockedCase):
         # The files have no names.
         names = {each.name for each in patterns if isinstance(each, URLPattern) and each.name}
         lists = {"home", "blog", "tag", "author", "archive", "photos"}
-        self.assertEqual(names - known, {"series"} | lists | {f"{name}_page" for name in lists})
+        pages = {f"{name}_page" for name in lists}
+        self.assertEqual(names - known, {"series", "search"} | lists | pages)
 
 
 class UnlistedTest(LockedCase):
