@@ -4,7 +4,7 @@
     <head>
         <meta charset="UTF-8">
         <meta name="viewport" content="width=device-width, initial-scale=1.0">
-        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif template == 'photos' %}{{ 'photos' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif series %}{{ series.name }} – {% elsif is_blog %}{{ 'blog' | t }} – {% elsif entry.is_start_page %}{% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif template == 'photos' %}{{ 'photos' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif author %}{{ author.name }} – {% elsif series %}{{ series.name }} – {% elsif is_blog %}{{ 'blog' | t }} – {% elsif entry.is_start_page %}{% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
         <link rel="preload" as="font" type="font/woff2" href="{{ 'mulish/mulish-latin-wght-normal.woff2' | asset_url }}" crossorigin>
         <link rel="stylesheet" href="{{ 'mulish/mulish.css' | asset_url }}">
         <link rel="stylesheet" href="{{ 'tailwind.css' | asset_url }}">

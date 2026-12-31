@@ -22,11 +22,12 @@ from chapisho.blog import (
     entry_path,
     feed_title,
     feed_url,
+    find_author,
     list_url,
     localized,
     series_of,
 )
-from chapisho.middleware import SiteRequest
+from chapisho.middleware import SiteRequest, short_redirect
 from chapisho.models import Post, Tag
 
 LENGTH = 20
@@ -240,7 +241,11 @@ def json_feed(about: About, found: list[Item]) -> HttpResponse:
 
 @require_safe
 def feed(
-    request: SiteRequest, form: str, kind: str | None = None, slug: str | None = None
+    request: SiteRequest,
+    form: str,
+    kind: str | None = None,
+    slug: str | None = None,
+    author: str | None = None,
 ) -> HttpResponse:
     site = request.current_site
     posts = Post.objects.filter(site=site).public()
@@ -254,6 +259,11 @@ def feed(
     elif slug:
         choice, home = get_object_or_404(Tag, site=site, slug=slug), list_url("tag", 1, slug)
         posts = posts.filter(tags=choice)
+    elif author:
+        choice = find_author(site, author)
+        if choice.slug != author:
+            return short_redirect(feed_url(form, choice))
+        home, posts = list_url("author", 1, author), posts.filter(author=choice)
 
     newest = posts.defer("content").order_by("-published_at", "-pk")
     newest = newest.select_related("site", "author", "series").prefetch_related("tags")

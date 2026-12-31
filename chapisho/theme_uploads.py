@@ -354,12 +354,16 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
     }
 
     tag = {"name": "Example", "url": "/tag/example/", "description": text}
+    author = {
+        "name": "Example", "url": "/author/example/", "bio": "Text", "photo": PICTURE["src"],
+        "links": [icon_link], "handle": "@example@example.org",
+    }  # fmt: skip
+    bare_author = author | {"url": "", "bio": "", "photo": "", "links": [], "handle": ""}
     entry = {
         "is_unlisted": False, "is_start_page": False, "title": "Example", "url": "/example/",
         "address": "example", "date": now, "updated": now, "images": [PICTURE],
         "reference": link | {"kind": "reply", "host": "example.org"},
-        "author": {"name": "Example", "bio": "Text", "photo": PICTURE["src"], "links": [icon_link],
-                   "handle": "@example@example.org"},
+        "author": author,
         "cover": PICTURE | {"caption": "Example"}, "content": text, "lead": "Text",
         "excerpt": "Text", "description": "Text", "share_title": "", "minutes": 2, "tags": [tag],
     }  # fmt: skip
@@ -386,6 +390,8 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
         yield "timeline", frame | around | {"posts": shown, "tag": tag, "archive_url": None}
         items = [{key: each[key] for key in ("kind", "title", "url", "date")} for each in shown]
         years = [{"year": now.year, "posts": items}] if items else []
+        for person in (author, bare_author):
+            yield "timeline", frame | around | {"posts": shown, "author": person}
         yield "archive", frame | around | {"years": years}
         photo = {"image": PICTURE, "title": "Example", "url": entry["url"], "date": now}
         photos = [photo, photo | {"image": PICTURE | {"srcset": "", "alt": ""}}]

@@ -54,6 +54,10 @@ def tag_card(site: Site, tag: Tag) -> Card:
     return titled_card(site, tag.name, tag.slug)
 
 
+def author_card(site: Site, author: User) -> Card:
+    return titled_card(site, author.name, str(author.slug), author)
+
+
 def example_card(site: Site) -> Card:
     """The card of the newest post with a title, for the settings.
 

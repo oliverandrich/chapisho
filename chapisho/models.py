@@ -21,7 +21,7 @@ from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.safestring import SafeString
 from django.utils.text import slugify
-from django.utils.translation import gettext
+from django.utils.translation import get_language, gettext
 from django.utils.translation import gettext_lazy as _
 from django.utils.translation import pgettext_lazy
 from ithibati.models import Invitation
@@ -131,6 +131,10 @@ class User(AbstractUser):
     # What a blog may show. The username is the login, and an address in the other mode.
     name = models.CharField(_("name"), max_length=NAME_LENGTH, blank=True)
     bio = models.CharField(_("about the person"), max_length=BIO_LENGTH, blank=True)
+    # Of the person's page on each blog. No blog has one without it.
+    slug = models.SlugField(
+        _("address of the page"), max_length=SLUG_LENGTH, unique=True, null=True, blank=True
+    )
     # photo.py crops it to a square.
     photo = models.FileField(_("photo"), upload_to=photo_path, blank=True)
 
@@ -162,6 +166,19 @@ class User(AbstractUser):
         username = self.get_username()
         return f"{self.name} ({username})" if self.name else username
 
+    def is_taken(self, slug: str) -> bool:
+        """Whether the page of another person has or had this address."""
+
+        former = AuthorAddress.objects.exclude(user=self.pk)
+        others = User.objects.exclude(pk=self.pk)
+        return others.filter(slug=slug).exists() or former.filter(slug=slug).exists()
+
+    def free_slug(self) -> str:
+        """A slug made from the name, never from the username."""
+
+        base = make_slug(self.name, "author", get_language() or "")
+        return number_until_free(base, self.is_taken)
+
     @classmethod
     def normalize_username(cls, username):
         # Identifiers are stored in lower case, so "Ada" and "ada" are one account.
@@ -183,6 +200,16 @@ class User(AbstractUser):
         self.username = self.normalize_username(self.username)
         self.email = self.normalize_username(self.email)
         super().save(*args, **kwargs)
+
+
+class AuthorAddress(models.Model):
+    """A former address of a person's pages. It redirects and never goes to somebody else."""
+
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="addresses")
+    slug = models.SlugField(max_length=SLUG_LENGTH, unique=True)
+
+    def __str__(self) -> str:
+        return self.slug
 
 
 class ProfileLink(models.Model):

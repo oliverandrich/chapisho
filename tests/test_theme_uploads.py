@@ -20,6 +20,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.urls import reverse
 from django_tailwind_cli.config import get_config
+from model_bakery import baker
 
 from chapisho import tasks, theme, theme_styles, theme_uploads
 from chapisho.models import (
@@ -596,6 +597,8 @@ class SampleTest(UploadCase):
         series = Series.objects.create(site=self.site, name="Coast", slug="coast")
         post = self.published(reference="https://sea.example/", reference_kind="reply")
         post.set_tags(["Sea"])
+        post.author = baker.make(User, name="Ada", slug="ada")
+        type(self.site).objects.update(shows_authors=True)
         post.set_series(series)
         post.save()
         Mention.objects.create(
@@ -622,6 +625,7 @@ class SampleTest(UploadCase):
                 "/photos/",
                 "/series/coast/",
                 "/tag/sea/",
+                "/author/ada/",
             )
             for path in (*paths, "/nothing/"):
                 self.get(path)

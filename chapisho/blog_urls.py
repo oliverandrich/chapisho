@@ -15,6 +15,8 @@ urlpatterns = [
     path("blog/page/<int:number>/", blog.latest, name="blog_page"),
     path("tag/<slug:slug>/", blog.tag, name="tag"),
     path("tag/<slug:slug>/page/<int:number>/", blog.tag, name="tag_page"),
+    path("author/<slug:slug>/", blog.author, name="author"),
+    path("author/<slug:slug>/page/<int:number>/", blog.author, name="author_page"),
     path("series/<slug:slug>/", blog.series, name="series"),
     *(
         route
@@ -23,6 +25,12 @@ urlpatterns = [
             path(f"feed.{ending}", feeds.feed, {"form": form}, name=form),
             path(f"feed/<slug:kind>s.{ending}", feeds.feed, {"form": form}, name=f"kind_{form}"),
             path(f"tag/<slug:slug>/feed.{ending}", feeds.feed, {"form": form}, name=f"tag_{form}"),
+            path(
+                f"author/<slug:author>/feed.{ending}",
+                feeds.feed,
+                {"form": form},
+                name=f"author_{form}",
+            ),
         )
     ),
     path("sitemap.xml", blog.sitemap, name="sitemap"),
@@ -35,6 +43,7 @@ urlpatterns = [
     path("photos/page/<int:number>/", blog.photos, name="photos_page"),
     path("card/<str:key>.jpg", blog.site_card, name="site_card"),
     path("card/tag/<slug:slug>/<str:key>.jpg", blog.tag_card, name="tag_card"),
+    path("card/author/<slug:slug>/<str:key>.jpg", blog.author_card, name="author_card"),
     path("card/entry/<slug:address>/<str:key>.jpg", blog.entry_card, name="entry_card"),
     path("preview/theme/<str:token>/", preview.theme_preview, name="theme_preview"),
     path("preview/<str:token>/", preview.preview, name="preview"),

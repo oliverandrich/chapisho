@@ -21,9 +21,10 @@ from django.urls import get_urlconf, reverse
 from django.utils import timezone, translation
 from django_bots.ai import ai_bot_category, ai_bot_names
 from structlog.contextvars import bind_contextvars, clear_contextvars, get_contextvars
+from model_bakery import baker
 
 from chapisho import bots, page_files, tasks
-from chapisho.models import Domain, Mention, Page, Post, Site
+from chapisho.models import Domain, Mention, Page, Post, Site, User
 from chapisho.passwords import make_password
 from tests.test_page_cache import HOST, PageCacheCase
 
@@ -93,12 +94,17 @@ class WrittenTest(PageFilesCase):
             self.published(title=f"Post {number}", slug=f"p{number}")
         self.post.set_tags(["Sea"])
         self.published(Page, title="About", slug="about")
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
+        ada = baker.make(User, name="Ada", slug="ada")
+        Post.objects.filter(site=self.site).update(author=ada)
+        self.site.refresh_from_db()
         self.update()
 
         names = self.names()
         expected = {
             *("index.html", "page/2/index.html", "archive/index.html", "about/index.html"),
             *("tag/sea/index.html", "tag/sea/feed.xml", "feed.xml", "feed.json", "feed/notes.xml"),
+            *("author/ada/index.html", "author/ada/page/2/index.html", "author/ada/feed.json"),
             *("sitemap.xml", "robots.txt", f"{self.post.address}/index.html"),
         }
         self.assertLessEqual(expected, names)

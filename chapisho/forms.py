@@ -25,6 +25,7 @@ from chapisho.blog import list_url
 from chapisho.descriptions import DescriptionField
 from chapisho.invitations import open_invitations
 from chapisho.models import (
+    SLUG_LENGTH,
     Installation,
     Domain,
     Entry,
@@ -350,9 +351,33 @@ class ProfileForm(forms.ModelForm):
         help_text=_("Such as “Hikes and takes photos in Scotland.”"),
     )
 
+    slug = forms.SlugField(
+        label=_("Address of your author page"),
+        max_length=SLUG_LENGTH,
+        required=False,
+        widget=forms.TextInput(attrs={"autocomplete": "off"}),
+        help_text=_(
+            "All your posts stand there, such as at /author/ada/. Clear the field to make a new"
+            " address from your name."
+        ),
+    )
+
     class Meta:
         model = User
-        fields = ("name", "bio")
+        fields = ("name", "slug", "bio")
+
+    def clean_slug(self) -> str | None:
+        # The address of a page is lower case, as those of tags and posts are.
+        slug = self.cleaned_data["slug"].lower()
+        if self.instance.is_taken(slug):
+            raise ValidationError(_("The page of another person has this address."))
+        return slug or None
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or self.cleaned_data
+        if data.get("name") and "slug" in data and not data["slug"]:
+            data["slug"] = User(pk=self.instance.pk, name=data["name"]).free_slug()
+        return data
 
 
 class CardForm(forms.ModelForm):

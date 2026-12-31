@@ -3497,3 +3497,15 @@ msgstr "Dein Name bei Mastodon"
 
 msgid "Mastodon can name %(handle)s below links to your posts, once your account allows it. Add the following on Mastodon under “Websites allowed to credit you”:"
 msgstr "Mastodon kann %(handle)s unter Links zu deinen Beiträgen nennen, sobald dein Konto es erlaubt. Trag dazu Folgendes bei Mastodon unter „Websites, die auf dich verweisen dürfen“ ein:"
+
+msgid "address of the page"
+msgstr "Adresse der Seite"
+
+msgid "Address of your author page"
+msgstr "Adresse deiner Autorenseite"
+
+msgid "All your posts stand there, such as at /author/ada/. Clear the field to make a new address from your name."
+msgstr "Dort stehen alle deine Beiträge, etwa unter /author/ada/. Leere das Feld, um die Adresse neu aus deinem Namen zu bilden."
+
+msgid "The page of another person has this address."
+msgstr "Die Seite einer anderen Person hat diese Adresse."

@@ -160,7 +160,7 @@ class MachineTest(LockedCase):
         patterns = get_resolver(BLOG_URLCONF).url_patterns
         # The files have no names.
         names = {each.name for each in patterns if isinstance(each, URLPattern) and each.name}
-        lists = {"home", "blog", "tag", "archive", "photos"}
+        lists = {"home", "blog", "tag", "author", "archive", "photos"}
         self.assertEqual(names - known, {"series"} | lists | {f"{name}_page" for name in lists})
 
 

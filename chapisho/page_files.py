@@ -45,7 +45,7 @@ from django.utils.html import format_html
 
 from chapisho import blog
 from chapisho.middleware import BLOG_URLCONF
-from chapisho.models import Page, Post, Series, Site, Tag
+from chapisho.models import Page, Post, Series, Site, Tag, User
 from chapisho.page_cache import OF_ENTRY, release
 
 logger = structlog.get_logger(__name__)
@@ -273,6 +273,11 @@ def list_paths(site: Site, number: int, photos: int, *, has_start_page: bool) ->
     for slug, tagged in tags.values_list("slug", "number"):
         paths += pages("tag", tagged, blog.PER_PAGE, slug)
         paths += [address("tag_atom", slug), address("tag_json", slug)]
+    if site.shows_authors:
+        people = User.objects.filter(posts__in=posts).exclude(slug=None).exclude(name="")
+        for slug, written in people.values_list("slug").annotate(number=Count("posts")):
+            paths += pages("author", written, blog.PER_PAGE, slug)
+            paths += [address("author_atom", slug), address("author_json", slug)]
     series = Series.objects.filter(parts__in=posts).distinct()
     paths += [address("series", slug) for slug in series.values_list("slug", flat=True)]
     return paths

@@ -47,7 +47,7 @@ services:
       caddy_1.@markdown.path_regexp: markdown ^/([a-z0-9-]+)\.md$$
       caddy_1.@markdown.file: "/{re.markdown.1}/index.md"
       caddy_1.@feed.method: GET HEAD
-      caddy_1.@feed.path_regexp: feed ^/(tag/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$$
+      caddy_1.@feed.path_regexp: feed ^/((tag|author)/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$$
       caddy_1.@feed.file: "{path}"
       caddy_1.@card.method: GET HEAD
       caddy_1.@card.path: /card/*.jpg /card/*/*.jpg

@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho.models import Domain, Membership, Post, ProfileLink, Site, User
+from chapisho.models import AuthorAddress, Domain, Membership, Post, ProfileLink, Site, User
 
 PROFILE = "/studio/profile/"
 
@@ -34,6 +34,51 @@ class ProfileTest(TestCase):
         self.client.post(PROFILE, {"name": "", "bio": ""})
         self.user.refresh_from_db()
         self.assertEqual((self.user.name, self.user.bio), ("", ""))
+
+    def about(self, **fields):
+        response = self.client.post(PROFILE, {"name": "", "slug": "", "bio": ""} | fields)
+        self.user.refresh_from_db()
+        return response
+
+    def former(self) -> list[str]:
+        found = AuthorAddress.objects.filter(user=self.user)
+        return list(found.order_by("slug").values_list("slug", flat=True))
+
+    def test_the_address_of_the_page(self):
+        # Nobody has a page without a name. The username is the login.
+        self.about()
+        self.assertIsNone(self.user.slug)
+
+        baker.make(User, slug="ada")
+        self.about(name="Ada")
+        self.assertEqual(self.user.slug, "ada-2")
+        self.assertContains(self.client.get(PROFILE), 'value="ada-2"')
+        self.about(name="Ada Lovelace", slug="ada-2")
+        self.assertEqual(self.user.slug, "ada-2")
+
+        self.about(name="Ada Lovelace", slug="Countess")
+        self.assertEqual((self.user.slug, self.former()), ("countess", ["ada-2"]))
+        # Empty makes a new one from the name.
+        self.about(name="Ada Lovelace")
+        self.assertEqual((self.user.slug, self.former()), ("ada-lovelace", ["ada-2", "countess"]))
+        # Somebody may take back an address of their own.
+        self.about(name="Ada Lovelace", slug="ada-2")
+        self.assertEqual((self.user.slug, self.former()), ("ada-2", ["ada-lovelace", "countess"]))
+
+        # The address outlasts the name, which may come back.
+        self.about(slug="ada-2")
+        self.assertEqual((self.user.name, self.user.slug), ("", "ada-2"))
+
+    def test_an_address_belongs_to_one_person(self):
+        bob = baker.make(User, slug="bob")
+        AuthorAddress.objects.create(user=bob, slug="robert")
+        for slug in ("bob", "Bob", "robert"):
+            with self.subTest(slug):
+                self.assertContains(self.about(name="Ada", slug=slug), "has this address")
+                self.assertIsNone(self.user.slug)
+        self.about(name="Robert")
+        self.assertEqual(self.user.slug, "robert-2")
+        self.assertContains(self.about(name="Ada", slug="a b"), "valid “slug”")
 
     def test_a_text_that_is_too_long(self):
         response = self.client.post(PROFILE, {"name": "a" * 81, "bio": "b" * 201})

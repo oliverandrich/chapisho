@@ -17,7 +17,7 @@ from django.views.decorators.http import require_POST
 
 from chapisho.forms import PhotoForm, ProfileForm, ProfileLinkForm
 from chapisho.mastodon import verification_url
-from chapisho.models import Domain, Post, ProfileLink, Site, User
+from chapisho.models import AuthorAddress, Domain, Post, ProfileLink, Site, User
 from chapisho.photo import change_photo
 from chapisho.studio import save_moved, save_order
 
@@ -63,16 +63,22 @@ def profile_page(request: HttpRequest, **refused: forms.BaseForm) -> HttpRespons
 
 
 @login_required
+@transaction.atomic
 def profile(request: HttpRequest) -> HttpResponse:
     if request.method != "POST":
         return profile_page(request)
 
     # A refused form changes its instance, and the page around it shows the account.
-    form = ProfileForm(request.POST, instance=User.objects.get(pk=request.user.pk))
+    user = User.objects.select_for_update().get(pk=request.user.pk)
+    former = user.slug
+    form = ProfileForm(request.POST, instance=user)
     if not form.is_valid():
         return profile_page(request, about_form=form)
 
-    form.instance.save(update_fields=["name", "bio"])
+    user.save(update_fields=["name", "slug", "bio"])
+    AuthorAddress.objects.filter(user=user, slug=user.slug).delete()
+    if former and former != user.slug:
+        AuthorAddress.objects.create(user=user, slug=former)
     messages.success(request, _("Saved."))
     return redirect("profile")
 

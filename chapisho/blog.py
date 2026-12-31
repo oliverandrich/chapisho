@@ -171,15 +171,16 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
     return data | links | {"description": Markup(site.description_html), "icon": icon}
 
 
-# Every post, those of one kind or those of one tag.
-type FeedChoice = Post.Kind | Tag | None
+# Every post, those of one kind, of one tag or of one person.
+type FeedChoice = Post.Kind | Tag | User | None
 
 
 def feed_url(form: str, choice: FeedChoice = None) -> str:
-    """The path of a feed in the format `form`, "atom" or "json": of one kind, one tag or all."""
+    """The path of a feed in the format `form`, "atom" or "json", for the posts of `choice`."""
 
-    if isinstance(choice, Tag):
-        return reverse(f"tag_{form}", args=[choice.slug], urlconf=BLOG_URLCONF)
+    if isinstance(choice, Tag | User):
+        name = "tag" if isinstance(choice, Tag) else "author"
+        return reverse(f"{name}_{form}", args=[choice.slug], urlconf=BLOG_URLCONF)
     if choice:
         return reverse(f"kind_{form}", args=[choice.value], urlconf=BLOG_URLCONF)
     return reverse(form, urlconf=BLOG_URLCONF)
@@ -194,14 +195,15 @@ def feed_title(site: Site, choice: FeedChoice = None) -> str:
     }
     if choice is None:
         return site.name
-    return f"{site.name} – {choice.name if isinstance(choice, Tag) else names[choice]}"
+    return f"{site.name} – {choice.name if isinstance(choice, Tag | User) else names[choice]}"
 
 
 def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) -> Markup:
     """What search engines and other sites show about a page."""
 
     site, entry = data["site"], data.get("entry")
-    subject = data.get("tag") or data.get("series") or {}
+    person = data.get("author")
+    subject = data.get("tag") or data.get("series") or person or {}
     # Without the query, which others add to count clicks.
     url = request.build_absolute_uri(request.path)
     tags = {
@@ -211,6 +213,9 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         "og:title": subject.get("name") or site["name"],
         "description": short_text(subject.get("description") or site["description"]),
     }
+    if person:
+        tags["og:type"] = "profile"
+        tags["description"] = person["bio"] or tags["description"]
     if entry:
         tags["description"] = entry["description"]
         tags["og:title"] = link_title(entry) or site["name"]
@@ -226,7 +231,7 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         tags["og:image:alt"] = card.alt
         tags["twitter:card"] = "summary_large_image"
     # Mastodon names this account below the link, if the account allows the domain.
-    author = (entry or {}).get("author") or {}
+    author = person or (entry or {}).get("author") or {}
     creator = author.get("handle")
     if not creator and not request.current_site.password:
         creator = MastodonAccount.objects.filter(site=request.current_site).first()
@@ -268,6 +273,9 @@ def card_url(card: Card, data: dict[str, Any]) -> str:
     if "tag" in data:
         slug = data["tag"]["url"].strip("/").rpartition("/")[2]
         return reverse("tag_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
+    if "author" in data:
+        slug = data["author"]["url"].strip("/").rpartition("/")[2]
+        return reverse("author_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
     return reverse("site_card", args=[card.key], urlconf=BLOG_URLCONF)
 
 
@@ -734,12 +742,22 @@ def author_data(entry: Entry) -> dict[str, Any] | None:
     if author is None:
         return None
 
+    # Without a public post, the person has no page. An unlisted one or a draft may be the only one.
+    is_public = isinstance(entry, Post) and entry.is_reachable and not entry.is_unlisted
+    url = list_url("author", 1, author.slug) if author.slug and is_public else ""
+    return person_data(entry.site, author, url)
+
+
+def person_data(site: Site, author: User, url: str) -> dict[str, Any]:
+    """What a theme gets about a person. `url` leads to their page on the blog."""
+
     # The view runs in the language that the browser asks for.
     found = author.links.all()  # ty: ignore[missing-attribute]
-    with translation.override(entry.site.language):
+    with translation.override(site.language):
         links = [icon_link_data(link) for link in found]
     return {
         "name": author.name,
+        "url": url,
         "bio": author.bio,
         "photo": author.photo.url if author.photo else "",
         "links": links,
@@ -991,6 +1009,36 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
     return blog_page(request, "timeline", data | urls, feeds=[found_tag], card=card)
 
 
+def find_author(site: Site, slug: str) -> User:
+    """The person with this address, or with this former one, who has a page on the blog."""
+
+    if not site.shows_authors:
+        raise Http404
+    posts = Post.objects.filter(site=site).public()
+    people = User.objects.filter(pk__in=posts.values("author")).exclude(name="").exclude(slug=None)
+    return get_object_or_404(people.filter(Q(slug=slug) | Q(addresses__slug=slug)).distinct())
+
+
+@require_safe
+def author(request: SiteRequest, slug: str, number: int | None = None) -> HttpResponse:
+    """A person and their posts on this blog."""
+
+    site = request.current_site
+    person = find_author(site, slug)
+    if number == 1 or person.slug != slug:
+        return short_redirect(list_url("author", number or 1, str(person.slug)))
+
+    posts = Post.objects.filter(site=site, author=person).public()
+    posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
+    found, urls = list_page(posts, PER_PAGE, number, "author", slug)
+    data = {
+        "author": person_data(site, person, list_url("author", 1, slug)),
+        "posts": public_data(request, found),
+    }
+    card = sharing.author_card(site, person)
+    return blog_page(request, "timeline", data | urls, feeds=[person], card=card)
+
+
 @require_safe
 def archive(request: SiteRequest, number: int | None = None) -> HttpResponse:
     """The titles of all posts by year."""
@@ -1238,6 +1286,15 @@ def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
 
     card = sharing.tag_card(request.current_site, found)
     return sharing.card_response(card, key, card_url(card, {"tag": tag_data(found)}))
+
+
+@require_safe
+def author_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
+    site = request.current_site
+    found = find_author(site, slug)
+    card = sharing.author_card(site, found)
+    url = list_url("author", 1, str(found.slug))
+    return sharing.card_response(card, key, card_url(card, {"author": {"url": url}}))
 
 
 @require_safe
