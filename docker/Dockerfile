@@ -74,15 +74,13 @@ COPY --from=builder-base $UV_PYTHON_INSTALL_DIR $UV_PYTHON_INSTALL_DIR
 COPY --from=builder-base $UV_PROJECT_ENVIRONMENT $UV_PROJECT_ENVIRONMENT
 COPY --from=builder-base --exclude=uv.lock --exclude=pyproject.toml /app /app
 
-# Change ownership of the application files to the non-root user
-RUN chown -R appuser:appuser /app $UV_PROJECT_ENVIRONMENT $UV_PYTHON_INSTALL_DIR
-
 # Uploads live outside the image, so a new release keeps them.
 # Every container of the app mounts the same named volume here, such as -v app-data:/data.
 # Without it, each container gets an anonymous volume of its own.
 # A named volume takes the directory's owner on first use.
 ENV MEDIA_ROOT=/data/media THEMES_ROOT=/data/themes
-RUN mkdir -p /data/media && chown -R appuser:appuser /data
+# The app writes here alone. Its code, the packages and Python belong to root.
+RUN mkdir -p /data/media /app/logs && chown -R appuser:appuser /data /app/logs
 VOLUME /data
 
 # Switch to the non-root user

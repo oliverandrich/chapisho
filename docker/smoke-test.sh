@@ -35,6 +35,15 @@ echo
 curl --fail --silent --show-error --output /dev/null \
     --header "Host: app.example.org" --header "X-Forwarded-Proto: https" \
     http://127.0.0.1:8000/studio/login/
+# A hole in the app must not let anybody change its code, the packages or Python.
+# uv leaves an empty .lock behind that everybody may write.
+writable="$($compose exec -T web \
+    find /app /venv /python -writable ! -type l ! -path '/app/logs*' ! -name .lock)"
+if [ -n "$writable" ]; then
+    echo "the app may change its own files, such as:" >&2
+    echo "$writable" | head -n 5 >&2
+    exit 1
+fi
 # A process that exits at start shows as running between restarts. Wait, then count restarts.
 sleep 10
 state="$(docker inspect --format '{{.State.Running}} {{.RestartCount}}' "$($compose ps --quiet worker)")"
