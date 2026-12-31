@@ -333,6 +333,8 @@ Readers see the credit after the caption, through `Renderer.caption()` or, for a
 `image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.
+`may_edit_texts()` in `media.py` locks these texts while readers see the image in a place that the account may not edit.
+A repeated upload fills empty texts only if this function allows it.
 The label "Alt text missing" lies on each image of the editor without a description, and opens the same dialog.
 `assets/js/lightbox.mjs` shows the images and the cover of a post large, in a `<dialog>`. `lightbox()` in `blog.py` loads it on pages with images, for every theme.
 It finds each image by its address, so the HTML of `content.py` and of a theme needs nothing for it. Images in links and in blocks for HTML stay out.

@@ -25,6 +25,9 @@
             </div>
             <form id="image-form" method="post" action="{{ save_url }}"{% if is_in_dialog %} hx-post="{{ save_url }}" hx-target="#found" hx-select="#found" hx-select-oob="#messages" hx-swap="outerMorph"{% endif %}{% if form.errors %} data-unsaved{% endif %} class="flex min-w-0 flex-col gap-4 max-md:mt-3 md:col-start-2 md:row-start-1 *:has-[textarea]:grow [&_textarea]:grow" novalidate>
                 {% csrf_token %}
+                {% if is_locked %}
+                    <p class="rounded-md bg-zinc-100 px-3 py-2 dark:bg-zinc-800">{% translate "The blog shows this image in a place that you may not edit. Only an editor can change its texts." %}</p>
+                {% endif %}
                 {% for field in form %}
                     {% if field.name == "credit" %}
                         {% include "studio/_field.html" with hint_beside_label=True %}

@@ -769,9 +769,12 @@ class ImageForm(forms.ModelForm):
             "credit": _("Author, photographer"),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, is_locked: bool = False, **kwargs):
         # The media page has other fields around the dialog.
         super().__init__(*args, auto_id="image-%s", **kwargs)
+        # Only the studio shows the name.
+        for name in self.fields.keys() - {"name"}:
+            self.fields[name].disabled = is_locked
 
     def clean(self) -> dict[str, Any]:
         cleaned = super().clean() or self.cleaned_data

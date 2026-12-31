@@ -277,7 +277,7 @@ def store_clean(
             if known := _known(access, image.fingerprint):
                 if known.is_fetched and (known.unused_since or not is_fetched):
                     _claim(known, image)
-                return _filled(known, cleaned.texts)
+                return _filled(access, known, cleaned.texts)
             image.file.save(str(cleaned.file.name), cleaned.file)
     except BaseException:
         # Without its row, nothing would ever delete the file.
@@ -314,8 +314,11 @@ def _claim(known: Image, image: Image) -> None:
     known.save(update_fields=["unused_since", "is_fetched", "name", "created_at"])
 
 
-def _filled(image: Image, texts: dict[str, str]) -> Image:
-    """The image with those texts that it lacks."""
+def _filled(access: Access, image: Image, texts: dict[str, str]) -> Image:
+    """The image with those texts that it lacks, if the account may change them."""
+
+    # Here, since media.py imports this module.
+    from chapisho import media
 
     # The link belongs to the credit, so it never joins another one.
     missing = {
@@ -323,7 +326,7 @@ def _filled(image: Image, texts: dict[str, str]) -> Image:
         for name, text in texts.items()
         if not getattr(image, "credit" if name == "credit_url" else name)
     }
-    if missing:
+    if missing and media.may_edit_texts(access, image):
         for name, text in missing.items():
             setattr(image, name, text)
         image.texts_changed_at = timezone.now()

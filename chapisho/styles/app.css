@@ -363,7 +363,7 @@
 
 /* The look of a field, also for a button that opens a menu. */
 @utility field-box {
-  @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900;
+  @apply w-full rounded-md border border-zinc-300 bg-white px-3 py-2 disabled:bg-zinc-100 disabled:text-muted dark:border-zinc-700 dark:bg-zinc-900 dark:disabled:bg-zinc-800;
 }
 
 /* Safari ignores the padding of its own select, so the arrow is drawn here. */

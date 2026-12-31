@@ -94,6 +94,11 @@ class PublicationTest(AltTextCase):
         foreign = self.showing(user, self.image(uploaded_by=baker.make(User)))
         self.assertContains(self.act(foreign, "publish"), hint)
 
+        # Readers see this one elsewhere, so its texts are locked.
+        image = self.image(uploaded_by=user)
+        self.showing(baker.make(User), image, slug="x").publish()
+        self.assertContains(self.act(self.showing(user, image), "publish"), hint)
+
 
 class SettingTest(AltTextCase):
     def test_the_settings_turn_it_off_and_on(self):

@@ -843,6 +843,10 @@ msgstr[1] "%(number)s Bilder haben noch keinen Alt-Text."
 msgid "You may not edit all of them. Please ask an editor."
 msgstr "Nicht alle davon darfst du bearbeiten. Bitte die Redaktion um Hilfe."
 
+#: chapisho/templates/studio/image.html
+msgid "The blog shows this image in a place that you may not edit. Only an editor can change its texts."
+msgstr "Dieses Bild ist im Blog zu sehen, an einer Stelle, die du nicht bearbeiten darfst. Seine Texte kann nur die Redaktion ändern."
+
 #: chapisho/models.py
 msgid "Images need an alt text"
 msgstr "Bilder brauchen einen Alt-Text"

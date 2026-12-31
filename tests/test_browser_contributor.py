@@ -9,6 +9,7 @@ from playwright.sync_api import expect
 
 from chapisho.models import Domain, Image, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
+from tests.test_media import single
 from tests.utils import image_file, stored_image
 
 
@@ -28,6 +29,42 @@ class ContributorToReaderTest(BrowserTestCase):
         self.sign_in(user)
         self.page.goto(self.url("/studio/sites/ada/"))
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+
+    def test_the_texts_of_a_published_image_are_locked(self):
+        image = stored_image(self.site, self.contributor, image_file((900, 600)))
+        Image.objects.filter(pk=image.pk).update(name="sea", alt="Fog")
+        for author in (self.editor, self.contributor):
+            post = Post(site=self.site, author=author, title="Sea", content=single(image))
+            if author == self.editor:
+                post.publish()
+            else:
+                post.revision = 1
+                post.save()
+        self.context.clear_cookies()
+        self.sign_in(self.contributor)
+
+        page = self.page
+        dialog = page.get_by_role("dialog", name="Image")
+        notice = dialog.get_by_text("The blog shows this image in a place that you may not edit.")
+        page.goto(self.url("/studio/sites/ada/media/"))
+        page.get_by_role("link", name="sea").click()
+        for place in ("media", "editor"):
+            with self.subTest(place):
+                if place == "editor":
+                    page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
+                    block = page.locator("[data-block=image]")
+                    block.locator("img").click()
+                    block.get_by_role("button", name="Image details").click()
+                expect(notice).to_be_visible()
+                expect(dialog.get_by_label("Description")).to_have_value("Fog")
+                for label in ("Description", "Credit", "Link of the credit"):
+                    expect(dialog.get_by_label(label, exact=True)).to_be_disabled()
+
+                dialog.get_by_label("Name", exact=True).fill(f"sea {place}")
+                dialog.get_by_role("button", name="Save changes").click()
+                expect(dialog).to_be_hidden()
+                image.refresh_from_db()
+                self.assertEqual((image.name, image.alt), (f"sea {place}", "Fog"))
 
     def test_the_texts_of_an_image_reach_its_readers(self):
         stored_image(self.site, self.editor, image_file((900, 600)))

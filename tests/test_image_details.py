@@ -2,13 +2,20 @@
 """The name and the texts of an image, which the media page edits."""
 
 import unicodedata
+from datetime import timedelta
 from typing import Any
 
 from django.urls import reverse
+from django.utils import timezone
 from model_bakery import baker
 
-from chapisho.models import Image, Post, Site
+from chapisho import images
+from chapisho.models import Image, Page, Post, Site, User
+from chapisho.rights import Access
+from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
+from tests.test_media import single
 from tests.test_writing import Role, WritingCase
+from tests.utils import image_file
 
 TEXTS = {
     "name": "sea.jpg",
@@ -18,7 +25,7 @@ TEXTS = {
 }
 
 
-class ImageDetailsTest(WritingCase):
+class ImageCase(WritingCase):
     def image(self, **fields) -> Image:
         values: dict[str, Any] = {"site": self.site, "file": "x.jpg", "width": 40, "height": 30}
         return baker.make(Image, **(values | fields))
@@ -29,6 +36,8 @@ class ImageDetailsTest(WritingCase):
     def change(self, image: Image, query: str = "", headers: Any = None, **fields: str):
         return self.client.post(self.address(image, query), TEXTS | fields, headers=headers)
 
+
+class ImageDetailsTest(ImageCase):
     def errors(self, response) -> dict:
         self.assertEqual(response.status_code, 200)
         return dict(response.context["form"].errors)
@@ -155,3 +164,110 @@ class ImageDetailsTest(WritingCase):
                 # Editors cannot change the site.
                 link = f'<a href="{reverse("card_settings", args=["ada"])}" class="text-accent'
                 self.assertEqual(link in page.content.decode(), role == Role.ADMIN)
+
+
+class PublishedImageTest(ImageCase):
+    """Who may change the texts of an image that readers see."""
+
+    def publish(self, model: Any, image: Image, author: User | None, **fields: Any) -> Any:
+        entry = self.entry(model, author=author, content=single(image), slug="x")
+        entry.publish(fields.pop("date", None))
+        model.objects.filter(pk=entry.pk).update(**{"status": "published"} | fields)
+        return entry
+
+    def is_open(self, image: Image) -> bool:
+        """Change every text, and compare what is stored with what the dialog showed."""
+
+        Image.objects.filter(pk=image.pk).update(name="x", alt="Old", credit="", credit_url="")
+        shown = self.client.get(self.address(image))
+        self.assertEqual(self.change(image).status_code, 302)
+
+        image.refresh_from_db()
+        # Only the studio shows the name.
+        self.assertEqual(image.name, TEXTS["name"])
+        texts = {image.alt, image.credit, image.credit_url}
+        self.assertIn(texts, ({"Old", ""}, {*TEXTS.values()} - {TEXTS["name"]}))
+        is_open = image.alt != "Old"
+        notice = "The blog shows this image in a place that you may not edit."
+        self.assertEqual(notice not in shown.text, is_open)
+        self.assertEqual(shown.text.count(" disabled"), 0 if is_open else 3)
+        return is_open
+
+    def test_an_entry_of_somebody_else(self):
+        later = timezone.now() + timedelta(days=1)
+        editor = self.people[Role.EDITOR]
+        cases: list[tuple[str, Any, dict[str, Any], bool]] = [
+            ("post", Post, {}, False),
+            ("page", Page, {}, False),
+            ("planned", Post, {"date": later}, False),
+            ("unlisted", Post, {"is_unlisted": True}, False),
+            ("draft", Post, {"status": "draft"}, True),
+            ("trash", Post, {"trashed_at": timezone.now()}, True),
+        ]
+        for role in (Role.CONTRIBUTOR, Role.AUTHOR, Role.EDITOR):
+            user = self.sign_in(role)
+            for name, model, fields, is_open in cases:
+                with self.subTest(name, role=role):
+                    image = self.image(uploaded_by=user)
+                    entry = self.publish(model, image, editor, **fields)
+                    found = self.is_open(image)
+                    entry.delete()
+                    self.assertEqual(found, is_open or role == Role.EDITOR)
+
+    def test_a_post_of_ones_own(self):
+        for role in (Role.CONTRIBUTOR, Role.AUTHOR):
+            with self.subTest(role):
+                user = self.sign_in(role)
+                image = self.image(uploaded_by=user)
+                self.entry(author=user, content=single(image), status="review")
+                self.assertTrue(self.is_open(image))
+                entry = self.publish(Post, image, user)
+                # An editor published the post of a contributor, who no longer edits it.
+                self.assertEqual(self.is_open(image), role == Role.AUTHOR)
+                entry.delete()
+
+    def test_other_places_of_an_image(self):
+        user = self.sign_in(Role.AUTHOR)
+        editor = self.people[Role.EDITOR]
+        image, other = (self.image(uploaded_by=user) for _ in range(2))
+        places: dict[str, tuple[dict[str, Any], bool]] = {
+            "cover": ({"public_cover": {"image": image.pk}}, False),
+            "preview image": ({"card_image": image}, False),
+            # Nobody has published these yet.
+            "working copy": ({"content": single(image)}, True),
+        }
+        for name, (fields, is_open) in places.items():
+            with self.subTest(name):
+                entry = self.publish(Post, other, editor, **fields)
+                found = self.is_open(image)
+                entry.delete()
+                self.assertEqual(found, is_open)
+
+        by_site: dict[str, dict[str, Any]] = {
+            "theme": {"theme_settings": {"default": {"logo": image.pk}}},
+            "background": {"card_background": image, "card_style": Site.CardStyle.BACKGROUND},
+        }
+        for name, fields in by_site.items():
+            with self.subTest(name):
+                Site.objects.filter(pk=self.site.pk).update(**fields)
+                self.assertFalse(self.is_open(image))
+                Site.objects.filter(pk=self.site.pk).update(theme_settings={}, card_style="lines")
+
+    def test_the_same_file_again_fills_no_text(self):
+        described = packet(ALT + CREDIT + STATEMENT)
+        for role in (Role.CONTRIBUTOR, Role.EDITOR):
+            with self.subTest(role):
+                access = Access(self.site, self.people[role].pk, role)
+                image = images.store(access, image_file())
+                entry = self.publish(Post, image, None)
+                again = images.store(access, image_file(xmp=described))
+                self.assertEqual(again, image)
+                again.refresh_from_db()
+                self.assertEqual(bool(again.alt or again.credit_url), role == Role.EDITOR)
+
+                # Nobody sees it any more.
+                entry.delete()
+                images.store(access, image_file(xmp=described))
+                again.refresh_from_db()
+                self.assertTrue(again.alt and again.credit_url)
+                Image.objects.all().delete()

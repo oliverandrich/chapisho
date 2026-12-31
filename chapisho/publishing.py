@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content, crossposting, page_cache, passwords, versions
+from chapisho import content, crossposting, media, page_cache, passwords, versions
 from chapisho.forms import DetailsForm, details_version
 from chapisho.lists import selected
 from chapisho.models import Entry, Image, Post, Site
@@ -61,8 +61,9 @@ def check_alt_texts(access: Access, entry: Entry) -> None:
         "%(number)s image has no alt text yet.", "%(number)s images have no alt text yet.", count
     )
     message = text % {"number": count}
-    # The editor shows no label on an image that this person may not edit.
-    if missing.exclude(pk__in=access.images().values("pk")).exists():
+    # The editor shows no label on the image of somebody else, and the dialog may be locked.
+    is_foreign = missing.exclude(pk__in=access.images().values("pk")).exists()
+    if is_foreign or not all(media.may_edit_texts(access, image) for image in missing):
         message += " " + _("You may not edit all of them. Please ask an editor.")
     raise ValidationError(message)
 

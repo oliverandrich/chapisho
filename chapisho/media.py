@@ -93,13 +93,18 @@ def references(site: Site) -> References:
     return found
 
 
-def shown_now(entry: Entry) -> set[int]:
-    """The images in the working copy, in what readers see, and the preview image."""
+def shown_to_readers(entry: Entry) -> set[int]:
+    """The images of the published text, and the preview image."""
 
     # A draft has no public content.
-    readers = content.with_cover(entry.public_content or {}, entry.public_cover)
-    card = {entry.card_image_id} if entry.card_image_id else set()
-    return entry.image_ids | content.image_ids(readers) | card
+    text = content.with_cover(entry.public_content or {}, entry.public_cover)
+    return content.image_ids(text) | ({entry.card_image_id} if entry.card_image_id else set())
+
+
+def shown_now(entry: Entry) -> set[int]:
+    """The images in the working copy, and those that readers see."""
+
+    return entry.image_ids | shown_to_readers(entry)
 
 
 def uses(
@@ -142,6 +147,26 @@ def shown_by_site(site: Site) -> dict[int, list[str]]:
     if site.uses_background and site.card_background_id:
         found[site.card_background_id].append("card_settings")
     return found
+
+
+def may_edit_texts(access: Access, image: Image) -> bool:
+    """Whether the account may change what the blog says about an image it may use.
+
+    A text of a published image is public at once. So it needs the right to change each place
+    where readers see the image, or will see it on a planned date.
+    """
+
+    if access.may(Right.EDIT_OTHERS):
+        return True
+    if image.pk in shown_by_site(access.site):
+        return False
+    return not any(
+        entry.status == Entry.Status.PUBLISHED
+        and entry.trashed_at is None
+        and image.pk in shown_to_readers(entry)
+        and not access.may_edit(entry)
+        for entry in uses(access.site, [image.pk])[image.pk]
+    )
 
 
 def shown_image(
@@ -230,7 +255,8 @@ def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     """
 
     image = get_object_or_404(access.images().select_related("uploaded_by"), pk=pk)
-    form = ImageForm(request.POST or None, instance=image)
+    is_locked = not may_edit_texts(access, image)
+    form = ImageForm(request.POST or None, instance=image, is_locked=is_locked)
     if form.is_valid():
         form.save()
         if request.get_preferred_type(["text/html", "application/json"]) == "application/json":
@@ -244,6 +270,7 @@ def edit_image(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
     entries, on_site = uses(access.site, [pk])[pk], shown_by_site(access.site)
     context = {
         "form": form,
+        "is_locked": is_locked,
         "is_in_dialog": is_in_dialog,
         "row": shown_image(image, entries, on_site),
         **named_uses(access, image, entries, on_site),
