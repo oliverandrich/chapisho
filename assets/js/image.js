@@ -19,6 +19,14 @@ document.addEventListener("htmx:after:swap", ({ detail }) => {
     if (place?.id === "found" && image.open) image.close();
 });
 
+// Not the event `cancel` of the dialog. Browsers close it anyway if somebody presses the key again.
+document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+
+    const form = dialog()?.open && dialog().querySelector("form");
+    if (form && isChanged(form)) event.preventDefault();
+});
+
 document.addEventListener("click", ({ target }) => {
     const image = dialog();
     if (!image?.open) return;

@@ -100,7 +100,7 @@ class SelectionTest(BrowserTestCase):
         # A click beside the dialog closes it only while nothing is written.
         page.mouse.click(5, 300)
         expect(dialog).to_be_visible()
-        page.keyboard.press("Escape")
+        self.button("Close").click()
         expect(dialog).to_be_hidden()
         page.get_by_role("link", name="tea 3").click()
         expect(dialog.get_by_label("Description")).to_have_value("")
@@ -161,6 +161,25 @@ class SelectionTest(BrowserTestCase):
         page.get_by_role("link", name="tea 1").click()
         expect(dialog.get_by_label("Description")).to_have_value("Fog")
         expect(dialog.get_by_role("alert")).to_have_count(0)
+
+    def test_escape_keeps_a_text_that_nobody_saved(self):
+        page = self.page
+        dialog = page.get_by_role("dialog", name="Image")
+        page.get_by_role("link", name="tea 1").click()
+        expect(dialog).to_be_visible()
+        page.keyboard.press("Escape")
+        expect(dialog).to_be_hidden()
+
+        page.get_by_role("link", name="tea 1").click()
+        dialog.get_by_label("Description").fill("Fog")
+        # Browsers let a page refuse only some of these.
+        for _press in range(4):
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(50)
+        expect(dialog).to_be_visible()
+        expect(dialog.get_by_label("Description")).to_have_value("Fog")
+        dialog.get_by_role("button", name="Close").click()
+        expect(dialog).to_be_hidden()
 
     def test_an_image_deleted_meanwhile_opens_no_dialog(self):
         Image.objects.get(name="tea 1").delete()

@@ -632,6 +632,9 @@ class BlockTest(EditorCase):
         dialog.get_by_role("button", name="Save changes").click()
         expect(dialog.get_by_text("The link needs a text.")).to_be_visible()
         page.mouse.click(5, 300)
+        for _press in range(4):
+            page.keyboard.press("Escape")
+            page.wait_for_timeout(50)
         expect(dialog.get_by_label("Description")).to_have_value("Fog at sea")
 
         # So it does while somebody is signed out.
