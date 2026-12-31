@@ -22,6 +22,7 @@ from chapisho.administration import TASK_TITLES, error_line
 from chapisho.invitations import invite, open_invitations
 from chapisho.models import Installation, Membership, Post, Site, User
 from chapisho.schedules import DEFAULT_SCHEDULES, create_default_schedules
+from chapisho.tasks import StaleTaskError
 from tests.entries import make_entry
 from tests.utils import tasks_of_the_project
 
@@ -354,6 +355,27 @@ class FailuresTest(AdministrationCase):
             with self.subTest(until=until):
                 response = self.client.post(f"{FAILURES}delete/", {"until": until})
                 self.assertEqual(response.status_code, 400)
+
+    def test_an_interrupted_task_is_explained(self):
+        def interrupted(path: str) -> None:
+            DBTaskResult.objects.all().delete()
+            result = self.add("", "RUNNING")
+            result.task_path = path
+            result.save()
+            result.set_failed(StaleTaskError("RUNNING for more than 60 minutes"))
+
+        interrupted("chapisho.reactions.read_notifications")
+        page = self.client.get(FAILURES)
+        text = "Interrupted, probably by a restart. The task runs again by itself."
+        self.assertContains(page, text)
+        # The whole text keeps the error.
+        self.assertContains(page, "StaleTaskError", count=1)
+
+        # Nothing starts this one again.
+        interrupted("chapisho.references.load_title")
+        page = self.client.get(FAILURES)
+        self.assertContains(page, "Interrupted, probably by a restart.")
+        self.assertNotContains(page, "runs again")
 
     def test_the_summary_is_the_line_that_names_the_error(self):
         for path, traceback, expected in (

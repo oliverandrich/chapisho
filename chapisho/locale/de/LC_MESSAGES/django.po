@@ -3435,6 +3435,12 @@ msgstr "Was im Hintergrund schiefgegangen ist. Jeder Eintrag verschwindet nach z
 msgid "Delete the failure of “%(title)s”"
 msgstr "Fehler von „%(title)s“ löschen"
 
+msgid "Interrupted, probably by a restart. The task runs again by itself."
+msgstr "Unterbrochen, vermutlich durch einen Neustart. Die Aufgabe läuft von selbst wieder."
+
+msgid "Interrupted, probably by a restart."
+msgstr "Unterbrochen, vermutlich durch einen Neustart."
+
 msgid "No task has failed in the last two weeks."
 msgstr "In den letzten zwei Wochen ist keine Aufgabe fehlgeschlagen."
 

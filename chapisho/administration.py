@@ -33,6 +33,7 @@ from chapisho.invitations import withdraw_of_sender
 from chapisho.models import Installation, Membership, User
 from chapisho.rhythms import RhythmForm, describe
 from chapisho.schedules import DEFAULT_SCHEDULES
+from chapisho.tasks import StaleTaskError
 
 logger = structlog.get_logger(__name__)
 
@@ -68,6 +69,13 @@ TASK_TITLES = {
     "chapisho.tasks.prune_versions": gettext_lazy("Delete old versions from writing"),
     "chapisho.tasks.update_pages": gettext_lazy("Update the pages of all blogs"),
     "pictures.tasks.process_picture_with_django_tasks": gettext_lazy("Scale an image"),
+}
+# Those with a schedule, and those that one of them starts at each run.
+REPEATED = {
+    *(task.module_path for task, _cron in DEFAULT_SCHEDULES),
+    "chapisho.page_files.update_pages_of",
+    "chapisho.reactions.look_at_status",
+    "chapisho.reactions.read_notifications",
 }
 
 # What a person should know before they choose a slower rhythm.
@@ -179,6 +187,16 @@ def task_title(path: str, fallback: str = "") -> str:
     return str(TASK_TITLES.get(path, fallback or path))
 
 
+def failure_text(result: DBTaskResult) -> str:
+    """What went wrong, for the list. The whole traceback stands below it."""
+
+    if result.exception_class_path != f"{StaleTaskError.__module__}.{StaleTaskError.__name__}":
+        return error_line(result)
+    if result.task_path in REPEATED:
+        return _("Interrupted, probably by a restart. The task runs again by itself.")
+    return _("Interrupted, probably by a restart.")
+
+
 def error_line(result: DBTaskResult) -> str:
     """The line of the traceback that names the error. A message may have several lines."""
 
@@ -279,7 +297,7 @@ def task_failures(request: HttpRequest) -> HttpResponse:
     newest = found.first()
     context = {
         "page": page,
-        "rows": [(task_title(each.task_path), each, error_line(each)) for each in page],
+        "rows": [(task_title(each.task_path), each, failure_text(each)) for each in page],
         "until": newest.finished_at.isoformat() if newest and newest.finished_at else "",
     }
     return render(request, "studio/task_failures.html", context)

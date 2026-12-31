@@ -706,7 +706,7 @@ Accepted invitations stay as the record of who invited whom.
 `<package>/administration.py` holds the pages for superadmins alone: all accounts and the background tasks.
 Its views use `@administration_view(page)`, which asks for a passkey confirmation and renews it with each request.
 Nobody changes their own account there, so one superadmin always remains.
-A new task needs a title in `TASK_TITLES` there.
+A new task needs a title in `TASK_TITLES` there, and a place in `REPEATED` if a scheduled task starts it at each run.
 The sidebar counts the failed tasks until somebody deletes them on the page of failures.
 `<package>/rhythms.py` turns the common times of a task into a cron expression and back.
 Django's admin has no URL. It stays installed without autodiscovery, since two packages import from it.
