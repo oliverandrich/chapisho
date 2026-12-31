@@ -742,6 +742,7 @@ Its header lists the variables the deploy checks require.
 CI starts it through `docker/smoke-test.sh` and checks `/health/ready` and the login page.
 In the image, the app may write to `/data` and `/app/logs` alone. The smoke test checks that too.
 A tag such as `v1.2.0` publishes the image to ghcr.io as `1.2.0`, `1.2` and `latest`, through `.github/workflows/release.yml`.
+That workflow runs the jobs of `ci.yml` first and publishes nothing if one fails.
 A pre-release tag such as `v1.3.0-rc.1` publishes only `1.3.0-rc.1`.
 The image's build context holds no `.git`, so `release.yml` passes the tag's version as the build argument `VERSION`.
 Deployments run behind Caddy, which terminates TLS and compresses pages.
