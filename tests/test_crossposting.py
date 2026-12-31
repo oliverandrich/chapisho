@@ -148,6 +148,23 @@ class SharingCase(PublishingCase):
         return MastodonStatus.objects.get()
 
 
+class AccountTest(SharingCase):
+    def test_only_the_same_account_has_a_status(self):
+        def status(**fields: Any) -> MastodonStatus:
+            values = {"site": self.site, "server": HOST, "username": "ada"} | fields
+            return MastodonStatus.objects.create(**values)
+
+        own = status()
+        others = [
+            status(username="bob"), status(server="other.example"), status(site=self.other_site),
+        ]  # fmt: skip
+        self.assertEqual(list(self.account.statuses()), [own])
+        self.assertEqual(own.account, self.account)
+        for other in others:
+            with self.subTest(status=str(other.pk)):
+                self.assertIsNone(other.account)
+
+
 class PublishTest(SharingCase):
     def test_a_published_post_appears_at_once(self):
         self.share()

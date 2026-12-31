@@ -78,11 +78,8 @@ def collect_reactions() -> None:
     for account in MastodonAccount.objects.all():
         read_notifications.enqueue(account.pk)
 
-        shared = MastodonStatus.objects.filter(
+        shared = account.statuses().filter(
             Q(look_at=None) | Q(look_at__lte=now),
-            site=account.site_id,
-            server=account.server,
-            username=account.username,
             post__trashed_at=None,
             post__isnull=False,
         )
@@ -154,12 +151,8 @@ def store_notification(account: MastodonAccount, found: dict[str, Any]) -> None:
 def shared_post(account: MastodonAccount, number: str) -> Post | None:
     """The post whose status has this number."""
 
-    same = Q(
-        mastodon_status__server=account.server,
-        mastodon_status__username=account.username,
-        mastodon_status__status_id=number,
-    )
-    return Post.everything.filter(same, site=account.site_id).first() if number else None
+    same = account.statuses().filter(status_id=number)
+    return Post.everything.filter(mastodon_status__in=same).first() if number else None
 
 
 def post_of(account: MastodonAccount, number: str) -> Post | None:
@@ -192,9 +185,7 @@ def look_at_status(pk: int) -> None:
     if not due.update(look_at=now + pause(status.post, now)):
         return
 
-    account = MastodonAccount.objects.filter(
-        site=status.site_id, server=status.server, username=status.username
-    ).first()
+    account = status.account
     if account is None:
         return
 

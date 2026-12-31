@@ -144,9 +144,7 @@ def send_status(pk: int) -> None:
 
     # A change meanwhile sets a new date, and with it another request.
     unchanged = same.filter(due_at=next_at)
-    account = MastodonAccount.objects.filter(
-        site=status.site_id, server=status.server, username=status.username
-    ).first()
+    account = status.account
     try:
         if account and status.sent_at and not status.status_id:
             adopt(account, status)

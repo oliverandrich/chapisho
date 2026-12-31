@@ -45,13 +45,7 @@ def mastodon_settings(request: HttpRequest, access: Access) -> HttpResponse:
 
     refused = MastodonStatus.objects.none()
     if account:
-        # Those of a former account do not concern this one.
-        refused = MastodonStatus.objects.filter(
-            site=access.site,
-            server=account.server,
-            username=account.username,
-            problem=MastodonStatus.Problem.ACCESS,
-        )
+        refused = account.statuses().filter(problem=MastodonStatus.Problem.ACCESS)
     context = credit_context(account) | {
         "account": account,
         "form": form,

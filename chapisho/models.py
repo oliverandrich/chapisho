@@ -541,6 +541,13 @@ class MastodonAccount(models.Model):
 
         return f"@{self.username}@{self.server}"
 
+    def statuses(self) -> models.QuerySet[MastodonStatus]:
+        """Those of this account, without those of a former one of the blog."""
+
+        return MastodonStatus.objects.filter(
+            site=self.site_id, server=self.server, username=self.username
+        )
+
 
 class Membership(models.Model):
     """The role of an account on one site. Superusers need none."""
@@ -1634,6 +1641,14 @@ class MastodonStatus(models.Model):
 
     def __str__(self) -> str:
         return self.url or str(self.key)
+
+    @property
+    def account(self) -> MastodonAccount | None:
+        """The one that sent it, while the blog is connected to it."""
+
+        return MastodonAccount.objects.filter(
+            site=self.site_id, server=self.server, username=self.username
+        ).first()
 
     @property
     def source(self) -> str:

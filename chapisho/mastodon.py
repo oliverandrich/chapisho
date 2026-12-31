@@ -179,12 +179,7 @@ def replace_account(site: Site, fields: dict[str, str]) -> None:
 def resume(account: MastodonAccount) -> None:
     """Send again what the former access of the same account did not admit."""
 
-    lost = MastodonStatus.objects.filter(
-        site=account.site_id,
-        server=account.server,
-        username=account.username,
-        problem=MastodonStatus.Problem.ACCESS,
-    )
+    lost = account.statuses().filter(problem=MastodonStatus.Problem.ACCESS)
     # The server forgets images that no status shows for a day.
     lost.filter(status_id="").update(media={})
     lost.update(problem="", due_at=timezone.now(), tries=0)
