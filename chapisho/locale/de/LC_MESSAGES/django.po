@@ -3274,6 +3274,9 @@ msgstr "Alte Vorschaubilder löschen"
 msgid "Delete unused images of other sites"
 msgstr "Unbenutzte Bilder anderer Websites löschen"
 
+msgid "Delete expired sessions"
+msgstr "Abgelaufene Sitzungen löschen"
+
 msgid "Delete files of former releases"
 msgstr "Dateien früherer Releases löschen"
 

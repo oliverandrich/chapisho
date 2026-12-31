@@ -57,6 +57,7 @@ TASK_TITLES = {
     "chapisho.tasks.prune_account_links": gettext_lazy("Delete expired invitations"),
     "chapisho.tasks.prune_cards": gettext_lazy("Delete old preview images"),
     "chapisho.tasks.prune_fetched_images": gettext_lazy("Delete unused images of other sites"),
+    "chapisho.tasks.prune_sessions": gettext_lazy("Delete expired sessions"),
     "chapisho.tasks.prune_static_files": gettext_lazy("Delete files of former releases"),
     "chapisho.tasks.prune_stream_events": gettext_lazy("Delete old live updates"),
     "chapisho.tasks.prune_task_results": gettext_lazy("Delete old results of tasks"),

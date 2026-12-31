@@ -3,6 +3,8 @@ from datetime import timedelta
 
 from environs import EnvValidationError
 from django.conf import settings
+from django.contrib.sessions.backends.db import SessionStore
+from django.contrib.sessions.models import Session
 from django.tasks import TaskResultStatus, task_backends
 from django.tasks.backends.immediate import ImmediateBackend
 from django.test import SimpleTestCase, TestCase, override_settings
@@ -16,6 +18,7 @@ from chapisho.tasks import (
     StaleTaskError,
     fail_stale_tasks,
     prune_account_links,
+    prune_sessions,
     prune_stream_events,
     prune_task_results,
 )
@@ -190,3 +193,17 @@ class PruneAccountLinksTest(TestCase):
 
         self.assertCountEqual(Invitation.objects.all(), [accepted, pending])
         self.assertCountEqual(AddressRequest.objects.all(), [request])
+
+
+class PruneSessionsTest(TestCase):
+    def test_deletes_expired_sessions_alone(self):
+        keys = []
+        for days in (-1, 1):
+            session = SessionStore()
+            session["of"] = days
+            session.set_expiry(timezone.now() + timedelta(days=days))
+            session.save()
+            keys.append(session.session_key)
+
+        prune_sessions.func()
+        self.assertEqual([each.session_key for each in Session.objects.all()], [keys[1]])

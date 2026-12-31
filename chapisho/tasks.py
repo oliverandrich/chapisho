@@ -92,6 +92,13 @@ def prune_stream_events() -> None:
 
 
 @task
+def prune_sessions() -> None:
+    """Delete expired sessions. Each visit of the login page adds one."""
+
+    call_command("clearsessions", verbosity=0)
+
+
+@task
 def prune_account_links() -> None:
     """Delete invitations nobody accepted in time and address requests nobody confirmed."""
 

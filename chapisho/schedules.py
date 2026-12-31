@@ -29,6 +29,7 @@ DEFAULT_SCHEDULES = [
     (announcing.announce_links, "*/5 * * * *"),
     (crossposting.share_posts, "* * * * *"),
     (reactions.collect_reactions, "*/5 * * * *"),
+    (tasks.prune_sessions, "25 4 * * *"),
     (tasks.prune_unchecked_mentions, "20 4 * * *"),
     (tasks.prune_cards, "40 4 * * *"),
     (tasks.prune_fetched_images, "45 4 * * *"),
