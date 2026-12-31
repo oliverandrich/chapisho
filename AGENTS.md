@@ -203,6 +203,7 @@ A date in the text needs `localized()` from `blog.py` around `content.render()`,
 `bookmarks.py` reads a page of another site for a card. Its image never stands for the own post.
 Only a page shows the card. `content.render()` without `on_page` writes its words, for feeds and for Markdown.
 `sharing.py` chooses the image that other sites show with a link, and `cards.py` crops or draws it.
+Tags, series and authors have a card with their name, at an address of its own. All other lists show that of the site.
 Its `thumbnails()` chooses the images in the studio's lists, where a drawn card never shows.
 `assets/js/editor/card.mjs` shows the same image and texts in the details panel, for the draft.
 `share_title` and `share_description` replace the texts of a shared link, never those on the page.

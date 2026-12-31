@@ -411,7 +411,8 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
         yield "search", frame | nothing | shown
 
     items = [{key: each[key] for key in ("kind", "title", "url", "date", "lead")} for each in posts]
-    yield "series", frame | {"series": {"name": "Example", "description": text}, "parts": items}
+    series = {"name": "Example", "url": link["url"], "description": text}
+    yield "series", frame | {"series": series, "parts": items}
 
     reply = {
         "name": "Example", "url": link["url"], "title": "Example", "warning": "Example",

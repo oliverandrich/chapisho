@@ -2,6 +2,7 @@
 """Series of posts: their parts, the box in a post, the page on the blog and those in the studio."""
 
 import json
+import re
 from datetime import timedelta
 from typing import Any, cast
 
@@ -9,6 +10,7 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
+from chapisho import sharing
 from chapisho.blog import series_box
 from chapisho.models import Image, Membership, Page, Post, Series, Site, User
 from tests.entries import make_entry, save_both, update_draft
@@ -180,6 +182,29 @@ class PageTest(SeriesCase):
                 self.assertIn("Along the coast</p>", page)
                 self.assertLess(page.index(">One</a>"), page.index(">Two</a>"))
                 self.assertEqual(Site.objects.get(slug="ada").theme_error, "")
+
+    def test_the_preview_image(self):
+        def card() -> str:
+            page = self.get("/series/walks/").content.decode()
+            [path] = re.findall(r'property="og:image" content="[^"]*?(/card/[^"]+)"', page)
+            return path
+
+        part = self.part("One")
+        old = card()
+        self.assertTrue(old.startswith("/card/series/walks/"))
+        response = self.get(old)
+        self.assertEqual((response.status_code, response["Content-Type"]), (200, "image/jpeg"))
+        self.assertEqual(sharing.series_card(self.site, Series.objects.get()).title, "Walks")
+
+        # Another name needs another image, and the old address leads there.
+        Series.objects.update(name="Hikes")
+        self.assertNotEqual(card(), old)
+        self.assertRedirects(self.get(old), card(), fetch_redirect_response=False)
+
+        # Its name may belong to a hidden post alone.
+        self.assertEqual(self.get(old, host="bob.example").status_code, 404)
+        part.publish(timezone.now() + timedelta(days=1))
+        self.assertEqual(self.get(old).status_code, 404)
 
     def test_a_series_without_public_parts_does_not_exist(self):
         self.part("Later", date=timezone.now() + timedelta(days=1))

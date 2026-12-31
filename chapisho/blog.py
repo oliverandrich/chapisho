@@ -286,6 +286,9 @@ def card_url(card: Card, data: dict[str, Any]) -> str:
     if "tag" in data:
         slug = data["tag"]["url"].strip("/").rpartition("/")[2]
         return reverse("tag_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
+    if "series" in data:
+        slug = data["series"]["url"].strip("/").rpartition("/")[2]
+        return reverse("series_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
     if "author" in data:
         slug = data["author"]["url"].strip("/").rpartition("/")[2]
         return reverse("author_card", args=[slug, card.key], urlconf=BLOG_URLCONF)
@@ -645,6 +648,14 @@ def tag_data(tag: Tag) -> dict[str, str]:
         "name": tag.name,
         "url": list_url("tag", 1, tag.slug),
         "description": Markup(tag.description_html),
+    }
+
+
+def series_data(series: Series) -> dict[str, str]:
+    return {
+        "name": series.name,
+        "url": list_url("series", 1, series.slug),
+        "description": Markup(series.description_html),
     }
 
 
@@ -1252,12 +1263,13 @@ def series(request: SiteRequest, slug: str) -> HttpResponse:
 
     shown = first_images(request.current_site, parts)
     data = {
-        "series": {"name": found.name, "description": Markup(found.description_html)},
+        "series": series_data(found),
         "parts": [
             archive_data(post, shown.get(post.pk)) | {"lead": post.excerpt} for post in parts
         ],
     }
-    return blog_page(request, "series", data, card=sharing.site_card(request.current_site))
+    card = sharing.series_card(request.current_site, found)
+    return blog_page(request, "series", data, card=card)
 
 
 def first_images(site: Site, posts: Iterable[Post]) -> dict[int, content.Picture]:
@@ -1417,6 +1429,16 @@ def tag_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
 
     card = sharing.tag_card(request.current_site, found)
     return sharing.card_response(card, key, card_url(card, {"tag": tag_data(found)}))
+
+
+@require_safe
+def series_card(request: SiteRequest, slug: str, key: str) -> HttpResponse:
+    found = get_object_or_404(Series, site=request.current_site, slug=slug)
+    if not Post.objects.filter(series=found).public().exists():
+        raise Http404
+
+    card = sharing.series_card(request.current_site, found)
+    return sharing.card_response(card, key, card_url(card, {"series": series_data(found)}))
 
 
 @require_safe

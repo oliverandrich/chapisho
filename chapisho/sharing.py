@@ -15,7 +15,7 @@ from django.utils.translation import gettext as _
 from chapisho import cards, content
 from chapisho.cards import Card
 from chapisho.images import DAMAGED, picture
-from chapisho.models import Entry, Image, Post, PostDetails, Site, Tag, Text, User
+from chapisho.models import Entry, Image, Post, PostDetails, Series, Site, Tag, Text, User
 
 ONE_YEAR = 60 * 60 * 24 * 365
 
@@ -51,6 +51,10 @@ def site_card(site: Site) -> Card:
 
 def tag_card(site: Site, tag: Tag) -> Card:
     return titled_card(site, tag.name, tag.slug)
+
+
+def series_card(site: Site, series: Series) -> Card:
+    return titled_card(site, series.name, series.slug)
 
 
 def author_card(site: Site, author: User) -> Card:

@@ -156,7 +156,7 @@ class WrittenTest(PageFilesCase):
 
         names = self.names()
         # One of each kind, or the test would say nothing about it.
-        for start in ("card/entry/", "card/tag/", "card/author/", "series/trip/", "about/"):
+        for start in ("card/entry/", "card/tag/", "card/author/", "card/series/", "about/"):
             self.assertTrue([name for name in names if name.startswith(start)], start)
         self.assertTrue([name for name in names if re.fullmatch(r"card/[\w-]+\.jpg", name)])
 

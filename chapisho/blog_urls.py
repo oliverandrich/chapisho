@@ -44,6 +44,7 @@ urlpatterns = [
     path("photos/page/<int:number>/", blog.photos, name="photos_page"),
     path("card/<str:key>.jpg", blog.site_card, name="site_card"),
     path("card/tag/<slug:slug>/<str:key>.jpg", blog.tag_card, name="tag_card"),
+    path("card/series/<slug:slug>/<str:key>.jpg", blog.series_card, name="series_card"),
     path("card/author/<slug:slug>/<str:key>.jpg", blog.author_card, name="author_card"),
     path("card/entry/<slug:address>/<str:key>.jpg", blog.entry_card, name="entry_card"),
     path("preview/theme/<str:token>/", preview.theme_preview, name="theme_preview"),

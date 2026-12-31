@@ -23,7 +23,7 @@ CLOSED = {
     *("atom", "kind_atom", "tag_atom", "author_atom"),
     *("json", "kind_json", "tag_json", "author_json"),
     *("sitemap", "llms", "entry_markdown", "webmention", "site_card", "tag_card"),
-    "author_card",
+    *("series_card", "author_card"),
     "favicon",
 }
 # Open for posts that only their link reaches, with a password of their own or without one.
