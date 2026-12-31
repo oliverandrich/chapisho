@@ -18,8 +18,10 @@ from urllib.parse import quote
 
 from babel import Locale, UnknownLocaleError
 from django.conf import settings
+from django.core.exceptions import SuspiciousFileOperation
 from django.templatetags.static import static
 from django.utils import timezone
+from django.utils._os import safe_join
 from django.utils.formats import date_format, get_format
 from django.utils.translation import get_language
 from liquid import (
@@ -406,7 +408,12 @@ class Theme:
     def asset_url(self, _context: FilterContext, file: object) -> str:
         if not self.address:
             return static(f"themes/{self.folder.name}/{file}")
-        if not (self.folder / "assets" / str(file)).is_file():
+        try:
+            is_there = Path(safe_join(self.folder / "assets", str(file))).is_file()
+        except SuspiciousFileOperation:
+            # The same answer as for a missing file, or a theme could look for others.
+            is_there = False
+        if not is_there:
             raise LookupError(f"The file assets/{file} is missing.")
         return f"{self.address}{quote(str(file))}"
 

@@ -689,6 +689,16 @@ class AssetTest(UploadCase):
         for version in ("..", "x", "0" * 32):
             self.assertEqual(self.asset("theme.css", version).status_code, 404, version)
 
+    def test_a_template_learns_nothing_about_other_files(self):
+        found = theme.Theme(self.root / self.version, "/theme/x/")
+        messages = set()
+        for file in ("../theme.json", "../nothing.json", "/etc/passwd", "/etc/nothing"):
+            with self.subTest(file), self.assertRaises(LookupError) as caught:
+                found.asset_url(mock.Mock(), file)
+            messages.add(str(caught.exception).replace(file, ""))
+        self.assertEqual(messages, {"The file assets/ is missing."})
+        self.assertEqual(found.asset_url(mock.Mock(), "theme.css"), "/theme/x/theme.css")
+
     def test_a_blog_with_a_password_shows_its_form_in_the_theme(self):
         type(self.site).objects.update(password=make_password("secret"))
         self.assertEqual(self.asset("theme.css").status_code, 200)
