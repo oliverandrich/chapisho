@@ -27,6 +27,9 @@ IMAGE_SECONDS = 15
 # As many as a post on Mastodon or Bluesky usually has.
 MAX_IMAGES = 4
 NAME_LENGTH = 100
+# With the names of its emojis, which Mastodon does not count.
+MAX_NAME = 2000
+MAX_EMOJIS = 100
 TITLE_LENGTH = 200
 # Longer ones are articles. They get a link card.
 TEXT_LENGTH = 10_000
@@ -165,15 +168,11 @@ def mastodon(match: re.Match, deadline: float, *, is_origin: bool = False) -> So
         raise ValueError("The post is not public.")
 
     account = status["account"]
-    name = account["display_name"]
-    for emoji in account["emojis"]:
-        # An image that only this server knows.
-        name = name.replace(f":{emoji['shortcode']}:", "")
     handle = f"@{account['username']}"
     return SocialPost(
         url=f"https://{origin['host']}/{origin['author']}/{origin['post']}",
         provider="mastodon",
-        name=line(name) or handle,
+        name=line(name_of(account)) or handle,
         handle=line(handle),
         published=line(status["created_at"]),
         parts=parts_of(parse(status["content"].encode("utf-8", "ignore"), Message())),
@@ -192,6 +191,16 @@ def mastodon(match: re.Match, deadline: float, *, is_origin: bool = False) -> So
         is_sensitive=bool(status.get("sensitive")),
         preview=preview_of(status.get("card") or {}, "url", "image"),
     )
+
+
+def name_of(account: dict[str, Any]) -> str:
+    """What an account on Mastodon calls itself, without the images that only its server knows."""
+
+    # Each emoji reads the whole name, and strangers decide about both.
+    name = account["display_name"][:MAX_NAME]
+    for emoji in account["emojis"][:MAX_EMOJIS]:
+        name = name.replace(f":{emoji['shortcode']}:", "")
+    return name
 
 
 def bluesky(match: re.Match, deadline: float) -> SocialPost:
@@ -320,24 +329,27 @@ class Parts:
     """Collects the text of a post. Two pieces with the same link become one."""
 
     def __init__(self) -> None:
-        self.found: list[dict[str, str]] = []
+        # The address of each link, or "", with its texts. Joined at the end, since adding to a
+        # text copies all of it.
+        self.found: list[tuple[str, list[str]]] = []
 
     def add(self, text: str, url: str = "") -> None:
         text = content.UNSTORABLE.sub("", text)
         url = safe_address(url)
-        if self.found and self.found[-1]["url"] == url:
-            self.found[-1]["text"] += text
+        if self.found and self.found[-1][0] == url:
+            self.found[-1][1].append(text)
         elif text:
-            self.found.append({"text": text, "url": url})
+            self.found.append((url, [text]))
 
     def finished(self) -> list[dict[str, str]]:
         """The pieces, without blanks at both ends."""
 
-        for part in self.found[:1]:
+        parts = [{"text": "".join(texts), "url": url} for url, texts in self.found]
+        for part in parts[:1]:
             part["text"] = part["text"].lstrip()
-        for part in self.found[-1:]:
+        for part in parts[-1:]:
             part["text"] = part["text"].rstrip()
-        return [part for part in self.found if part["text"]]
+        return [part for part in parts if part["text"]]
 
 
 def parts_of(root: Element) -> list[dict[str, str]]:

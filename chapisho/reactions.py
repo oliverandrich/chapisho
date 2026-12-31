@@ -34,7 +34,7 @@ from chapisho.models import (
     Post,
     status_source,
 )
-from chapisho.social_posts import parts_of, safe_address
+from chapisho.social_posts import name_of, parts_of, safe_address
 
 logger = structlog.get_logger(__name__)
 Kind, Status = Mention.Kind, Mention.Status
@@ -338,10 +338,7 @@ class Reactions:
             fetch_avatar.enqueue(self.post.site_id, person, found)
 
     def author(self, person: dict[str, Any]) -> dict[str, Any]:
-        name = person["display_name"]
-        for emoji in person["emojis"]:
-            # An image that only this server knows.
-            name = name.replace(f":{emoji['shortcode']}:", "")
+        name = name_of(person)
         handle = text_of(person, "acct").lower()
         if "@" not in handle:
             handle = f"{handle}@{self.account.server}"

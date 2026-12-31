@@ -2,6 +2,7 @@
 """Posts of other people in a post. The server reads them once and shows a card of its own."""
 
 import json
+import time
 from email.message import Message
 from unittest import mock
 
@@ -10,6 +11,7 @@ from django.utils import timezone, translation
 
 from chapisho import content, outbound, social_posts
 from chapisho.content import ContentError, Picture, render
+from chapisho.microformats import parse
 from chapisho.models import Image
 from chapisho.outbound import Answer
 from tests.test_embeds import JPEG, Provider, VideoCase, details
@@ -310,6 +312,23 @@ WORDS = (
 
 
 class HostileTest(SimpleTestCase):
+    """Answers that are built to take long. An honest one takes milliseconds."""
+
+    def test_a_text_of_many_lines(self):
+        page = parse(b"a<br>" * 200_000, Message())
+        start = time.process_time()
+        [part] = social_posts.parts_of(page)
+        self.assertLess(time.process_time() - start, 0.8)
+        self.assertEqual(len(part["text"]), 399_999)
+
+    def test_a_name_with_many_emojis(self):
+        emojis = [{"shortcode": f"x{number}"} for number in range(30_000)]
+        account = {"display_name": "Ada :x1:" + ":a" * 300_000, "emojis": emojis}
+        start = time.process_time()
+        name = social_posts.name_of(account)
+        self.assertLess(time.process_time() - start, 0.5)
+        self.assertTrue(name.startswith("Ada :a:a"))
+
     def test_an_answer_with_deep_json(self):
         for url in (MASTODON, BLUESKY, X):
             with (
