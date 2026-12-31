@@ -22,6 +22,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from chapisho import content, encryption, outbound
+from chapisho.hosts import covering_hosts
 from chapisho.models import MastodonAccount, MastodonStatus, Site
 from chapisho.rights import Access
 from chapisho.social_posts import safe_address
@@ -198,6 +199,31 @@ def read_account(server: str, token: str) -> dict[str, str]:
     address = found.get("url")
     url = safe_address(address) if isinstance(address, str) else ""
     return {"username": username, "url": url or f"https://{server}/@{username}"}
+
+
+def allows_credit(account: MastodonAccount, domain: str) -> bool:
+    """Whether the server names the account below links to this domain."""
+
+    token = encryption.decrypt(account.token)
+    if token is None:
+        return False
+    try:
+        found = call(account.server, "/api/v1/accounts/verify_credentials", token=token)
+    except MastodonError:
+        return False
+
+    # Mastodon has the list since version 4.4. It counts everything below a domain too.
+    source = found.get("source")
+    allowed = source.get("attribution_domains") if isinstance(source, dict) else None
+    # The first one is the domain with "www.", which Mastodon does not add.
+    _www, *hosts = covering_hosts(domain)
+    return isinstance(allowed, list) and any(host in allowed for host in hosts)
+
+
+def verification_url(server: str) -> str:
+    """The page of Mastodon where somebody allows the domains."""
+
+    return f"https://{server}/settings/verification"
 
 
 def end_access(account: MastodonAccount) -> None:

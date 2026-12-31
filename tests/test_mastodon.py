@@ -80,6 +80,64 @@ class ConnectionCase(StudioCase):
         return MastodonAccount.objects.get(site=self.ada)
 
 
+class CreditTest(ConnectionCase):
+    """Whether Mastodon may name the account below links to the blog."""
+
+    def setUp(self):
+        super().setUp()
+        self.connect()
+        self.address = reverse("mastodon_credit", args=["ada"])
+        self.host = "blog.ada.example"
+        self.ada.domains.all().delete()
+        self.ada.domains.create(host=self.host, is_primary=True)
+
+    def allow(self, domains: Any) -> None:
+        found = {"username": "ada", "source": {"attribution_domains": domains}}
+        self.server.answers["/api/v1/accounts/verify_credentials"] = (200, found)
+
+    def test_the_page_tells_what_to_do(self):
+        self.server.requests.clear()
+        response = self.client.get(self.page)
+        self.assertContains(response, f"https://{HOST}/settings/verification")
+        self.assertContains(response, self.host)
+        self.assertContains(response, f'hx-get="{self.address}"')
+        # The page does not wait for the server.
+        self.assertEqual(self.server.requests, [])
+
+        self.ada.domains.all().delete()
+        self.assertNotContains(self.client.get(self.page), "settings/verification")
+        self.assertEqual(self.client.get(self.address).status_code, 404)
+
+    def test_an_account_that_allows_the_domain(self):
+        for domains, is_allowed in (
+            ([self.host], True),
+            # Mastodon counts everything below a domain.
+            (["other.example", "ada.example"], True),
+            ([], False),
+            (["b.ada.example", "da.example", f"www.{self.host}"], False),
+            ([None, 7], False),
+            ("ada.example", False),
+        ):
+            with self.subTest(domains=domains):
+                self.allow(domains)
+                response = self.client.get(self.address)
+                self.assertEqual("settings/verification" not in response.text, is_allowed)
+                self.assertContains(response, self.host)
+        self.assertEqual(self.server.requests[-1][2], TOKEN)
+
+    def test_a_server_that_tells_nothing(self):
+        for answer in ((500, b""), (401, {}), (200, {}), (200, {"source": []})):
+            with self.subTest(answer=answer):
+                self.server.answers["/api/v1/accounts/verify_credentials"] = answer
+                self.assertContains(self.client.get(self.address), "settings/verification")
+
+    def test_only_with_an_account_and_the_right(self):
+        MastodonAccount.objects.all().delete()
+        self.assertEqual(self.client.get(self.address).status_code, 404)
+        Membership.objects.update(role="editor")
+        self.assertEqual(self.client.get(self.address).status_code, 403)
+
+
 class ConnectTest(ConnectionCase):
     def test_the_way_to_the_server_and_back(self):
         asked = self.start()

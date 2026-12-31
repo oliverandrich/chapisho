@@ -358,7 +358,8 @@ def sample_pages(site: Site) -> Generator[tuple[str, dict[str, Any]]]:
         "is_unlisted": False, "is_start_page": False, "title": "Example", "url": "/example/",
         "address": "example", "date": now, "updated": now, "images": [PICTURE],
         "reference": link | {"kind": "reply", "host": "example.org"},
-        "author": {"name": "Example", "bio": "Text", "photo": PICTURE["src"], "links": [icon_link]},
+        "author": {"name": "Example", "bio": "Text", "photo": PICTURE["src"], "links": [icon_link],
+                   "handle": "@example@example.org"},
         "cover": PICTURE | {"caption": "Example"}, "content": text, "lead": "Text",
         "excerpt": "Text", "description": "Text", "share_title": "", "minutes": 2, "tags": [tag],
     }  # fmt: skip

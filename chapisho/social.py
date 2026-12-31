@@ -55,7 +55,7 @@ SERVICES = {
 }
 
 # They have addresses like those of Mastodon, which runs on any host.
-OTHERS = {"medium.com", "tiktok.com"}
+OTHERS = {"medium.com", "substack.com", "tiktok.com"}
 
 
 def service(name: str) -> Service:
@@ -80,6 +80,15 @@ def detect(url: str) -> str:
 
     is_handle = re.fullmatch(r"/@[^/@]+(@[^/@]+)?/?", parts.path)
     return "mastodon" if is_handle and not hosts & OTHERS else "website"
+
+
+def handle(url: str) -> str:
+    """The name of a person on Mastodon, such as "@ada@chaos.social", or "" for another address."""
+
+    # The page of somebody on another server names that server too.
+    found = re.fullmatch(r"/(@\w[\w.-]*)(@[\w.-]+)?/?", urlsplit(url).path, re.ASCII)
+    host = host_name(url)
+    return f"{found[1]}{found[2] or f'@{host}'}" if found and host else ""
 
 
 def profile_url(typed: str) -> str:

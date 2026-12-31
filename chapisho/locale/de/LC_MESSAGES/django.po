@@ -3476,3 +3476,24 @@ msgstr "Nächstes Bild"
 
 msgid "Archive"
 msgstr "Archiv"
+
+msgid "%(account)s allows %(domain)s, so Mastodon names the account below links to your blog."
+msgstr "%(account)s erlaubt %(domain)s, daher nennt Mastodon das Konto unter Links zu deinem Blog."
+
+msgid "Mastodon can name %(account)s below links to your blog, once the account allows it. Add this domain on Mastodon under “Websites allowed to credit you”:"
+msgstr "Mastodon kann %(account)s unter Links zu deinem Blog nennen, sobald das Konto es erlaubt. Trag dazu diese Domain bei Mastodon unter „Websites, die auf dich verweisen dürfen“ ein:"
+
+msgid "Open the setting on Mastodon"
+msgstr "Einstellung bei Mastodon öffnen"
+
+msgid "Name below shared links"
+msgstr "Name unter geteilten Links"
+
+msgid "A post names its author instead, if their profile has a link to Mastodon."
+msgstr "Hat das Profil der Autor*in einen Link zu Mastodon, steht unter dem Beitrag stattdessen dieses Konto."
+
+msgid "Your name on Mastodon"
+msgstr "Dein Name bei Mastodon"
+
+msgid "Mastodon can name %(handle)s below links to your posts, once your account allows it. Add the following on Mastodon under “Websites allowed to credit you”:"
+msgstr "Mastodon kann %(handle)s unter Links zu deinen Beiträgen nennen, sobald dein Konto es erlaubt. Trag dazu Folgendes bei Mastodon unter „Websites, die auf dich verweisen dürfen“ ein:"

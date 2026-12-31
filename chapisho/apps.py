@@ -59,7 +59,7 @@ class ProjectConfig(AppConfig):
         post_delete.connect(photo.delete_with_account, sender=models.User)
 
         shown = (models.Site, models.Domain, models.Link, models.Tag, models.Series)
-        shown = (*shown, models.ProfileLink)
+        shown = (*shown, models.ProfileLink, models.MastodonAccount)
         for model in (*shown, models.Post, models.Page, models.Image, models.User):
             post_save.connect(page_cache.renew, sender=model)
         for model in (*shown, models.Post, models.Page):

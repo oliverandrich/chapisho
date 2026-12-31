@@ -8,7 +8,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import FilePayload, Route, expect
 
-from chapisho.models import Membership, ProfileLink, Site, User
+from chapisho.models import Domain, Membership, ProfileLink, Site, User
 from tests.browser import BrowserTestCase
 from tests.utils import image_file
 
@@ -18,7 +18,8 @@ class ProfileTest(BrowserTestCase):
     def setUp(self):
         super().setUp()
         self.user = baker.make(User)
-        site = Site.objects.create(name="Ada", slug="ada")
+        site = Site.objects.create(name="Ada", slug="ada", shows_authors=True)
+        Domain.objects.create(site=site, host="ada.example", is_primary=True)
         baker.make(Membership, user=self.user, site=site, role="author")
         self.sign_in(self.user)
 
@@ -41,10 +42,13 @@ class ProfileTest(BrowserTestCase):
             links.get_by_label("Address").fill(address)
             links.get_by_role("button", name="Add the link").click()
             expect(links.get_by_role("listitem").last).to_contain_text("ada")
+        credit = page.get_by_role("link", name="Open the setting on Mastodon")
+        expect(credit).to_have_attribute("href", "https://chaos.example/settings/verification")
         links.get_by_role("button", name="Move GitHub up").click()
         expect(links.get_by_role("listitem").first).to_contain_text("GitHub")
         links.get_by_role("button", name="Remove Mastodon").click()
         expect(links.get_by_role("listitem")).to_have_count(1)
+        expect(credit).to_have_count(0)
 
     def test_a_photo_is_stored_at_once(self):
         page = self.page

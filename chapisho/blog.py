@@ -66,6 +66,7 @@ from chapisho.models import (
     Mention,
     Page,
     Post,
+    MastodonAccount,
     ProfileLink,
     SentMention,
     Series,
@@ -224,6 +225,12 @@ def sharing_tags(request: SiteRequest, data: dict[str, Any], card: Card | None) 
         tags["og:image:width"], tags["og:image:height"] = cards.SIZE
         tags["og:image:alt"] = card.alt
         tags["twitter:card"] = "summary_large_image"
+    # Mastodon names this account below the link, if the account allows the domain.
+    author = (entry or {}).get("author") or {}
+    creator = author.get("handle")
+    if not creator and not request.current_site.password:
+        creator = MastodonAccount.objects.filter(site=request.current_site).first()
+    tags["fediverse:creator"] = str(creator or "")
 
     metas = [
         # Open Graph names its values in another attribute.
@@ -728,13 +735,15 @@ def author_data(entry: Entry) -> dict[str, Any] | None:
         return None
 
     # The view runs in the language that the browser asks for.
+    found = author.links.all()  # ty: ignore[missing-attribute]
     with translation.override(entry.site.language):
-        links = [icon_link_data(link) for link in author.links.all()]  # ty: ignore[missing-attribute]
+        links = [icon_link_data(link) for link in found]
     return {
         "name": author.name,
         "bio": author.bio,
         "photo": author.photo.url if author.photo else "",
         "links": links,
+        "handle": next((link.handle for link in found if link.handle), ""),
     }
 
 

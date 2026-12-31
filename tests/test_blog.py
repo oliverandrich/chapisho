@@ -94,8 +94,9 @@ class TimelineTest(BlogCase):
             post.content = {"root": {"type": "root", "children": [block]}}
             post.publish()
 
-        # The host, the count, the posts, their tags, their images and the links of the site.
-        with self.assertNumQueries(6):
+        # The host, the count, the posts, their tags, their images, the links of the site
+        # and its account on Mastodon.
+        with self.assertNumQueries(7):
             self.assertContains(self.get(), '<img src="/media/images/x.jpg"', 4)
 
     def words(self, path: str) -> str:

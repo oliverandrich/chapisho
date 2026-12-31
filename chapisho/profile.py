@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The profile of a person: photo, name and links. It belongs to the account, not to a site."""
 
-from typing import cast
+from collections.abc import Iterable
+from typing import Any, cast
 
 from django import forms
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db import transaction
+from django.db.models import Q
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,21 +16,45 @@ from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
 from chapisho.forms import PhotoForm, ProfileForm, ProfileLinkForm
-from chapisho.models import ProfileLink, User
+from chapisho.mastodon import verification_url
+from chapisho.models import Domain, Post, ProfileLink, Site, User
 from chapisho.photo import change_photo
 from chapisho.studio import save_moved, save_order
+
+
+def credit_context(user: User, links: Iterable[ProfileLink]) -> dict[str, Any]:
+    """The blogs that the person has to allow on Mastodon, which names them below links then."""
+
+    handle = next((link.handle for link in links if link.handle), "")
+    if not handle:
+        return {}
+
+    # Superadmins may write for a site without a role there.
+    writes_for = Q(memberships__user=user) | Q(
+        pk__in=Post.objects.filter(author=user).values("site")
+    )
+    # Blogs that name nobody do not name the person there either.
+    sites = Site.objects.filter(writes_for, shows_authors=True)
+    domains = Domain.objects.filter(site__in=sites, is_primary=True).order_by("host")
+    return {
+        "handle": handle,
+        "domains": [domain.host for domain in domains],
+        "verification_url": verification_url(handle.rpartition("@")[2]),
+    }
 
 
 def profile_page(request: HttpRequest, **refused: forms.BaseForm) -> HttpResponse:
     """The page, with the `refused` form of a request instead of a fresh one."""
 
     user = cast(User, request.user)
+    links = ProfileLink.objects.filter(user=user)
     context = {
         "photo_url": user.photo.url if user.photo else "",
         "photo_form": PhotoForm(),
         "about_form": ProfileForm(instance=user),
         "link_form": ProfileLinkForm(),
-        "links": ProfileLink.objects.filter(user=user),
+        "links": links,
+        **credit_context(user, links),
     }
     response = render(request, "studio/profile.html", context | refused)
     # A refused form answers at its own address, and the page keeps its address and position.

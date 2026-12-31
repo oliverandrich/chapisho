@@ -15,7 +15,17 @@ from django.urls import reverse
 from django.utils import timezone
 
 from chapisho import images, page_cache
-from chapisho.models import Domain, Link, Mention, Page, Post, ProfileLink, Site, Tag
+from chapisho.models import (
+    Domain,
+    Link,
+    MastodonAccount,
+    Mention,
+    Page,
+    Post,
+    ProfileLink,
+    Site,
+    Tag,
+)
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
 from tests.utils import image_file, stored_image
@@ -267,12 +277,21 @@ class DroppedTest(PageCacheCase):
             lambda: self.studio("delete_link", second.pk),
             lambda: self.studio("change_icon", icon=image_file((200, 200))),
             lambda: self.studio("remove_icon"),
+            lambda: MastodonAccount.objects.create(site=self.site, server="a.example"),
+            lambda: MastodonAccount.objects.get(site=self.site).delete(),
         ]
         for number, step in enumerate(steps):
             with self.subTest(number):
                 self.fill("/")
                 step()
                 self.assert_dropped("/")
+
+    def test_what_the_worker_notes_about_an_account(self):
+        account = MastodonAccount.objects.create(site=self.site, server="a.example")
+        self.fill("/")
+        account.shares_by_default = False
+        account.save(update_fields=["shares_by_default"])
+        self.assertTrue(self.is_cached("/"))
 
     def test_people_tags_and_images(self):
         author = self.people[Role.ADMIN]

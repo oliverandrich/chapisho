@@ -11,7 +11,7 @@ from model_bakery import baker
 from playwright.sync_api import Route, expect
 
 from chapisho import outbound
-from chapisho.models import Membership, Site, User
+from chapisho.models import Domain, Membership, Site, User
 from tests.browser import BrowserTestCase
 from tests.test_mastodon import HOST, Mastodon
 
@@ -19,10 +19,14 @@ from tests.test_mastodon import HOST, Mastodon
 @override_settings(ROOT_URLCONF="chapisho.urls")
 class ConnectTest(BrowserTestCase):
     def test_connect_and_disconnect(self):
-        self.enterContext(mock.patch.object(outbound, "request", Mastodon().request))
+        server = Mastodon()
+        path = "/api/v1/accounts/verify_credentials"
+        server.answers[path][1]["source"] = {"attribution_domains": ["ada.example"]}
+        self.enterContext(mock.patch.object(outbound, "request", server.request))
         # The server leads back to the studio, which is the test server here.
         self.enterContext(override_settings(SITE_URL=self.url("/").rstrip("/")))
         site = Site.objects.create(name="Ada", slug="ada")
+        Domain.objects.create(site=site, host="blog.ada.example", is_primary=True)
         admin = baker.make(User)
         baker.make(Membership, user=admin, site=site, role="admin")
 
@@ -46,6 +50,10 @@ class ConnectTest(BrowserTestCase):
         expect(self.page.get_by_role("status")).to_have_text("The account is connected.")
         account = self.page.get_by_role("link", name=f"@ada@{HOST}")
         expect(account).to_have_attribute("href", f"https://{HOST}/@ada")
+
+        # The page asks the server on its own.
+        credit = self.page.get_by_role("region", name="Name below shared links")
+        expect(credit).to_contain_text(f"@ada@{HOST} allows blog.ada.example")
 
         self.page.get_by_role("button", name="Disconnect").click()
         expect(self.page.get_by_role("status")).to_have_text("The account is disconnected.")

@@ -5,7 +5,7 @@ from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
 
-from chapisho.models import ProfileLink, User
+from chapisho.models import Domain, Membership, Post, ProfileLink, Site, User
 
 PROFILE = "/studio/profile/"
 
@@ -41,6 +41,36 @@ class ProfileTest(TestCase):
         self.assertContains(response, "at most 200 characters")
         self.user.refresh_from_db()
         self.assertEqual(self.user.name, "")
+
+    def test_what_mastodon_needs_to_credit_somebody(self):
+        site = baker.make(Site, name="Ada", slug="ada", shows_authors=True)
+        Domain.objects.create(site=site, host="ada.example", is_primary=True)
+        other = baker.make(Site, name="Bob", slug="bob", shows_authors=False)
+        Domain.objects.create(site=other, host="bob.example", is_primary=True)
+        for each in (site, other):
+            baker.make(Membership, user=self.user, site=each, role="author")
+        self.assertNotContains(self.client.get(PROFILE), "ada.example")
+
+        self.add("@ada@chaos.social")
+        response = self.client.get(PROFILE)
+        self.assertContains(response, "https://chaos.social/settings/verification")
+        self.assertContains(response, "ada.example")
+        # This blog names nobody.
+        self.assertNotContains(response, "bob.example")
+
+        # Superadmins see every site, but write for some only.
+        User.objects.filter(pk=self.user.pk).update(is_superuser=True)
+        for slug in ("cleo", "dora"):
+            each = baker.make(Site, name=slug, slug=slug, shows_authors=True)
+            Domain.objects.create(site=each, host=f"{slug}.example", is_primary=True)
+        baker.make(Post, site=each, author=self.user, slug="fog")
+        response = self.client.get(PROFILE)
+        self.assertContains(response, "dora.example")
+        self.assertContains(response, "ada.example", 1)
+        self.assertNotContains(response, "cleo.example")
+
+        Site.objects.update(shows_authors=False)
+        self.assertNotContains(self.client.get(PROFILE), "settings/verification")
 
     def test_the_address_tells_the_service(self):
         self.assertRedirects(self.add("@ada@chaos.social"), PROFILE)

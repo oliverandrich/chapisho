@@ -240,6 +240,8 @@ Foreign HTML may be built to take long to parse. `microformats.py` stays linear,
 In a theme, no argument of `render` may have the name of the rendered file, since Liquid drops it.
 `entry.author` holds the person of a post: `name`, `bio`, `photo` and `links`, or nothing. `Site.shows_authors` turns it on.
 `author_of()` in `blog.py` decides whom the blog names, for themes and feeds alike.
+`sharing_tags()` names an account on Mastodon in `fediverse:creator`: that of the author, from the links in their profile, or else that of the blog.
+Mastodon shows it only if the account allows the domain. `allows_credit()` in `mastodon.py` asks the server for it.
 `site.social` holds the links to profiles with an `icon` and `is_profile`, for `rel="me"`. `social.py` names the services and finds the one of an address.
 Its logos, vendored in `<package>/vendor/simple_icons`, come from `mise run update-simple-icons <version>`. Check the license of a new one.
 A theme marks its pages up with [microformats2](https://microformats.org/wiki/microformats2), which other sites read after a webmention.

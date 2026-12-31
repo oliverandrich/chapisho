@@ -206,6 +206,10 @@ class ProfileLink(models.Model):
     def icon(self) -> str:
         return social.icon(self.service)
 
+    @property
+    def handle(self) -> str:
+        return social.handle(self.url) if self.service == "mastodon" else ""
+
 
 def languages() -> list[tuple[str, Any]]:
     """Every language Django knows. A blog may use one that the studio is not translated into."""
@@ -496,6 +500,8 @@ class MastodonAccount(models.Model):
         verbose_name_plural = _("Mastodon accounts")
 
     def __str__(self) -> str:
+        """The handle, also for fediverse:creator."""
+
         return f"@{self.username}@{self.server}"
 
 

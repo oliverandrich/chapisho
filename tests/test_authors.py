@@ -1,14 +1,16 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The author of a post on the blog, for readers, for other sites and in the feeds."""
 
+import re
 from email.message import Message
 
+from django.contrib.auth.hashers import make_password
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from model_bakery import baker
 
 from chapisho import microformats, theme
-from chapisho.models import Page, ProfileLink, Site, User
+from chapisho.models import MastodonAccount, Page, ProfileLink, Site, User
 from tests.test_site_look import LOOK, LookCase
 
 
@@ -98,6 +100,43 @@ class AuthorTest(LookCase):
         name, url = microformats.read_author(author, "https://ada.example/")
         self.assertEqual(url, "https://ada.example/")
         return name
+
+    def creators(self, path: str) -> list[str]:
+        return re.findall(r'<meta name="fediverse:creator" content="([^"]*)">', self.get(path).text)
+
+    def test_mastodon_learns_whom_a_link_credits(self):
+        page = self.published(Page, title="Imprint", slug="imprint", author=self.ada)
+        lists = ("/", "/archive/", f"/{page.address}/")
+        self.assertEqual(self.creators(self.path), [])
+
+        # The author needs no connected account of the blog.
+        self.link("https://ada.example/@ada", "website")
+        self.link("https://chaos.example/@ada", "mastodon")
+        self.link("https://other.example/@ada", "mastodon")
+        self.assertEqual(self.creators(self.path), ["@ada@chaos.example"])
+        for path in lists:
+            self.assertEqual(self.creators(path), [])
+
+        MastodonAccount.objects.create(site=self.site, server="social.example", username="blog")
+        self.assertEqual(self.creators(self.path), ["@ada@chaos.example"])
+        for path in lists:
+            self.assertEqual(self.creators(path), ["@blog@social.example"])
+        self.assertEqual(self.creators("/missing/"), [])
+
+        # A blog that names nobody does not do so here either.
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=False)
+        self.assertEqual(self.creators(self.path), ["@blog@social.example"])
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
+        ProfileLink.objects.all().delete()
+        self.assertEqual(self.creators(self.path), ["@blog@social.example"])
+
+        # An unlisted post stays open there, and tells no more about the blog than its name.
+        self.entry.set_unlisted(is_unlisted=True)
+        self.entry.save()
+        Site.objects.filter(pk=self.site.pk).update(password=make_password("sea"))
+        path = f"/{self.entry.address}/"
+        self.assertIn("Ada &amp; Co", self.get(path).text)
+        self.assertEqual(self.creators(path), [])
 
     def test_the_feeds(self):
         atom = self.get("/feed.xml").text

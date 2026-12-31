@@ -90,8 +90,9 @@ class TagPageTest(BlogCase):
     def test_the_number_of_queries_does_not_grow(self):
         for _ in range(3):
             self.tagged("Sea", "Sun")
-        # The host, the count, the posts, their tags and the links of the site.
-        with self.assertNumQueries(5):
+        # The host, the count, the posts, their tags, the links of the site and its account
+        # on Mastodon.
+        with self.assertNumQueries(6):
             self.get()
 
 

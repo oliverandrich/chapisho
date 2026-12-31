@@ -12,6 +12,7 @@ from tests.utils import without_classes
 class DetectionTest(SimpleTestCase):
     def test_the_address_names_the_service(self):
         for url, service in {
+            "https://substack.com/@ada": "website",
             "https://github.com/ada": "github",
             "https://www.instagram.com/ada/": "instagram",
             "https://bsky.app/profile/ada.example": "bluesky",
@@ -34,6 +35,21 @@ class DetectionTest(SimpleTestCase):
         }.items():
             with self.subTest(url=url):
                 self.assertEqual(social.detect(url), service)
+
+    def test_the_handle_of_an_address(self):
+        for url, handle in {
+            "https://chaos.social/@ada": "@ada@chaos.social",
+            "https://Chaos.Social/@Ada_L/": "@Ada_L@chaos.social",
+            # The page of somebody on another server.
+            "https://chaos.social/@ada@social.example": "@ada@social.example",
+            "https://chaos.social/@ada/113": "",
+            "https://chaos.social/about": "",
+            'https://chaos.social/@a"b': "",
+            "https://chaos.social/@ada@a b": "",
+            "mailto:ada@ada.example": "",
+        }.items():
+            with self.subTest(url=url):
+                self.assertEqual(social.handle(url), handle)
 
     def test_every_service_has_an_icon(self):
         for name in social.SERVICES:

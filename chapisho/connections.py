@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The pages of the studio that connect a blog to an account on Mastodon."""
 
+from typing import Any
+
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
-from django.http import HttpRequest, HttpResponse
+from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.crypto import constant_time_compare
 from django.utils.text import slugify
@@ -13,7 +15,15 @@ from django_htmx.http import HttpResponseClientRedirect
 
 from chapisho.blog import entry_path
 from chapisho.forms import MastodonDefaultForm, MastodonForm
-from chapisho.mastodon import SESSION_KEY, MastodonError, begin, complete, revoke
+from chapisho.mastodon import (
+    SESSION_KEY,
+    MastodonError,
+    allows_credit,
+    begin,
+    complete,
+    revoke,
+    verification_url,
+)
 from chapisho.models import MastodonAccount, MastodonStatus
 from chapisho.rights import Access, Right, site_view
 from chapisho.status_text import MAX_CHARACTERS, compose, weight
@@ -42,13 +52,39 @@ def mastodon_settings(request: HttpRequest, access: Access) -> HttpResponse:
             username=account.username,
             problem=MastodonStatus.Problem.ACCESS,
         )
-    context = {
+    context = credit_context(account) | {
         "account": account,
         "form": form,
         "default_form": MastodonDefaultForm(instance=account),
         "is_refused": bool(account and account.is_refused) or refused.exists(),
     }
     return site_page(request, access, "studio/mastodon_settings.html", context)
+
+
+def credit_context(account: MastodonAccount | None) -> dict[str, str]:
+    """What studio/_mastodon_credit.html shows. Without a domain, there are no links to credit."""
+
+    domain = account.site.primary_domain if account else None
+    if account is None or domain is None:
+        return {}
+    return {
+        "account": str(account),
+        "domain": domain.host,
+        "verification_url": verification_url(account.server),
+    }
+
+
+@site_view(Right.CHANGE_SITE)
+@require_GET
+def mastodon_credit(request: HttpRequest, access: Access) -> HttpResponse:
+    """Asks the server, which the page itself does not wait for."""
+
+    account = get_object_or_404(MastodonAccount, site=access.site)
+    context: dict[str, Any] = credit_context(account)
+    if not context:
+        raise Http404
+    context["is_allowed"] = allows_credit(account, context["domain"])
+    return render(request, "studio/_mastodon_credit.html", context)
 
 
 @site_view(Right.CHANGE_SITE)

@@ -154,6 +154,11 @@ studio_urlpatterns = [
         name="mastodon_default",
     ),
     path(
+        "sites/<slug:site>/settings/mastodon/credit/",
+        connections.mastodon_credit,
+        name="mastodon_credit",
+    ),
+    path(
         "sites/<slug:site>/posts/<int:pk>/mastodon/",
         connections.mastodon_preview,
         name="mastodon_preview",

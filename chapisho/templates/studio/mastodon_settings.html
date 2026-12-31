@@ -20,6 +20,13 @@
             {% url 'mastodon_default' site.slug as url %}
             {% include "studio/_switch.html" with field=default_form.shares_by_default %}
         </div>
+        {% if domain %}
+            <section class="mt-10 max-w-xl" aria-labelledby="credit-heading">
+                <h2 id="credit-heading" class="text-lg font-semibold">{% translate "Name below shared links" %}</h2>
+                <div hx-get="{% url 'mastodon_credit' site.slug %}" hx-trigger="load" class="mt-2 text-sm">{% include "studio/_mastodon_credit.html" %}</div>
+                {% if site.shows_authors %}<p class="mt-3 text-sm text-muted">{% translate "A post names its author instead, if their profile has a link to Mastodon." %}</p>{% endif %}
+            </section>
+        {% endif %}
     {% else %}
         <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Connect the blog to an account on Mastodon. Your server asks you whether Chapisho may read and write posts there." %}</p>
         <form method="post" action="{% url 'mastodon_settings' site.slug %}" class="mt-8 flex max-w-xl flex-col items-start gap-5 *:w-full" novalidate>

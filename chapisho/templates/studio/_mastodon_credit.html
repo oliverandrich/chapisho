@@ -1,0 +1,8 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# What Mastodon needs before it names an account below links to a blog. #}
+{% if is_allowed %}
+    <p class="flex items-start gap-2">{% lucide "circle-check" size=20 class="shrink-0 text-emerald-600 dark:text-emerald-400" aria_hidden="true" %}<span>{% blocktranslate %}{{ account }} allows {{ domain }}, so Mastodon names the account below links to your blog.{% endblocktranslate %}</span></p>
+{% else %}
+    <p>{% blocktranslate %}Mastodon can name {{ account }} below links to your blog, once the account allows it. Add this domain on Mastodon under “Websites allowed to credit you”:{% endblocktranslate %}</p>
+    <p class="mt-2 font-medium wrap-anywhere">{{ domain }}</p>
+    <p class="mt-2"><a href="{{ verification_url }}" target="_blank" class="button-link inline-flex items-center gap-1.5">{% lucide "external-link" size=16 aria_hidden="true" %}{% translate "Open the setting on Mastodon" %}</a></p>
+{% endif %}
