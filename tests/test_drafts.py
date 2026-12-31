@@ -3,7 +3,7 @@
 
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from django.conf import settings
 from django.core.exceptions import ValidationError
@@ -187,12 +187,14 @@ class PublishTest(DraftCase):
         self.assertEqual((post.draft.new_tags, post.draft.new_series), ([], ""))
 
     def test_every_detail_is_a_change(self):
-        post = self.changed(slug="fog")
+        post = cast(Post, self.changed(slug="fog"))
         details = DETAILS | DETAILS_OF_POSTS
         # What the other page calls itself comes from there.
         del details["reference_title"]
         for name, value in details.items():
             with self.subTest(name=name):
+                # A password counts only behind a link.
+                post.is_unlisted = name == "password"
                 post.reset_draft()
                 self.assertFalse(post.has_changes)
                 setattr(post.draft, name, value)

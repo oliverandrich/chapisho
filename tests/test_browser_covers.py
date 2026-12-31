@@ -182,7 +182,7 @@ class CoverTest(EditorCase):
         expect(self.section).to_have_attribute("aria-busy", "true")
 
         self.page.get_by_role("button", name="Details").click()
-        self.page.get_by_role("button", name="Save the details").click()
+        self.page.get_by_role("button", name="Publish", exact=True).last.click()
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
         held[0].continue_()
         expect(self.section).to_have_attribute("aria-busy", "false")

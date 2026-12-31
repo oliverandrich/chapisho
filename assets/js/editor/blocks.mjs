@@ -1692,31 +1692,37 @@ export class SeriesNode extends Block {
     }
 
     build(dom, editor, key) {
-        const parts = (data.series?.parts ?? []).map(({ title, isCurrent }) =>
-            el("li", { className: isCurrent ? "font-semibold" : "" }, title || gettext("Untitled")),
-        );
-        const content = data.series
-            ? [
-                  el(
-                      "p",
-                      {},
-                      `${gettext("Series")} `,
-                      el("span", { className: "font-semibold" }, data.series.name),
-                  ),
-                  el("ol", { className: "mt-2 list-decimal pl-6" }, ...parts),
-              ]
-            : [
-                  el(
-                      "p",
-                      { className: "text-muted" },
-                      gettext("This post belongs to no series yet. Choose one in the details."),
-                  ),
-              ];
-        dom.append(
-            bar(editor, key),
-            el("div", { className: `block-frame rounded-lg px-5 py-4 ${SOFT}` }, ...content),
-        );
-        return () => {};
+        const box = el("div", { className: `block-frame rounded-lg px-5 py-4 ${SOFT}` });
+        dom.append(bar(editor, key), box);
+
+        // The panel beside the text may choose another series.
+        return () => {
+            if (!data.series) {
+                const hint = gettext(
+                    "This post belongs to no series yet. Choose one in the details.",
+                );
+                box.replaceChildren(el("p", { className: "text-muted" }, hint));
+                return;
+            }
+
+            const { name, parts } = data.series;
+            const items = parts.map(({ title, isCurrent }) =>
+                el(
+                    "li",
+                    { className: isCurrent ? "font-semibold" : "" },
+                    title || gettext("Untitled"),
+                ),
+            );
+            box.replaceChildren(
+                el(
+                    "p",
+                    {},
+                    `${gettext("Series")} `,
+                    el("span", { className: "font-semibold" }, name),
+                ),
+                el("ol", { className: "mt-2 list-decimal pl-6" }, ...items),
+            );
+        };
     }
 }
 

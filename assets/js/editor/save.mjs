@@ -33,15 +33,17 @@ export async function formProblem() {
 /**
  * Save what read() returns, a second after a change at the latest.
  *
+ * `details` are those that the server has.
  * show() receives the state for the page's header, problem() a message or "".
- * suggest() receives the address that the saved title gives.
+ * answered() receives the answer to a saved state, and the state.
  * stored() runs once the server has everything.
  * missing() receives the numbers of added images that the server no longer has.
+ * read() returns the details of the panel as `details`, which go out only if they changed.
  * One request runs at a time. A state that got no answer goes out again unchanged,
  * so the server recognizes it if only the answer was lost.
  * isBusy() tells whether something unfinished, such as an upload, would be lost with the page.
  */
-export function startSaving({ read, show, problem, suggest, stored, missing, isBusy }) {
+export function startSaving({ details, read, show, problem, answered, stored, missing, isBusy }) {
     let revision = data.revision;
     // The fields may hold more by now: people type before the scripts arrive.
     let saved = JSON.stringify({
@@ -49,6 +51,7 @@ export function startSaving({ read, show, problem, suggest, stored, missing, isB
         title: data.title,
         excerpt: data.excerpt,
         cover: data.cover && coverOf(data.cover),
+        details,
     });
     let unanswered = null;
     let timer = null;
@@ -66,7 +69,9 @@ export function startSaving({ read, show, problem, suggest, stored, missing, isB
 
     async function answerOf(state, keepalive) {
         const { shown, shownCode } = data;
-        const body = JSON.stringify({ ...JSON.parse(state), revision, shown, shownCode });
+        const sent = { ...JSON.parse(state), revision, shown, shownCode };
+        if (sent.details === JSON.parse(saved).details) delete sent.details;
+        const body = JSON.stringify(sent);
         const headers = { "Content-Type": "application/json", "X-CSRFToken": csrfToken() };
         const fits = new Blob([body]).size < KEEPALIVE_BYTES;
         // The login page would answer a followed redirect.
@@ -110,7 +115,7 @@ export function startSaving({ read, show, problem, suggest, stored, missing, isB
             saved = state;
             unanswered = null;
             problem("");
-            suggest(answer.slug);
+            answered(answer, JSON.parse(state));
             if (answer.missing) missing(answer.missing);
             if (isDirty()) plan(PAUSE);
             else {

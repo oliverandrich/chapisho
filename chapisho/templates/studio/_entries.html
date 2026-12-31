@@ -41,7 +41,6 @@
                     {% if entry.trashed_at %}
                         <span class="badge" data-stage="hidden">{% blocktranslate with state=entry.state %}Before: {{ state }}{% endblocktranslate %}</span>
                     {% else %}
-                        {% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Unpublished changes" %}</span>{% endif %}
                         {% include "studio/_state.html" %}
                     {% endif %}
                 </p>

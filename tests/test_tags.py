@@ -308,7 +308,7 @@ class TagManagementTest(WritingCase):
     def test_a_details_form_from_before_the_rename_changes_nothing(self):
         self.sign_in(Membership.Role.EDITOR)
         data = {
-            "action": "save",
+            "action": "publish",
             "revision": self.post.draft.revision,
             "tags": "Sea, Sun",
         }

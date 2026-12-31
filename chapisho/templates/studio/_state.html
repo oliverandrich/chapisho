@@ -1,3 +1,4 @@
-{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if entry.is_start_page %}<span class="badge" data-stage="hidden">{% translate "Start page" %}</span>
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if entry.has_changes %}<span class="badge" data-stage="changed">{% translate "Unpublished changes" %}</span>
+{% endif %}{% if entry.is_start_page %}<span class="badge" data-stage="hidden">{% translate "Start page" %}</span>
 {% endif %}<span class="badge" data-stage="{{ entry.stage }}">{{ entry.state }}</span>
 {% if entry.current.is_unlisted %}<span class="badge" data-stage="hidden">{% if entry.current.password %}{% translate "Only with a password" %}{% else %}{% translate "Only with the link" %}{% endif %}</span>{% endif %}

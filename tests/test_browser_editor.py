@@ -64,6 +64,12 @@ class EditorCase(BrowserTestCase):
         self.addCleanup(embed.stop)
         self.has_preview = True
 
+    def save_now(self) -> None:
+        """Save the text and the details, without the pause before the next request."""
+
+        self.page.keyboard.press("ControlOrMeta+s")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+
     def frame(self, url: str) -> str:
         """The page of a frame whose height the editor measures."""
 

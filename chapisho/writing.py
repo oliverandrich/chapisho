@@ -20,7 +20,7 @@ from django.core import signing
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Q, QuerySet
+from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth
 from django.http import (
     Http404,
@@ -28,7 +28,6 @@ from django.http import (
     HttpResponse,
     HttpResponseBadRequest,
     JsonResponse,
-    QueryDict,
 )
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -62,6 +61,14 @@ from chapisho.blog import (
     theme_stylesheets,
 )
 from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
+from chapisho.details import (
+    details_form,
+    lock_site,
+    state_badges,
+    state_of,
+    store_changed,
+    usable_images,
+)
 from chapisho.forms import DetailsForm, LinkPostForm
 from chapisho.lists import chosen, filtered, search_words
 from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, PostDraft, Site, Tag
@@ -551,25 +558,6 @@ def series_data(entry: Entry) -> dict[str, Any] | None:
     return {"name": box.name, "parts": parts}
 
 
-def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
-    """The images that may stand for the entry: those of the account and those it shows anyway."""
-
-    shown = entry.draft.shown_image_ids
-    own = Q(pk__in=access.images().values("pk"))
-    return Image.objects.filter(own | Q(site=access.site, pk__in=shown))
-
-
-def details_form(access: Access, entry: Entry, data: QueryDict | None = None) -> DetailsForm:
-    """The form of the panel."""
-
-    return DetailsForm(
-        data,
-        entry=entry,
-        may_publish=access.may_publish(entry),
-        usable_images=usable_images(access, entry),
-    )
-
-
 @entry_view
 @never_cache
 def show_card(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
@@ -707,6 +695,7 @@ class State:
 
     `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
     `shown` are the signed images of its page, and `shown_code` the signed code.
+    `details` holds the fields of the panel as a query, or None if nobody changed them.
     """
 
     title: str
@@ -716,6 +705,7 @@ class State:
     revision: int
     shown: object
     shown_code: object
+    details: str | None
 
 
 def read_state(body: bytes) -> State:
@@ -728,6 +718,9 @@ def read_state(body: bytes) -> State:
     title, revision = state.get("title"), state.get("revision")
     if not isinstance(title, str) or not isinstance(revision, int):
         raise ValueError("The state has no title or no revision.")
+    details = state.get("details")
+    if details is not None and not isinstance(details, str):
+        raise ValueError("The details are no text.")
 
     title = " ".join(title.split())
     if len(title) > Entry.TITLE_LENGTH or content.UNSTORABLE.search(title):
@@ -756,7 +749,25 @@ def read_state(body: bytes) -> State:
         revision,
         state.get("shown"),
         state.get("shownCode"),
+        details,
     )
+
+
+def answer_with(entry: Entry, access: Access, details: str | None) -> dict[str, Any]:
+    """Put the details into the draft, without saving it, and return what the editor shows then."""
+
+    errors = {} if details is None else store_changed(access, entry, details)
+    draft = entry.draft
+    # The address follows the title, and only the server knows how.
+    answer = {"revision": draft.revision, "slug": entry.free_slug(), "state": state_badges(entry)}
+    if details is not None:
+        answer["details"] = {
+            "errors": errors,
+            "ending": draft.ending if isinstance(draft, PostDraft) else "",
+            "series": series_data(entry),
+            "has_password": isinstance(draft, PostDraft) and draft.password != "",
+        }
+    return answer
 
 
 @entry_view
@@ -765,9 +776,6 @@ def read_state(body: bytes) -> State:
 def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> JsonResponse:
     """The editor sends the draft after every pause. Readers see it after publishing."""
 
-    # Its draft is read after the lock. A join would give the state before the wait.
-    entry = editable(access, entries(access, model).select_for_update(), pk)
-    draft = entry.draft
     try:
         state = read_state(request.body)
     except content.TooLongError:
@@ -778,6 +786,11 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         message = _("This text could not be saved. Please copy it and reload the page.")
         return refused(message, HTTPStatus.BAD_REQUEST)
 
+    if state.details is not None:
+        lock_site(access)
+    # Its draft is read after the lock. A join would give the state before the wait.
+    entry = editable(access, entries(access, model).select_for_update(), pk)
+    draft = entry.draft
     if state.excerpt is None or not entry.has_excerpt:
         state.excerpt = draft.excerpt
     if state.cover is None or not entry.may_have_cover:
@@ -788,8 +801,12 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
         # such as one of the details, this window would show an older state.
         is_next = draft.revision == state.revision + 1
         if is_next and sent == (draft.title, draft.excerpt, draft.cover, draft.content):
-            return JsonResponse({"revision": draft.revision, "slug": entry.free_slug()})
+            stored = state_of(draft)
+            answer = answer_with(entry, access, state.details)
+            if state_of(draft) == stored:
+                return JsonResponse(answer)
 
+            transaction.set_rollback(True)
         message = _("Somebody changed this text in another window. Your changes are not saved.")
         return refused(message, HTTPStatus.CONFLICT)
 
@@ -812,9 +829,8 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
 
     draft.revision += 1
     draft.edited_by_id = access.user_id
+    answer = answer_with(entry, access, state.details)
     draft.save()
-    # The address follows the title, and only the server knows how.
-    answer: dict[str, object] = {"revision": draft.revision, "slug": entry.free_slug()}
     if missing:
         # Such as an image deleted on the media page, which the browser's undo brings back.
         answer["missing"] = sorted(missing)

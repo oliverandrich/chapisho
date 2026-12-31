@@ -62,6 +62,9 @@ def changed(present: str, details: dict[str, Any]) -> str:
     """
 
     if details["password"]:
+        # The editor repeats a request without an answer, which must change nothing then.
+        if present and check_password(details["password"], present):
+            return present
         return make_password(details["password"])
     return "" if details["removes_password"] else present
 

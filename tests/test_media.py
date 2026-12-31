@@ -192,7 +192,8 @@ class MediaTest(WritingCase):
         image.delete()
         response = self.save(post, content=state)
         gone = content.image_ids(state).pop()
-        self.assertEqual(response.json(), {"revision": 2, "slug": "new", "missing": [gone]})
+        answer = response.json()
+        self.assertEqual((answer["revision"], answer["missing"]), (2, [gone]))
 
     def test_who_deletes_what(self):
         for role, owner, deletes in (

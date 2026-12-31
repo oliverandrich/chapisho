@@ -59,7 +59,7 @@ class SeriesTest(EditorCase):
         expect(name).to_be_visible()
 
         # A refused form shows the error.
-        details.get_by_role("button", name="Save the details").click()
+        details.get_by_role("button", name="Publish").click()
         expect(page.get_by_text("A new series needs a name.")).to_be_visible()
 
         choice.select_option("Walks")

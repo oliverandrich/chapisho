@@ -11,7 +11,7 @@
     {% if ending %}
         <div class="group flex items-center gap-1">
             {{ field }}
-            <span class="whitespace-nowrap text-zinc-600 dark:text-zinc-400"><span class="group-has-[:placeholder-shown]:hidden">-</span>{{ ending }}</span>
+            <span class="whitespace-nowrap text-zinc-600 dark:text-zinc-400"><span class="group-has-[:placeholder-shown]:hidden">-</span><span data-ending>{{ ending }}</span></span>
         </div>
     {% else %}
         {{ field }}

@@ -310,6 +310,13 @@ class DroppedTest(PageCacheCase):
         entry.refresh_from_db()
         data = {"slug": entry.slug, "revision": entry.draft.revision, "action": action}
         data |= details
+        if action == "save":
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.save_details(entry, slug=entry.slug, **details)
+            self.assertEqual(response.status_code, 200)
+            entry.refresh_from_db()
+            return
+
         with self.captureOnCommitCallbacks(execute=True):
             response = self.client.post(self.url("change", entry), data)
         self.assertEqual(response.status_code, 302, response.content.decode()[-3000:])

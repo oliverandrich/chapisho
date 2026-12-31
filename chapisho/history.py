@@ -29,12 +29,13 @@ from chapisho.comparison import (
     state_of_entry,
     state_of_version,
 )
+from chapisho.details import usable_images
 from chapisho.lists import chosen
 from chapisho.models import Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
 from chapisho.versions import about, discard, holds, restore, versions
-from chapisho.writing import editable, entries, entry_url, entry_view, usable_images
+from chapisho.writing import editable, entries, entry_url, entry_view
 
 
 @dataclass

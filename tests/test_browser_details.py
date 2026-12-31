@@ -64,7 +64,6 @@ class DetailsTest(EditorCase):
         # Without scripts of the page, since it must not come in anew.
         self.page.route("**/page.mjs", lambda route: (sleep(0.5), route.continue_()))
         for name, message in (
-            ("Save the details", "Saved."),
             ("Publish", "Published."),
             ("Unpublish", "This is a draft again."),
         ):
@@ -89,10 +88,12 @@ class DetailsTest(EditorCase):
 
     def test_a_narrow_window_shows_the_message_after_saving(self):
         self.new_post()
+        self.text.click()
+        self.page.keyboard.type("Some words")
         self.resize(390)
         self.toggle(is_open=True)
-        self.panel.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.panel.get_by_role("button", name="Publish").click()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
         expect(self.text).to_have_attribute("contenteditable", "true")
         expect(self.panel).to_be_hidden()
 

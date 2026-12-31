@@ -72,7 +72,9 @@ class NewLinkTest(PublishingCase):
         self.assertContains(page, f'value="{URL}"')
         self.assertNotContains(page, "id_reference_kind")
 
-        self.assertContains(self.act(post, "save"), 'id="id_reference_error"')
+        answer = self.act(post, "save").json()
+        self.assertEqual(set(answer["details"]["errors"]), {"reference"})
+        self.assertContains(self.act(post, "publish"), 'id="id_reference_error"')
         self.act(post, "save", reference="https://bob.example/", reference_kind="like")
         post.refresh_from_db()
         draft = post.draft

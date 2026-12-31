@@ -2,7 +2,6 @@
 """The way of a post or page to its readers: details, review, publication and back."""
 
 from functools import partial
-from typing import Any
 
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -15,23 +14,19 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content, crossposting, media, page_cache, passwords, versions
+from chapisho import content, crossposting, media, page_cache, versions
+from chapisho.details import details_form, lock_site, store_details
 from chapisho.forms import DetailsForm
 from chapisho.lists import selected
 from chapisho.models import (
-    Draft,
     Entry,
     Image,
     Post,
     PostDraft,
-    Series,
-    Site,
-    clean_name,
 )
 from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import (
-    details_form,
     editable,
     editor_page,
     entries,
@@ -45,7 +40,7 @@ Status = Entry.Status
 def possible_actions(access: Access, entry: Entry) -> set[str]:
     """What the account may do with an entry it may edit."""
 
-    actions = {"save", "trash"}
+    actions = {"trash"}
     if entry.status == Status.DRAFT:
         actions.add("submit")
     if entry.status == Status.REVIEW or access.may_publish(entry):
@@ -78,40 +73,6 @@ def check_alt_texts(access: Access, entry: Entry) -> None:
     raise ValidationError(message)
 
 
-def store_details(draft: Draft, details: dict[str, Any]) -> None:
-    """Put the fields of a valid DetailsForm into the draft, without saving."""
-
-    draft.slug = details["slug"]
-    draft.card_is_drawn = details["card_is_drawn"]
-    draft.card_image = None if draft.card_is_drawn else details["card_image"]
-    draft.share_title = details["share_title"]
-    draft.share_description = details["share_description"]
-    # Missing for those who may not publish.
-    draft.published_at = details.get("published_at", draft.published_at)
-    if not isinstance(draft, PostDraft):
-        return
-
-    if draft.reference != details["reference"]:
-        draft.reference_title = ""
-    draft.reference = details["reference"]
-    # Missing for a link, which keeps its own.
-    kind = details.get("reference_kind", draft.reference_kind)
-    draft.reference_kind = kind or Post.Reference.REPLY
-
-    draft.set_tags(details["tags"])
-    series = details["series"]
-    draft.series = series if isinstance(series, Series) else None
-    draft.new_series = clean_name(series) if isinstance(series, str) else ""
-
-    # Missing for those who may not publish.
-    if visibility := details.get("visibility"):
-        draft.is_unlisted = visibility == "unlisted"
-        draft.password = passwords.changed(draft.password, details) if draft.is_unlisted else ""
-    # Both are missing where they have no meaning.
-    draft.mastodon_text = details.get("mastodon_text", draft.mastodon_text)
-    draft.shares_on_mastodon = details.get("shares_on_mastodon", draft.shares_on_mastodon)
-
-
 def check(access: Access, entry: Entry) -> None:
     """Raises ValidationError if the draft is not ready for readers or for a review."""
 
@@ -138,10 +99,6 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         versions.record_before_change(entry)
 
     store_details(draft, form.cleaned_data)
-    if isinstance(draft, PostDraft) and draft.is_unlisted:
-        # The panel shows the address that the link will have.
-        draft.entry.add_secret()
-        draft.entry.save(update_fields=["secret"])
     is_link = isinstance(draft, PostDraft) and draft.entry.kind == Post.Kind.LINK
     if action == "publish" and is_link:
         # Readers need something to click.
@@ -160,12 +117,9 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         case "submit":
             entry.status = Status.REVIEW
             message = _("Submitted for review. You can go on writing.")
-        case "draft":
+        case _other:
             entry.status = Status.DRAFT
             message = _("This is a draft again.")
-        case _other:
-            # Readers see nothing new, so their pages stay in the cache.
-            return _("Saved.")
     entry.save(update_fields=["status"])
     return message
 
@@ -200,16 +154,6 @@ def trash_message(number: int) -> str:
         "%(number)s entry is in the trash.", "%(number)s entries are in the trash.", number
     )
     return text % {"number": number}
-
-
-def lock_site(access: Access) -> None:
-    """Take this lock before those of the entries.
-
-    A change also touches the other parts of a series. Two of them that are saved at once would
-    otherwise wait for each other.
-    """
-
-    Site.objects.select_for_update(no_key=True).get(pk=access.site.pk)
 
 
 @entry_view
@@ -271,7 +215,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
     lock_site(access)
     entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
     action = request.POST.get("action", "")
-    if action not in {"save", "submit", "draft", "publish", "trash"}:
+    if action not in {"submit", "draft", "publish", "trash"}:
         return HttpResponseBadRequest("Unknown action.")
     if action not in possible_actions(access, entry):
         raise PermissionDenied

@@ -152,8 +152,7 @@ class PickerTest(EditorCase):
 
         # The panel is still open.
         expect(self.button("Image 1", panel)).to_have_attribute("aria-pressed", "true")
-        self.button("Save the details", panel).click()
-        expect(self.page.get_by_text("Saved.", exact=True)).to_be_visible()
+        self.save_now()
         post.refresh_from_db()
         self.assertEqual(post.draft.card_image, self.images["tea"])
 

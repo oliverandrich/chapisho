@@ -199,8 +199,9 @@ class StudioTest(PublishingCase):
         self.act(post, "publish", visibility="unlisted", removes_password="on")
         self.assertEqual(self.stored(post).password, "")
         page = self.client.get(self.url("edit", post))
-        self.assertNotContains(page, 'name="removes_password"')
-        self.assertNotContains(page, "A password is set.")
+        # page.mjs shows both once there is one again.
+        for tag in ("p", "label"):
+            self.assertContains(page, f"<{tag} data-password-set hidden")
 
     def test_a_public_post_has_none(self):
         post = self.protected()

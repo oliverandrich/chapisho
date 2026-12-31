@@ -97,6 +97,8 @@ export function mountCard(section, { field, drawn, title, description, state, sa
     function choose(number, isDrawn = false) {
         field.value = number;
         drawn.value = isDrawn ? "on" : "";
+        // A script changed them, so the browser tells nobody.
+        field.dispatchEvent(new Event("change", { bubbles: true }));
         problem.textContent = "";
         showChoices();
         showExample();

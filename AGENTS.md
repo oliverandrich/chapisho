@@ -114,7 +114,12 @@ All other lists search short texts with `containing_words()`.
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
-`<package>/publishing.py` holds the buttons of the details panel: save, submit, return, publish, trash.
+`<package>/details.py` stores the details of the panel. They save themselves with the text, in one request and with one `revision`.
+`save.mjs` sends them only after a change, and `store_changed()` takes each valid field. A refused one keeps its stored value, and `page.mjs` shows the reason below it.
+The answer brings what a change of the page needs, such as the badges, the box of the series and the end of the address, since nothing loads the page anew.
+A script that changes a field of the panel must dispatch `change`. A password waits until somebody leaves its field, and only its hash is stored.
+The draft keeps it while somebody tries another visibility. Publishing a public post drops it.
+`<package>/publishing.py` holds the buttons of the details panel: submit, return, publish, trash.
 Its form names the `revision` of the draft, which each change of the text or the details raises. An outdated tab therefore changes nothing.
 `check()` there refuses a draft that is not ready. `Entry.publish()` refuses a taken address.
 The panel is a popover of the type `manual`, so it stays open beside the text. `.editor-page` in `editor.css` moves the text only as far as the panel would cover it.
@@ -238,7 +243,7 @@ Requests to addresses from strangers go through `outbound.request()`, which refu
 Each connection registers an app of its own, since servers delete unused ones. The session holds the state until the server leads back.
 `HttpResponseClientRedirect` leads there, since `form-action` lets no form lead to another site.
 `crossposting.py` shares public posts there, never unlisted ones, pages or those of a blog with a password.
-`Post.shares_on_mastodon` is empty until somebody who may publish saves the details. Posts without a choice are never shared.
+`Post.shares_on_mastodon` is empty until somebody publishes the post or changes the choice. Posts without a choice are never shared.
 `plan()` there runs after each change in the details panel. The task `share_posts` finds planned posts and repetitions each minute.
 A `MastodonStatus` holds what the server got. It outlives its post, so that the worker can delete the status too.
 A post that becomes a draft, unlisted or planned again loses its status. One in the trash keeps it.

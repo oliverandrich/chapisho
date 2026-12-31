@@ -1065,10 +1065,6 @@ msgid "Close"
 msgstr "Schließen"
 
 #: chapisho/templates/studio/_details.html
-msgid "Save the details"
-msgstr "Details speichern"
-
-#: chapisho/templates/studio/_details.html
 msgid "Take back"
 msgstr "Zurückholen"
 

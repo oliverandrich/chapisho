@@ -21,6 +21,9 @@ class PublishingCase(WritingCase):
         return self.entry(author=author, draft__content=written("Text"), **fields)
 
     def act(self, entry: Post | Page, action: str, **fields):
+        if action == "save":
+            return self.save_details(entry, **fields)
+
         # What the page of the editor shows now.
         shown = type(entry).objects.get(pk=entry.pk)
         data = {
@@ -226,7 +229,7 @@ class PublishTest(PublishingCase):
     def test_the_editor_shows_the_address_on_the_blog(self):
         author = self.sign_in(Role.AUTHOR)
         draft = self.client.get(self.url("edit", self.draft(author, code="aaa2")))
-        self.assertContains(draft, ">-</span>aaa2")
+        self.assertContains(draft, ">-</span><span data-ending>aaa2")
         self.assertNotContains(draft, "Open on the blog")
 
         post = self.published(author)
@@ -277,10 +280,10 @@ class FiltersTest(PublishingCase):
     def test_a_change_keeps_them(self):
         edit_url = self.url("edit", self.post)
 
-        self.assertRedirects(self.act(self.post, "save"), edit_url)
-        self.assertRedirects(self.act(self.post, "save", revision=0), edit_url)
+        self.assertRedirects(self.act(self.post, "draft"), edit_url)
+        self.assertRedirects(self.act(self.post, "draft", revision=0), edit_url)
         self.assertRedirects(self.client.get(self.url("change", self.post)), edit_url)
-        refused = self.act(self.post, "save", slug="?")
+        refused = self.act(self.post, "draft", slug="?")
         self.assertContains(refused, f'href="{escape(self.list_url)}"')
         self.assertRedirects(self.act(self.post, "trash"), self.list_url)
 
@@ -316,9 +319,10 @@ class ReferenceTest(PublishingCase):
     def test_what_is_no_address_of_a_page(self):
         for value in ("no address", "javascript:alert(1)", "ftp://eve.example/", "x" * 1001):
             with self.subTest(value[:30]):
-                response = self.act(self.post, "save", reference=value)
-                self.assertEqual(response.status_code, 200)
-                self.assertContains(response, 'id="id_reference_error"')
+                answer = self.act(self.post, "save", reference=value).json()
+                self.assertEqual(set(answer["details"]["errors"]), {"reference"})
+                refused = self.act(self.post, "publish", reference=value)
+                self.assertContains(refused, 'id="id_reference_error"')
 
     def test_a_reference_replaces_no_text(self):
         for kind in Post.Reference:
@@ -433,8 +437,8 @@ class ReviewTest(PublishingCase):
         self.assertTrue(Post.objects.all().written().filter(pk=post.pk).exists())
 
     def test_who_may_do_what(self):
-        everything = {"save", "submit", "draft", "publish", "trash"}
-        writing = {"save", "submit", "trash"}
+        everything = {"submit", "draft", "publish", "trash"}
+        writing = {"submit", "trash"}
         cases = {
             (Role.CONTRIBUTOR, "own", Status.DRAFT): writing,
             (Role.CONTRIBUTOR, "own", Status.PUBLISHED): set(),
@@ -458,19 +462,19 @@ class ReviewTest(PublishingCase):
     def test_the_editor_offers_only_what_is_possible(self):
         def actions(entry) -> set[str]:
             page = self.client.get(self.url("edit", entry)).content.decode()
-            names = ("save", "submit", "draft", "publish", "trash")
+            names = ("submit", "draft", "publish", "trash")
             return {name for name in names if f'name="action" value="{name}"' in page}
 
         contributor = self.sign_in(Role.CONTRIBUTOR)
-        self.assertEqual(actions(self.draft(contributor)), {"save", "submit", "trash"})
+        self.assertEqual(actions(self.draft(contributor)), {"submit", "trash"})
         in_review = self.draft(contributor, status="review")
-        self.assertEqual(actions(in_review), {"save", "draft", "trash"})
+        self.assertEqual(actions(in_review), {"draft", "trash"})
 
         author = self.sign_in(Role.AUTHOR)
-        self.assertEqual(actions(self.draft(author)), {"save", "publish", "trash"})
+        self.assertEqual(actions(self.draft(author)), {"publish", "trash"})
         self.assertEqual(actions(self.published(author)), {"draft", "publish", "trash"})
         self.sign_in(Role.EDITOR)
-        self.assertEqual(actions(in_review), {"save", "draft", "publish", "trash"})
+        self.assertEqual(actions(in_review), {"draft", "publish", "trash"})
 
     def test_an_unknown_action_is_refused(self):
         post = self.draft(self.sign_in(Role.AUTHOR))

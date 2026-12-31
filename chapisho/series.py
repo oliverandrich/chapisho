@@ -93,7 +93,7 @@ def edit_series(request: HttpRequest, access: Access, pk: int) -> HttpResponse:
         "title": title,
         "series": found,
         "form": form,
-        "parts": parts.select_related("site"),
+        "parts": parts.with_drafts().select_related("site"),
         "back_url": reverse("series", args=[access.site.slug], query=request.GET),
         # The blog has no page for a series without public posts.
         "public_url": blog_url(access.site, list_url("series", 1, found.slug))

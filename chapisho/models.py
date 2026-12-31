@@ -1042,7 +1042,13 @@ class Entry(Text):
         return self.status == self.Status.PUBLISHED and self.differs()
 
     def differs(self) -> bool:
-        return any(getattr(self, name) != getattr(self.draft, name) for name in self.COPIED)
+        return any(getattr(self, name) != getattr(self.draft, name) for name in self.compared)
+
+    @property
+    def compared(self) -> Iterable[str]:
+        """The fields in which a draft differs from what readers see."""
+
+        return self.COPIED
 
     @property
     def current(self) -> Text:
@@ -1325,6 +1331,12 @@ class Post(PostDetails, Entry):
     def shown_series(self) -> Series | None:
         return self.series
 
+    @property
+    def compared(self) -> Iterable[str]:
+        # The draft of a public post may keep one, which publishing drops.
+        ignored = set() if self.draft.is_unlisted else {"password"}
+        return set(self.COPIED) - ignored
+
     def differs(self) -> bool:
         draft = self.draft
         if super().differs() or draft.new_tags or draft.new_series:
@@ -1336,6 +1348,8 @@ class Post(PostDetails, Entry):
 
     def take_draft(self) -> None:
         draft = self.draft
+        if not draft.is_unlisted:
+            draft.password = ""
         # Compares with the present value.
         self.set_unlisted(is_unlisted=draft.is_unlisted)
         super().take_draft()
@@ -1346,7 +1360,7 @@ class Post(PostDetails, Entry):
         # The new ones exist now.
         draft.tags.set(self.tags.all())
         draft.series, draft.new_tags, draft.new_series = self.series, [], ""
-        draft.save(update_fields=["series", "new_tags", "new_series"])
+        draft.save(update_fields=["password", "series", "new_tags", "new_series"])
 
     def reset_draft(self) -> None:
         super().reset_draft()

@@ -47,7 +47,7 @@ class PublicationTest(AltTextCase):
 
     def test_a_draft_is_saved_without_alt_texts(self):
         post = self.showing(self.sign_in(Role.AUTHOR), self.image())
-        self.assertRedirects(self.act(post, "save"), self.url("edit", post))
+        self.assertEqual(self.act(post, "save").status_code, 200)
 
     def test_an_update_needs_them_too_and_the_public_text_stays(self):
         user = self.sign_in(Role.AUTHOR)

@@ -5,7 +5,7 @@ import { mountCard } from "./card.mjs";
 import { mountCover } from "./cover.mjs";
 import { csrfToken, data } from "./data.mjs";
 import { whenEdited } from "./details.mjs";
-import { gettext } from "./dom.mjs";
+import { el, gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
 import { forget } from "./images.mjs";
 import { formProblem, startSaving } from "./save.mjs";
@@ -18,6 +18,39 @@ const UPLOADING = gettext("An image is still uploading. Please try again in a mo
 const newer = document.querySelector("#newer-version");
 const details = document.querySelector("#details");
 const form = document.querySelector("#details-form");
+
+const { password, removes_password: remover } = form.elements;
+// Belong to the request, not to the details.
+const OTHERS = new Set(["csrfmiddlewaretoken", "revision", "action"]);
+/** The named fields of the panel as a query. valueOf() returns null for one that is not sent. */
+function query(valueOf) {
+    const found = new URLSearchParams();
+    for (const field of form.elements) {
+        if (!field.name || OTHERS.has(field.name) || field.type === "submit") continue;
+
+        const value = valueOf(field);
+        if (value !== null) found.append(field.name, value);
+    }
+    return found.toString();
+}
+// What the server put into the page. The browser may have restored other values, and people type
+// before this script arrives. Read before mountTags(), which hides its field.
+const storedDetails = query((field) => {
+    if (field.type === "checkbox") return field.defaultChecked ? "on" : null;
+    if (!field.options) return field.defaultValue;
+
+    const chosen = [...field.options].find((option) => option.defaultSelected);
+    return (chosen ?? field.options[0]).value;
+});
+/** What the panel holds now. */
+const readDetails = () =>
+    query((field) => {
+        if (field === address) return isFollowing ? "" : field.value;
+        // Not the beginning of one. The server has it once somebody leaves the field.
+        if (field === password && field === document.activeElement) return "";
+        if (field.type === "checkbox") return field.checked ? "on" : null;
+        return field.value;
+    });
 
 // An empty address follows the title. The field shows what comes of it.
 const address = form.elements.slug;
@@ -60,6 +93,51 @@ const uploadEnded = () => {
 
 // Lexical reports the first state as a change, before anything can save it.
 let saving;
+for (const name of ["input", "change"]) form.addEventListener(name, () => saving?.changed());
+
+// The reasons of the server why it did not store a field. None before the first answer.
+let refused = null;
+/** Show them below their fields, but not while somebody types there. */
+function showRefused() {
+    for (const box of refused ? form.querySelectorAll(".form-field") : []) {
+        if (box.contains(document.activeElement)) continue;
+
+        const message = refused[box.querySelector("[name]")?.name] ?? "";
+        let line = box.querySelector(".error-message");
+        if (!line && message) {
+            line = el("p", { className: "error-message", role: "alert" });
+            box.append(line);
+        }
+        if (!line) continue;
+
+        if (line.textContent !== message) line.textContent = message;
+        line.hidden = !message;
+        const field = box.querySelector("input:not([type=hidden]), select, textarea");
+        field.setAttribute("aria-invalid", String(Boolean(message)));
+    }
+}
+// The next field has the focus after this event.
+form.addEventListener("focusout", () => setTimeout(showRefused));
+
+/** Show what the server made of the details. */
+function detailsStored({ errors, ending, series, has_password: hasPassword }, sent) {
+    refused = errors;
+    showRefused();
+
+    const end = form.querySelector("[data-ending]");
+    if (end) end.textContent = ending;
+    data.series = series;
+    editor.redrawImages();
+    if (!password) return;
+
+    // The server has done both now. The next request must neither set it again nor remove it.
+    const given = new URLSearchParams(sent);
+    const isSame = given.get("password") === password.value;
+    if (isSame && password !== document.activeElement) password.value = "";
+    if (given.has("removes_password")) remover.checked = false;
+    for (const each of form.querySelectorAll("[data-password-set]")) each.hidden = !hasPassword;
+}
+
 const editor = mountEditor(document.querySelector("#text"), {
     state: data.content,
     kind: data.kind,
@@ -76,9 +154,12 @@ if (data.cover)
 
 saving = startSaving({
     isBusy,
-    suggest: (slug) => {
-        suggestion = slug;
+    details: storedDetails,
+    answered: (answer, state) => {
+        suggestion = answer.slug;
         showAddress();
+        document.querySelector("#entry-state").innerHTML = answer.state;
+        if (answer.details) detailsStored(answer.details, state.details);
     },
     stored: () => {
         // The panel stays open while somebody writes.
@@ -93,6 +174,7 @@ saving = startSaving({
         excerpt: excerpt.value,
         cover: cover?.value() ?? null,
         content: editor.state(),
+        details: readDetails(),
     }),
     show: (text) => {
         document.querySelector("#save-state").textContent = text;

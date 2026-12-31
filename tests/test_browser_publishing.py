@@ -205,8 +205,7 @@ class PublishingTest(EditorCase):
         expect(panel).to_contain_text(f"-{post.code}")
 
         # Saved details do not fix the address.
-        panel.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         title.fill("Hello")
         expect(address).to_have_value("hello")
 
@@ -333,8 +332,7 @@ class PublishingTest(EditorCase):
         keys.press("Escape")
         expect(options).to_have_count(0)
         expect(tags).to_be_visible()
-        self.page.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         post.refresh_from_db()
         self.assertEqual({tag.name for tag in post.draft.shown_tags}, {"Sea", "Travel", "Und"})
 
@@ -355,8 +353,7 @@ class PublishingTest(EditorCase):
         expect(kind).to_be_visible()
         expect(publish).to_be_in_viewport(ratio=1)
 
-        panel.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         self.open_details()
         expect(address).to_be_visible()
 
@@ -406,8 +403,8 @@ class PublishingTest(EditorCase):
         self.open_details()
         sent = []
         self.page.on("request", lambda request: sent.append(request.url))
-        self.page.get_by_role("button", name="Save the details").dblclick()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.page.get_by_role("button", name="Publish", exact=True).dblclick()
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
         self.assertEqual(len([url for url in sent if url.endswith("/change/")]), 1)
 
     def test_the_details_survive_a_new_login_in_another_tab(self):
@@ -415,10 +412,9 @@ class PublishingTest(EditorCase):
         self.write("Text")
         expect(self.page.locator("#save-state")).to_have_text("Saved")
         self.open_details()
-        self.page.get_by_label("Tags").fill("Sea")
+        self.page.get_by_label("Tags").fill("Sea,")
 
-        self.context.clear_cookies()
-        self.page.get_by_role("button", name="Save the details").click()
+        self.context.clear_cookies(name="sessionid")
         expect(self.page.locator("#save-problem")).to_contain_text("You are signed out")
 
         # A login changes the CSRF token too.
@@ -427,8 +423,7 @@ class PublishingTest(EditorCase):
         other.goto(self.url("/studio/sites/ada/posts/"))
         other.close()
         expect(self.page.get_by_role("button", name="Remove tag: Sea")).to_be_visible()
-        self.page.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         post.refresh_from_db()
         self.assertEqual(post.draft.new_tags, ["Sea"])
 
@@ -468,7 +463,7 @@ class PublishingTest(EditorCase):
         expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
         self.page.get_by_label("Title").fill("Hello")
         self.open_details()
-        self.page.get_by_role("button", name="Save the details").click()
+        self.page.get_by_role("button", name="Publish", exact=True).click()
 
         # The title is saved meanwhile.
         expect(self.page.locator("#save-state")).to_have_text("Saved")
@@ -493,7 +488,7 @@ class PublishingTest(EditorCase):
         self.upload("a.jpg")
         expect(self.page.locator("[data-block][aria-busy=true]")).to_be_visible()
         self.open_details()
-        self.page.get_by_role("button", name="Save the details").click()
+        self.page.get_by_role("button", name="Publish", exact=True).click()
         expect(problem).to_contain_text("changed this text")
 
         held[0].continue_()
@@ -573,8 +568,7 @@ class PublishingTest(EditorCase):
         expect(example).not_to_have_attribute("src", drawn)
         expect(example).to_have_js_property("naturalWidth", 1200)
 
-        self.page.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         post.refresh_from_db()
         self.assertIsNotNone(post.draft.card_image)
 
@@ -582,8 +576,7 @@ class PublishingTest(EditorCase):
         self.open_details()
         expect(chosen).to_have_attribute("aria-pressed", "true")
         section.get_by_role("button", name="Automatic").click()
-        with self.page.expect_navigation():
-            self.page.get_by_role("button", name="Save the details").click()
+        self.save_now()
         post.refresh_from_db()
         self.assertIsNone(post.draft.card_image)
 
@@ -607,15 +600,14 @@ class PublishingTest(EditorCase):
         self.upload_card(section)
         expect(section).to_have_attribute("aria-busy", "true")
 
-        self.page.get_by_role("button", name="Save the details").click()
+        self.page.get_by_role("button", name="Publish", exact=True).click()
         expect(self.page.locator("#save-problem")).to_contain_text("still uploading")
         held[0].continue_()
         chosen = section.get_by_role("button", name="Image 1")
         expect(chosen).to_have_attribute("aria-pressed", "true")
         # The hint goes with its reason.
         expect(self.page.locator("#save-problem")).to_have_text("")
-        self.page.get_by_role("button", name="Save the details").click()
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.save_now()
         post.refresh_from_db()
         self.assertIsNotNone(post.draft.card_image)
 
@@ -678,8 +670,7 @@ class PublishingTest(EditorCase):
         for button, is_drawn in (("Title card", True), ("Image 1", False), ("Automatic", False)):
             with self.subTest(button=button):
                 section.get_by_role("button", name=button).click()
-                with self.page.expect_navigation():
-                    self.page.get_by_role("button", name="Save the details").click()
+                self.save_now()
                 post.refresh_from_db()
                 self.assertEqual(post.draft.card_is_drawn, is_drawn)
                 self.assertEqual(post.draft.card_image is not None, button == "Image 1")
@@ -720,8 +711,7 @@ class PublishingTest(EditorCase):
         expect(hint).to_be_hidden()
         expect(link).to_contain_text("Read this")
 
-        with self.page.expect_navigation():
-            self.page.get_by_role("button", name="Save the details").click()
+        self.save_now()
         post.refresh_from_db()
         draft = post.draft
         self.assertEqual((draft.share_title, draft.share_description), ("Short", "Read this"))
@@ -752,8 +742,8 @@ class PublishingTest(EditorCase):
         self.assertEqual(post.status, "draft")
 
         # The buttons still work with the keyboard.
-        self.page.get_by_role("button", name="Save the details").press("Enter")
-        expect(self.page.locator("p[role=status]")).to_have_text("Saved.")
+        self.page.get_by_role("button", name="Publish", exact=True).press("Enter")
+        expect(self.page.locator("p[role=status]")).to_have_text("Published.")
 
     def test_the_field_for_tags_shows_its_focus(self):
         self.new_post()
@@ -764,19 +754,22 @@ class PublishingTest(EditorCase):
         expect(tags.locator("..")).to_have_css("outline-style", "auto")
 
     def test_the_buttons_of_the_details_share_the_width(self):
-        self.new_post()
+        # An editor may publish what waits for a review, or return it.
+        self.site.memberships.update(role="editor")
+        post = self.new_post()
+        Post.objects.filter(pk=post.pk).update(status="review")
+        self.page.reload()
         self.open_details()
         bar = self.page.locator("[data-actions]")
         # Playwright waits until the panel has come in.
         bar.get_by_role("button", name="Publish").hover()
-        publish, save = (
-            bar.get_by_role("button", name=name).bounding_box()
-            for name in ("Publish", "Save the details")
+        publish, back = (
+            bar.get_by_role("button", name=name).bounding_box() for name in ("Publish", "Take back")
         )
         field = self.page.get_by_role("combobox", name="Tags").locator("..").bounding_box()
-        assert publish and save and field
-        self.assertAlmostEqual(publish["width"], save["width"], delta=0.5)
-        self.assertEqual(publish["y"], save["y"])
+        assert publish and back and field
+        self.assertAlmostEqual(publish["width"], back["width"], delta=0.5)
+        self.assertEqual(publish["y"], back["y"])
         # They end where the fields above them end.
         self.assertAlmostEqual(publish["x"], field["x"], delta=0.5)
-        self.assertAlmostEqual(save["x"] + save["width"], field["x"] + field["width"], delta=0.5)
+        self.assertAlmostEqual(back["x"] + back["width"], field["x"] + field["width"], delta=0.5)

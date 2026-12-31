@@ -204,7 +204,10 @@ class DetailsTest(WritingCase):
         post = post or self.post
         post.refresh_from_db()
         form = {"action": action, "revision": post.draft.revision}
-        response = self.client.post(self.url("change", post), form | data)
+        if action == "save":
+            response = self.save_details(post, **data)
+        else:
+            response = self.client.post(self.url("change", post), form | data)
         post.refresh_from_db()
         return response
 
@@ -240,8 +243,10 @@ class DetailsTest(WritingCase):
         ]
         for data in refused:
             with self.subTest(data):
-                self.assertEqual(self.change(**data).status_code, 200)
+                self.assertEqual(self.change("publish", **data).status_code, 200)
                 self.assertIsNone(self.post.series)
+                self.change(**data)
+                self.assertIsNone(self.post.draft.shown_series)
 
     def test_pages_have_no_series(self):
         self.sign_in(Role.EDITOR)
@@ -360,10 +365,10 @@ class StudioTest(WritingCase):
         post = self.posts[0]
         form = {"revision": post.draft.revision}
         for address, data in (
-            (self.url("change", post), {"action": "save", **form}),
+            (self.url("change", post), {"action": "publish", **form}),
             ("/studio/sites/ada/posts/selected/", {"action": "trash", "selected": [post.pk]}),
         ):
-            with self.subTest(address), CaptureQueriesContext(connection) as queries:
+            with self.subTest(address=address), CaptureQueriesContext(connection) as queries:
                 self.assertEqual(self.client.post(address, data).status_code, 302)
             # FOR UPDATE and FOR NO KEY UPDATE.
             locks = [query["sql"] for query in queries if " UPDATE" in query["sql"]]

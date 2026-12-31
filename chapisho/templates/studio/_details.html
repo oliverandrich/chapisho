@@ -17,8 +17,9 @@
             </button>
         </div>
     {% endif %}
-    {# The editor saves the text first, and then sends the form with its revision. #}
-    <form id="details-form" method="post" action="{{ change_url }}" class="group/form mt-5 flex grow flex-col" novalidate>
+    {# The editor saves everything first, and then sends the form with its revision. #}
+    {# It would also save what the browser restores after a reload, over newer details. #}
+    <form id="details-form" method="post" action="{{ change_url }}" class="group/form mt-5 flex grow flex-col" autocomplete="off" novalidate>
         {% csrf_token %}
         <input type="hidden" name="revision" value="{{ entry.draft.revision }}">
         <input type="hidden" name="action" id="details-action">
@@ -95,7 +96,7 @@
                     <summary class="cursor-pointer text-sm font-medium">{% translate "Visibility & password" %}</summary>
                     <div class="group mt-4 flex flex-col gap-5">
                         {% include "studio/_field.html" with field=form.visibility %}
-                        <div class="group-has-[option[value=public]:checked]:hidden">{% include "studio/_password.html" with field=form.password is_set=entry.draft.password remover=form.removes_password %}</div>
+                        <div class="group-has-[option[value=public]:checked]:hidden">{% include "studio/_password.html" with field=form.password is_set=entry.draft.password remover=form.removes_password saves_itself=True %}</div>
                     </div>
                 </details>
             {% endif %}
@@ -116,12 +117,10 @@
             </div>
         </div>
 
+        {% if may_publish or entry.status == "review" %}
         <div data-actions class="sticky bottom-0 flex flex-wrap gap-3 *:grow *:basis-2/5 border-t border-zinc-200 bg-white px-5 py-4 dark:border-zinc-800 dark:bg-zinc-900">
             {% if may_publish %}
                 <button name="action" value="publish" class="button-main">{% if entry.status == "published" %}{% translate "Update" %}{% else %}{% translate "Publish" %}{% endif %}</button>
-            {% endif %}
-            {% if entry.status != "published" %}
-                <button name="action" value="save" class="button-plain">{% translate "Save the details" %}</button>
             {% endif %}
             {% if entry.status == "review" %}
                 <button name="action" value="draft" class="button-plain">{% if entry.author_id == user.pk %}{% translate "Take back" %}{% else %}{% translate "Return to the author" %}{% endif %}</button>
@@ -129,5 +128,6 @@
                 <button name="action" value="draft" class="button-plain">{% if entry.is_scheduled %}{% translate "Cancel the publication" %}{% else %}{% translate "Unpublish" %}{% endif %}</button>
             {% endif %}
         </div>
+        {% endif %}
     </form>
 </aside>

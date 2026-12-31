@@ -5,6 +5,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 from unittest import mock
+from urllib.parse import urlencode
 
 from django.conf import settings
 from django.db import connection
@@ -16,9 +17,9 @@ from django.utils.formats import date_format
 from django.utils.text import slugify
 from model_bakery import baker
 
-from tests.entries import make_entry, update_draft
 from chapisho import tasks, writing
 from chapisho.models import Entry, Image, Membership, Page, Post, Site, User
+from tests.entries import make_entry, update_draft
 
 Role = Membership.Role
 
@@ -60,6 +61,14 @@ class WritingCase(TestCase):
         url = self.url("save", entry)
         return self.client.post(url, json.dumps(state), content_type="application/json")
 
+    def save_details(self, entry: Entry, *, revision: int | None = None, **details):
+        """What the editor sends after a change in the panel. It leaves out nothing but these."""
+
+        draft = type(entry).objects.get(pk=entry.pk).draft
+        text = {name: getattr(draft, name) for name in ("title", "excerpt", "cover", "content")}
+        number = draft.revision if revision is None else revision
+        return self.save(entry, **text, revision=number, details=urlencode(details))
+
     def data(self, response) -> dict:
         found = re.search(
             r'<script id="editor-data" type="application/json">(.*?)</script>',
@@ -81,7 +90,8 @@ class SaveTest(WritingCase):
         post = self.entry(author=user)
 
         response = self.save(post, title="  A \n title ", content=written("Text"))
-        self.assertEqual(response.json(), {"revision": 2, "slug": "a-title"})
+        answer = response.json()
+        self.assertEqual((answer["revision"], answer["slug"]), (2, "a-title"))
 
         post.refresh_from_db()
         self.assertEqual((post.draft.title, post.draft.content), ("A title", written("Text")))
@@ -131,7 +141,7 @@ class SaveTest(WritingCase):
         post = self.entry(author=self.sign_in(Role.AUTHOR))
         for _attempt in range(2):
             answer = self.save(post, revision=1).json()
-            self.assertEqual(answer, {"revision": 2, "slug": "new"})
+            self.assertEqual((answer["revision"], answer["slug"]), (2, "new"))
 
     def test_only_a_state_of_the_editor_is_saved(self):
         post = self.entry(author=self.sign_in(Role.AUTHOR))

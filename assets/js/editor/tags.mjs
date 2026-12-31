@@ -72,7 +72,12 @@ export function mountTags(field, names) {
     const isChosen = (name) => chosen.some((other) => plain(other) === plain(name));
 
     function store() {
-        field.value = [...chosen, tidy(input.value)].filter(Boolean).join(", ");
+        const names = [...chosen, tidy(input.value)].filter(Boolean).join(", ");
+        if (field.value === names) return;
+
+        field.value = names;
+        // A script changed it, so the browser tells nobody.
+        field.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
     function close() {
