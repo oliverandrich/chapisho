@@ -110,3 +110,25 @@ class AtOnceTest(TransactionTestCase):
                     with self.assertRaises(TimeoutError):
                         upload.result(timeout=0.5)
                 self.assertTrue(Image.objects.filter(pk=upload.result(timeout=10)).exists())
+
+    def process(self, image: Image) -> None:
+        try:
+            images.mark_processed(None, file_name=str(image.file.name), new=[()])
+        finally:
+            connections.close_all()
+
+    def test_variants_that_are_ready_during_a_publication(self):
+        site = self.access.site
+        image = images.store(self.access, image_file())
+        with ThreadPoolExecutor(1) as pool:
+            with transaction.atomic():
+                Site.objects.select_for_update().get(pk=site.pk)
+                task = pool.submit(self.process, image)
+                with self.assertRaises(TimeoutError):
+                    task.result(timeout=0.5)
+                # The task must not hold the image while it waits for the site.
+                images.lock_for_use(site.pk, {image.pk})
+            task.result(timeout=10)
+
+        image.refresh_from_db()
+        self.assertTrue(image.has_variants)

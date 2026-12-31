@@ -25,6 +25,7 @@ from chapisho.models import (
     Page,
     Post,
     ProfileLink,
+    Series,
     Site,
     Tag,
     User,
@@ -215,6 +216,51 @@ class DroppedTest(PageCacheCase):
         page.save()
         self.assert_dropped("/", url)
 
+    def test_what_readers_never_saw_drops_nothing(self):
+        series = Series.objects.create(site=self.site, name="Trip", slug="trip")
+        Post.objects.filter(pk=self.post.pk).update(series=series)
+        draft = self.entry(slug="", series=series)
+        page = self.entry(Page, slug="")
+        author = self.people[Role.ADMIN]
+        steps: list[Any] = [
+            lambda: self.client.post(reverse("new_page", args=["ada"])),
+            lambda: self.change(draft, "save", tags="Sea", series=series.pk),
+            lambda: self.change(draft, "save", series="new", new_series="Other trip"),
+            lambda: self.change(page, "submit"),
+            lambda: stored_image(self.site, author, image_file()),
+            lambda: self.studio("change_pages", action="trash", selected=[page.pk]),
+            lambda: self.studio("change_pages", action="restore", selected=[page.pk]),
+            lambda: self.change(page, "trash"),
+            lambda: self.studio("change_pages", action="delete", selected=[page.pk]),
+            lambda: self.studio("change_posts", action="trash", selected=[draft.pk]),
+        ]
+        paths = ["/", f"/{self.post.address}/", "/series/trip/"]
+        for number, step in enumerate(steps):
+            with self.subTest(number):
+                self.fill(*paths)
+                with self.captureOnCommitCallbacks(execute=True):
+                    step()
+                for path in paths:
+                    self.assertTrue(self.is_cached(path), path)
+        self.assertEqual(Series.objects.count(), 2)
+
+    def test_what_readers_saw_once_drops_the_lists(self):
+        for action, status in (("draft", 404), ("publish", 200)):
+            with self.subTest(action):
+                self.fill("/")
+                self.change(self.post, action)
+                self.assert_dropped("/")
+                self.assertEqual(self.get(f"/{self.post.address}/").status_code, status)
+
+    def test_a_part_that_leaves_its_series_drops_the_others(self):
+        series = Series.objects.create(site=self.site, name="Trip", slug="trip")
+        other = self.published(title="Other", slug="other", series=series)
+        Post.objects.filter(pk=self.post.pk).update(series=series)
+        url = f"/{other.address}/"
+        self.fill(url)
+        self.change(self.post, "save", series="")
+        self.assert_dropped(url)
+
     def test_a_mention_of_the_start_page(self):
         page = self.published(Page, title="About", slug="about")
         Site.objects.filter(pk=self.site.pk).update(start_page=page)
@@ -240,18 +286,25 @@ class DroppedTest(PageCacheCase):
         # Readers do not see the working copy.
         self.assertTrue(self.is_cached("/"))
 
-        self.post.refresh_from_db()
-        details = {"slug": "fog", "revision": self.post.revision, "action": "publish"}
-        details |= {"version": self.version(), "tags": "Sea"}
-        with self.captureOnCommitCallbacks(execute=True):
-            response = self.client.post(self.url("change", self.post), details)
-        self.assertEqual(response.status_code, 302, response.content.decode()[-3000:])
+        self.change(self.post, "publish", tags="Sea")
         self.assertContains(self.get("/"), "Rain")
         self.assertContains(self.get(url), "New")
         self.assertContains(self.get("/"), "Sea")
 
-    def version(self) -> str:
-        page = self.client.get(self.url("edit", self.post)).content.decode()
+    def change(self, entry: Any, action: str, **details: Any) -> None:
+        """Press a button in the panel of the editor."""
+
+        entry.refresh_from_db()
+        data = {"slug": entry.slug, "revision": entry.revision, "action": action}
+        data |= {"version": self.version(entry)} | details
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.url("change", entry), data)
+        self.assertEqual(response.status_code, 302, response.content.decode()[-3000:])
+
+        entry.refresh_from_db()
+
+    def version(self, entry: Any) -> str:
+        page = self.client.get(self.url("edit", entry)).content.decode()
         return page.split('name="version" value="')[1].split('"')[0]
 
     def test_the_trash(self):
@@ -334,6 +387,40 @@ class DroppedTest(PageCacheCase):
                 self.fill("/")
                 step()
                 self.assert_dropped("/")
+
+    def test_an_image_drops_the_pages_that_show_it(self):
+        author = self.people[Role.ADMIN]
+        image = stored_image(self.site, author, image_file())
+        node = {"type": "image", "image": image.pk}
+        own = f"/{self.post.address}/"
+        other = f"/{self.published(title='Other', slug='other').address}/"
+        self.entry(slug="", content=showing(node))
+        url = reverse("edit_image", args=["ada", image.pk])
+        steps: list[Any] = [
+            lambda alt: images.mark_processed(None, file_name=str(image.file.name), new=[()]),
+            lambda alt: self.client.post(url, {"name": "a", "alt": alt}),
+        ]
+
+        def is_kept(step: Any, alt: str) -> list[bool]:
+            self.fill("/", own, other)
+            with self.captureOnCommitCallbacks(execute=True):
+                step(alt)
+            return [self.is_cached(path) for path in ("/", own, other)]
+
+        for number, step in enumerate(steps):
+            with self.subTest("a draft shows it", number=number):
+                self.assertEqual(is_kept(step, "Fog"), [True, True, True])
+
+        self.post.content = showing(node)
+        self.post.publish()
+        for number, step in enumerate(steps):
+            with self.subTest("a post shows it", number=number):
+                self.assertEqual(is_kept(step, "Sea"), [False, False, True])
+
+        Site.objects.filter(pk=self.site.pk).update(theme_settings={"default": {"x": image.pk}})
+        for number, step in enumerate(steps):
+            with self.subTest("the theme shows it", number=number):
+                self.assertEqual(is_kept(step, "Rain"), [False, False, False])
 
     def test_a_webmention_drops_the_page_of_its_post_alone(self):
         url = f"/{self.post.address}/"

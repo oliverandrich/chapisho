@@ -46,6 +46,8 @@ Only `HealthMiddleware` may precede it.
 `<package>/page_cache.py` keeps finished pages, feeds and Markdown in the default cache for `PAGE_CACHE_SECONDS`, 60 by default.
 In `DEBUG` and in the tests it is off. `tests/test_page_cache.py` turns it on.
 A saved or deleted post drops its own page and all lists, through `Site.lists_version`. Everything else drops the site, through `Site.pages_version`.
+An entry without `public_updated_at` was never published and drops nothing, nor does a new image, tag or series.
+`renew_image()` drops the posts that show an image, or the site if a page, its theme or its preview images do.
 Signals do both. `update()` and `bulk_update()` send none, so call `renew_entries()` or `renew_pages()` after them.
 A theme must therefore show nothing about other posts on the page of a post. The box of a series is the exception, which `content.py` renders.
 `<package>/page_files.py` writes the same pages as files below `PAGES_ROOT`, which Caddy serves. Without that setting it does nothing.

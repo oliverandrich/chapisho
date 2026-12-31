@@ -121,7 +121,7 @@ def change(access: Access, entry: Entry, form: DetailsForm, action: str) -> str:
         entry.set_tags(details["tags"])
         former = entry.series_id
         entry.set_series(details["series"])
-        if former and former != entry.series_id:
+        if former and former != entry.series_id and entry.public_updated_at:
             # Saving the post renews its new series alone.
             page_cache.renew_entries(Post.objects.filter(series=former))
     if details["slug"] or action == "publish":

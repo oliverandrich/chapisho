@@ -4,8 +4,10 @@
 What readers see drops as little as it can:
 - A mention drops the page of its post.
 - A post drops its own page, and all lists and feeds of the site through `Site.lists_version`.
+- An image drops the posts that show it, and the whole site if a page or the site itself does.
 - Everything else drops the whole site through `Site.pages_version`, such as a page, whose title
   may stand in each menu.
+- What readers never saw drops nothing, such as a draft or a new image.
 
 Both versions change in the transaction of the change. The short time covers what changes without
 a request, such as a planned post.
@@ -43,8 +45,10 @@ from chapisho.models import (
     Mention,
     Post,
     ProfileLink,
+    Series,
     Site,
     SiteQuerySet,
+    Tag,
     User,
 )
 
@@ -61,6 +65,8 @@ UNSEEN: dict[type[Model], set[str]] = {
     MastodonAccount: {"shares_by_default", "notified_id", "is_refused"},
     User: {"last_login", "is_staff"},
 }
+# Readers see a new one only after a post, a page or a setting names it.
+UNSEEN_WHEN_NEW = (Image, Series, Tag)
 
 
 class PageCacheMiddleware(ConditionalGetMiddleware):
@@ -206,7 +212,8 @@ def renew_versions(entries: Iterable[Entry]) -> None:
 def renew_entries(entries: Iterable[Entry]) -> None:
     """Drop what shows these posts and pages, after a change that sent no signal."""
 
-    found = list(entries)
+    # Nobody ever published the others.
+    found = [entry for entry in entries if entry.public_updated_at]
     posts = [entry for entry in found if isinstance(entry, Post)]
     pages = [entry for entry in found if not isinstance(entry, Post)]
     # Each part of a series names the others.
@@ -222,6 +229,21 @@ def renew_entries(entries: Iterable[Entry]) -> None:
         Site.objects.filter(pk__in={page.site_id for page in pages}).renew_pages()
 
 
+@transaction.atomic
+def renew_image(image: Image) -> None:
+    """Drop what shows this image."""
+
+    # Here, since media.py imports modules that import this one.
+    from chapisho import media
+
+    # A publication meanwhile would show the old state. It waits here, or the search finds it.
+    site = Site.objects.select_for_update(no_key=True).get(pk=image.site_id)
+    if image.pk in media.shown_by_site(site):
+        Site.objects.filter(pk=site.pk).renew_pages()
+    else:
+        renew_entries(media.uses(site, [image.pk])[image.pk])
+
+
 def sites_showing(instance: Any) -> SiteQuerySet:
     if isinstance(instance, Site):
         return Site.objects.filter(pk=instance.pk)
@@ -233,14 +255,23 @@ def sites_showing(instance: Any) -> SiteQuerySet:
 
 
 def renew(
-    sender: type[Model], instance: Any, update_fields: frozenset[str] | None = None, **_kwargs: Any
+    sender: type[Model],
+    instance: Any,
+    update_fields: frozenset[str] | None = None,
+    *,
+    created: bool = False,
+    **_kwargs: Any,
 ) -> None:
     """Receives the signals about everything that a blog shows."""
 
+    if created and issubclass(sender, UNSEEN_WHEN_NEW):
+        return
     unseen = next((names for model, names in UNSEEN.items() if issubclass(sender, model)), set())
     if update_fields is not None and not update_fields - unseen:
         return
     if isinstance(instance, Entry):
         renew_entries([instance])
+    elif isinstance(instance, Image):
+        renew_image(instance)
     else:
         sites_showing(instance).renew_pages()
