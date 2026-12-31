@@ -36,8 +36,9 @@ class CanSubscribeTest(SimpleTestCase):
         request.user = user
         return request
 
-    def test_anyone_may_read_public_topics(self):
-        self.assertTrue(events.can_subscribe(self.request(AnonymousUser()), "public:news"))
+    def test_only_accounts_may_read_public_topics(self):
+        self.assertTrue(events.can_subscribe(self.request(User(pk=7)), "public:news"))
+        self.assertFalse(events.can_subscribe(self.request(AnonymousUser()), "public:news"))
 
     def test_a_user_topic_belongs_to_that_user_alone(self):
         user = User(pk=7)

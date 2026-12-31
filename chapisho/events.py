@@ -12,7 +12,8 @@ from django_pg_sse.permissions import can_subscribe as default_can_subscribe
 def can_subscribe(request: HttpRequest, topic: str) -> bool:
     """Decides whether the requesting user may receive the events of `topic`.
 
-    The default opens `public:` topics to everyone and `user:<pk>` to that user.
+    The default opens `public:` topics to everyone, here to every account, and `user:<pk>` to
+    that user. An open stream takes a connection, so strangers get none.
     Every other kind stays closed. Add a case for each kind of topic the project adds.
     It runs when a stream opens; call close_streams() after taking access away.
     """
@@ -20,7 +21,7 @@ def can_subscribe(request: HttpRequest, topic: str) -> bool:
     # kind, _, key = topic.partition(":")
     # if kind == "room":
     #     return Membership.objects.filter(room=key, user=request.user.pk).exists()
-    return default_can_subscribe(request, topic)
+    return request.user.is_authenticated and default_can_subscribe(request, topic)
 
 
 def signed_out_everywhere(sender, user, **kwargs) -> None:

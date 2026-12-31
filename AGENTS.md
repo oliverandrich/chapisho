@@ -645,7 +645,7 @@ htmx dispatches it as a DOM event on the stream element; `event.detail.data` hol
 Event names starting with `pg-sse:` are reserved for the package.
 
 `can_subscribe()` in `<package>/events.py` decides who may read a topic.
-`public:…` is open to everyone, `user:<id>` to that user; every other kind stays closed.
+`public:…` is open to every account, `user:<id>` to that user; every other kind stays closed.
 Add a case for each new kind of topic, such as chat rooms with a membership check.
 A refused topic gets a 403 with an empty body.
 In `DEBUG`, django-htmx replaces the page with that error response, so the page turns blank.
