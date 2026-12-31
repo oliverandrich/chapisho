@@ -299,7 +299,7 @@ Feeds, the sitemap, cards and webmentions answer 404 then. An unlisted post stay
 `open_entries()` in `announcing.py` leaves such a blog out, so other sites learn that its posts are gone.
 `Site.start_page` puts a page at `/`. `home()` in `blog.py` shows it, and `latest()` lists the posts at `/blog/` then.
 `Page.is_start_page` is false while readers cannot open the page, and the posts return to `/`.
-Its title is a name for the studio, so themes show no heading if `entry.is_start_page` is set. Shared links name the site instead.
+Its title is a name for the studio, so themes show no heading if `entry.is_start_page` is set. Shared links and the Markdown version name the site instead.
 `entry["address"]` stays the slug, for the card and the Markdown version.
 A page has its slug alone. `PageAddress` holds each one it was published under, and old ones redirect. `Entry.take_address()` keeps both kinds apart.
 `<package>/tags.py` edits and deletes tags. A tag keeps its address, `/tag/<slug>/`, and `/archive/` lists all posts.

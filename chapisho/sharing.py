@@ -90,7 +90,7 @@ def draft_card(site: Site, entry: Entry) -> Card:
 
 def card_for(site: Site, entry: Entry, title: str, state: Any) -> Card:
     if entry.is_start_page:
-        # The title is a name for the studio, such as "Start". No reader sees it.
+        # The title is a name for the studio, such as "Start". The page does not show it.
         title = site.name
     title = entry.share_title or title or content.excerpt(state, 120)
     if isinstance(entry, Post):

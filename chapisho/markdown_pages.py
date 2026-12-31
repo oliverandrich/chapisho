@@ -109,8 +109,10 @@ def require_support(site: Site) -> None:
 def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     site = request.current_site
     url = request.build_absolute_uri(blog.entry_path(entry))
+    # The title of a start page is a name for the studio, and HTML shows no heading either.
+    heading = "" if entry.is_start_page else entry.public_title
     details = {
-        "title": entry.public_title,
+        "title": site.name if entry.is_start_page else entry.public_title,
         "description": entry.public_excerpt,
         "url": url,
         "site": site.name,
@@ -128,7 +130,7 @@ def markdown_page(request: SiteRequest, entry: Entry) -> HttpResponse:
     ]
 
     shown = entry.public_shown_content
-    title = format_html("<h1>{}</h1>", entry.public_title) if entry.public_title else ""
+    title = format_html("<h1>{}</h1>", heading) if heading else ""
     with blog.localized(site):
         series = blog.series_of(entry)
         html = content.render(shown, images.pictures(site, shown), series=series)
@@ -187,17 +189,20 @@ def overview(request: SiteRequest) -> HttpResponse:
         items = format_html_join("", '<li><a href="{}">{}</a>{}</li>', rows)
         return format_html("<h2>{}</h2><ul>{}</ul>", name, items)
 
-    pages = Page.objects.filter(site=site).public().defer("content").order_by("slug")
+    pages = Page.objects.filter(site=site).public().select_related("site").defer("content")
     latest = Post.objects.filter(site=site).public().defer("content")
     posts = latest.order_by("-published_at", "-pk")[:LATEST]
     html = format_html("<h1>{}</h1>", site.name)
     if site.description:
         html += format_html("<blockquote>{}</blockquote>", site.description_html)
-    html += section("Pages", list(pages)) + section("Posts", list(posts))
+    html += section("Pages", list(pages.order_by("slug"))) + section("Posts", list(posts))
     return text_response(site, markdown(html), "text/plain")
 
 
 def entry_name(entry: Entry) -> str:
+    if entry.is_start_page:
+        return entry.site.name
+
     reference = entry.reference_name if isinstance(entry, Post) else ""
     words = entry.public_title or content.excerpt(entry.public_content, 80)
     return words or reference or entry.address

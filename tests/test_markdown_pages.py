@@ -5,7 +5,7 @@ from datetime import UTC, datetime, timedelta
 
 from django.utils import timezone
 
-from chapisho.models import Image, Page, Post
+from chapisho.models import Image, Page, Post, Site
 from tests.test_blog import DAY, BlogCase
 from tests.test_bots import BROWSER, GPTBOT, agent
 from tests.test_content import document, node, paragraph, text
@@ -192,6 +192,22 @@ class OverviewTest(MarkdownCase):
         self.assertContains(response, ": 2026-05-05")
         self.assertEqual(response["Content-Language"], "de")
         self.assertEqual(self.visit(f"/{post.address}.md")["Content-Language"], "de")
+
+    def test_the_start_page_has_the_name_of_the_site(self):
+        start = self.published(Page, title="Internal", slug="start", text="Ahoy")
+        Site.objects.filter(pk=self.site.pk).update(start_page=start)
+        for path in ("/start.md", "/llms.txt"):
+            with self.subTest(path=path):
+                self.assertNotContains(self.visit(path), "Internal")
+        self.assertContains(self.visit("/start.md"), 'title: "ada"')
+        # As in HTML, no heading stands above the text.
+        self.assertNotContains(self.visit("/start.md"), "# ")
+        self.assertContains(self.visit("/llms.txt"), "- [ada](http://ada.example/start.md)")
+
+        # While readers cannot open it as the start, it is a page like others.
+        Site.objects.filter(pk=self.site.pk).update(start_page=None)
+        self.assertContains(self.visit("/start.md"), "# Internal")
+        self.assertContains(self.visit("/llms.txt"), "- [Internal]")
 
     def test_an_empty_blog(self):
         self.assertEqual(self.visit("/llms.txt").content.decode(), "# ada\n")
