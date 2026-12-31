@@ -10,8 +10,8 @@ Role = Membership.Role
 
 
 class NavigationTest(WritingCase):
-    def groups(self) -> list[tuple[str, list[str]]]:
-        page = self.client.get("/studio/sites/ada/").content.decode()
+    def groups(self, path: str = "") -> list[tuple[str, list[str]]]:
+        page = self.client.get(f"/studio/sites/ada/{path}").content.decode()
         found = page[page.index("<nav") : page.index("</nav>")]
         groups = re.findall(r"<section.*?</section>", found, re.DOTALL)
         titles = [re.findall(r"<h2[^>]*>([^<]+)</h2>", group) for group in groups]
@@ -24,9 +24,46 @@ class NavigationTest(WritingCase):
             ("", ["Overview"]),
             ("Content", ["Posts", "Pages", "Media", "Tags", "Series"]),
             ("", ["Reactions"]),
-            ("Site administration", ["Team", "Settings"]),
+            ("Site administration", ["Blog", "Design", "Access", "Networks"]),
         ]
         self.assertEqual(self.groups(), expected)
+
+    def test_the_open_section_shows_its_pages(self):
+        self.sign_in(Role.ADMIN)
+        self.assertNotContains(self.client.get("/studio/sites/ada/posts/"), "settings/menus/")
+        sections = {
+            "Blog": [
+                ("General", "settings/"),
+                ("Domains", "settings/domains/"),
+                ("Writing", "settings/writing/"),
+            ],
+            "Design": [
+                ("Look", "settings/look/"),
+                ("Menus", "settings/menus/"),
+                ("Preview images", "settings/preview-images/"),
+            ],
+            "Access": [
+                ("Team", "team/"),
+                ("Password", "settings/access/"),
+                ("AI bots", "settings/ai-bots/"),
+            ],
+            "Networks": [("Mastodon", "settings/mastodon/")],
+        }
+        for section, pages in sections.items():
+            for page, path in pages:
+                with self.subTest(section=section, page=page):
+                    text = self.client.get(f"/studio/sites/ada/{path}").text
+                    found = text[text.index("<nav") : text.index("</nav>")]
+                    opened = re.findall(r"<li>(?:(?!<li>).)*data-open>.*?</ul>", found, re.DOTALL)
+                    self.assertEqual(len(opened), 1)
+
+                    # The section itself leads to the first of them.
+                    self.assertRegex(opened[0], rf"</svg>\s*{section}\s*<")
+                    addresses = re.findall(r'href="/studio/sites/ada/([^"]*)"', opened[0])
+                    self.assertEqual(addresses, [pages[0][1], *(url for _name, url in pages)])
+                    names = re.findall(r">([^<>]+)</a></li>", opened[0])
+                    self.assertEqual(names, [name for name, _url in pages])
+                    self.assertEqual(re.findall(r'"page">([^<]+)<', found), [page])
 
     def test_no_group_without_a_page(self):
         self.sign_in(Role.AUTHOR)

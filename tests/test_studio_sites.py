@@ -160,15 +160,6 @@ class SettingsTest(SiteCase):
             ("Robert", "fr", "Europe/Paris", "bob"),
         )
 
-    def test_the_submenu_opens_on_every_page_of_the_settings(self):
-        link = 'href="/studio/sites/bob/settings/menus/"'
-        self.assertNotContains(self.client.get("/studio/sites/bob/posts/"), link)
-        for page in ("", "look/", "preview-images/", "menus/", "ai-bots/", "domains/"):
-            with self.subTest(page=page):
-                response = self.client.get(f"/studio/sites/bob/settings/{page}")
-                self.assertContains(response, link)
-                self.assertContains(response, 'aria-current="page"', count=1)
-
     def test_a_refused_name_stays_in_the_form_only(self):
         response = self.client.post("/studio/sites/bob/settings/", {"name": "", "language": "fr"})
         self.assertContains(response, "This field is required")

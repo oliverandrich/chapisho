@@ -177,8 +177,17 @@ msgid "The site “%(name)s” is deleted."
 msgstr "Die Site „%(name)s“ ist gelöscht."
 
 #: chapisho/templatetags/studio.py
-msgid "Settings"
-msgstr "Einstellungen"
+msgctxt "navigation"
+msgid "Blog"
+msgstr "Blog"
+
+#: chapisho/templatetags/studio.py
+msgid "Design"
+msgstr "Gestaltung"
+
+#: chapisho/templatetags/studio.py
+msgid "Networks"
+msgstr "Netzwerke"
 
 #: chapisho/templates/studio/base.html
 msgid "New site"
@@ -862,9 +871,13 @@ msgstr "Sichtbarkeit & Passwort"
 msgid "Only people with the password can read this blog."
 msgstr "Nur wer das Passwort hat, kann dieses Blog lesen."
 
-#: chapisho/templates/studio/access_settings.html chapisho/templatetags/studio.py
+#: chapisho/templatetags/studio.py
 msgid "Access"
-msgstr "Zugriff"
+msgstr "Zugang"
+
+#: chapisho/templates/studio/access_settings.html
+msgid "Password of the blog"
+msgstr "Passwort des Blogs"
 
 #: chapisho/forms.py
 msgid "Without one, everybody can read the blog. Nobody can look the password up later, so note it down."

@@ -70,7 +70,7 @@ In development, Chrome opens names such as `blog.localhost` without an entry in 
 Every studio view about a site uses `@site_view(Right.X)` and receives an `Access`.
 It answers through `site_page()`, which passes the `Access` to the template.
 `studio/base.html` builds its navigation with `{% studio_frame %}` from `<package>/templatetags/studio.py`.
-Add a page to `navigation()` there, with the right it requires.
+Add a page to `navigation()` there, with the right it requires. A settings page belongs below Blog, Design, Access or Networks.
 ithibati's account pages extend `studio/account.html` and show the site used last.
 Forms render each field with `studio/_field.html`.
 `Site.objects.all().visible_to(user)` returns the sites of an account.

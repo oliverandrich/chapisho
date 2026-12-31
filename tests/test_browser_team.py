@@ -24,7 +24,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         self.sign_in(self.admin)
         page = self.page
         page.goto(self.url("/studio/sites/ada/"))
-        page.get_by_role("link", name="Team").click()
+        page.get_by_role("link", name="Access").click()
         if User.USERNAME_FIELD == "email":
             self.skipTest("The link goes out by mail.")
 

@@ -38,7 +38,7 @@ class ConnectTest(BrowserTestCase):
         self.page.route(f"https://{HOST}/**", ask)
         self.sign_in(admin)
         self.page.goto(self.url(reverse("site_settings", args=["ada"])))
-        self.page.get_by_role("link", name="Mastodon").click()
+        self.page.get_by_role("link", name="Networks").click()
         self.page.get_by_label("Your server").fill(f"@ada@{HOST}")
         self.page.get_by_role("button", name="Connect").click()
         self.page.get_by_role("link", name="Authorize").click()

@@ -239,6 +239,7 @@ class SiteLookTest(BrowserTestCase):
         expect(page.locator("#site-switcher img")).to_have_js_property("naturalWidth", 64)
         expect(page.get_by_label("Name", exact=True)).to_have_value("Unsaved")
 
+        page.get_by_role("link", name="Design").click()
         page.get_by_role("link", name="Menus").click()
         social = page.get_by_role("region", name="Social media")
         social.get_by_text("New link").click()

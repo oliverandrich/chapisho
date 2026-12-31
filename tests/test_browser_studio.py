@@ -196,7 +196,7 @@ class SiteLifeTest(BrowserTestCase):
         page.get_by_role("button", name="Create the site").click()
         page.wait_for_url(self.url("/studio/sites/adas-notes/"))
 
-        page.get_by_role("link", name="Settings").click()
+        page.get_by_role("link", name="Blog", exact=True).click()
         page.get_by_role("link", name="Domains").click()
         page.get_by_text("New domain").click()
         page.get_by_label("Domain", exact=True).fill("Bücher.localhost")
@@ -215,7 +215,7 @@ class SiteLifeTest(BrowserTestCase):
         # The address in the browser stays usable after a boosted visit to the account pages.
         page.get_by_role("button", name="Account").click()
         page.get_by_role("link", name="Passkeys").click()
-        page.get_by_role("link", name="Settings").click()
+        page.get_by_role("link", name="Blog", exact=True).click()
 
         page.get_by_role("link", name="Delete the site").click()
         page.get_by_label("Name of the site", exact=True).fill("Ada")

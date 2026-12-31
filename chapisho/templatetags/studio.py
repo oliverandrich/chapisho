@@ -55,11 +55,14 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         (
             pgettext("navigation", "Site administration"),
             [
-                (Right.MANAGE_TEAM, _("Team"), "users", "team"),
-                (Right.CHANGE_SITE, _("Settings"), "settings", "site_settings"),
+                (Right.CHANGE_SITE, pgettext("navigation", "Blog"), "settings", "site_settings"),
+                (Right.CHANGE_SITE, _("Design"), "paintbrush", "look_settings"),
+                (Right.MANAGE_TEAM, _("Access"), "lock", "team"),
+                (Right.CHANGE_SITE, _("Networks"), "share-2", "mastodon_settings"),
             ],
         ),
     ]
+    # Each section has the name of its first page. Admins have the rights for all below them.
     below = {
         "mentions": [
             (_("To check"), "mentions"),
@@ -68,15 +71,20 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         ],
         "site_settings": [
             (_("General"), "site_settings"),
-            (_("Writing"), "writing_settings"),
-            (_("Look"), "look_settings"),
-            (_("Preview images"), "card_settings"),
-            (_("Menus"), "menu_settings"),
-            (_("Access"), "access_settings"),
-            (_("AI bots"), "ai_settings"),
-            ("Mastodon", "mastodon_settings"),
             (_("Domains"), "domain_settings"),
+            (_("Writing"), "writing_settings"),
         ],
+        "look_settings": [
+            (_("Look"), "look_settings"),
+            (_("Menus"), "menu_settings"),
+            (_("Preview images"), "card_settings"),
+        ],
+        "team": [
+            (_("Team"), "team"),
+            (_("Password"), "access_settings"),
+            (_("AI bots"), "ai_settings"),
+        ],
+        "mastodon_settings": [("Mastodon", "mastodon_settings")],
     }
 
     def address(name: str) -> str:
