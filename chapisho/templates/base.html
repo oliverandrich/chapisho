@@ -26,6 +26,8 @@
         {% django_htmx_script %}
         <script src="{% static 'js/csrf.js' %}"></script>
         <script src="{% static 'js/scroll.js' %}"></script>
+        {# Before select.js, which has to miss the answers that failure.js refuses. #}
+        <script src="{% static 'js/failure.js' %}"></script>
         <script src="{% static 'js/select.js' %}"></script>
         <script src="{% static 'js/reveal.js' %}"></script>
         {% django_browser_reload_script %}
