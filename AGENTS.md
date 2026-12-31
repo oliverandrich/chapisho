@@ -210,6 +210,7 @@ Its `images` name the images of the media page in the HTML, so that they count a
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
 `mentions.py` receives webmentions, and its task checks them. It refuses the hosts of `BlockedHost` and all below them. `microformats.py` reads the foreign page.
+That task has the lowest priority of all, since strangers decide how many there are.
 `announcing.py` sends webmentions. Its schedule compares what readers see with `SentMention`.
 Requests to addresses from strangers go through `outbound.request()`, which refuses private networks.
 `mastodon.py` connects a blog to its `MastodonAccount`, with OAuth and PKCE. Its requests go through `outbound.request()` too, and a token follows no redirect.

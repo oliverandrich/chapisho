@@ -9,8 +9,10 @@ from unittest import mock
 from django.db import IntegrityError
 from django.db.models import F
 from django.utils import timezone
+from django.utils.module_loading import import_string
 
-from chapisho import mentions, outbound, tasks
+from chapisho import mentions, outbound, page_files, tasks
+from chapisho.administration import TASK_TITLES
 from chapisho.models import BlockedHost, Domain, HourlyCount, Mention, Page, Post
 from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
@@ -64,6 +66,15 @@ class MentionCase(BlogCase):
 
 
 class ReceiveTest(MentionCase):
+    def test_a_check_keeps_no_other_task_waiting(self):
+        others = [import_string(path) for path in TASK_TITLES if "check_mention" not in path]
+        lowest = min(page_files.IN_BACKGROUND, *(task.priority for task in others))
+        self.assertLess(mentions.check_mention.priority, lowest)
+
+        with mock.patch.object(outbound, "request", side_effect=self.request) as request:
+            self.send()
+        self.assertLessEqual(request.call_args.kwargs["seconds"], 5)
+
     def test_a_link_is_checked_and_waits_for_approval(self):
         self.assertEqual(self.send().status_code, 202)
         mention = Mention.objects.get()

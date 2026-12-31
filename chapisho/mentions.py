@@ -25,6 +25,8 @@ from chapisho.models import BlockedHost, Domain, Entry, HourlyCount, Mention, Po
 # Each message makes the server visit a page that a stranger chose. A limit for each source host
 # would let anybody lock a host out, since the sender is not known.
 PER_SITE_AND_HOUR = 200
+# The worker does nothing else meanwhile.
+SECONDS = 5
 # Many people publish there, so the approval of one says nothing about the others.
 SHARED_HOSTS = ("brid.gy", "medium.com", "telegra.ph")
 PAGE_TYPES = {"text/html", "application/xhtml+xml"}
@@ -115,8 +117,8 @@ def refused(message: str) -> HttpResponse:
     return answered(message, HTTPStatus.BAD_REQUEST)
 
 
-# Below other tasks, such as the variants of an uploaded image.
-@task(priority=-10)
+# Below all other tasks, since strangers decide how many there are and how long each one takes.
+@task(priority=-20)
 def check_mention(pk: int) -> None:
     """Visit the page and keep what it says, or delete the mention if its link is gone.
 
@@ -134,7 +136,7 @@ def check_mention(pk: int) -> None:
 
     same = kept.filter(requested_at=mention.requested_at)
     try:
-        answer = outbound.request(mention.source, accept="text/html")
+        answer = outbound.request(mention.source, accept="text/html", seconds=SECONDS)
     except outbound.FAILURES:
         answer = None
     is_gone = answer and answer.status in {HTTPStatus.NOT_FOUND, HTTPStatus.GONE}
