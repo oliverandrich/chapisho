@@ -165,7 +165,7 @@ class UseTest(CoverCase):
             self.entry(cover=self.cover(image)),
             self.entry(Page, content=written("a"), public_cover=self.cover(image)),
         ]
-        self.assertCountEqual(media.uses(self.site, {image.pk})[image.pk], uses)
+        self.assertCountEqual(media.uses(image), uses)
 
 
 class ReaderTest(BlogCase):

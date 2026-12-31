@@ -11,8 +11,8 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
-from chapisho import content, media
-from chapisho.models import Entry, EntryQuerySet, Folder, Image, Membership, Page, Post, Site, User
+from chapisho import content
+from chapisho.models import Entry, Folder, Image, Membership, Page, Post, Site, User
 from tests.test_writing import Role, WritingCase, written
 from tests.utils import image_file, stored_image
 
@@ -182,18 +182,6 @@ class MediaTest(WritingCase):
 
         self.delete(image)
         self.assertFalse(Image.objects.filter(pk=image.pk).exists())
-
-    def test_a_post_deleted_meanwhile_is_no_use(self):
-        image = self.image()
-        self.entry(content=single(image))
-        in_bulk = EntryQuerySet.in_bulk
-
-        def deleted_before(entries, *args, **kwargs):
-            Post.objects.all().delete()
-            return in_bulk(entries, *args, **kwargs)
-
-        with mock.patch.object(EntryQuerySet, "in_bulk", deleted_before):
-            self.assertEqual(media.uses(self.site, {image.pk}), {image.pk: []})
 
     def test_the_editor_learns_that_an_image_is_gone(self):
         # Undo in an open editor brings it back. The text is saved nevertheless.

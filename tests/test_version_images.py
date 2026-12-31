@@ -1,15 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Images that a published version shows stay, since the version does."""
 
-from importlib import import_module
-from unittest import mock
-
-from django.apps import apps
-from django.db import connection
-
-from chapisho import versions as versions_module
-from chapisho.models import EntryVersion, Image
-from chapisho.versions import about, versions
+from chapisho.models import Image
+from chapisho.versions import versions
 from tests.test_media import single
 from tests.test_versions import VersionCase
 from tests.test_writing import Role, written
@@ -71,25 +64,6 @@ class VersionImagesTest(VersionCase):
                 self.delete(image)
                 self.assertTrue(Image.objects.filter(pk=image.pk).exists())
 
-    def test_one_that_moves_into_a_version_meanwhile_stays(self):
-        self.sign_in(Role.EDITOR)
-        image = self.image()
-        # Published before there were versions, so the next change records the first one.
-        post = self.published(self.people[Role.EDITOR], card_image=image)
-        read, calls = versions_module.kept_images, []
-
-        def read_before_a_save(site):
-            found = read(site)
-            calls.append(site)
-            if len(calls) == 2:
-                self.act(post, "save", slug="hello")
-            return found
-
-        with mock.patch.object(versions_module, "kept_images", read_before_a_save):
-            self.delete(image)
-        self.assertEqual(versions(post).count(), 2)
-        self.assertTrue(Image.objects.exists())
-
     def test_one_of_a_version_from_writing_may_go(self):
         self.sign_in(Role.EDITOR)
         image = self.image()
@@ -106,14 +80,3 @@ class VersionImagesTest(VersionCase):
         self.replaced(image).delete()
         self.delete(image)
         self.assertFalse(Image.objects.exists())
-
-    def test_the_migration_reads_the_images_of_known_versions(self):
-        self.sign_in(Role.EDITOR)
-        image = self.image()
-        post = self.replaced(image)
-        EntryVersion.objects.update(image_ids=[])
-        migration = import_module("chapisho.migrations.0036_version_images")
-        with connection.schema_editor() as editor:
-            migration.read_images(apps, editor)
-        found = [about(version).image_ids for version in versions(post)]
-        self.assertEqual(found, [[], [image.pk]])

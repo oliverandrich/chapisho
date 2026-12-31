@@ -245,7 +245,7 @@ def renew_image(image: Image) -> None:
     if image.pk in media.shown_by_site(site):
         Site.objects.filter(pk=site.pk).renew_pages()
     else:
-        renew_entries(media.uses(site, [image.pk])[image.pk])
+        renew_entries(media.uses(image))
 
 
 def sites_showing(instance: Any) -> SiteQuerySet:

@@ -172,7 +172,9 @@ class PublishedImageTest(ImageCase):
     def publish(self, model: Any, image: Image, author: User | None, **fields: Any) -> Any:
         entry = self.entry(model, author=author, content=single(image), slug="x")
         entry.publish(fields.pop("date", None))
-        model.objects.filter(pk=entry.pk).update(**{"status": "published"} | fields)
+        for name, value in fields.items():
+            setattr(entry, name, value)
+        entry.save()
         return entry
 
     def is_open(self, image: Image) -> bool:

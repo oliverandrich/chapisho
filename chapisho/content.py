@@ -54,7 +54,7 @@ POSITIONS = {"regular": "infobox", "left": "infobox left", "right": "infobox rig
 
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 AVATAR_SIZES = "44px"
-# The keys that hold the number of an image. media.py searches the stored content for them.
+# The keys that hold the number of an image.
 IMAGE_KEYS = ("image", "avatar", "linkImage")
 
 # An allow-list from the first character on: browsers skip blanks inside "java script:".

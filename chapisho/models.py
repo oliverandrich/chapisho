@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import secrets
 import unicodedata
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from datetime import datetime, timedelta
 from functools import reduce
 from operator import or_
@@ -34,6 +34,7 @@ from chapisho.content import (
     excerpt,
     host_name,
     image_ids,
+    placed_image_ids,
     is_empty,
     plain_text,
     render_description,
@@ -706,14 +707,6 @@ def called[T: models.Model](found: models.QuerySet[T], name: str) -> models.Quer
 
 
 class EntryQuerySet(models.QuerySet):
-    def with_photos(self):
-        """The entries whose readers see an image or a gallery that somebody placed."""
-
-        shown = models.Q()
-        for kind in ("image", "gallery"):
-            shown |= models.Q(public_content__contains={"root": {"children": [{"type": kind}]}})
-        return self.filter(shown)
-
     def reachable(self):
         """What readers can open now. A published entry with a later date is scheduled."""
 
@@ -901,7 +894,26 @@ class Entry(models.Model):
             if fields is not None:
                 kwargs["update_fields"] = {*fields, "search_text"}
 
-        super().save(*args, **kwargs)
+        changed = None if fields is None else set(fields)
+        with transaction.atomic():
+            super().save(*args, **kwargs)
+            self.store_image_uses(changed)
+
+    def store_image_uses(self, changed: set[str] | None) -> None:
+        """Renew the rows of ImageUse for the places whose fields were saved, None for all."""
+
+        if changed is None or {"content", "cover"} & changed:
+            working = dict.fromkeys(self.image_ids)
+            ImageUse.objects.all().store(self, ImageUse.Place.WORKING, working)
+        if changed is None or {"public_content", "public_cover", "card_image"} & changed:
+            # A draft has no public content.
+            text = self.public_content or {}
+            shown = image_ids(with_cover(text, self.public_cover))
+            if self.card_image_id:
+                shown.add(self.card_image_id)
+            positions = {number: n for n, number in enumerate(placed_image_ids(text))}
+            public = dict.fromkeys(shown) | positions
+            ImageUse.objects.all().store(self, ImageUse.Place.PUBLIC, public)
 
     @property
     def label(self) -> str:
@@ -1367,8 +1379,6 @@ class EntryVersion(models.Model):
     tag_names = models.JSONField(default=list)
     # Their numbers in the same order.
     tag_ids = models.JSONField(default=list)
-    # The images in the text, the cover and the preview image. Those of a published version stay.
-    image_ids = models.JSONField(default=list)
     # The date of the revision is that of the text, which may be much older.
     recorded_at = models.DateTimeField(default=timezone.now)
 
@@ -1828,3 +1838,70 @@ class Image(models.Model):
 
     def __str__(self) -> str:
         return self.name or f"{self.pk}"
+
+
+class ImageUseQuerySet(models.QuerySet):
+    def of(self, entry: Entry):
+        return self.filter(**{"post" if isinstance(entry, Post) else "page": entry.pk})
+
+    def add(self, entry: Entry, place: str, positions: Mapping[int, int | None]) -> None:
+        """Note the images of a place by their number. Those of other sites are left out."""
+
+        found = Image.objects.filter(site=entry.site_id, pk__in=positions)
+        owner = {"post_id" if isinstance(entry, Post) else "page_id": entry.pk}
+        rows = [
+            self.model(image_id=number, place=place, position=positions[number], **owner)
+            for number in found.values_list("pk", flat=True)
+        ]
+        self.bulk_create(rows, ignore_conflicts=True)
+
+    def store(self, entry: Entry, place: str, positions: Mapping[int, int | None]) -> None:
+        """Do the same, and delete the rows of all other images in this place."""
+
+        known = dict(self.of(entry).filter(place=place).values_list("image", "position"))
+        lost = [number for number in known if known[number] != positions.get(number, -1)]
+        if lost:
+            self.of(entry).filter(place=place, image__in=lost).delete()
+        kept = known.keys() - set(lost)
+        if new := {number: positions[number] for number in positions if number not in kept}:
+            self.add(entry, place, new)
+
+
+class ImageUse(models.Model):
+    """An image that a post or page shows, so that nobody deletes it.
+
+    Entry.save() keeps the rows of the present texts, and versions.py adds those of versions.
+    """
+
+    class Place(models.TextChoices):
+        WORKING = "working"
+        # What readers see, or would see of a draft, with the cover and the preview image.
+        PUBLIC = "public"
+        # A published version, which stays as long as its entry.
+        VERSION = "version"
+
+    image = models.ForeignKey(Image, on_delete=models.CASCADE, related_name="uses")
+    # The constraints below begin with these two, so they need no index of their own.
+    post = models.ForeignKey(
+        Post, on_delete=models.CASCADE, null=True, related_name="image_uses", db_index=False
+    )
+    page = models.ForeignKey(
+        Page, on_delete=models.CASCADE, null=True, related_name="image_uses", db_index=False
+    )
+    place = models.CharField(max_length=10, choices=Place.choices)
+    # Among the images that somebody placed in the public text. Empty for all others.
+    position = models.PositiveIntegerField(null=True)
+
+    objects = ImageUseQuerySet.as_manager()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(post=None) ^ models.Q(page=None), name="image_use_has_one_entry"
+            ),
+            models.UniqueConstraint(fields=["post", "place", "image"], name="image_of_post_once"),
+            models.UniqueConstraint(fields=["page", "place", "image"], name="image_of_page_once"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.image_id} {self.place}"

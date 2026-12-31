@@ -220,7 +220,7 @@ class UseTest(BlogCase):
         post.publish(DAY)
 
         self.assertEqual(image_ids(content), {image.pk})
-        self.assertEqual(media.uses(self.site, {image.pk})[image.pk], [post])
+        self.assertEqual(media.uses(image), [post])
         self.assertEqual(sharing.entry_card(self.site, post).image, "")
         # A webmention tells the page about it, as about any other link.
         self.assertEqual(foreign_links(post), [URL])

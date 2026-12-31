@@ -113,7 +113,10 @@ Only `record()` there stores one: after a publication, and before a change overw
 The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
 Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.
 A new field of `Entry` that a person changes belongs into `STATE` or `POST_STATE` there, and into `comparison.py`.
-Images of a published version count as used, through `EntryVersion.image_ids`. Those of versions from writing may be deleted.
+`ImageUse` holds which entry shows which image: in the working copy, for readers, or in a published version.
+`Entry.save()` keeps its rows, and `versions.record()` adds those of a version. An image without a row can be deleted.
+Never change `content`, `cover`, their public forms or `card_image` with `update()`. A new block with images belongs into `content.image_ids()`.
+The images of versions from writing get no row, so they may be deleted.
 `<package>/history.py` shows the versions of an entry. It deletes single ones from writing, but no published one.
 With `?compare=before` or `?compare=present` it shows differences instead, through `<package>/comparison.py`.
 `<package>/diff.py` compares the rendered blocks, so a rewrite of the editor's JSON alone is no difference.
@@ -131,7 +134,7 @@ Its templates are Liquid, since a theme may come from anybody. They get plain va
 `archive_data()` does so for the archive and for a series. `name_of_post()` names a post without a title: a photo by its caption, its words or the description of its first image.
 The filter `date` knows the forms `long`, `short`, `day` without the year, and `iso`.
 `photos()` in `blog.py` shows the images of all public posts at `/photos/`, each one once, with a link to the newest post that shows it.
-`photos_of()` finds them through `placed_image_ids()`, so covers and the images that belong to a link stay out.
+`photos_of()` finds them through the `position` in `ImageUse`, so covers and the images that belong to a link stay out.
 `Site.shows_covers` turns cover images on. `Entry.shown_content` puts the cover before the text.
 Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.cover` apart.
 The settings of a site hold its description, its icon and its `Link`s in the menu and the footer.

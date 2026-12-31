@@ -56,6 +56,7 @@ from chapisho.middleware import (
 )
 from chapisho.models import (
     Image,
+    ImageUse,
     CODE_LENGTH,
     SECRET_LENGTH,
     Avatar,
@@ -1130,15 +1131,15 @@ def photos(request: SiteRequest, number: int | None = None) -> HttpResponse:
 def photos_of(site: Site) -> list[tuple[int, int]]:
     """The number of each image in the public posts, with that of the newest post showing it."""
 
-    posts = Post.objects.filter(site=site).public().with_photos()
-    contents = posts.order_by("-published_at", "-pk").values_list("pk", "public_content")
-    found: dict[int, int] = {}
-    for pk, state in contents:
-        for image in content.placed_image_ids(state):
-            found.setdefault(image, pk)
-
-    known = set(Image.objects.filter(site=site, pk__in=found).values_list("pk", flat=True))
-    return [(image, pk) for image, pk in found.items() if image in known]
+    placed = ImageUse.objects.filter(
+        place=ImageUse.Place.PUBLIC,
+        position__isnull=False,
+        post__in=Post.objects.filter(site=site).public(),
+    )
+    newest = placed.order_by("image_id", "-post__published_at", "-post_id").distinct("image_id")
+    found = ImageUse.objects.filter(pk__in=newest.values("pk"))
+    found = found.order_by("-post__published_at", "-post_id", "position")
+    return list(found.values_list("image", "post"))
 
 
 @require_safe

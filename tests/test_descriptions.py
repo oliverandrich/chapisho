@@ -9,7 +9,7 @@ from django.db import connection
 from model_bakery import baker
 
 from chapisho import images
-from chapisho.models import Image, Page, User
+from chapisho.models import Image, Page, Post, User
 from chapisho.rights import Role
 from tests.test_media import showing, single
 from tests.test_writing import WritingCase
@@ -44,7 +44,9 @@ class MoveTest(DescriptionCase):
         # A text somebody only published says less than a later one.
         other = self.image(site=self.other_site)
         self.entry(content=showing({"type": "image", "image": other.pk, "alt": "Foreign"}))
-        self.entry(content={"root": 1}, public_content=[1])
+        # No save() accepts such a content.
+        broken = Post.objects.filter(pk=self.entry(content=old).pk)
+        broken.update(content={"root": 1}, public_content=[1])
         before = post.updated_at
 
         self.move()

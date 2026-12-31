@@ -5,20 +5,17 @@ Only record() stores one. reversion's own revert() has no place here: it would r
 the address and the counter that keeps an older browser tab from overwriting a newer state.
 """
 
-from collections import defaultdict
 from copy import copy
 from datetime import datetime, timedelta
 from typing import Any, cast
 
 import reversion
-from django.contrib.contenttypes.models import ContentType
-from django.db.models import CharField, Field, Max, QuerySet
-from django.db.models.functions import Cast
+from django.db.models import Field, Max, QuerySet
 from django.utils import timezone
 from reversion.models import Revision, Version
 
 from chapisho import images
-from chapisho.models import Entry, EntryVersion, Page, Post, Site, Tag, User
+from chapisho.models import Entry, EntryVersion, ImageUse, Page, Post, Tag, User
 
 Reason = EntryVersion.Reason
 
@@ -107,16 +104,21 @@ def record(entry: Entry, reason: EntryVersion.Reason, date: datetime, user: User
     with reversion.create_revision(manage_manually=True):
         reversion.set_user(user)
         reversion.set_date_created(date)
-        shown = entry.image_ids | ({entry.card_image_id} if entry.card_image_id else set())
         tags = sorted_tags(entry)
         reversion.add_meta(
             EntryVersion,
             reason=reason,
             tag_names=[tag.name for tag in tags],
             tag_ids=[tag.pk for tag in tags],
-            image_ids=sorted(shown),
         )
         reversion.add_to_revision(entry)
+
+    # Those of a version from writing may be deleted.
+    if reason == Reason.PUBLISHED:
+        shown = entry.image_ids
+        if entry.card_image_id:
+            shown.add(entry.card_image_id)
+        ImageUse.objects.all().add(entry, ImageUse.Place.VERSION, dict.fromkeys(shown))
 
 
 def record_seen(entry: Entry) -> None:
@@ -203,23 +205,6 @@ def details(version: Version) -> dict[str, Any]:
             "reference": held["reference"],
             "reference_kind": held["reference_kind"],
         }
-    return found
-
-
-def kept_images(site: Site) -> dict[tuple[type[Post | Page], int], set[int]]:
-    """The numbers of the images in the published versions of each post and page of the site."""
-
-    found = defaultdict(set)
-    for model in (Post, Page):
-        entries = model.everything.filter(site=site).order_by()
-        published = EntryVersion.objects.filter(
-            reason=Reason.PUBLISHED,
-            revision__version__content_type=ContentType.objects.get_for_model(model),
-            # reversion stores the number of an entry as text.
-            revision__version__object_id__in=entries.values(key=Cast("pk", CharField())),
-        )
-        for pk, numbers in published.values_list("revision__version__object_id", "image_ids"):
-            found[model, int(pk)].update(numbers)
     return found
 
 
