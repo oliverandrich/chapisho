@@ -25,6 +25,11 @@ dependencies = [
   "django-periodic-tasks>=0.3.0",
   "django-pg-sse>=0.9.0",
   "django-structlog>=11.0.0",
+  # Imported directly; the packages above pull them in too.
+  "asgiref>=3.14.0",
+  "croniter>=8.0.1",
+  "granian>=2.8.10",
+  "structlog>=26.1.0",
   "django-ithibati>=0.3.0",
   # Encrypts the access to other services, see encryption.py. The passkeys need it anyway.
   "cryptography>=51",

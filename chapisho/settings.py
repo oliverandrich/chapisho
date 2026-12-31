@@ -226,11 +226,6 @@ TEMPLATES = [
     },
 ]
 
-# The full Python path of the WSGI application object that Django`s built-in servers
-# (e.g. runserver) will use.
-# https://docs.djangoproject.com/en/6.1/ref/settings/#wsgi-application
-WSGI_APPLICATION = "chapisho.wsgi.application"
-
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 # PostgreSQL only. The default reaches a local server over its Unix socket as the current user.
@@ -264,23 +259,6 @@ ITHIBATI = {
 LOGIN_URL = "ithibati:login"
 LOGIN_REDIRECT_URL = "home"
 LOGOUT_REDIRECT_URL = "ithibati:login"
-
-# Password validation
-# https://docs.djangoproject.com/en/6.1/ref/settings/#auth-password-validators
-AUTH_PASSWORD_VALIDATORS = [
-    {
-        "NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.MinimumLengthValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.CommonPasswordValidator",
-    },
-    {
-        "NAME": "django.contrib.auth.password_validation.NumericPasswordValidator",
-    },
-]
 
 # Password hashers
 # https://docs.djangoproject.com/en/dev/topics/auth/passwords/

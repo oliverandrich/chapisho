@@ -82,10 +82,10 @@ PER_PAGE = 50
 # In the filter for the status, although it is none: a restored entry has the one it had.
 TRASH = "trash"
 
-# Every text of assets/js/editor. The page hands their translations to the editor.
 # The page of the editor holds them all.
 MAX_TAGS = 1000
 
+# Every text of assets/js/editor. The page hands their translations to the editor.
 EDITOR_TEXTS = [
     *TOOLBAR_TEXTS,
     gettext_noop("Add images"),

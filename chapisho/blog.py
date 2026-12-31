@@ -101,8 +101,6 @@ DESCRIPTION_LENGTH = 200
 # The newest ones below an entry.
 MENTIONS_LENGTH = 200
 
-# The server of a video or post, as content.py writes it. Only the characters of a host may enter
-# the policy.
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
 # All that a blog loads, by head() and by the frames of blocks for HTML.
@@ -118,6 +116,8 @@ THEME_STYLE = Markup('<style id="theme-settings">')
 SETTINGS_STYLE = re.compile(rf"{THEME_STYLE}([^<]*)</style>")
 LINK = re.compile(r"<link\b[^<>]*>", re.IGNORECASE)
 STYLESHEET = re.compile(r"""\brel\s*=\s*["']?stylesheet\b""", re.IGNORECASE)
+# The server of a video or post, as content.py writes it. Only the characters of a host may enter
+# the policy.
 PLAYER = re.compile(r' data-host="([\w.:-]+)"', re.ASCII)
 
 # The end of the address of a later page in a list.

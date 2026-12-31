@@ -372,6 +372,7 @@ def upload(account: MastodonAccount, image: Image) -> str:
         raise MastodonError(f"The file of image {image.pk} is lost.", 422) from error
 
     kind = mimetypes.guess_type(str(image.file.name))[0] or "application/octet-stream"
+    # Django builds such a body in its test client alone, and urllib offers nothing for it.
     boundary = uuid4().hex
     fields = (
         ('name="description"', image.alt[:ALT_LENGTH].encode()),

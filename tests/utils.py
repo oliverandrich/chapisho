@@ -142,7 +142,7 @@ def tasks_of_the_project() -> list[Task]:
         import_module(f"{PACKAGE}.{found.name}")
         for found in iter_modules(package.__path__)
         # These start a server or read the environment.
-        if found.name not in ("asgi", "settings", "wsgi")
+        if found.name not in ("asgi", "settings")
     ]
     found = {
         value.module_path: value

@@ -341,7 +341,7 @@ The content stores the place of the box alone, as the node `series`. `series_box
 `content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.
 Each part shows the others, so `renew_entries()` renews all parts of a series. A post that changes its series needs it for the former one too.
 Versions do not hold the series, since a restoration would change the pages of other posts.
-`<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind and of each tag, with the whole text.
+`<package>/feeds.py` serves Atom and JSON feeds of the site, of each kind, tag and author, with the whole text.
 `Entry.updated_at` dates the last change that readers saw, and `entry.draft.updated_at` the last one of the draft.
 `sharing_tags()` in `blog.py` describes a page to search engines and other sites. `/sitemap.xml` and `/robots.txt` are there too.
 `html-to-markdown` turns the HTML of `content.py` into Markdown, so a new node type needs one renderer only.
@@ -594,7 +594,8 @@ def main(logger, source):
 ## Tasks
 
 Tasks use Django's tasks framework, `django.tasks`.
-Define them in `<package>/tasks.py` with `@task`.
+Define them with `@task`, in the module they belong to, such as `mentions.py`.
+`<package>/tasks.py` holds those for the upkeep, such as deleting old rows.
 The default backend, `django_tasks_db.DatabaseBackend`, stores tasks for `mise run worker`.
 `TASKS_BACKEND=django.tasks.backends.immediate.ImmediateBackend` runs a task inside `enqueue()`.
 
