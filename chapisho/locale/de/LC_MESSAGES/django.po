@@ -1379,11 +1379,11 @@ msgstr "Theme"
 
 #: chapisho/templates/studio/look_settings.html
 msgid "It gives the blog its looks. Your texts and pictures stay as they are."
-msgstr "Es bestimmt, wie der Blog aussieht. Texte und Bilder bleiben, wie sie sind."
+msgstr "Es bestimmt, wie das Blog aussieht. Texte und Bilder bleiben, wie sie sind."
 
 #: chapisho/templates/studio/look_settings.html
 msgid "The chosen theme failed, so readers see the default theme on the pages concerned."
-msgstr "Das gewählte Theme ist fehlgeschlagen. Auf den betroffenen Seiten sehen Leser das Standard-Theme."
+msgstr "Das gewählte Theme ist fehlgeschlagen. Auf den betroffenen Seiten sehen Leser*innen das Standard-Theme."
 
 #: chapisho/templates/studio/look_settings.html
 #, python-format
@@ -1533,15 +1533,15 @@ msgstr "Löschen. Die andere Website kann sie erneut senden. Soll sie wegbleiben
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 #, python-format
 msgid "Readers see it now. New reactions from %(host)s appear at once."
-msgstr "Leser sehen sie jetzt. Neue Reaktionen von %(host)s erscheinen sofort."
+msgstr "Leser*innen sehen sie jetzt. Neue Reaktionen von %(host)s erscheinen sofort."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 msgid "Readers see it now."
-msgstr "Leser sehen sie jetzt."
+msgstr "Leser*innen sehen sie jetzt."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 msgid "Hidden. Readers do not see it any more."
-msgstr "Ausgeblendet. Leser sehen sie nicht mehr."
+msgstr "Ausgeblendet. Leser*innen sehen sie nicht mehr."
 
 #: chapisho/templates/studio/overview.html
 #, python-format
@@ -1915,7 +1915,7 @@ msgstr "%(host)s ist blockiert. Bisherige Reaktionen sind gelöscht, neue werden
 #: chapisho/moderation.py
 #, python-format
 msgid "The blog accepts reactions from %(host)s again."
-msgstr "Der Blog nimmt wieder Reaktionen von %(host)s an."
+msgstr "Das Blog nimmt wieder Reaktionen von %(host)s an."
 
 #: chapisho/templates/studio/_mentions.html
 #, python-format
@@ -2024,7 +2024,7 @@ msgstr "Website"
 
 #: chapisho/templates/studio/_links.html
 msgid "The blog shows them as icons."
-msgstr "Der Blog zeigt sie als Icons."
+msgstr "Das Blog zeigt sie als Icons."
 
 #: chapisho/media.py
 msgid "All images"
@@ -2257,8 +2257,8 @@ msgstr ""
 #, python-format
 msgid "Readers see %(number)s reaction now."
 msgid_plural "Readers see %(number)s reactions now."
-msgstr[0] "Leser sehen jetzt %(number)s Reaktion."
-msgstr[1] "Leser sehen jetzt %(number)s Reaktionen."
+msgstr[0] "Leser*innen sehen jetzt %(number)s Reaktion."
+msgstr[1] "Leser*innen sehen jetzt %(number)s Reaktionen."
 
 #: chapisho/moderation.py
 #, python-format
@@ -2387,7 +2387,7 @@ msgstr "Vorher: %(state)s"
 
 #: chapisho/templates/studio/_mentions.html
 msgid "Block the site. The blog then refuses all reactions from there."
-msgstr "Website blockieren. Der Blog lehnt dann alle Reaktionen von dort ab."
+msgstr "Website blockieren. Das Blog lehnt dann alle Reaktionen von dort ab."
 
 #: chapisho/models.py
 msgid "While writing"
@@ -2442,7 +2442,7 @@ msgstr "Zuletzt bearbeitet von"
 
 #: chapisho/history.py
 msgid "This is an older version. Readers see it once you update."
-msgstr "Das ist eine ältere Version. Leser sehen sie, sobald du aktualisierst."
+msgstr "Das ist eine ältere Version. Leser*innen sehen sie, sobald du aktualisierst."
 
 #: chapisho/history.py
 msgid "This is an older version."
