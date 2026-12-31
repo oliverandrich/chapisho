@@ -17,10 +17,15 @@
                     </form>
                 {% endif %}
                 {% if not domain.is_primary or domains|length == 1 %}
-                    {% url 'delete_domain' site.slug domain.pk as url %}
                     {% blocktranslate asvar label with host=domain.host %}Remove {{ host }}{% endblocktranslate %}
-                    {% translate "Remove" as title %}
-                    <div class="-mr-2">{% include "studio/_remove_button.html" %}</div>
+                    <button type="button" popovertarget="remove-{{ domain.pk }}" title="{% translate 'Remove' %}" aria-label="{{ label }}" data-removes class="row-button -mr-2">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                    <div id="remove-{{ domain.pk }}" popover class="popup-panel text-sm">
+                        <form method="post" action="{% url 'delete_domain' site.slug domain.pk %}">
+                            {% csrf_token %}
+                            <p>{% if domain.is_primary %}{% translate "Nobody can open the blog without a domain." %}{% else %}{% translate "Links to this domain no longer lead to the blog." %}{% endif %}</p>
+                            <button class="button-delete mt-3">{% translate "Remove the domain" %}</button>
+                        </form>
+                    </div>
                 {% endif %}
             {% endif %}
         </li>

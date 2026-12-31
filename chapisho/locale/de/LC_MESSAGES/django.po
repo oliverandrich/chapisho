@@ -3274,6 +3274,31 @@ msgstr "Alte Vorschaubilder löschen"
 msgid "Delete unused images of other sites"
 msgstr "Unbenutzte Bilder anderer Websites löschen"
 
+msgid "Nobody can open the blog without a domain."
+msgstr "Ohne Domain kann niemand das Blog öffnen."
+
+msgid "Links to this domain no longer lead to the blog."
+msgstr "Links auf diese Domain führen dann nicht mehr zum Blog."
+
+msgid "Remove the domain"
+msgstr "Domain entfernen"
+
+msgid ""
+"The blog no longer shares posts and collects no reactions. What is on "
+"Mastodon stays."
+msgstr ""
+"Das Blog teilt dann keine Beiträge mehr und sammelt keine Reaktionen. Was "
+"auf Mastodon steht, bleibt."
+
+msgid "Disconnect the account"
+msgstr "Konto trennen"
+
+msgid "You can no longer sign in with this passkey."
+msgstr "Mit diesem Passkey kannst du dich dann nicht mehr anmelden."
+
+msgid "Delete the passkey"
+msgstr "Passkey löschen"
+
 msgid "Skip to content"
 msgstr "Zum Inhalt springen"
 

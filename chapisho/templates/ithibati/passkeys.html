@@ -34,10 +34,17 @@
                             · {% blocktranslate with used=passkey.last_used_at|date:"SHORT_DATE_FORMAT" %}last used {{ used }}{% endblocktranslate %}
                         {% endif %}
                     </span>
-                    <form method="post" action="{% url 'ithibati:delete_passkey' passkey.pk %}">
-                        {% csrf_token %}
-                        <button class="cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400">{% translate "Delete" %}</button>
-                    </form>
+                    <button type="button"
+                            popovertarget="delete-{{ passkey.pk }}"
+                            aria-label="{% blocktranslate with name=passkey.label|default:passkey %}Delete {{ name }}{% endblocktranslate %}"
+                            class="cursor-pointer text-sm text-red-600 hover:underline dark:text-red-400">{% translate "Delete" %}</button>
+                    <div id="delete-{{ passkey.pk }}" popover class="popup-panel text-sm">
+                        <form method="post" action="{% url 'ithibati:delete_passkey' passkey.pk %}">
+                            {% csrf_token %}
+                            <p>{% translate "You can no longer sign in with this passkey." %}</p>
+                            <button class="button-delete mt-3">{% translate "Delete the passkey" %}</button>
+                        </form>
+                    </div>
                 </div>
             </li>
         {% endfor %}

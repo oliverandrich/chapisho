@@ -55,6 +55,10 @@ class ConnectTest(BrowserTestCase):
         credit = self.page.get_by_role("region", name="Name below shared links")
         expect(credit).to_contain_text(f"@ada@{HOST} allows blog.ada.example")
 
-        self.page.get_by_role("button", name="Disconnect").click()
+        self.page.get_by_role("button", name="Disconnect", exact=True).click()
+        effect = "The blog no longer shares posts and collects no reactions."
+        expect(self.page.get_by_text(effect)).to_be_visible()
+        expect(account).to_be_visible()
+        self.page.get_by_role("button", name="Disconnect the account").click()
         expect(self.page.get_by_role("status")).to_have_text("The account is disconnected.")
         expect(self.page.get_by_label("Your server")).to_be_visible()

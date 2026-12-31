@@ -10,10 +10,14 @@
                 <p class="font-medium wrap-anywhere"><a href="{{ account.url }}" class="hover:underline">{{ account }}</a></p>
                 <p class="text-sm text-muted">{% blocktranslate with date=account.connected_at|date:"SHORT_DATE_FORMAT" %}Connected on {{ date }}{% endblocktranslate %}</p>
             </div>
-            <form method="post" action="{% url 'disconnect_mastodon' site.slug %}" class="text-sm">
-                {% csrf_token %}
-                <button class="button-plain px-3 py-1.5">{% translate "Disconnect" %}</button>
-            </form>
+            <button type="button" popovertarget="disconnect" class="button-plain px-3 py-1.5 text-sm">{% translate "Disconnect" %}</button>
+            <div id="disconnect" popover class="popup-panel text-sm">
+                <form method="post" action="{% url 'disconnect_mastodon' site.slug %}">
+                    {% csrf_token %}
+                    <p>{% translate "The blog no longer shares posts and collects no reactions. What is on Mastodon stays." %}</p>
+                    <button class="button-delete mt-3">{% translate "Disconnect the account" %}</button>
+                </form>
+            </div>
         </div>
         {% if is_refused %}<p class="error-message mt-3 max-w-xl">{% translate "The server no longer accepts the connection. Disconnect the account and connect it again." %}</p>{% endif %}
         <div class="mt-4 max-w-xl">
