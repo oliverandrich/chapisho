@@ -25,6 +25,16 @@ class SwitchTest(BrowserTestCase):
         self.site.refresh_from_db()
         return self.site.shows_covers
 
+    def test_a_message_appears_in_an_element_that_stays(self):
+        # A screen reader reads what changes in a region that it knows already.
+        self.page.goto(self.address)
+        region = self.page.locator("#messages[role=status]")
+        region.evaluate("element => { element.wasThere = true }")
+        self.switch.click()
+        expect(region).to_have_text("Saved.")
+        self.assertTrue(region.evaluate("element => element.wasThere"))
+        expect(region.locator("[role=status]")).to_have_count(0)
+
     def test_a_click_saves(self):
         self.page.goto(self.address)
         self.switch.click()

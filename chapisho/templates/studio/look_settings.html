@@ -5,7 +5,7 @@
 {% block page %}
     <h1 class="page-title">{% translate "Look" %}</h1>
     {# Each section swaps only itself, so the others keep what nobody saved yet. #}
-    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages">
+    <div hx-swap:inherited="outerHTML" hx-select-oob:inherited="#messages:innerHTML">
         {# Morphed, since a second choice may wait and needs the same element for its answer. #}
         <section id="start" hx-target:inherited="#start" hx-select:inherited="#start" hx-swap:inherited="outerMorph" class="mt-8 max-w-xl" aria-labelledby="start-heading">
             {% with field=start_form.start_page %}
@@ -88,7 +88,7 @@
             {% endif %}
             {% if theme_images %}
                 {# Each image stores itself, so the form below keeps what nobody saved yet. Its link to the preview is new, since it names the images. #}
-                <div id="theme-images" hx-target:inherited="#theme-images" hx-select:inherited="#theme-images" hx-select-oob:inherited="#messages,#theme-preview" class="mt-3 flex flex-col gap-5">
+                <div id="theme-images" hx-target:inherited="#theme-images" hx-select:inherited="#theme-images" hx-select-oob:inherited="#messages:innerHTML,#theme-preview" class="mt-3 flex flex-col gap-5">
                     {% for form, picture in theme_images %}{% include "studio/_theme_image.html" with field=form.field %}{% endfor %}
                 </div>
             {% endif %}

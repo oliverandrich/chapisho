@@ -375,7 +375,7 @@ class SiteLookTest(BrowserTestCase):
         page = self.page
         page.goto(self.url("/studio/sites/ada/tags/"))
         page.get_by_role("combobox", name="Use").select_option("Without posts")
-        expect(page.get_by_role("status")).to_have_text("2 results")
+        expect(page.locator("#hits")).to_have_text("2 results")
         page.get_by_role("checkbox", name="Select Sea").check()
         page.get_by_role("button", name="Select all").click()
         bar = page.get_by_role("form", name="Selection")

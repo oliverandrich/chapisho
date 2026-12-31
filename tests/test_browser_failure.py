@@ -54,7 +54,7 @@ class FailureTest(BrowserTestCase):
 
             with self.page.expect_response("**/covers/"):
                 switch.click()
-            expect(self.page.locator("#messages [role=status]")).to_have_text("Saved.")
+            expect(self.page.locator("#messages")).to_have_text("Saved.")
             expect(self.problem).to_have_count(0)
             expect(switch).to_be_checked(checked=not is_on)
         self.site.refresh_from_db()
@@ -70,7 +70,7 @@ class FailureTest(BrowserTestCase):
         expect(name).to_have_value("Journey")
 
         save.click()
-        expect(self.page.locator("#messages [role=status]")).to_have_text("Saved.")
+        expect(self.page.locator("#messages")).to_have_text("Saved.")
         expect(self.problem).to_have_count(0)
         series.refresh_from_db()
         self.assertEqual(series.name, "Journey")

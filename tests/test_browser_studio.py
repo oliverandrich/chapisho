@@ -73,13 +73,13 @@ class SearchTest(BrowserTestCase):
         page.goto(start)
         field, rows = page.get_by_role("searchbox"), page.locator("#found li")
         expect(rows).to_have_count(3)
-        expect(page.get_by_role("status")).to_be_empty()
+        expect(page.locator("#hits")).to_be_empty()
         top = rows.first.bounding_box()
 
         # Nobody presses Enter, and the field keeps its focus and its text.
         field.press_sequentially("tea", delay=60)
         expect(rows).to_have_count(2)
-        expect(page.get_by_role("status")).to_have_text("2 results")
+        expect(page.locator("#hits")).to_have_text("2 results")
         self.assertEqual(rows.first.bounding_box(), top)
         expect(field).to_be_focused()
         expect(field).to_have_value("tea")
@@ -138,7 +138,7 @@ class SearchTest(BrowserTestCase):
         # htmx brings the rows for the search, and with them the addresses of the editor.
         page.get_by_role("searchbox").press_sequentially("tea", delay=60)
         page.get_by_role("combobox", name="Status").select_option("In review")
-        expect(page.get_by_role("status")).to_have_text("1 result")
+        expect(page.locator("#hits")).to_have_text("1 result")
         page.get_by_role("link", name="Green tea").click()
 
         page.get_by_role("button", name="Details").click()

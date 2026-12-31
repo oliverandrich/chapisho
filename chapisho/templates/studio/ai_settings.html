@@ -5,7 +5,7 @@
 {% block page %}
     <h1 class="page-title">{% translate "AI bots" %}</h1>
     {# Morphed, since a second choice may wait, and the waiting requests belong to the element. #}
-    <form id="ai-bots" method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" hx-trigger="change, submit" hx-sync="this:queue last" hx-target="this" hx-select="#ai-bots" hx-select-oob="#messages" hx-swap="outerMorph" class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
+    <form id="ai-bots" method="post" action="{% url 'ai_settings' site.slug %}" autocomplete="off" hx-trigger="change, submit" hx-sync="this:queue last" hx-target="this" hx-select="#ai-bots" hx-select-oob="#messages:innerHTML" hx-swap="outerMorph" class="mt-8 flex max-w-xl flex-col gap-4" novalidate>
         {% csrf_token %}
         <div role="radiogroup" aria-label="{% translate 'AI bots' %}" class="list-box group">{% for radio, explanation in form.explained %}
             <label class="flex cursor-pointer gap-3 px-4 py-3">

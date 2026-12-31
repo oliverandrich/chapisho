@@ -504,6 +504,7 @@ htmx 4 passes attributes to descendants only with the `:inherited` suffix, as in
 `assets/js/scroll.js` keeps the scroll position when a form leads back to its page.
 A view whose answer stands at the top sends `HX-Reswap: innerHTML show:top` instead.
 Messages float above the page, so they need no scrolling.
+A screen reader follows `#messages` only while the element stays, so `hx-select-oob` names `#messages:innerHTML`.
 `assets/js/select.js` loads the page anew if an answer lacks the part that `hx-select` names.
 `studio/_skip_link.html` is the first element of a page with a navigation. It leads the keyboard to `#content`, and so do the links of the themes.
 A list whose rows can be selected includes `_select.html` in each row and `_selection.html` once. With `selection_url`, `_list.html` loads `assets/js/selection.js`. `lists.selected()` reads the keys. `_delete_selected.html` is its button that deletes.

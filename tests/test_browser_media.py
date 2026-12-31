@@ -45,7 +45,7 @@ class SelectionTest(BrowserTestCase):
         page = self.page
         expect(self.bar).to_be_hidden()
         page.get_by_role("combobox", name="Use").select_option("Unused images")
-        expect(page.get_by_role("status")).to_have_text("4 results")
+        expect(page.locator("#hits")).to_have_text("4 results")
         self.box("tea 1").check()
         expect(self.bar).to_contain_text("1 selected")
         self.button("Select all").click()
@@ -61,7 +61,7 @@ class SelectionTest(BrowserTestCase):
     def test_the_texts_of_an_image_are_edited_in_a_dialog(self):
         page = self.page
         page.get_by_role("searchbox").fill("tea")
-        expect(page.get_by_role("status")).to_have_text("3 results")
+        expect(page.locator("#hits")).to_have_text("3 results")
         self.box("tea 5").check()
         dialog = page.get_by_role("dialog", name="Image")
         page.get_by_role("link", name="tea 1").click()
