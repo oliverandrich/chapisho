@@ -896,6 +896,7 @@ class DetailsForm(forms.Form):
         entry: Entry,
         may_publish: bool,
         usable_images: QuerySet[Image],
+        usable_series: QuerySet[Series],
         **kwargs,
     ):
         draft = entry.draft
@@ -930,7 +931,7 @@ class DetailsForm(forms.Form):
             for name in ("tags", "series", "new_series", "reference", "reference_kind", *access):
                 del self.fields[name]
         else:
-            known = Series.objects.filter(site=entry.site_id).values_list("pk", "name")
+            known = usable_series.values_list("pk", "name")
             choices = [("", _("No series")), *known, (NEW_SERIES, _("New series …"))]
             cast(forms.ChoiceField, self.fields["series"]).choices = choices
         if isinstance(entry, Post) and entry.kind == Post.Kind.LINK:

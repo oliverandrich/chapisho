@@ -12,7 +12,7 @@ from django.utils.translation import gettext as _
 from chapisho import passwords
 from chapisho.forms import DetailsForm
 from chapisho.models import Draft, Entry, Image, Post, PostDraft, Series, Site, clean_name
-from chapisho.rights import Access
+from chapisho.rights import Access, Right
 
 
 def lock_site(access: Access) -> None:
@@ -33,6 +33,23 @@ def usable_images(access: Access, entry: Entry) -> QuerySet[Image]:
     return Image.objects.filter(own | Q(site=access.site, pk__in=shown))
 
 
+def usable_series(access: Access, entry: Entry) -> QuerySet[Series]:
+    """The series to choose from. The name of one with hidden posts alone would tell about them.
+
+    A series without posts was left for everybody to choose. Drafts do not count as posts of it.
+    """
+
+    found = Series.objects.filter(site=access.site)
+    if access.may(Right.EDIT_OTHERS) or not isinstance(entry, Post):
+        return found
+
+    public = Post.objects.filter(site=access.site).public()
+    seen = access.posts().values("pk").union(public.values("pk"))
+    # The relation includes the trash.
+    is_seen = Q(parts__in=seen) | Q(parts__isnull=True) | Q(pk=entry.draft.series_id)
+    return found.filter(is_seen).distinct()
+
+
 def details_form(access: Access, entry: Entry, data: QueryDict | None = None) -> DetailsForm:
     """The form of the panel."""
 
@@ -41,6 +58,7 @@ def details_form(access: Access, entry: Entry, data: QueryDict | None = None) ->
         entry=entry,
         may_publish=access.may_publish(entry),
         usable_images=usable_images(access, entry),
+        usable_series=usable_series(access, entry),
     )
 
 

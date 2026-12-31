@@ -10,7 +10,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho.blog import series_box
-from chapisho.models import Image, Membership, Page, Post, Series, Site
+from chapisho.models import Image, Membership, Page, Post, Series, Site, User
 from tests.entries import make_entry, save_both, update_draft
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
@@ -247,6 +247,40 @@ class DetailsTest(WritingCase):
                 self.assertIsNone(self.post.series)
                 self.change(**data)
                 self.assertIsNone(self.post.draft.shown_series)
+
+    def test_the_choice_names_no_series_that_only_others_can_see(self):
+        def series(name: str) -> Series:
+            return Series.objects.create(site=self.site, name=name, slug=name.lower())
+
+        def post(author: User, **fields: Any) -> Post:
+            values: dict[str, Any] = {"draft__content": written("a"), "author": author} | fields
+            return cast(Post, self.entry(**values))
+
+        other, now = self.people[Role.EDITOR], timezone.now()
+        post(other, series=series("Public")).publish()
+        post(other, series=series("Planned")).publish(now + timedelta(days=1))
+        # Somebody added it for everybody, and a choice in a draft does not hide it.
+        update_draft(post(other), series=series("Chosen"))
+        post(self.author, series=series("Own"))
+        trashed = post(other, series=series("Trash"))
+        Post.objects.filter(pk=trashed.pk).trash()
+        series("Empty")
+
+        def offered(entry: Post | Page) -> list[str]:
+            form = self.client.get(self.url("edit", entry)).context["form"]
+            return [name for key, name in form.fields["series"].choices if key and key != "new"]
+
+        self.assertEqual(offered(self.post), ["Chosen", "Empty", "Own", "Public"])
+        hidden = Series.objects.get(name="Planned")
+        self.assertEqual(self.change("publish", series=hidden.pk).status_code, 200)
+
+        # An editor chose it, so it stays.
+        update_draft(self.post, series=hidden)
+        self.assertEqual(offered(self.post), ["Chosen", "Empty", "Own", "Planned", "Public"])
+
+        self.sign_in(Role.EDITOR)
+        everything = ["Chosen", "Empty", "Own", "Planned", "Public", "Trash"]
+        self.assertEqual(offered(self.post), everything)
 
     def test_pages_have_no_series(self):
         self.sign_in(Role.EDITOR)

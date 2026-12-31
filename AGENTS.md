@@ -334,6 +334,7 @@ Site, tag and series inherit `description` from `Described`. It holds the JSON o
 The browser starts that element itself, also after a swap by htmx. Its box has no `id`, since htmx would copy its `style`.
 `TOOLBAR_TEXTS` and `TOOLBAR_ICONS` there list what the toolbar shows in both editors.
 `<package>/series.py` edits, orders and deletes series. A post belongs to one `Series` at most, and its first publication there adds it at the end. Only published parts have a place.
+`usable_series()` in `details.py` leaves out a series whose posts are all hidden from the account, as `suggested_tags()` does with tags.
 The lists of tags and series count posts that have them in the draft alone too, so none of them counts as unused. A renamed or deleted tag raises the `revision` of these drafts.
 The content stores the place of the box alone, as the node `series`. `series_box()` in `blog.py` finds the parts that readers can open.
 `content.render()` puts the box at the end if the text holds none and `Series.shows_box` is on. Lists leave it out, feeds and Markdown get a link to `/series/<slug>/`.
