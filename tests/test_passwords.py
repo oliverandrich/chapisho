@@ -234,7 +234,10 @@ class PasswordManagerTest(SimpleTestCase):
 class MigrationTest(TestCase):
     def test_a_stored_password_becomes_a_hash(self):
         site = Site.objects.create(name="ada", slug="ada")
-        post = Post.objects.create(site=site, password="sea of fog")
+        post = Post(site=site)
+        post.set_unlisted(is_unlisted=True)
+        post.password = "sea of fog"
+        post.save()
         without = Post.objects.create(site=site)
         migration = import_module("chapisho.migrations.0048_hash_post_passwords")
         migration.hash_passwords(apps, None)

@@ -202,7 +202,7 @@ class PublishedImageTest(ImageCase):
             ("post", Post, {}, False),
             ("page", Page, {}, False),
             ("planned", Post, {"date": later}, False),
-            ("unlisted", Post, {"is_unlisted": True}, False),
+            ("unlisted", Post, {"is_unlisted": True, "secret": "k" * 16}, False),
             ("draft", Post, {"status": "draft"}, True),
             ("trash", Post, {"trashed_at": timezone.now()}, True),
         ]

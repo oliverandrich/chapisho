@@ -214,6 +214,21 @@ class PostTest(TestCase):
             cursor.execute("SET LOCAL enable_sort = off")
         self.assertIn("post_in_lists", found.explain())
 
+    def test_only_an_unlisted_post_has_a_password(self):
+        with self.assertRaises(IntegrityError) as caught, transaction.atomic():
+            Post.objects.create(site=self.site, password="hash")  # noqa: S106
+        self.assertIn("post_password_is_unlisted", str(caught.exception))
+
+        post = Post.objects.create(site=self.site)
+        post.set_unlisted(is_unlisted=True)
+        post.password = "hash"  # noqa: S105
+        post.save()
+
+    def test_an_unlisted_post_has_a_secret(self):
+        with self.assertRaises(IntegrityError) as caught, transaction.atomic():
+            Post.objects.create(site=self.site, is_unlisted=True)
+        self.assertIn("post_unlisted_has_secret", str(caught.exception))
+
 
 class TagTest(TestCase):
     @classmethod

@@ -1175,6 +1175,15 @@ class Post(Entry):
         ]
         constraints = [
             *Entry.Meta.constraints,
+            # Lists and feeds show the text of every other post, whatever its password.
+            models.CheckConstraint(
+                condition=models.Q(password="") | models.Q(is_unlisted=True),
+                name="post_password_is_unlisted",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(is_unlisted=False) | ~models.Q(secret=""),
+                name="post_unlisted_has_secret",
+            ),
             models.UniqueConstraint(fields=["site", "code"], name="one_post_per_code"),
             models.UniqueConstraint(
                 fields=["site", "secret"],
