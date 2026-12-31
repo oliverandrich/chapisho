@@ -234,8 +234,9 @@ class SiteLookTest(BrowserTestCase):
         icon = page.get_by_role("region", name="Icon of the blog")
         icon.locator("input[type=file]").set_input_files(photo)
         expect(page.get_by_role("button", name="Remove the icon")).to_be_visible()
-        expect(icon.locator("[data-tab] img")).to_have_js_property("naturalWidth", 192)
-        expect(page.locator("#site-switcher img")).to_have_js_property("naturalWidth", 192)
+        expect(icon.locator("[data-picture] img")).to_have_js_property("naturalWidth", 192)
+        expect(icon.locator("[data-tab] img")).to_have_js_property("naturalWidth", 64)
+        expect(page.locator("#site-switcher img")).to_have_js_property("naturalWidth", 64)
         expect(page.get_by_label("Name", exact=True)).to_have_value("Unsaved")
 
         page.get_by_role("link", name="Menus").click()

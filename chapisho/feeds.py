@@ -75,13 +75,14 @@ class Item:
 
 @dataclass(frozen=True)
 class About:
-    """The feed itself. Every address is complete, and that of the icon may be empty."""
+    """The feed itself. Every address is complete, and those of the icon may be empty."""
 
     title: str
     language: str
     home: str
     url: str
     icon: str
+    small_icon: str
 
 
 def post_id(post: Post) -> str:
@@ -180,7 +181,7 @@ def atom(about: About, found: list[Item]) -> HttpResponse:
         feed_url=about.url,
         feed_guid=about.url,
         author_name=about.title,
-        icon=about.icon,
+        icon=about.small_icon,
     )
     for item in found:
         feed.add_item(
@@ -233,7 +234,7 @@ def json_feed(about: About, found: list[Item]) -> HttpResponse:
         "items": entries,
     }
     if about.icon:
-        feed |= {"icon": about.icon, "favicon": about.icon}
+        feed |= {"icon": about.icon, "favicon": about.small_icon}
     return JsonResponse(feed, content_type="application/feed+json")
 
 
@@ -264,6 +265,8 @@ def feed(
     with translation.override(site.language):
         title = clean(feed_title(site, choice))
     urls = [request.build_absolute_uri(path) for path in (home, feed_url(form, choice))]
-    icon = request.build_absolute_uri(site.icon.url) if site.icon else ""
+    icons = ["", ""]
+    if site.icon:
+        icons = [request.build_absolute_uri(url) for url in (site.icon.url, site.small_icon_url)]
     write = atom if form == "atom" else json_feed
-    return write(About(title, site.language, *urls, icon), found)
+    return write(About(title, site.language, *urls, *icons), found)

@@ -3415,8 +3415,11 @@ msgstr "Ein Plugin lässt sich nicht laden. Es enthält einen Fehler oder brauch
 msgid "icon"
 msgstr "Icon"
 
-msgid "A square logo or a photo of you. Browsers show it in the tab, and feed readers beside your posts. Some themes show it on the blog too."
-msgstr "Ein quadratisches Logo oder ein Foto von dir. Browser zeigen es im Tab, Feedreader neben deinen Beiträgen. Manche Themes zeigen es auch im Blog."
+msgid "Your icon has only %(side)s x %(side)s pixels, so some devices may show it blurred. Upload a larger one if you have it."
+msgstr "Dein Icon hat nur %(side)s x %(side)s Pixel, daher kann es auf manchen Geräten unscharf aussehen. Lade ein größeres hoch, falls du eins hast."
+
+msgid "A logo or a photo of you, best as a square of at least 512 x 512 pixels. Browsers show it in the tab, and feed readers beside your posts. Some themes show it on the blog too."
+msgstr "Ein Logo oder ein Foto von dir, am besten quadratisch und mit mindestens 512 x 512 Pixeln. Browser zeigen es im Tab, Feedreader neben deinen Beiträgen. Manche Themes zeigen es auch im Blog."
 
 msgid "Icon of the blog"
 msgstr "Icon des Blogs"

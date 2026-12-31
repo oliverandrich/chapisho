@@ -156,34 +156,36 @@ class IconTest(LookCase):
     def upload(self, size: tuple[int, int] = (400, 300), kind: str = "JPEG", **options):
         return self.post("change_icon", icon=image_file(size, kind, **options))
 
-    def address(self) -> str:
+    def address(self, side: int = 192) -> str:
         self.site.refresh_from_db()
-        return self.site.icon.url
+        return self.site.icon.url.replace(".png", f"-{side}.png")
 
-    def stored(self) -> Pillow.Image:
+    def stored(self, side: int | None = None) -> Pillow.Image:
         self.site.refresh_from_db()
-        return Pillow.open(io.BytesIO(self.site.icon.read()))
+        name = self.site.icon.name
+        path = name.replace(".png", f"-{side}.png") if side else name
+        return Pillow.open(Path(settings.MEDIA_ROOT) / path)
 
     def test_every_page_names_it_whatever_the_theme_is(self):
         self.published(title="Fog", slug="fog")
         self.assertNotContains(self.get(), 'rel="icon"')
         self.assertRedirects(self.upload(), SETTINGS)
-        address = self.address()
         for name in ("default", "plain"):
             Site.objects.filter(pk=self.site.pk).update(theme=name)
             for path in ("/", "/archive/", "/missing/"):
                 with self.subTest(name=name, path=path):
                     text = self.get(path).text
-                    self.assertIn(
-                        f'<link rel="icon" type="image/png" sizes="192x192" href="{address}">', text
-                    )
-                    self.assertIn(f'<link rel="apple-touch-icon" href="{address}">', text)
+                    for side in (64, 192):
+                        start = f'<link rel="icon" type="image/png" sizes="{side}x{side}"'
+                        self.assertIn(f'{start} href="{self.address(side)}">', text)
+                    apple = f'<link rel="apple-touch-icon" href="{self.address(180)}">'
+                    self.assertIn(apple, text)
 
     def test_browsers_that_ask_without_a_link(self):
         self.assertEqual(self.get("/favicon.ico").status_code, 404)
         self.upload()
         response = self.get("/favicon.ico")
-        self.assertEqual((response.status_code, response["Location"]), (302, self.address()))
+        self.assertEqual((response.status_code, response["Location"]), (302, self.address(64)))
 
     def test_a_blog_with_a_password_keeps_it(self):
         self.upload()
@@ -197,11 +199,12 @@ class IconTest(LookCase):
         self.assertNotIn("icon", self.get("/feed.json").json())
         self.assertNotContains(self.get("/feed.xml"), "<icon>")
         self.upload()
-        full = f"http://ada.example{self.address()}"
+        small = f"http://ada.example{self.address(64)}"
+        large = f"http://ada.example{self.site.icon.url}"
         feed = self.get("/feed.json").json()
-        self.assertEqual((feed["icon"], feed["favicon"]), (full, full))
-        self.assertContains(self.get("/feed.xml"), f"<icon>{full}</icon>")
-        self.assertContains(self.client.get(f"{SETTINGS}look/"), self.address())
+        self.assertEqual((feed["icon"], feed["favicon"]), (large, small))
+        self.assertContains(self.get("/feed.xml"), f"<icon>{small}</icon>")
+        self.assertContains(self.client.get(f"{SETTINGS}look/"), self.address(64))
 
     def test_the_default_theme_shows_it_above_the_latest_posts(self):
         self.assertNotContains(self.get(), "<img")
@@ -219,12 +222,42 @@ class IconTest(LookCase):
     def test_it_is_a_small_square_without_metadata(self):
         exif = Pillow.Exif()
         exif[0x010F] = "Camera"
-        self.upload((800, 300), exif=exif)
-        icon = self.stored()
-        self.assertEqual((icon.format, icon.size), ("PNG", (192, 192)))
-        self.assertFalse(icon.getexif())
+        self.upload((800, 600), exif=exif)
+        for side in (None, 192, 180, 64):
+            with self.subTest(side=side):
+                icon = self.stored(side)
+                self.assertEqual((icon.format, icon.size), ("PNG", (side or 512, side or 512)))
+                self.assertFalse(icon.getexif())
+
         # None of the media.
         self.assertFalse(Image.objects.exists())
+
+    def test_a_small_one_is_not_enlarged(self):
+        self.upload((150, 100))
+        for side, stored in ((None, 100), (192, 100), (180, 100), (64, 64)):
+            with self.subTest(side=side):
+                self.assertEqual(self.stored(side).size, (stored, stored))
+
+        self.assertIn(f'sizes="100x100" href="{self.address()}"', self.get().text)
+        self.assertContains(self.client.get(SETTINGS), "has only 100 x 100 pixels")
+
+        self.upload((512, 600))
+        self.assertNotContains(self.client.get(SETTINGS), "has only")
+        self.assertContains(self.client.get(SETTINGS), "at least 512 x 512 pixels")
+
+    def test_one_from_before_the_sizes_serves_all(self):
+        self.published()
+        Site.objects.filter(pk=self.site.pk).update(icon="sites/x.png")
+        text = self.get().text
+        self.assertEqual(text.count('rel="icon"'), 1)
+        self.assertIn('sizes="192x192" href="/media/sites/x.png"', text)
+        self.assertIn('<link rel="apple-touch-icon" href="/media/sites/x.png">', text)
+
+        feed = self.get("/feed.json").json()
+        full = "http://ada.example/media/sites/x.png"
+        self.assertEqual((feed["icon"], feed["favicon"]), (full, full))
+        self.assertEqual(self.get("/favicon.ico")["Location"], "/media/sites/x.png")
+        self.assertContains(self.client.get(SETTINGS), "has only 192 x 192 pixels")
 
     def test_a_logo_stays_transparent(self):
         buffer = io.BytesIO()
@@ -232,9 +265,17 @@ class IconTest(LookCase):
         logo.paste((200, 0, 0, 255), (100, 100, 200, 200))
         logo.save(buffer, "PNG")
         self.post("change_icon", icon=SimpleUploadedFile("logo.png", buffer.getvalue()))
-        icon = self.stored()
-        self.assertEqual(icon.getchannel("A").getpixel((0, 0)), 0)
-        self.assertEqual(icon.getpixel((96, 96)), (200, 0, 0, 255))
+        for side in (None, 192, 64):
+            with self.subTest(side=side):
+                icon = self.stored(side)
+                middle = icon.width // 2
+                self.assertEqual(icon.getchannel("A").getpixel((0, 0)), 0)
+                self.assertEqual(icon.getpixel((middle, middle)), (200, 0, 0, 255))
+
+        # An iPhone would put black behind it.
+        icon = self.stored(180)
+        self.assertEqual((icon.mode, icon.getpixel((0, 0))), ("RGB", (255, 255, 255)))
+        self.assertEqual(icon.getpixel((90, 90)), (200, 0, 0))
 
     def test_a_refused_one_keeps_the_old_one(self):
         self.upload()
@@ -251,9 +292,11 @@ class IconTest(LookCase):
             self.upload()
         with self.captureOnCommitCallbacks(execute=True):
             self.upload(red=90)
-        self.assertEqual([file for file in folder.rglob("*") if file.is_file()], [
-            folder / str(Site.objects.get(pk=self.site.pk).icon)
-        ])  # fmt: skip
+        icon = folder / str(Site.objects.get(pk=self.site.pk).icon)
+        self.assertCountEqual(
+            [file for file in folder.rglob("*") if file.is_file()],
+            [icon, *(icon.with_stem(f"{icon.stem}-{side}") for side in (192, 180, 64))],
+        )
         with self.captureOnCommitCallbacks(execute=True):
             self.assertRedirects(self.post("remove_icon"), SETTINGS)
         self.assertEqual([file for file in folder.rglob("*") if file.is_file()], [])

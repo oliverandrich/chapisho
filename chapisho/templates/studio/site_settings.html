@@ -13,10 +13,13 @@
         {% translate "Remove" as remove %}
         {% translate "Remove the icon" as remove_label %}
         <div class="mt-3">{% include "studio/_picture_input.html" with field=icon_form.icon src=icon_url %}</div>
+        {% if small_icon_side %}
+            <p class="mt-3 text-sm text-muted">{% blocktranslate with side=small_icon_side %}Your icon has only {{ side }} x {{ side }} pixels, so some devices may show it blurred. Upload a larger one if you have it.{% endblocktranslate %}</p>
+        {% endif %}
         {% if icon_url %}
             {# As small as in a browser, where not every photo can be recognized. #}
             <p data-tab class="mt-4 flex w-56 items-center gap-2 rounded-t-lg border border-b-0 border-zinc-300 bg-zinc-50 px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900" title="{% translate 'In the tab of a browser' %}">
-                <img src="{{ icon_url }}" alt="" width="16" height="16" class="size-4">
+                <img src="{{ site.small_icon_url }}" alt="" width="16" height="16" class="size-4">
                 <span class="truncate">{{ site.name }}</span>
             </p>
         {% endif %}

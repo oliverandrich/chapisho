@@ -285,6 +285,10 @@ def icon_path(site: Site, name: str) -> str:
 class Site(Described):
     """A blog with domains, people and content of its own."""
 
+    # Two of the sizes in site_icon.py, in pixels.
+    SMALL_ICON = 64
+    MEDIUM_ICON = 192
+
     class AIBots(models.TextChoices):
         IGNORE = "ignore", _("Ignore")
         # The editor has blocks too, which are another word in other languages.
@@ -313,6 +317,8 @@ class Site(Described):
     slug = models.SlugField(_("short name"), unique=True)
     # site_icon.py makes it a square.
     icon = models.FileField(_("icon"), upload_to=icon_path, blank=True)
+    # In pixels. None belongs to an icon from before the smaller sizes, a single file.
+    icon_side = models.PositiveSmallIntegerField(null=True, editable=False)
     # Without one, the blog starts with the latest posts, as it does while nobody can open the page.
     start_page = models.ForeignKey(
         "Page",
@@ -411,6 +417,26 @@ class Site(Described):
 
     def __str__(self) -> str:
         return self.name
+
+    def icon_name(self, side: int) -> str:
+        """The file with one of the smaller sizes, which site_icon.py stores beside the icon."""
+
+        name = str(self.icon)
+        return f"{name.removesuffix('.png')}-{side}.png" if self.icon_side else name
+
+    def icon_image(self, side: int) -> dict[str, Any]:
+        """The icon in one of the smaller sizes, or as large as it is."""
+
+        width = min(side, self.icon_side) if self.icon_side else self.MEDIUM_ICON
+        return {
+            "src": self.icon.storage.url(self.icon_name(side)),
+            "width": width,
+            "height": width,
+        }
+
+    @property
+    def small_icon_url(self) -> str:
+        return self.icon_image(self.SMALL_ICON)["src"]
 
     @property
     def uses_background(self) -> bool:

@@ -129,7 +129,9 @@ Feeds, Markdown and `sharing.py` read that property, while a theme gets `entry.c
 The settings of a site hold its description, its icon and its `Link`s in the menu and the footer.
 A link to a page appears on the blog only while readers can open the page.
 `TargetField.LISTS` in `forms.py` holds the lists that a link can lead to, by the name of their route. Its `is_current` tells a theme that it leads to the present page.
-`site_icon.py` turns an uploaded image into `Site.icon`, a square PNG of 192 pixels that is none of the media.
+`site_icon.py` turns an uploaded image into `Site.icon`, a square PNG of up to 512 pixels that is none of the media.
+Beside it lie copies with 192, 180 and 64 pixels. `Site.icon_image()` finds one, and never enlarges the icon.
+`Site.icon_side` is empty for an icon from before these copies, whose single file serves all sizes.
 `head()` in `blog.py` names it as the icon of each page, so a theme needs nothing for that. A theme may show it as `site.icon`, with `src`, `width` and `height`.
 The default theme is a design of its own. The license of Tailwind Plus forbids themes made from its templates.
 Its styles are Tailwind CSS. `tailwind.css` beside its `theme.json` holds the colors and the rules with `@apply` for the HTML of `content.py`. The templates hold the classes of everything else.

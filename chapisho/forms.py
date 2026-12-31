@@ -324,8 +324,9 @@ class IconForm(forms.Form):
     icon = forms.FileField(
         widget=DropAreaInput("rounded-2xl"),
         help_text=_(
-            "A square logo or a photo of you. Browsers show it in the tab, and feed readers"
-            " beside your posts. Some themes show it on the blog too."
+            "A logo or a photo of you, best as a square of at least 512 x 512 pixels. Browsers"
+            " show it in the tab, and feed readers beside your posts. Some themes show it on the"
+            " blog too."
         ),
     )
 

@@ -211,11 +211,13 @@ def site_settings(request: HttpRequest, access: Access) -> HttpResponse:
 
 
 def general_context(access: Access, icon_form: IconForm) -> dict[str, Any]:
-    icon = access.site.icon
+    site = access.site
+    icon = site.icon_image(site_icon.SIDE) if site.icon else None
     return {
         "may_delete": access.may(Right.DELETE_SITE),
         "icon_form": icon_form,
-        "icon_url": icon.url if icon else "",
+        "icon_url": site.icon_image(site_icon.MEDIUM)["src"] if icon else "",
+        "small_icon_side": icon["width"] if icon and icon["width"] < site_icon.SIDE else None,
     }
 
 

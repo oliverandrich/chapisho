@@ -166,8 +166,7 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
             url = entry_path(link.page)
             links[link.place].append({"title": title, "url": url, "is_current": url == path})
 
-    side = site_icon.SIDE
-    icon = {"src": site.icon.url, "width": side, "height": side} if site.icon else None
+    icon = site.icon_image(site_icon.MEDIUM) if site.icon else None
     return data | links | {"description": Markup(site.description_html), "icon": icon}
 
 
@@ -276,15 +275,8 @@ def head(
 
     site = request.current_site
     link = '<link rel="alternate" type="{}" title="{}" href="{}">'
-    icon = data["site"]["icon"]
-    icons = [
-        Markup(tag).format(icon["src"])
-        for tag in (
-            '<link rel="icon" type="image/png" sizes="192x192" href="{}">',
-            '<link rel="apple-touch-icon" href="{}">',
-        )
-        if icon
-    ]
+    # A blog with a password names it only to readers who know the password.
+    icons = site_icon.head_links(site) if data["site"]["icon"] else []
     links = [
         Markup(link).format(kind, feed_title(site, choice), feed_url(form, choice))
         for choice in (() if site.password else (None, *feeds))
