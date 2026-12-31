@@ -58,7 +58,7 @@ OF_ENTRY = {"entry", "entry_markdown"}
 UNSEEN: dict[type[Model], set[str]] = {
     Entry: {
         *("title", "excerpt", "cover", "content", "revision", "edited_by", "updated_at"),
-        *("restored_from", "announced_at", "search_text"),
+        *("restored_from", "announced_at", "search_text", "search_vector"),
     },
     Post: {"shares_on_mastodon", "mastodon_text"},
     Image: {"unused_since", "is_fetched", "name", "created_at", "folder", "fingerprint"},

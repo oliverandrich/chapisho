@@ -12,11 +12,13 @@ from zoneinfo import available_timezones
 
 from django.conf import global_settings, settings
 from django.contrib.auth.models import AbstractUser, UserManager
+from django.contrib.postgres.indexes import GinIndex, OpClass
+from django.contrib.postgres.search import SearchVectorField
 from django.core.exceptions import ValidationError
 from django.core.management.base import CommandError
 from django.core.validators import RegexValidator
 from django.db import models, transaction
-from django.db.models.functions import Coalesce, Lower
+from django.db.models.functions import Coalesce, Lower, Upper
 from django.dispatch import Signal
 from django.utils import timezone
 from django.utils.safestring import SafeString
@@ -42,6 +44,7 @@ from chapisho.content import (
     with_cover,
 )
 from chapisho.hosts import HostField
+from chapisho.search_index import vector_of
 
 
 GERMAN_LETTERS = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue"})
@@ -725,14 +728,6 @@ class EntryQuerySet(models.QuerySet):
             return self.filter(status=Entry.Status.PUBLISHED, published_at__gt=timezone.now())
         return self.reachable() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
 
-    def containing(self, query: str):
-        """The entries with every word of the query, in any of their texts."""
-
-        fields = ["search_text"]
-        if self.model is Post:
-            fields += ["reference", "reference_title"]
-        return containing_words(self, query, fields)
-
     def trash(self) -> None:
         """Take the entries out of sight. Everything about them stays for a restoration."""
 
@@ -759,10 +754,10 @@ class EntryQuerySet(models.QuerySet):
 
 
 class EntryManager(models.Manager.from_queryset(EntryQuerySet)):  # ty: ignore[unsupported-base]
-    """Leaves out the text for the search, which is long and which only the database reads."""
+    """Leaves out the fields for the search, which are long and which only the database reads."""
 
     def get_queryset(self):
-        return super().get_queryset().defer("search_text")
+        return super().get_queryset().defer("search_text", "search_vector")
 
 
 class KeptEntryManager(EntryManager):
@@ -780,6 +775,8 @@ class Entry(models.Model):
     """
 
     TITLE_LENGTH = 250
+    # Fields of a post that the search reads besides the texts of all entries.
+    SEARCHED_TOO: tuple[str, ...] = ()
     EXCERPT_LENGTH = 300
     TRASH_DAYS = 30
 
@@ -814,8 +811,9 @@ class Entry(models.Model):
     title = models.CharField(_("title"), max_length=TITLE_LENGTH, blank=True)
     # The JSON of Lexical's editor state. An empty object is an entry nobody wrote in yet.
     content = models.JSONField(_("content"), default=dict, blank=True)
-    # The words of the working copy for the search in the studio. save() keeps it up to date.
+    # The words of the working copy for the search in the studio. save() keeps both up to date.
     search_text = models.TextField(blank=True, editable=False)
+    search_vector = SearchVectorField(null=True, editable=False)
     # Empty stands for the beginning of the text.
     excerpt = models.CharField(_("excerpt"), max_length=EXCERPT_LENGTH, blank=True)
     # The image above the text, as content.read_cover() returns it, or an empty object.
@@ -876,6 +874,13 @@ class Entry(models.Model):
     class Meta:
         abstract = True
         ordering = ["-updated_at", "-pk"]
+        indexes = [
+            GinIndex(fields=["search_vector"], name="%(class)s_search_vector"),
+            # `icontains` compares in upper case.
+            GinIndex(
+                OpClass(Upper("search_text"), name="gin_trgm_ops"), name="%(class)s_search_text"
+            ),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=~models.Q(status="published")
@@ -889,10 +894,13 @@ class Entry(models.Model):
 
     def save(self, *args, **kwargs):
         fields = kwargs.get("update_fields")
-        if fields is None or {"title", "excerpt", "content", "cover"} & set(fields):
-            self.search_text = search_text(self.title, self.excerpt, self.content, self.cover)
+        texts = ("title", "excerpt", "content", "cover", *self.SEARCHED_TOO)
+        if fields is None or not set(fields).isdisjoint(texts):
+            self.search_text = search_text(*(getattr(self, name) for name in texts))
+            values = (models.Value(text) for text in (self.title, self.excerpt, self.search_text))
+            self.search_vector = vector_of(self.site.language, *values)
             if fields is not None:
-                kwargs["update_fields"] = {*fields, "search_text"}
+                kwargs["update_fields"] = {*fields, "search_text", "search_vector"}
 
         changed = None if fields is None else set(fields)
         with transaction.atomic():
@@ -1081,6 +1089,8 @@ class Post(Entry):
 
     Its code finds it, so its address may change and two posts may have the same slug.
     """
+
+    SEARCHED_TOO = ("reference_title", "reference")
 
     class Kind(models.TextChoices):
         ARTICLE = "article", _("Article")
@@ -1428,7 +1438,7 @@ class MentionQuerySet(models.QuerySet):
     def with_entries(self):
         """Loads what names an entry and leads to it. A title may come from the content."""
 
-        unused = ("search_text", "public_content")
+        unused = ("search_text", "search_vector", "public_content")
         return self.select_related("post__site", "page__site").defer(
             *(f"{entry}__{name}" for entry in ("post", "page") for name in unused)
         )

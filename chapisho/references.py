@@ -6,9 +6,10 @@ Readers see it as the text of the link. Nothing else of the foreign page is stor
 
 from http import HTTPStatus
 
+from django.db import transaction
 from django.tasks import task
 
-from chapisho import outbound, page_cache
+from chapisho import outbound
 from chapisho.mentions import PAGE_TYPES
 from chapisho.microformats import title_of
 from chapisho.models import Post
@@ -32,8 +33,9 @@ def load_title(pk: int, url: str) -> None:
     """Without a title the blog names the host, and the next publication tries again."""
 
     if title := title_at(url):
-        # The post may refer to another page by now.
-        found = Post.objects.filter(pk=pk, reference=url)
-        found.update(reference_title=title)
-        # update() sends no signal.
-        page_cache.renew_entries(found)
+        with transaction.atomic():
+            # The post may refer to another page by now, and somebody may be writing in it.
+            found = Post.objects.select_for_update(no_key=True).filter(pk=pk, reference=url)
+            for post in found:
+                post.reference_title = title
+                post.save(update_fields=["reference_title"])

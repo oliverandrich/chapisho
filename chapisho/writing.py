@@ -63,6 +63,7 @@ from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, Sit
 from chapisho.policy import allow_frames
 from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
+from chapisho.search import Search
 from chapisho.studio import blog_url, site_page
 
 PER_PAGE = 50
@@ -256,9 +257,16 @@ class Row(NamedTuple):
     label: str
     thumbnail: content.Picture | None
     may_edit: bool
+    # The words of the text that a search found. Every second piece is one of them.
+    passage: list[str]
 
 
-def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> list[Row]:
+def entry_rows(
+    request: HttpRequest,
+    access: Access,
+    shown: Iterable[Entry],
+    passages: Mapping[int, list[str]] | None = None,
+) -> list[Row]:
     shown = list(shown)
     thumbnails = sharing.thumbnails(access.site, shown)
     # Asked once, since each call reads the domain from the database.
@@ -274,7 +282,8 @@ def entry_rows(request: HttpRequest, access: Access, shown: Iterable[Entry]) -> 
             blog + entry_path(entry).removeprefix("/") if blog and entry.is_reachable else ""
         )
         thumbnail = thumbnails.get(entry.pk)
-        rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit))
+        passage = (passages or {}).get(entry.pk, [])
+        rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit, passage))
     return rows
 
 
@@ -330,7 +339,8 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     listed = access.trashed(model) if is_trash else entries(access, model).written()
 
     query = search_words(request)
-    found = listed.containing(query)
+    search = Search(query, access.site.language)
+    found = listed.filter(search.condition)
     if is_trash:
         found = found.order_by("-trashed_at", "-pk")
     elif status:
@@ -347,11 +357,14 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         period = ""
     start = span[0] if span else None
 
+    if query and not is_trash:
+        found = search.ranked(found)
     # Counting the entries apart from loading them would search all texts twice.
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
         request.GET.get("page")
     )
-    shown = listed.select_related("author", "site").in_bulk(page.object_list)
+    shown_entries = listed.filter(pk__in=page.object_list)
+    shown = shown_entries.select_related("author", "site").in_bulk()
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
     selects = [("status", _("Status"), status, [("", _("Every status")), *stages])]
     if model is Post:
@@ -367,7 +380,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         "calendar": calendar_of(dated, zone, start),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
-        "rows": entry_rows(request, access, page),
+        "rows": entry_rows(request, access, page, search.passages(shown_entries)),
         "is_trash": is_trash,
         "selection_url": reverse(
             f"change_{model._meta.model_name}s", args=[access.site.slug], query=request.GET

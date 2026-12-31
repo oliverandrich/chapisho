@@ -157,7 +157,8 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
         return data
 
     found = Link.objects.filter(site=site).select_related("page__site")
-    for link in found.defer("page__content", "page__public_content", "page__search_text"):
+    unused = ("content", "public_content", "search_text", "search_vector")
+    for link in found.defer(*(f"page__{name}" for name in unused)):
         if link.service:
             links[link.place].append(icon_link_data(link))
         elif link.page is None:

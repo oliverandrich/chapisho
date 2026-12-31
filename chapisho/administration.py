@@ -51,6 +51,7 @@ TASK_TITLES = {
     "chapisho.reactions.look_at_status": gettext_lazy("Look for reactions to a post"),
     "chapisho.reactions.read_notifications": gettext_lazy("Read notifications from Mastodon"),
     "chapisho.references.load_title": gettext_lazy("Load the title of a linked page"),
+    "chapisho.search.renew_search": gettext_lazy("Rebuild the search of a blog"),
     "chapisho.tasks.empty_trash": gettext_lazy("Empty the trash"),
     "chapisho.tasks.fail_stale_tasks": gettext_lazy("End tasks that got stuck"),
     "chapisho.tasks.fingerprint_images": gettext_lazy("Prepare images to find duplicates"),

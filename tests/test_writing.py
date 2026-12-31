@@ -401,15 +401,17 @@ class ListTest(WritingCase):
         self.assertEqual(found("ship"), {"one"})
         self.assertEqual(found("zug"), {"two"})
 
-    def test_a_search_reads_the_texts_once_and_loads_none(self):
+    def test_a_search_reads_all_texts_once(self):
         self.sign_in(Role.EDITOR)
-        self.entry(title="Tea")
+        self.entry(title="Hello", content=written("Tea"))
 
         with CaptureQueriesContext(connection) as queries:
             self.client.get(reverse("posts", args=["ada"]), {"q": "tea"})
         using = [query["sql"] for query in queries if "search_text" in query["sql"]]
-        self.assertEqual(len(using), 1, using)
+        # The second one reads the entries on the page alone, for their passages.
+        self.assertEqual(len(using), 2, using)
         self.assertNotIn("search_text", using[0].partition(" FROM ")[0])
+        self.assertIn('"id" IN (', using[1])
 
     def test_the_migration_makes_existing_entries_searchable(self):
         fields = {"content": written("Zugfahrt"), "excerpt": "North", "cover": {"caption": "Rails"}}

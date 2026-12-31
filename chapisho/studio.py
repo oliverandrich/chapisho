@@ -70,6 +70,7 @@ from chapisho.models import (
     User,
 )
 from chapisho.rights import Access, Right, site_view
+from chapisho.search import renew_search
 
 logger = logging.getLogger(__name__)
 
@@ -187,6 +188,8 @@ def saved(
     # Only these, since another request may have changed the picture meanwhile.
     fields = {field.name for field in Site._meta.fields}.intersection(form.fields)
     form.instance.save(update_fields=[*fields, *others])
+    if "language" in form.changed_data:
+        renew_search.enqueue(form.instance.pk)
     messages.success(request, _("Saved."))
     return redirect(name, site=access.site.slug)
 

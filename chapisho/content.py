@@ -1079,10 +1079,10 @@ def words(content: Any) -> str:
     return " ".join("".join(parts).split())
 
 
-def search_text(title: str, excerpt: str, content: Any, cover: dict) -> str:
+def search_text(title: str, excerpt: str, content: Any, cover: dict, *others: str) -> str:
     """What the search in the studio reads of an entry. Accents may come as one character or two."""
 
-    parts = [title, excerpt, words(content), words({"root": cover})]
+    parts = [title, excerpt, words(content), words({"root": cover}), *others]
     return unicodedata.normalize("NFC", " ".join(part for part in parts if part))
 
 

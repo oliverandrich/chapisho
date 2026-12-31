@@ -95,6 +95,11 @@ A theme gets the classes `left` and `right`. In a grid `float` has no effect, so
 `<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
 `<package>/overview.py` holds the first page of a site. It shows the same rows through `entry_rows()` and `mention_rows()`.
 `<package>/lists.py` reads the search and the filters of a list from its address.
+`<package>/search.py` searches posts and pages. `search_index.py` holds what the database stores for it.
+`Entry.search_vector` finds the forms of a word, by the rules of `Site.language`. `Entry.search_text` finds parts of words, through `pg_trgm`.
+`Entry.save()` writes both. A field of a post that the search reads besides belongs into `SEARCHED_TOO`, so never change one with `update()`.
+The task `renew_search` follows a change of the language. Both fields hold the working copy, so nothing for readers may use them.
+All other lists search short texts with `containing_words()`.
 A save names the `revision` it started from; any other revision answers 409 and stores nothing.
 `assets/js/editor/autolink.mjs` links an address once, when somebody completes or pastes it.
 `assets/js/editor/save.mjs` repeats a state unchanged until it gets an answer.
