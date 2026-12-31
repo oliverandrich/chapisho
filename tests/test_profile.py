@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """The profile of a person, which belongs to the account and not to a site."""
 
+import re
+
 from django.test import TestCase
 from django.urls import reverse
 from model_bakery import baker
@@ -116,6 +118,36 @@ class ProfileTest(TestCase):
 
         Site.objects.update(shows_authors=False)
         self.assertNotContains(self.client.get(PROFILE), "settings/verification")
+
+    def test_what_mastodon_can_verify(self):
+        User.objects.filter(pk=self.user.pk).update(name="Ada", slug="ada")
+        self.add("@ada@chaos.social")
+        sites = {}
+        for slug, fields in {
+            "ada": {},
+            "bob": {"verifies_authors": False},
+            "cleo": {"shows_authors": False},
+            "dora": {"password": "x"},
+            "eve": {},
+        }.items():
+            sites[slug] = site = Site.objects.create(
+                name=slug, slug=slug, **{"shows_authors": True} | fields
+            )
+            Domain.objects.create(site=site, host=f"{slug}.example", is_primary=True)
+            Membership.objects.create(user=self.user, site=site, role="author")
+            if slug != "eve":
+                post = Post.objects.create(site=site, author=self.user, title="Fog", slug="fog")
+                post.publish()
+
+        text = self.client.get(PROFILE).text
+        found = re.findall(r"<li>https?://([^<]*)</li>", text)
+        self.assertEqual(
+            found, ["ada.example/author/ada/", "ada.example/", "bob.example/author/ada/"]
+        )
+        self.assertIn("https://chaos.social/settings/profile", text)
+
+        Post.objects.all().delete()
+        self.assertNotIn("settings/profile", self.client.get(PROFILE).text)
 
     def test_the_address_tells_the_service(self):
         self.assertRedirects(self.add("@ada@chaos.social"), PROFILE)

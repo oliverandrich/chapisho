@@ -61,6 +61,11 @@ studio_urlpatterns = [
     ),
     path("sites/<slug:site>/settings/look/covers/", studio.change_covers, name="change_covers"),
     path("sites/<slug:site>/settings/look/authors/", studio.change_authors, name="change_authors"),
+    path(
+        "sites/<slug:site>/settings/look/verification/",
+        studio.change_verification,
+        name="change_verification",
+    ),
     path("sites/<slug:site>/settings/look/frames/", studio.change_frames, name="change_frames"),
     path(
         "sites/<slug:site>/settings/look/themes/<slug:name>/",

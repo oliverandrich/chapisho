@@ -241,6 +241,7 @@ In a theme, no argument of `render` may have the name of the rendered file, sinc
 `entry.author` holds the person of a post: `name`, `url`, `bio`, `photo`, `links` and `handle`, or nothing. `url` is empty without a page. `Site.shows_authors` turns it on.
 `author_of()` in `blog.py` decides whom the blog names, for themes and feeds alike.
 `/author/<slug>/` shows a person and their posts on this blog, with the template `timeline` and `author` in its data. `find_author()` decides who has such a page.
+`linked_accounts()` adds a link with `rel="me"` to its head, so Mastodon can verify it. The start page gets those of all authors in the team, through `verified_accounts()`, while `Site.verifies_authors` is on.
 `User.slug` is the address of that page, the same on each blog, made from the name and never from the username. `AuthorAddress` keeps the former ones, which redirect.
 `sharing_tags()` names an account on Mastodon in `fediverse:creator`: that of the author, from the links in their profile, or else that of the blog.
 Mastodon shows it only if the account allows the domain. `allows_credit()` in `mastodon.py` asks the server for it.

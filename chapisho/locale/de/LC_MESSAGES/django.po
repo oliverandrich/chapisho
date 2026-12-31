@@ -3509,3 +3509,18 @@ msgstr "Dort stehen alle deine Beiträge, etwa unter /author/ada/. Leere das Fel
 
 msgid "The page of another person has this address."
 msgstr "Die Seite einer anderen Person hat diese Adresse."
+
+msgid "Authors may verify the blog as their website"
+msgstr "Autor*innen dürfen das Blog als ihre Website bestätigen"
+
+msgid "Mastodon then marks it with a check in their profile. The start page holds an invisible link to the account of everybody in the team who has a public post."
+msgstr "Mastodon zeigt es in ihrem Profil dann mit einem Haken. Die Startseite enthält dafür einen unsichtbaren Link zum Konto aller im Team, die einen öffentlichen Beitrag haben."
+
+msgid "Verified links on Mastodon"
+msgstr "Bestätigte Links bei Mastodon"
+
+msgid "These pages link to %(handle)s. Put them into the extra fields of your profile there, and Mastodon marks them as verified:"
+msgstr "Diese Seiten verlinken auf %(handle)s. Trag sie dort in die Zusatzfelder deines Profils ein, dann zeigt Mastodon sie als bestätigt an:"
+
+msgid "Open your profile on Mastodon"
+msgstr "Dein Profil bei Mastodon öffnen"

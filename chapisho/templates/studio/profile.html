@@ -49,6 +49,12 @@
                 <ul class="mt-2 font-medium wrap-anywhere">{% for domain in domains %}<li>{{ domain }}</li>{% endfor %}</ul>
                 <p class="mt-2"><a href="{{ verification_url }}" target="_blank" class="button-link inline-flex items-center gap-1.5">{% lucide "external-link" size=16 aria_hidden="true" %}{% translate "Open the setting on Mastodon" %}</a></p>
             {% endif %}
+            {% if own_pages %}
+                <h2 class="mt-6 text-lg font-semibold">{% translate "Verified links on Mastodon" %}</h2>
+                <p class="mt-1">{% blocktranslate %}These pages link to {{ handle }}. Put them into the extra fields of your profile there, and Mastodon marks them as verified:{% endblocktranslate %}</p>
+                <ul class="mt-2 font-medium wrap-anywhere">{% for page in own_pages %}<li>{{ page }}</li>{% endfor %}</ul>
+                <p class="mt-2"><a href="{{ extra_fields_url }}" target="_blank" class="button-link inline-flex items-center gap-1.5">{% lucide "external-link" size=16 aria_hidden="true" %}{% translate "Open your profile on Mastodon" %}</a></p>
+            {% endif %}
         </div>
     </div>
     <script type="module" src="{% static 'js/drop_area.mjs' %}"></script>

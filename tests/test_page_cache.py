@@ -13,18 +13,21 @@ from django.test import SimpleTestCase, override_settings
 from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from model_bakery import baker
 
 from chapisho import images, page_cache
 from chapisho.models import (
     Domain,
     Link,
     MastodonAccount,
+    Membership,
     Mention,
     Page,
     Post,
     ProfileLink,
     Site,
     Tag,
+    User,
 )
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
@@ -285,6 +288,22 @@ class DroppedTest(PageCacheCase):
                 self.fill("/")
                 step()
                 self.assert_dropped("/")
+
+    def test_who_belongs_to_the_team(self):
+        person = baker.make(User, name="Bob")
+        for step in (
+            lambda: Membership.objects.create(site=self.site, user=person, role="author"),
+            lambda: Membership.objects.get(user=person).delete(),
+            lambda: self.close(person),
+        ):
+            Post.objects.filter(pk=self.post.pk).update(author=person)
+            self.fill("/")
+            step()
+            self.assert_dropped("/")
+
+    def close(self, person: User) -> None:
+        person.is_active = False
+        person.save(update_fields=["is_active"])
 
     def test_what_the_worker_notes_about_an_account(self):
         account = MastodonAccount.objects.create(site=self.site, server="a.example")

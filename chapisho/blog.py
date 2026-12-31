@@ -311,9 +311,22 @@ def head(
         links.append(
             Markup('<link rel="alternate" type="text/markdown" href="{}">').format(markdown)
         )
+    if is_public:
+        accounts = linked_accounts(request, data)
+        links += [Markup('<link rel="me" href="{}">').format(url) for url in accounts]
     sources = image_credits(request, data) if is_public else Markup("")
     scripts = [embed_script(site, data), html_block_script(data), lightbox(data)]
     return Markup("").join([metas, *icons, *links, sources, diagram_styles(data), *scripts])
+
+
+def linked_accounts(request: SiteRequest, data: dict[str, Any]) -> list[str]:
+    """The accounts on Mastodon that can name this page as a verified website of theirs."""
+
+    if request.path == list_url("home", 1):
+        return verified_accounts(request.current_site)
+    # A theme may show no links, and shows them as somebody typed them. Mastodon compares them.
+    handle = data.get("author", {}).get("handle")
+    return [social.account_url(handle)] if handle else []
 
 
 def shown_entries(data: dict[str, Any]) -> list[dict[str, Any]]:
@@ -1007,6 +1020,25 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
     data = {"tag": tag_data(found_tag), "posts": public_data(request, found)}
     card = sharing.tag_card(request.current_site, found_tag)
     return blog_page(request, "timeline", data | urls, feeds=[found_tag], card=card)
+
+
+def verified_accounts(site: Site) -> list[str]:
+    """The accounts on Mastodon that may name the blog as a verified website.
+
+    Mastodon looks for a link back on the start page. Links to other services stay out, since
+    some sign people in through them, and an author could then pose as the blog.
+    """
+
+    if not site.shows_authors or not site.verifies_authors or site.password:
+        return []
+
+    posts = Post.objects.filter(site=site).public()
+    # Superadmins need no role.
+    in_team = Q(memberships__site=site) | Q(is_superuser=True)
+    people = User.objects.filter(in_team, is_active=True, pk__in=posts.values("author"))
+    links = ProfileLink.objects.filter(user__in=people.exclude(name=""), service="mastodon")
+    links = links.order_by("user", "position", "pk")
+    return [social.account_url(link.handle) for link in links if link.handle]
 
 
 def find_author(site: Site, slug: str) -> User:

@@ -7,11 +7,21 @@ from email.message import Message
 from django.contrib.auth.hashers import make_password
 from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
+from django.urls import reverse
 from model_bakery import baker
 
 from chapisho import microformats, theme
 from chapisho.blog import PER_PAGE, author_data
-from chapisho.models import AuthorAddress, MastodonAccount, Page, Post, ProfileLink, Site, User
+from chapisho.models import (
+    AuthorAddress,
+    MastodonAccount,
+    Membership,
+    Page,
+    Post,
+    ProfileLink,
+    Site,
+    User,
+)
 from tests.test_site_look import LOOK, LookCase
 
 
@@ -154,6 +164,91 @@ class AuthorPageTest(AuthorCase):
         self.assertEqual(feed["home_page_url"], "http://ada.example/author/ada-co/")
         self.assertEqual([item["title"] for item in feed["items"]], ["Fog"])
         self.assertEqual(self.get(f"{self.page}feed.xml").text.count("<entry>"), 1)
+
+
+class VerifiedBlogTest(AuthorCase):
+    """Mastodon marks the blog as verified in a profile if its start page links back."""
+
+    def setUp(self):
+        super().setUp()
+        self.member = Membership.objects.create(user=self.ada, site=self.site, role="author")
+        self.link("https://chaos.example/@ada", "mastodon")
+
+    def verified(self, path: str = "/") -> list[str]:
+        return re.findall(r'<link rel="me" href="([^"]*)">', self.get(path).text)
+
+    def test_the_start_page_links_to_each_author(self):
+        self.link("https://github.com/ada", "github")
+        # The page of the account has no slash at the end, and Mastodon compares both.
+        self.link("https://other.example/@ada/", "mastodon")
+        accounts = ["https://chaos.example/@ada", "https://other.example/@ada"]
+        for name in theme.names():
+            Site.objects.filter(pk=self.site.pk).update(theme=name)
+            with self.subTest(theme=name):
+                self.assertEqual(self.verified(), accounts)
+        for path in (self.path, "/archive/", "/missing/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.verified(path), [])
+
+        page = self.published(Page, title="Start", slug="start")
+        Site.objects.filter(pk=self.site.pk).update(start_page=page)
+        self.assertEqual(self.verified(), accounts)
+        self.assertEqual(self.verified("/blog/"), [])
+
+    def test_the_page_of_a_person_links_back_whatever_somebody_typed(self):
+        page = "/author/ada-co/"
+        for typed in (
+            "https://chaos.example/@ada/",
+            "https://Chaos.example/@ada",
+            "https://other.example/@ada@chaos.example",
+        ):
+            with self.subTest(typed):
+                ProfileLink.objects.update(url=typed)
+                self.assertEqual(self.verified(page), ["https://chaos.example/@ada"])
+
+        # The switch is about the blog alone.
+        Site.objects.filter(pk=self.site.pk).update(verifies_authors=False)
+        self.assertEqual(self.verified(page), ["https://chaos.example/@ada"])
+        ProfileLink.objects.all().delete()
+        self.assertEqual(self.verified(page), [])
+
+    def test_who_is_left_out(self):
+        site = Site.objects.filter(pk=self.site.pk)
+        ada = User.objects.filter(pk=self.ada.pk)
+        cases = {
+            "the switch": lambda: site.update(verifies_authors=False),
+            "a blog that names nobody": lambda: site.update(shows_authors=False),
+            "somebody who left the team": lambda: self.member.delete(),
+            "a closed account": lambda: ada.update(is_active=False),
+            "somebody without a name": lambda: ada.update(name=""),
+            "somebody without a public post": lambda: Post.objects.update(status="draft"),
+        }
+        for reason, change in cases.items():
+            with self.subTest(reason), transaction.atomic():
+                self.assertEqual(self.verified(), ["https://chaos.example/@ada"])
+                change()
+                self.assertEqual(self.verified(), [])
+                transaction.set_rollback(True)
+
+    def test_a_superadmin_needs_no_role(self):
+        self.member.delete()
+        User.objects.filter(pk=self.ada.pk).update(is_superuser=True)
+        self.assertEqual(self.verified(), ["https://chaos.example/@ada"])
+
+    def test_the_switch_in_the_studio(self):
+        address = reverse("change_verification", args=["ada"])
+        self.assertContains(self.client.get(LOOK), f'action="{address}"')
+        self.assertRedirects(self.post("change_verification"), LOOK)
+        self.assertEqual(self.verified(), [])
+        # The other switch stays as it is.
+        self.site.refresh_from_db()
+        self.assertTrue(self.site.shows_authors)
+        self.assertRedirects(self.post("change_verification", verifies_authors="on"), LOOK)
+        self.assertEqual(self.verified(), ["https://chaos.example/@ada"])
+
+        # Without names, there is nothing to choose.
+        self.post("change_authors")
+        self.assertNotContains(self.client.get(LOOK), f'action="{address}"')
 
 
 class AuthorTest(AuthorCase):

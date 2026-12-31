@@ -91,6 +91,13 @@ def handle(url: str) -> str:
     return f"{found[1]}{found[2] or f'@{host}'}" if found and host else ""
 
 
+def account_url(handle: str) -> str:
+    """The page of an account on Mastodon as its server writes it, since others compare it."""
+
+    name, _at, host = handle.rpartition("@")
+    return f"https://{host}/{name}"
+
+
 def profile_url(typed: str) -> str:
     """The address of a profile that somebody names by its handle. Other text stays as it is."""
 

@@ -56,6 +56,7 @@ from chapisho.forms import (
     ThemeImageForm,
     UploadThemeForm,
     WritingForm,
+    VerificationForm,
 )
 from chapisho.models import (
     Domain,
@@ -329,6 +330,7 @@ def look_page(
         "hides_start_page": page is not None and not page.is_reachable,
         "covers_form": CoversForm(instance=site),
         "authors_form": AuthorsForm(instance=site),
+        "verification_form": VerificationForm(instance=site),
         "frames_form": FramesForm(instance=site),
         "theme_form": theme_form,
         "theme_images": theme_images(site, theme_form, image_form),
@@ -458,6 +460,12 @@ def change_covers(request: HttpRequest, access: Access) -> HttpResponse:
 @require_POST
 def change_authors(request: HttpRequest, access: Access) -> HttpResponse:
     return change_look(request, access, AuthorsForm)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_POST
+def change_verification(request: HttpRequest, access: Access) -> HttpResponse:
+    return change_look(request, access, VerificationForm)
 
 
 @site_view(Right.CHANGE_SITE)

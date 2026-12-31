@@ -146,6 +146,10 @@
             <h2 id="authors-heading" class="text-lg font-semibold">{% translate "Authors" %}</h2>
             {% url 'change_authors' site.slug as url %}
             {% include "studio/_switch.html" with field=authors_form.shows_authors %}
+            {% if site.shows_authors %}
+                {% url 'change_verification' site.slug as url %}
+                {% include "studio/_switch.html" with field=verification_form.verifies_authors %}
+            {% endif %}
         </section>
 
         <section id="frames" hx-target:inherited="#frames" hx-select:inherited="#frames" class="mt-12 max-w-xl" aria-labelledby="frames-heading">

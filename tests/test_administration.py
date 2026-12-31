@@ -190,12 +190,14 @@ class AccountsTest(AdministrationCase):
     def test_an_unknown_action_changes_nothing(self):
         self.assertEqual(self.change("x").status_code, 400)
 
-    def test_a_change_of_the_rights_keeps_the_pages_of_the_blogs(self):
+    def test_a_change_of_the_rights_renews_the_pages_of_the_blogs(self):
+        # The start page links to the accounts of its authors, but not to that of a blocked one.
         baker.make(Post, site=self.site, author=self.person)
-        version = Site.objects.get().pages_version
         for action in ("block", "unblock", "promote", "demote"):
-            self.change(action)
-        self.assertEqual(Site.objects.get().pages_version, version)
+            with self.subTest(action):
+                version = Site.objects.get().pages_version
+                self.change(action)
+                self.assertNotEqual(Site.objects.get().pages_version, version)
 
 
 class TasksTest(AdministrationCase):

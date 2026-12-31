@@ -15,11 +15,13 @@ from django.urls import reverse
 from django.utils.translation import gettext as _
 from django.views.decorators.http import require_POST
 
+from chapisho import social
+from chapisho.blog import list_url, verified_accounts
 from chapisho.forms import PhotoForm, ProfileForm, ProfileLinkForm
 from chapisho.mastodon import verification_url
 from chapisho.models import AuthorAddress, Domain, Post, ProfileLink, Site, User
 from chapisho.photo import change_photo
-from chapisho.studio import save_moved, save_order
+from chapisho.studio import blog_url, save_moved, save_order
 
 
 def credit_context(user: User, links: Iterable[ProfileLink]) -> dict[str, Any]:
@@ -35,12 +37,35 @@ def credit_context(user: User, links: Iterable[ProfileLink]) -> dict[str, Any]:
     )
     # Blogs that name nobody do not name the person there either.
     sites = Site.objects.filter(writes_for, shows_authors=True)
-    domains = Domain.objects.filter(site__in=sites, is_primary=True).order_by("host")
+    domains = (
+        Domain.objects.filter(site__in=sites, is_primary=True)
+        .select_related("site")
+        .order_by("host")
+    )
+    server = handle.rpartition("@")[2]
     return {
         "handle": handle,
         "domains": [domain.host for domain in domains],
-        "verification_url": verification_url(handle.rpartition("@")[2]),
+        "verification_url": verification_url(server),
+        "own_pages": own_pages(user, handle, [domain.site for domain in domains]),
+        "extra_fields_url": f"https://{server}/settings/profile",
     }
+
+
+def own_pages(user: User, handle: str, sites: Iterable[Site]) -> list[str]:
+    """The pages with a link back to the person's account, which Mastodon can verify."""
+
+    paths = []
+    for site in sites:
+        # Mastodon does not know the password.
+        posts = Post.objects.filter(site=site, author=user).public()
+        if site.password or not user.name or not user.slug or not posts.exists():
+            continue
+
+        paths.append((site, list_url("author", 1, user.slug)))
+        if social.account_url(handle) in verified_accounts(site):
+            paths.append((site, list_url("home", 1)))
+    return [url for site, path in paths if (url := blog_url(site, path))]
 
 
 def profile_page(request: HttpRequest, **refused: forms.BaseForm) -> HttpResponse:

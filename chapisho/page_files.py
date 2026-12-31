@@ -240,7 +240,9 @@ def wanted_pages(site: Site, host: str) -> dict[str, str]:
         if has_markdown and not (isinstance(entry, Post) and entry.is_unlisted):
             found[address("entry_markdown", entry.address)] = own
     if start:
-        found[address("home")] = key(everywhere, start.page_version)
+        # The first public post of somebody adds their account.
+        accounts = blog.verified_accounts(site)
+        found[address("home")] = key(everywhere, start.page_version, accounts)
     if has_markdown:
         found[address("llms")] = listed
     return found

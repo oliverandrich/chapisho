@@ -59,7 +59,7 @@ UNSEEN: dict[type[Model], set[str]] = {
     Post: {"shares_on_mastodon", "mastodon_text"},
     Image: {"unused_since", "is_fetched", "name", "created_at", "folder", "fingerprint"},
     MastodonAccount: {"shares_by_default", "notified_id", "is_refused"},
-    User: {"last_login", "is_active", "is_staff", "is_superuser"},
+    User: {"last_login", "is_staff"},
 }
 
 

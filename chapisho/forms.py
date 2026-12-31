@@ -189,6 +189,12 @@ class AuthorsForm(forms.ModelForm):
         fields = ("shows_authors",)
 
 
+class VerificationForm(forms.ModelForm):
+    class Meta:
+        model = Site
+        fields = ("verifies_authors",)
+
+
 class InstallationForm(forms.ModelForm):
     class Meta:
         model = Installation

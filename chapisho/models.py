@@ -407,6 +407,14 @@ class Site(Described):
             " A person without a name there is left out."
         ),
     )
+    verifies_authors = models.BooleanField(
+        _("Authors may verify the blog as their website"),
+        default=True,
+        help_text=_(
+            "Mastodon then marks it with a check in their profile. The start page holds an"
+            " invisible link to the account of everybody in the team who has a public post."
+        ),
+    )
     requires_alt_texts = models.BooleanField(
         _("Images need an alt text"),
         default=True,

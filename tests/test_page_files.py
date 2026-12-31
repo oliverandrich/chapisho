@@ -24,7 +24,7 @@ from structlog.contextvars import bind_contextvars, clear_contextvars, get_conte
 from model_bakery import baker
 
 from chapisho import bots, page_files, tasks
-from chapisho.models import Domain, Mention, Page, Post, Site, User
+from chapisho.models import Domain, Mention, Page, Post, ProfileLink, Site, User
 from chapisho.passwords import make_password
 from tests.test_page_cache import HOST, PageCacheCase
 
@@ -111,6 +111,19 @@ class WrittenTest(PageFilesCase):
         self.assertNotIn("page/3/index.html", names)
         self.assertFalse([name for name in names if name.endswith((".md", "llms.txt"))])
         self.assertIn("Tea", self.text(f"{self.post.address}/index.html"))
+
+    def test_the_start_page_follows_the_authors(self):
+        ada = baker.make(User, name="Ada", slug="ada", is_superuser=True)
+        ProfileLink.objects.create(user=ada, url="https://a.example/@ada", service="mastodon")
+        page = self.published(Page, title="About", slug="about")
+        Site.objects.filter(pk=self.site.pk).update(start_page=page, shows_authors=True)
+        self.site.refresh_from_db()
+        self.update()
+        self.assertNotIn("https://a.example/@ada", self.text("index.html"))
+        # A post changes the lists, and a start page is none.
+        self.published(title="Rain", slug="rain", author=ada)
+        self.update()
+        self.assertIn("https://a.example/@ada", self.text("index.html"))
 
     def test_the_file_holds_the_page_and_its_policy(self):
         self.update()
