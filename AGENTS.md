@@ -14,6 +14,8 @@ It is itself the one Django app in `INSTALLED_APPS`.
 `DropAreaInput` lies unseen over a picture in an element with `data-drop-area`, so the browser takes a click and a dropped file.
 `assets/js/drop_area.mjs` only marks that area and refuses a file beside it. The page for preview images uses both too.
 A form that saves itself has `hx-trigger="change, submit"` and `hx-sync="this:drop"`, which drops a second request until the answer is there.
+With several choices, such as a select, it has `hx-sync="this:queue last"` instead, so the last choice is saved.
+The waiting request belongs to the element, so such a form keeps it through `hx-swap="outerMorph"`.
 `hx-disable` would take the focus from the field.
 A form has a button if somebody types in it or tries something out first, such as the card settings.
 `_add_form.html` is a form for a new row of a list, behind a link with a plus icon. `assets/js/add_form.mjs` opens and closes it.

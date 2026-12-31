@@ -7,7 +7,7 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
-from playwright.sync_api import expect
+from playwright.sync_api import Route, expect
 
 from chapisho.models import Domain, Membership, Page, Post, Site, User
 from tests.browser import BrowserTestCase
@@ -16,6 +16,37 @@ from tests.test_writing import written
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
 class StartPageTest(BrowserTestCase):
+    def test_the_last_of_two_quick_choices_is_saved(self):
+        site = Site.objects.create(name="Ada", slug="ada")
+        admin = baker.make(User)
+        baker.make(Membership, user=admin, site=site, role="admin")
+        for name in ("Start", "About"):
+            Page(site=site, title=name, slug=name.lower(), content=written("a")).publish()
+
+        self.sign_in(admin)
+        self.page.goto(self.url(reverse("look_settings", args=["ada"])))
+        held: list[Route] = []
+        self.page.route("**/look/start/", held.append, times=1)
+        choice = self.page.get_by_role("combobox", name="Start page")
+        choice.select_option("Start")
+        choice.select_option("About")
+        self.page.wait_for_timeout(100)
+        self.assertEqual(len(held), 1)
+
+        about = Page.objects.get(slug="about")
+        is_last = lambda response: f"start_page={about.pk}" in (response.request.post_data or "")  # noqa: E731
+        with self.page.expect_response(is_last):
+            held[0].continue_()
+        expect(choice).to_have_value(str(about.pk))
+        site.refresh_from_db()
+        self.assertEqual(site.start_page, about)
+
+        # The answers have changed the element in place. It still knows what is stored.
+        self.page.route("**/look/start/", lambda route: route.abort())
+        choice.select_option("Start")
+        expect(self.page.get_by_role("alert")).to_contain_text("This did not work.")
+        expect(choice).to_have_value(str(about.pk))
+
     def test_a_page_takes_the_place_of_the_posts(self):
         site = Site.objects.create(name="Ada", slug="ada")
         Domain.objects.create(site=site, host="ada.localhost", is_primary=True)

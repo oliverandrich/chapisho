@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 from django.test import override_settings
 from django.urls import reverse
 from model_bakery import baker
-from playwright.sync_api import expect
+from playwright.sync_api import Route, expect
 
 from chapisho.models import Domain, Membership, Post, Site, User
 from tests.browser import BrowserTestCase
@@ -80,6 +80,50 @@ class AIBotsTest(BrowserTestCase):
         self.page.reload()
         expect(exception).to_be_checked()
         self.assertEqual((status(CHATGPT_USER), status(GPTBOT)), (200, 403))
+
+    def test_quick_choices_are_saved_in_their_order(self):
+        admin = baker.make(User)
+        self.sign_in(admin)
+        site = Site.objects.create(name="ada", slug="ada")
+        baker.make(Membership, user=admin, site=site, role="admin")
+        self.page.goto(self.url("/studio/sites/ada/settings/ai-bots/"))
+
+        held: list[Route] = []
+
+        def hold(route: Route) -> None:
+            if route.request.method == "POST":
+                held.append(route)
+            else:
+                route.continue_()
+
+        def sent() -> list[str]:
+            """The choices that the browser sent, once no further request follows."""
+
+            self.page.wait_for_timeout(300)
+            return [(route.request.post_data or "").split("ai_bots=")[1] for route in held]
+
+        self.page.route("**/ai-bots/", hold)
+        self.page.get_by_role("radio", name="Ignore").focus()
+        self.page.keyboard.press("ArrowDown")
+        self.page.keyboard.press("ArrowDown")
+        self.assertEqual(sent(), ["block"])
+
+        # The second request follows the first answer, and a third one waits for the second.
+        held[0].continue_()
+        expect(self.page.get_by_role("status")).to_have_text("Saved.")
+        self.assertEqual(sent(), ["block", "support"])
+        self.page.keyboard.press("ArrowUp")
+        self.assertEqual(sent(), ["block", "support"])
+
+        held[1].continue_()
+        self.assertEqual(sent(), ["block", "support", "block"])
+        with self.page.expect_response("**/ai-bots/"):
+            held[2].continue_()
+        block = self.page.get_by_role("radio", name="Block")
+        expect(block).to_be_checked()
+        expect(block).to_be_focused()
+        site.refresh_from_db()
+        self.assertEqual(site.ai_bots, Site.AIBots.BLOCK)
 
     def test_the_arrow_keys_move_through_the_choices(self):
         admin = baker.make(User)
