@@ -49,8 +49,9 @@ services:
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
       interval: 10s
-      # check --deploy and migrate run before the server starts.
-      start_period: 30s
+      # check --deploy and migrate run before the server starts. An unhealthy web process keeps
+      # the worker from starting, so this must be longer than the longest migration.
+      start_period: 15m
 
   worker:
     <<: *app
