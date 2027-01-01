@@ -17,9 +17,11 @@ from django.conf import settings
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
+from django.urls import reverse
 from django.utils import timezone
 from PIL import Image as Pillow
-from playwright.sync_api import FloatRect, Page, ViewportSize, expect
+from playwright.sync_api import FloatRect, ViewportSize, expect
+from playwright.sync_api import Page as BrowserPage
 
 from chapisho import site_icon
 from chapisho.models import (
@@ -30,6 +32,7 @@ from chapisho.models import (
     Link,
     Membership,
     Mention,
+    Page,
     Post,
     Series,
     Site,
@@ -398,7 +401,7 @@ class Screenshots(BrowserTestCase):
                 published_at=now,
             )
 
-    def shoot(self, page: Page, name: str, clip: FloatRect | None = None) -> None:
+    def shoot(self, page: BrowserPage, name: str, clip: FloatRect | None = None) -> None:
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
             page.evaluate(PICTURES_LOADED)
@@ -409,7 +412,7 @@ class Screenshots(BrowserTestCase):
         port = urlsplit(self.live_server_url).port
         return f"http://tide.localhost:{port}{path}"
 
-    def studio(self, viewport: ViewportSize) -> Page:
+    def studio(self, viewport: ViewportSize) -> BrowserPage:
         page = self.new_page(viewport=viewport, device_scale_factor=2)
         name = settings.SESSION_COOKIE_NAME
         self.sign_in(self.robin)
@@ -678,7 +681,41 @@ class Screenshots(BrowserTestCase):
         blog.goto(self.blog("/archive/"))
         self.shoot(blog, "archive")
 
-    def surroundings(self, page: Page) -> FloatRect:
+    def test_settings(self):
+        """The settings of a blog, as docs/guide/look.md shows them."""
+
+        pages = {
+            title: make_entry(
+                Page,
+                site=self.site,
+                author=self.robin,
+                draft__title=title,
+                draft__content=document(paragraph("Written in the harbour.")),
+                draft__revision=1,
+            )
+            for title in ("About", "Imprint")
+        }
+        for each in pages.values():
+            each.publish()
+        Link.objects.create(site=self.site, place="menu", position=3, page=pages["About"])
+        Link.objects.create(site=self.site, place="footer", page=pages["Imprint"])
+        social = (("mastodon", "https://social.example/@robin"), ("feed", "/feed.xml"))
+        for position, (service, url) in enumerate(social):
+            Link.objects.create(
+                site=self.site, place="social", position=position, service=service, url=url
+            )
+
+        page = self.studio(DESK)
+        shown = (("site", 920), ("look", 880), ("menu", 960), ("card", 900))
+        for name, height in shown:
+            with self.subTest(page=name):
+                page.set_viewport_size(ViewportSize(width=1200, height=height))
+                page.goto(f"{self.live_server_url}{reverse(f'{name}_settings', args=['tide'])}")
+                # The server draws the card and links the preview after the page.
+                page.wait_for_load_state("networkidle")
+                self.shoot(page, f"settings-{name}")
+
+    def surroundings(self, page: BrowserPage) -> FloatRect:
         """The middle block of a text with the lines above and below it."""
 
         first, block, last = (
