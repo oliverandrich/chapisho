@@ -167,6 +167,7 @@ site_urlpatterns = [
     path("embeds/", embeds.load_embed, name="load_embed"),
     path("bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),
     path("diagrams/", writing.draw_diagram, name="draw_diagram"),
+    path("highlights/", writing.highlight_code, name="highlight_code"),
     path("code/", writing.check_code, name="check_code"),
     path("code/frame/", writing.code_frame, name="code_frame"),
     path("images/", images.upload_image, name="upload_image"),

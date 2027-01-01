@@ -140,17 +140,30 @@ def find_tokens(code: str, language: str) -> list[tuple] | None:
     return tokens
 
 
+def find_parts(code: str, language: str) -> list[tuple[str, str]] | None:
+    """The kind and the text of each part, or None if the code stays plain."""
+
+    known = ALIASES.get(language)
+    if known is None or len(code) > MAX_BLOCK:
+        return None
+
+    tokens = find_tokens(code, known)
+    if tokens is None:
+        return None
+
+    groups = groupby(tokens, lambda token: kind_of(token[0]))
+    return [(kind, "".join(text for _token, text in group)) for kind, group in groups]
+
+
 # Every view of a page renders it again. This keeps slow code from costing its time each time.
 @lru_cache(maxsize=256)
 def highlight(code: str, language: str) -> SafeString | None:
     """The code with a class around each part, or None if it stays plain."""
 
-    tokens = find_tokens(code, language)
-    if tokens is None:
+    parts = find_parts(code, language)
+    if parts is None:
         return None
 
-    groups = groupby(tokens, lambda token: kind_of(token[0]))
-    parts = ((kind, "".join(text for _token, text in group)) for kind, group in groups)
     return format_html_join(
         "",
         "{}",

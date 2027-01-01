@@ -4,10 +4,13 @@ import time
 
 from unittest import mock
 
-from django.test import SimpleTestCase
+from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 from django.utils.html import strip_tags
+from model_bakery import baker
 
 from chapisho import content, highlighting
+from chapisho.models import Membership, Site, User
 from tests.test_content import document, node, text
 
 
@@ -87,3 +90,29 @@ class HighlightingTest(SimpleTestCase):
         blocks = highlighting.MAX_CODE // len(long)
         found = shown(*[code_block(long)] * (blocks + 1))
         self.assertEqual(found.count("<span"), shown(code_block(long)).count("<span") * blocks)
+
+
+class EditorTest(TestCase):
+    def setUp(self):
+        site = Site.objects.create(name="Ada", slug="ada")
+        user = baker.make(User)
+        baker.make(Membership, user=user, site=site, role="contributor")
+        self.client.force_login(user)
+
+    def parts(self, code: str, language: str) -> list:
+        data = {"code": code, "language": language}
+        response = self.client.post(reverse("highlight_code", args=["ada"]), data)
+        self.assertEqual(response.status_code, 200)
+        return response.json()["parts"]
+
+    def test_the_editor_gets_the_kind_and_the_text_of_each_part(self):
+        self.assertEqual(
+            self.parts('if a:\r\n  "é😀"', "py"),
+            [["keyword", "if"], ["", " a:\n  "], ["string", '"é😀"']],
+        )
+
+    def test_the_editor_gets_no_parts_where_the_blog_shows_none(self):
+        long = "x = 1\n" * (highlighting.MAX_BLOCK // 6 + 1)
+        for code, language in (("if a", ""), ("if a", "klingon"), (long, "python")):
+            with self.subTest(language, length=len(code)):
+                self.assertEqual(self.parts(code, language), [])

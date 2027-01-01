@@ -1604,6 +1604,65 @@ class CodeLanguageTest(EditorCase):
         code = self.text.locator("code")
         expect(code).to_have_attribute("data-label", "Python")
 
+    def colored(self, kind: str) -> list[str]:
+        """The words in the color of this kind, as the browser paints them."""
+
+        return self.page.evaluate(
+            """(kind) => [...(CSS.highlights.get(`code-${kind}`) ?? [])].map((range) =>
+                range.startContainer.data.slice(range.startOffset, range.endOffset))""",
+            kind,
+        )
+
+    def wait_for_colors(self, kind: str, words: list[str]) -> None:
+        for _attempt in range(50):
+            if self.colored(kind) == words:
+                return
+            self.page.wait_for_timeout(100)
+        self.assertEqual(self.colored(kind), words)
+
+    def test_code_has_the_colors_of_the_blog(self):
+        post = self.new_code("```py ")
+        self.wait_for_colors("keyword", ["return"])
+        self.wait_for_colors("number", ["1"])
+
+        self.page.keyboard.press("Enter")
+        self.page.keyboard.type("if x")
+        self.wait_for_colors("keyword", ["return", "if"])
+        # The browser paints the words alone. The text holds nothing new.
+        self.assertIn(">return 1\nif x</code>", self.saved(post))
+        self.assertEqual(self.text.locator("code [class*=code-]").count(), 0)
+
+    def test_colors_follow_the_language(self):
+        self.new_code()
+        self.page.wait_for_timeout(500)
+        self.assertEqual(self.colored("keyword"), [])
+
+        for language, words in (("Python", ["return"]), ("No language", []), ("Go", ["return"])):
+            with self.subTest(language):
+                self.button.click()
+                self.page.get_by_role("option", name=language, exact=True).click()
+                self.wait_for_colors("keyword", words)
+
+    def test_colors_move_with_the_text_until_the_server_answers(self):
+        self.new_code("```py ")
+        self.wait_for_colors("keyword", ["return"])
+        self.wait_for_colors("number", ["1"])
+
+        self.page.route("**/highlights/", lambda route: route.abort())
+        for _letter in "return 1":
+            self.page.keyboard.press("ArrowLeft")
+        self.page.keyboard.type("x ")
+        self.assertEqual(self.colored("keyword"), ["return"])
+        self.assertEqual(self.colored("number"), ["1"])
+
+    def test_deleted_code_leaves_no_colors(self):
+        self.new_code("```py ")
+        self.wait_for_colors("keyword", ["return"])
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.keyboard.press("ControlOrMeta+a")
+        self.page.keyboard.press("Backspace")
+        self.wait_for_colors("keyword", [])
+
     def test_a_chosen_language_is_changed_and_removed(self):
         post = self.new_code("```py ")
         self.button.click()

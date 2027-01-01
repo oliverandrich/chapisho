@@ -234,7 +234,9 @@ In Firefox, Playwright reads a frame as if somebody had clicked there, and a cli
 The script runs there only after a click, since an endless loop could block the editor. A change loads the frame anew.
 Its `images` name the images of the media page in the HTML, so that they count as used.
 `highlighting.py` marks the parts of code with classes such as `code-keyword`, which a theme colors. Feeds get plain code.
-`assets/js/editor/language.mjs` offers the same languages in the editor, which shows code without colors.
+`assets/js/editor/language.mjs` offers the same languages in the editor.
+`highlight.mjs` there asks `highlight_code()` in `writing.py` for the parts, and colors them with the CSS Custom Highlight API.
+The text of the editor stays unchanged. `app.css` holds the colors, which are those of the default theme.
 A language is new to `LANGUAGES` there only if `tests/test_highlighting.py` finds its lexer fast for hostile texts.
 `STATICFILES_DIRS` serves the assets, and the filter `asset_url` builds their address.
 `mentions.py` receives webmentions, and its task checks them. It refuses the hosts of `BlockedHost` and all below them. `microformats.py` reads the foreign page.

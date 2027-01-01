@@ -399,3 +399,28 @@
     @apply field-arrow;
   }
 }
+
+/* The parts of code in the editor, which highlight.mjs names. The colors are those of the default
+   theme. */
+::highlight(code-keyword) {
+  color: var(--color-accent);
+}
+::highlight(code-comment) {
+  color: var(--color-muted);
+}
+::highlight(code-string),
+::highlight(code-inserted) {
+  color: light-dark(var(--color-green-800), var(--color-green-300));
+}
+::highlight(code-number) {
+  color: light-dark(var(--color-orange-800), var(--color-orange-300));
+}
+::highlight(code-name) {
+  color: light-dark(var(--color-blue-700), var(--color-blue-300));
+}
+::highlight(code-attribute) {
+  color: light-dark(var(--color-teal-700), var(--color-teal-300));
+}
+::highlight(code-deleted) {
+  color: light-dark(var(--color-red-700), var(--color-red-300));
+}

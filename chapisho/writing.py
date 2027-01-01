@@ -514,6 +514,7 @@ def editor_page(
             "embeds": reverse("load_embed", args=[access.site.slug]),
             "bookmarks": reverse("load_bookmark", args=[access.site.slug]),
             "diagrams": reverse("draw_diagram", args=[access.site.slug]),
+            "highlights": reverse("highlight_code", args=[access.site.slug]),
             "code": reverse("check_code", args=[access.site.slug]),
             "codeFrame": reverse("code_frame", args=[access.site.slug]),
         },
@@ -595,6 +596,16 @@ def draw_diagram(request: HttpRequest, access: Access) -> JsonResponse:
     drawing = diagrams.draw(code.strip())
     blank_lines = code[: -len(code.lstrip()) or None].count("\n")
     return JsonResponse({"svg": drawing.svg, "error": diagrams.explain(drawing.error, blank_lines)})
+
+
+@site_view(Right.WRITE)
+@require_POST
+def highlight_code(request: HttpRequest, access: Access) -> JsonResponse:
+    """The parts of a code block that have a color, as pairs of their kind and their text."""
+
+    code = request.POST.get("code", "").replace("\r\n", "\n")
+    parts = highlighting.find_parts(code, request.POST.get("language", ""))
+    return JsonResponse({"parts": parts or []})
 
 
 @site_view(Right.WRITE)
