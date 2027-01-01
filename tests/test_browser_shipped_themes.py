@@ -59,6 +59,11 @@ class ShippedThemesTest(BrowserTestCase):
         self.page.set_viewport_size(size)
         self.page.goto(f"{self.blog}{path}")
 
+    def wait_for_photo(self) -> None:
+        """Without its file, a photo may have no height yet."""
+
+        self.wait_until("document.querySelector('main figure.image img').naturalWidth > 0")
+
     def box(self, place: Locator) -> FloatRect:
         found = place.bounding_box()
         assert found is not None
@@ -95,6 +100,7 @@ class ShippedThemesTest(BrowserTestCase):
     def test_the_text_stands_beside_the_photo_and_below_it_on_a_phone(self):
         path = f"/{self.post.address}/"
         self.show("photos", path, DESK)
+        self.wait_for_photo()
         photos = self.page.locator("main figure.image")
         title = self.page.get_by_role("heading", name="Sea")
         words = self.page.get_by_text("Two evenings")
@@ -106,6 +112,7 @@ class ShippedThemesTest(BrowserTestCase):
         self.assertLess(text["y"], photo["y"] + photo["height"])
 
         self.show("photos", path, PHONE)
+        self.wait_for_photo()
         photo, head, text = self.box(photos.first), self.box(title), self.box(words)
         self.assertEqual((photo["x"], photo["width"]), (0, PHONE["width"]))
         self.assertLess(head["y"], photo["y"])
