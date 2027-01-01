@@ -15,6 +15,7 @@ from unittest import mock
 from urllib.parse import urlsplit
 
 from django.conf import settings
+from django.contrib.auth.hashers import make_password
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
@@ -854,6 +855,37 @@ class Screenshots(BrowserTestCase):
             width=start["width"] + 64,
             height=end["y"] + end["height"] + 24 - top,
         )
+
+    def test_access(self):
+        """Who can read a post or a blog, for docs/guide/access.md."""
+
+        page = self.studio(ViewportSize(width=1200, height=1500))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{self.waiting.pk}/")
+        page.get_by_role("banner").get_by_role("button", name="Details").click()
+        page.get_by_text("Visibility & password").click()
+        page.get_by_label("Who can read the post").select_option("unlisted")
+        part = page.locator("details", has=page.get_by_label("Who can read the post")).last
+        expect(part.get_by_role("textbox", name="Password")).to_be_visible()
+        page.wait_for_load_state("networkidle")
+        part.evaluate("(details) => details.scrollIntoView({ block: 'center' })")
+        area = part.bounding_box()
+        assert area
+        clip = FloatRect(
+            x=area["x"] - 20, y=area["y"], width=area["width"] + 40, height=area["height"] + 16
+        )
+        self.shoot(page, "visibility", clip)
+
+        page.set_viewport_size(ViewportSize(width=1200, height=800))
+        for name, route in (("password", "access_settings"), ("ai-bots", "ai_settings")):
+            page.goto(f"{self.live_server_url}{reverse(route, args=['tide'])}")
+            page.wait_for_load_state("networkidle")
+            self.shoot(page, f"settings-{name}")
+
+        Site.objects.filter(pk=self.site.pk).update(password=make_password("harbour"))
+        blog = self.new_page(viewport=HALF, device_scale_factor=3)
+        blog.goto(self.blog())
+        expect(blog.get_by_role("heading", name="This blog needs a password")).to_be_visible()
+        self.shoot(blog, "password-form")
 
     def add_waiting_reactions(self, server: str) -> None:
         now = timezone.now()
