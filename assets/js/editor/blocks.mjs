@@ -22,6 +22,7 @@ import {
     withField,
 } from "../../vendor/lexical/lexical.mjs";
 import { onHeight, reportedHeight, setHeight, siteFrame } from "../frames.mjs";
+import { POSITIONS } from "./containers.mjs";
 import { data } from "./data.mjs";
 import { detailsButtons, syncDetails } from "./details.mjs";
 import { button, el, gettext, icon, TOOL, toolGroup } from "./dom.mjs";
@@ -363,6 +364,17 @@ export function choiceButtons(looks, set) {
     };
     return [toolGroup(...controls.map(([, control]) => control)), mark];
 }
+
+/** The buttons for a box that can stand beside the text. */
+export const positionButtons = (set) =>
+    choiceButtons(
+        {
+            regular: [gettext("Normal"), icon("square")],
+            left: [gettext("Left"), icon("panel-left")],
+            right: [gettext("Right"), icon("panel-right")],
+        },
+        set,
+    );
 
 const SIZES = ["regular", "wide", "full"];
 
@@ -1687,16 +1699,31 @@ export class HtmlNode extends Block {
 
 /** The place of the box with the parts of a series. The studio knows the series of the post. */
 export class SeriesNode extends Block {
+    __position = "regular";
+
     $config() {
-        return this.config("series", { extends: DecoratorNode, json: nodeSchema()({}) });
+        return this.config("series", {
+            extends: DecoratorNode,
+            json: nodeSchema()({
+                position: withField(enumValue(POSITIONS), { field: "__position" }),
+            }),
+        });
     }
 
     build(dom, editor, key) {
+        const [positions, markPosition] = positionButtons((position) =>
+            change(editor, key, (node) => {
+                node.__position = position;
+            }),
+        );
         const box = el("div", { className: `block-frame rounded-lg px-5 py-4 ${SOFT}` });
-        dom.append(bar(editor, key), box);
+        dom.append(bar(editor, key, positions), box);
 
         // The panel beside the text may choose another series.
-        return () => {
+        return (node) => {
+            // editor.css lets the text flow around it.
+            dom.dataset.position = node.__position;
+            markPosition(node.__position);
             if (!data.series) {
                 const hint = gettext(
                     "This post belongs to no series yet. Choose one in the details.",

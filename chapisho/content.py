@@ -50,7 +50,7 @@ SIZES = {
 }
 
 # The classes of a box. A theme lets the text flow around one at a side.
-POSITIONS = {"regular": "infobox", "left": "infobox left", "right": "infobox right"}
+POSITIONS = {"regular", "left", "right"}
 
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 AVATAR_SIZES = "44px"
@@ -251,8 +251,16 @@ def read_bookmark(node: dict) -> tuple[str, str, list[str]] | None:
     return url, title or site, [part for part in others if part]
 
 
+def read_position(node: dict) -> str:
+    position = read(node, "position", str, "regular")
+    if position not in POSITIONS:
+        raise ContentError("Unknown position of a box.")
+
+    return position
+
+
 def sized(name: str, size: str) -> str:
-    """The classes of a figure. The regular size has none of its own."""
+    """The classes of a figure or a box. The regular size or position has none of its own."""
 
     return name if size == "regular" else f"{name} {size}"
 
@@ -459,18 +467,16 @@ class Renderer:
         return self.figure("quote", element("blockquote", text), source)
 
     def infobox(self, node: dict, depth: int) -> SafeString:
-        position = read(node, "position", str, "regular")
-        if position not in POSITIONS:
-            raise ContentError("Unknown position of a box.")
-
+        position = read_position(node)
         content = self.flow(node, depth, wrapper="p")
         if not content:
             return content
-        return format_html('<aside class="{}">{}</aside>', POSITIONS[position], content)
+        return format_html('<aside class="{}">{}</aside>', sized("infobox", position), content)
 
     def series_box(self, node: dict, depth: int) -> SafeString:
         """The parts of the series, or a link to it where no CSS of a theme applies."""
 
+        position = read_position(node)
         if self.in_studio:
             return element("p", _("Box with the parts of the series"))
         if self.series is None:
@@ -486,7 +492,8 @@ class Renderer:
             for part in self.series.parts
         )
         return format_html(
-            '<nav class="series" aria-label="{}"><p>{} <a href="{}">{}</a></p><ol>{}</ol></nav>',
+            '<nav class="{}" aria-label="{}"><p>{} <a href="{}">{}</a></p><ol>{}</ol></nav>',
+            sized("series", position),
             *(_("Series"), _("Series"), self.series.url, self.series.name),
             join(parts),
         )
@@ -934,6 +941,9 @@ def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[R
         elif kind == "html":
             # The studio shows the code, which does not tell the width.
             key += read_size(node)
+        elif kind == "series":
+            # The studio shows no position either.
+            key += read_position(node)
         is_text = kind == "infobox" or (kind in renderer.text_blocks and kind != "code")
         yield RenderedBlock(html, is_text, key, bool(lost))
 
@@ -1101,7 +1111,7 @@ EXCERPT_LENGTH = 100
 UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
-SERIES = re.compile(r"""<(nav|p) class="series".*?</\1>""", re.DOTALL)
+SERIES = re.compile(r"""<(nav|p) class="series(?: left| right)?".*?</\1>""", re.DOTALL)
 # A heading, a video, whose text is its title, a card for another page, the post of somebody else,
 # or a box beside the text.
 NO_SENTENCE = re.compile(

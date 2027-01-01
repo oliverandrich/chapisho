@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from chapisho import sharing
+from chapisho.content import ContentError, render, rendered_blocks
 from chapisho.models import Image, Membership, Page, Post, Series, Site, User
 from chapisho.theme_data import series_box
 from tests.entries import make_entry, save_both, update_draft
@@ -120,6 +121,25 @@ class BoxTest(SeriesCase):
         post.publish()
         self.assertNotIn('class="series"', self.page(post))
 
+    def test_the_box_stands_at_a_side_of_the_text(self):
+        post = self.part("One")
+        for position, classes in (
+            ("regular", "series"),
+            ("left", "series left"),
+            ("right", "series right"),
+        ):
+            with self.subTest(position):
+                post.draft.content = document(BLOCK | {"position": position}, paragraph("After"))
+                post.draft.save()
+                post.publish()
+                self.assertIn(f'<nav class="{classes}" ', self.page(post))
+
+    def test_an_unknown_position_is_refused(self):
+        for position in ("above", 1, None):
+            for on_page in (True, False):
+                with self.subTest(position, on_page=on_page), self.assertRaises(ContentError):
+                    render(document(BLOCK | {"position": position}), {}, on_page=on_page)
+
     def test_a_block_without_a_series_shows_nothing(self):
         for model in (Post, Page):
             entry = self.published(model, slug=model.__name__.lower())
@@ -150,6 +170,24 @@ class BoxTest(SeriesCase):
         post = self.part("", kind="note", text="Tea")
         self.assertNotIn('class="series"', self.get("/").content.decode())
         self.assertIn('<meta name="description" content="Tea">', self.page(post))
+
+    def test_a_description_leaves_out_a_box_at_a_side(self):
+        post = self.part("", kind="note")
+        for position in ("left", "right"):
+            with self.subTest(position):
+                block = BLOCK | {"position": position}
+                post.draft.content = document(block, paragraph("Tea"))
+                post.draft.save()
+                post.publish()
+                self.assertIn('<meta name="description" content="Tea">', self.page(post))
+
+    def test_versions_differ_in_the_position_of_the_box(self):
+        keys = {
+            block.key
+            for position in ("regular", "left", "right")
+            for block in rendered_blocks(document(BLOCK | {"position": position}), {})
+        }
+        self.assertEqual(len(keys), 3)
 
     def test_a_name_is_text(self):
         post = self.part("<b>One</b>", name="<i>Walks</i>", slug="one")

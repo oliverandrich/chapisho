@@ -23,7 +23,7 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { el, gettext } from "./dom.mjs";
 
-const POSITIONS = ["regular", "left", "right"];
+export const POSITIONS = ["regular", "left", "right"];
 export const BOX_HEADING = "h3";
 
 /** Keep paragraphs and lists, in a box also headings of one size, and in a quote one source at its

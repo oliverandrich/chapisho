@@ -157,7 +157,7 @@ export function registerMenu(editor, shell, items) {
         if (own && float(own) !== "none")
             left = own.getBoundingClientRect().left - plus.offsetWidth - 1;
         else {
-            const beside = [...root().querySelectorAll("aside[data-position=left]")]
+            const beside = [...root().querySelectorAll("[data-position=left]")]
                 .filter((box) => float(box) === "left")
                 .map((box) => box.getBoundingClientRect())
                 .find((box) => box.top < bottom && top < box.bottom);

@@ -71,10 +71,10 @@ blockquote > :last-child { margin-bottom: 0; }
 .series p a, .series [aria-current] { font-weight: bold; }
 .parts p { margin: 0; }
 @media (min-width: 40rem) {
-  .infobox.left { float: left; width: 15rem; margin: 0.4rem 1.5rem 1rem 0; }
-  .infobox.right { float: right; width: 15rem; margin: 0.4rem 0 1rem 1.5rem; }
+  :is(.infobox, .series).left { float: left; width: 15rem; margin: 0.4rem 1.5rem 1rem 0; }
+  :is(.infobox, .series).right { float: right; width: 15rem; margin: 0.4rem 0 1rem 1.5rem; }
   /* As wide as the space beside the box, so that their markers and lines stand there too. */
-  .infobox.left ~ :is(ul, ol, blockquote, .quote) { display: flow-root; }
+  :is(.infobox, .series).left ~ :is(ul, ol, blockquote, .quote) { display: flow-root; }
 }
 /* No flow-root, which would keep the margins of the first and last block inside. */
 .e-content::after { display: block; clear: both; content: ""; }

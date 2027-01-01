@@ -100,7 +100,7 @@ It accepts the nestings that Lexical creates from pasted pages, since a refused 
 They keep paragraphs and lists, a box also headings of one size, and other blocks move below. Lexical's `getTopLevelElement()` returns a line inside, not the box or the quote.
 A quote is a `quote-container` once somebody changed its post, and a `quote` before.
 Its last line may be a `quote-source`, which `content.py` renders as the `<figcaption>` of a `<figure class="quote">` around the `<blockquote>`.
-A theme gets the classes `left` and `right`. In a grid `float` has no effect, so the blocks of a text stand in none.
+A theme gets the classes `left` and `right`, for an info box and for the box of a series. In a grid `float` has no effect, so the blocks of a text stand in none.
 `<package>/writing.py` holds the lists of posts and pages, the editor's page and its autosave.
 `<package>/overview.py` holds the first page of a site. It shows the same rows through `entry_rows()` and `mention_rows()`.
 `<package>/lists.py` reads the search and the filters of a list from its address.

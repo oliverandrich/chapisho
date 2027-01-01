@@ -17,7 +17,7 @@
     .content > [data-size="full"] {
       transition: margin-right 0.2s;
     }
-    &:has(.content > [data-size="wide"], .content > aside:not([data-position="regular"])) {
+    &:has(.content > [data-size="wide"], .content > [data-position]:not([data-position="regular"])) {
       --column: 1020px;
     }
     @media (min-width: 72rem) {
@@ -67,7 +67,7 @@
       margin-inline: 0;
     }
     @media (min-width: 48rem) {
-      .content > aside:not([data-position="regular"]) {
+      .content > [data-position]:not([data-position="regular"]) {
         width: 300px;
         margin-top: 0.4em;
       }

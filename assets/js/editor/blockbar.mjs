@@ -11,7 +11,7 @@ import {
     createState,
     mergeRegister,
 } from "../../vendor/lexical/lexical.mjs";
-import { blockButtons, choiceButtons } from "./blocks.mjs";
+import { blockButtons, choiceButtons, positionButtons } from "./blocks.mjs";
 import { el, gettext, icon } from "./dom.mjs";
 import { $containerAround, $isInfobox } from "./containers.mjs";
 
@@ -42,27 +42,22 @@ export function registerBlockBar(editor, shell) {
     let isWriting = false;
     let pointer = "";
 
-    const choice = ($is, $set, looks) =>
-        choiceButtons(looks, (value) =>
-            editor.update(() => {
-                const node = $getNodeByKey(key);
-                if ($is(node)) $set(node, value);
-            }),
-        );
-    const [sizes, markSize] = choice($isCodeNode, (node, value) => $setState(node, size, value), {
-        regular: [gettext("Normal"), icon("square")],
-        wide: [gettext("Wide"), icon("rectangle-horizontal")],
-    });
-    const [positions, markPosition] = choice(
-        $isInfobox,
-        (node, value) => {
-            node.getWritable().__position = value;
-        },
+    const setter = ($is, $set) => (value) =>
+        editor.update(() => {
+            const node = $getNodeByKey(key);
+            if ($is(node)) $set(node, value);
+        });
+    const [sizes, markSize] = choiceButtons(
         {
             regular: [gettext("Normal"), icon("square")],
-            left: [gettext("Left"), icon("panel-left")],
-            right: [gettext("Right"), icon("panel-right")],
+            wide: [gettext("Wide"), icon("rectangle-horizontal")],
         },
+        setter($isCodeNode, (node, value) => $setState(node, size, value)),
+    );
+    const [positions, markPosition] = positionButtons(
+        setter($isInfobox, (node, value) => {
+            node.getWritable().__position = value;
+        }),
     );
     const bar = el(
         "div",

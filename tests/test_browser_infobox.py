@@ -5,7 +5,7 @@ from urllib.parse import urlsplit
 
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Domain, Post
+from chapisho.models import Domain, Post, Series
 from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_content import document, node, paragraph, text
@@ -295,7 +295,7 @@ def boxed(position: str) -> dict:
 HEADING = node("heading", text("Below"), tag="h2")
 
 
-class PositionTest(EditorCase):
+class PositionCase(EditorCase):
     def rect(self, locator: Locator) -> tuple[float, float, float, float]:
         """The left, right, top and bottom edge."""
 
@@ -313,10 +313,17 @@ class PositionTest(EditorCase):
             return [left, right];
         }""")
 
-    def check(self, root: Locator, position: str, column: tuple[int, int], edge: int) -> None:
+    def check(
+        self,
+        root: Locator,
+        position: str,
+        column: tuple[int, int],
+        edge: int,
+        box: str = "aside",
+    ) -> None:
         """The box reaches from `edge` into the text column, with the lines beside it."""
 
-        left, right, top, bottom = self.rect(root.locator("aside"))
+        left, right, top, bottom = self.rect(root.locator(box))
         beside, item = (root.get_by_text(name, exact=True) for name in ("Beside", "item"))
         start, _ = self.words(beside)
         self.assertAlmostEqual(self.rect(beside)[2], top, delta=16)
@@ -334,6 +341,8 @@ class PositionTest(EditorCase):
         self.assertGreater(self.rect(heading)[3], bottom + 10)
         self.assertAlmostEqual(self.words(heading)[0], column[0], delta=1)
 
+
+class PositionTest(PositionCase):
     def test_on_the_blog(self):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         port = urlsplit(self.live_server_url).port
@@ -398,3 +407,86 @@ class PositionTest(EditorCase):
                     left, right, _, _ = self.rect(plus)
                     start, end, _, _ = self.rect(self.text.locator("aside"))
                     self.assertTrue(right <= start + 1 or left >= end, (left, right, start, end))
+
+
+class SeriesPositionTest(PositionCase):
+    """The box of a series stands beside the text as an info box does."""
+
+    def part(self, position: str) -> Post:
+        content = boxed(position)
+        content["root"]["children"][1] = {"type": "series", "position": position}
+        series, _is_new = Series.objects.get_or_create(
+            site=self.site, slug="walks", defaults={"name": "Walks"}
+        )
+        return make_entry(
+            Post,
+            site=self.site,
+            author=self.user,
+            draft__title=f"A walk to the {position}",
+            draft__content=content,
+            draft__series=series,
+        )
+
+    def test_on_the_blog(self):
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        port = urlsplit(self.live_server_url).port
+        themes = {"default": ((190, 910), (40, 1060)), "plain": ((246, 854), (246, 854))}
+        for theme, (column, edges) in themes.items():
+            for position, edge in zip(("left", "right"), edges, strict=True):
+                with self.subTest(theme=theme, position=position):
+                    post = self.part(position)
+                    post.publish()
+                    self.site.theme = theme
+                    self.site.save()
+                    self.page.set_viewport_size({"width": 1100, "height": 900})
+                    self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
+                    root = self.page.locator(".e-content")
+                    self.check(root, position, column, edge, ".series")
+
+                    self.page.set_viewport_size({"width": 500, "height": 900})
+                    left, right, _, bottom = self.rect(root.locator(".series"))
+                    self.assertEqual(left, 500 - right)
+                    self.assertGreater(self.rect(root.get_by_text("Beside"))[2], bottom)
+
+    def test_in_the_editor(self):
+        self.page.set_viewport_size({"width": 1100, "height": 900})
+        post = self.part("regular")
+        block = "[data-block=series]"
+        self.open(post)
+        self.text.locator(block).click()
+        toolbar = self.page.get_by_role("toolbar", name="Block")
+        for name, edge in (("Left", 40), ("Right", 1060)):
+            with self.subTest(name):
+                button = toolbar.get_by_role("button", name=name, exact=True)
+                button.click()
+                expect(button).to_have_attribute("aria-pressed", "true")
+                self.check(self.text, name.lower(), (190, 910), edge, block)
+                expect(toolbar).to_be_in_viewport(ratio=1)
+                self.assertEqual(self.position(post), name.lower())
+
+        self.open(post)
+        self.check(self.text, "right", (190, 910), 1060, block)
+        self.text.locator(block).click()
+        toolbar.get_by_role("button", name="Normal").click()
+        self.assertEqual(self.position(post), "regular")
+        self.page.keyboard.press("ControlOrMeta+z")
+        self.assertEqual(self.position(post), "right")
+
+    def test_the_plus_stands_beside_the_box(self):
+        self.page.set_viewport_size({"width": 1100, "height": 900})
+        post = self.part("left")
+        post.draft.content["root"]["children"].insert(2, node("paragraph"))
+        post.draft.save()
+        self.open(post)
+
+        self.text.locator("> p").nth(1).click()
+        plus = self.page.get_by_role("button", name="Insert a block")
+        expect(plus).to_be_visible()
+        self.assertGreaterEqual(
+            self.rect(plus)[0], self.rect(self.text.locator("[data-block=series]"))[1]
+        )
+
+    def position(self, post: Post) -> str:
+        self.saved(post)
+        post.draft.refresh_from_db()
+        return post.draft.content["root"]["children"][1]["position"]
