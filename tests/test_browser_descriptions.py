@@ -11,10 +11,10 @@ from chapisho.models import Membership, Series, Site, Tag, User
 from tests.browser import BrowserTestCase
 from tests.test_content import document, paragraph
 
-PASTE = """(node, html) => {
+PASTE = """(node, [html, text]) => {
     const data = new DataTransfer();
-    data.setData("text/html", html);
-    data.setData("text/plain", "plain");
+    if (html) data.setData("text/html", html);
+    data.setData("text/plain", text);
     const options = { clipboardData: data, bubbles: true, cancelable: true };
     node.dispatchEvent(new ClipboardEvent("paste", options));
 }"""
@@ -107,9 +107,19 @@ class DescriptionTest(BrowserTestCase):
         tag = self.open_tag()
         self.field.click()
         html = "<h2>Big</h2><ul><li>One</li><li><em>Two</em></li></ul><blockquote>Said</blockquote>"
-        self.field.evaluate(PASTE, html)
+        self.field.evaluate(PASTE, [html, "plain"])
         self.save()
         self.assertEqual(self.html(tag), "<p>Big</p><p>One</p><p><em>Two</em></p><p>Said</p>")
+
+    def test_blank_lines_of_a_pasted_text_leave_no_paragraphs(self):
+        if self.browser.browser_type.name == "firefox":
+            self.skipTest("Firefox gives a page's own paste event no data.")
+        tag = self.open_tag()
+        self.field.click()
+        self.field.evaluate(PASTE, ["", "One\n\nTwo"])
+        expect(self.field.locator("p")).to_have_text(["One", "Two"])
+        self.save()
+        self.assertEqual(self.html(tag), "<p>One</p><p>Two</p>")
 
     def test_a_refused_text_stays_in_the_editor(self):
         tag = self.open_tag("x" * 1000)

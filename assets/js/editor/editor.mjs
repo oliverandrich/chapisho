@@ -84,6 +84,7 @@ import {
 import { registerHighlighting } from "./highlight.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
+import { PlainTextPaste } from "./paste.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 const BLOCKS = [
@@ -228,6 +229,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                 CodeExtension,
                 HorizontalRuleExtension,
                 LinkExtension,
+                PlainTextPaste,
             ],
         }),
     );

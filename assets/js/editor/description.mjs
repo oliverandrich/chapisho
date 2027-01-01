@@ -14,6 +14,7 @@ import {
 } from "../../vendor/lexical/lexical.mjs";
 import { registerAutolink } from "./autolink.mjs";
 import { readData } from "./data.mjs";
+import { PlainTextPaste } from "./paste.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 // Lexical makes only nodes that it knows. Without the extension for headings and quotes, those of
@@ -42,7 +43,7 @@ const mount = (root, field) =>
             },
             // Without a state, Lexical starts with an empty paragraph.
             ...(field.value && { $initialEditorState: field.value }),
-            dependencies: [HistoryExtension, LinkExtension],
+            dependencies: [HistoryExtension, LinkExtension, PlainTextPaste],
             register: (editor) =>
                 mergeRegister(
                     registerRichText(editor),

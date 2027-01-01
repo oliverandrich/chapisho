@@ -44,6 +44,7 @@ EXPORTS = {
         SKIP_DOM_SELECTION_TAG arrayValue createState enumValue mergeRegister nodeSchema numberValue
         objectValue stringValue withField
     """,
+    "@lexical/clipboard": "ClipboardImportExtension",
     "@lexical/code-core": "$createCodeNode $isCodeNode CodeExtension",
     "@lexical/extension": """
         $createHorizontalRuleNode ClickAfterLastBlockExtension HorizontalRuleExtension

@@ -494,6 +494,21 @@ class WritingTest(EditorCase):
             self.assertIn(text, html)
         self.assertNotIn("javascript", html)
 
+    def test_blank_lines_of_a_pasted_text_leave_no_paragraphs(self):
+        post = self.new_post()
+        self.text.click()
+        self.paste("One\n\nTwo\r\n\r\nThree\n \t\n\n  Four\nFive")
+        # The blog leaves out an empty paragraph, so only the editor would show it.
+        expect(self.text.locator("p")).to_have_text(["One", "Two", "Three", "Four", "Five"])
+        self.assertEqual(self.saved(post).count("<p>"), 5)
+
+    def test_pasted_code_keeps_its_blank_lines(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("``` ")
+        self.paste("x = 1\n\ny = 2")
+        self.assertIn("x = 1\n\ny = 2", self.saved(post))
+
     def test_blocks_pasted_into_a_text_move_out_of_it(self):
         post = self.new_post()
         self.text.click()
