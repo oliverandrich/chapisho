@@ -90,6 +90,14 @@ If one fails, it names the file and the line, and nothing changes on your blog.
 A theme can still fail later, with content that the samples do not have.
 Readers then see that page in the default theme, and **Settings > Design > Look** shows the error.
 
+## With an agent
+
+A coding agent can write a theme for you.
+Give it the theme that you downloaded and the address of this documentation as text:
+
+- <https://chapisho.org/llms.txt> lists the pages, each as Markdown.
+- <https://chapisho.org/llms-full.txt> holds all of them in one file.
+
 ## License
 
 Chapisho itself is under the AGPL, but its themes are not.

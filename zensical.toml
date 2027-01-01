@@ -107,3 +107,39 @@ pymdownx.inlinehilite = {}
 pymdownx.snippets = { check_paths = true }
 pymdownx.superfences = {}
 pymdownx.tabbed = { alternate_style = true }
+
+# For agents: llms.txt lists the pages, each of them is there as Markdown, and llms-full.txt holds
+# them all. A page of the navigation belongs here too, in the same order.
+[project.plugins.llmstxt]
+full_output = "llms-full.txt"
+
+[project.plugins.llmstxt.sections]
+"Install" = [
+  { "install/index.md" = "The ways to install Chapisho" },
+  "install/recommended.md",
+  "install/tailscale.md",
+  "install/own-proxy.md",
+  "install/own-postgres.md",
+]
+"Guide" = [
+  { "guide/index.md" = "How to write, publish and manage a blog" },
+  "guide/writing.md",
+  "guide/blocks.md",
+  "guide/images.md",
+  "guide/embeds.md",
+  "guide/publishing.md",
+  "guide/organising.md",
+  "guide/look.md",
+  "guide/reactions.md",
+  "guide/team.md",
+  "guide/access.md",
+]
+"Themes" = [
+  { "themes/index.md" = "Making a theme of your own, from the download to the upload" },
+  "themes/templates.md",
+  "themes/data.md",
+  "themes/styles.md",
+  "themes/settings.md",
+]
+"Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"]
+"Reference" = ["reference/addresses.md", "reference/ai-bots.md", "reference/privacy.md"]
