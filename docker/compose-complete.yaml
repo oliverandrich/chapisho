@@ -1,22 +1,70 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Puts the app behind caddy-docker-proxy, which serves the finished pages from files:
-#   docker compose -f docker/compose.yaml -f docker/caddy.yaml up --build --wait
+# Chapisho behind caddy-docker-proxy, which serves the finished pages of the blogs from files.
+# Nothing here needs a change: .env beside this file holds the settings. It needs at least:
+#   COMPOSE_FILE=compose-complete.yaml
+#   SITE_URL=https://<the host name of the studio, which a blog may share>
+#   SECRET_KEY=<a long random value>
+#   POSTGRES_PASSWORD=<URL-safe random value, such as from openssl rand -hex 32>
+#   It goes into DATABASE_URL below unencoded, so @ / : # ? % would break it.
 # The Caddy container needs, besides the network `caddy`:
 #   - the volume `chapisho_app-data` at /chapisho, read-only
 #   - CADDY_DOCKER_SCAN_STOPPED_CONTAINERS=true, so the blogs stay while the app is stopped
 # If Caddy itself starts while the app is stopped, HTTPS waits for the app, which knows the hosts.
 # https://github.com/lucaslorentz/caddy-docker-proxy
-x-pages: &pages
-  PAGES_ROOT: /data/pages
+name: chapisho
+
+# Docker's default driver keeps every line forever. This one keeps 100 MB of each container.
+x-logging: &logging
+  driver: local
+
+x-app: &app
+  # release.yml writes the version of the release here.
+  image: ghcr.io/oliverandrich/chapisho:latest
+  # The smoke test points APP_ENV_FILE at throwaway settings.
+  env_file: ${APP_ENV_FILE:-.env}
+  restart: unless-stopped
+  logging: *logging
+  environment:
+    DATABASE_URL: ${DATABASE_URL:-postgres://chapisho:${POSTGRES_PASSWORD:?set it in .env, or DATABASE_URL with compose-own-postgres.yaml}@db:5432/chapisho}
+    PAGES_ROOT: /data/pages
+  # One named volume for every process: they share the uploads.
+  volumes:
+    - app-data:/data
 
 services:
+  db:
+    image: postgres:18
+    restart: unless-stopped
+    logging: *logging
+    environment:
+      # Compose reads this line also with compose-own-postgres.yaml, which needs no such password.
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_USER: chapisho
+      POSTGRES_DB: chapisho
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      # Over TCP: on first start a temporary server listens on the socket alone, then restarts.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "chapisho", "-d", "chapisho"]
+      interval: 5s
+      retries: 10
+
   web:
-    environment: *pages
+    <<: *app
     networks:
       default:
       caddy:
         # A name, not `upstreams`, which has no address for a stopped container.
         aliases: [chapisho-web]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health/ready')"]
+      interval: 10s
+      # check --deploy and migrate run before the server starts. An unhealthy web process keeps
+      # the worker from starting, so this must be longer than the longest migration.
+      start_period: 15m
     labels:
       caddy_0.on_demand_tls.ask: http://chapisho-web:8000/tls/ask
       caddy_1: https://
@@ -43,9 +91,9 @@ services:
       caddy_1.@page.method: GET HEAD
       caddy_1.@page.path: "*/"
       caddy_1.@page.file: "{path}index.html"
-      caddy_1.@markdown.method: GET HEAD
-      caddy_1.@markdown.path_regexp: markdown ^/([a-z0-9-]+)\.md$$
-      caddy_1.@markdown.file: "/{re.markdown.1}/index.md"
+      # One expression, since Caddy runs the matchers of a set in any order. The file is known
+      # only after the regular expression.
+      caddy_1.@markdown.expression: "`method('GET', 'HEAD') && path_regexp('markdown', '^/([a-z0-9-]+)[.]md$$') && file({'try_files': ['/' + {re.markdown.1} + '/index.md']})`"
       caddy_1.@feed.method: GET HEAD
       caddy_1.@feed.path_regexp: feed ^/((tag|author)/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$$
       caddy_1.@feed.file: "{path}"
@@ -56,23 +104,17 @@ services:
       caddy_1.@media.path: /media/*
       caddy_1.@media.file.root: /chapisho
       caddy_1.@media.file.try_files: "{path}"
-      caddy_1.@static.method: GET HEAD
-      caddy_1.@static.path_regexp: static ^/static/(.+)$$
-      caddy_1.@static.file.root: /chapisho/pages/.static
-      caddy_1.@static.file.try_files: "/{re.static.1}"
+      caddy_1.@static.expression: "`method('GET', 'HEAD') && path_regexp('static', '^/static/(.+)$$') && file({'root': '/chapisho/pages/.static', 'try_files': ['/' + {re.static.1}]})`"
       caddy_1.@text.method: GET HEAD
       caddy_1.@text.path: /robots.txt /sitemap.xml /llms.txt
       caddy_1.@text.file: "{path}"
       # An uploaded theme. Its templates lie beside the assets and stay private.
-      caddy_1.@theme.method: GET HEAD
-      caddy_1.@theme.path_regexp: theme ^/theme/([0-9a-f]{32})/(.+)$$
-      caddy_1.@theme.file.root: /chapisho/themes
-      caddy_1.@theme.file.try_files: "/{re.theme.1}/assets/{re.theme.2}"
+      caddy_1.@theme.expression: "`method('GET', 'HEAD') && path_regexp('theme', '^/theme/([0-9a-f]{32})/(.+)$$') && file({'root': '/chapisho/themes', 'try_files': ['/' + {re.theme.1} + '/assets/' + {re.theme.2}]})`"
       # The numbers keep the order. Without them, the blocks are sorted by their content.
       caddy_1.0_handle: "@refused"
       caddy_1.0_handle.reverse_proxy: chapisho-web:8000
       caddy_1.1_handle: "@for_bots"
-      caddy_1.1_handle.rewrite: "{file_match.relative}"
+      caddy_1.1_handle.rewrite: "* {file_match.relative}"
       caddy_1.1_handle.header.Cache-Control: no-cache
       caddy_1.1_handle.header.Content-Type: '"text/markdown; charset=utf-8"'
       caddy_1.1_handle.header.Link: '"<https://{host}{http.request.orig_uri.path}>; rel=\"canonical\""'
@@ -80,7 +122,7 @@ services:
       caddy_1.1_handle.header.X-Content-Type-Options: nosniff
       caddy_1.1_handle.file_server: ""
       caddy_1.2_handle: "@page"
-      caddy_1.2_handle.rewrite: "{file_match.relative}"
+      caddy_1.2_handle.rewrite: "* {file_match.relative}"
       caddy_1.2_handle.header.Cache-Control: no-cache
       # The rest of the policy is inside the page.
       caddy_1.2_handle.header.Content-Security-Policy: "\"frame-ancestors 'none'\""
@@ -91,7 +133,7 @@ services:
       caddy_1.2_handle.header.X-Frame-Options: DENY
       caddy_1.2_handle.file_server: ""
       caddy_1.3_handle: "@markdown"
-      caddy_1.3_handle.rewrite: "{file_match.relative}"
+      caddy_1.3_handle.rewrite: "* {file_match.relative}"
       caddy_1.3_handle.header.Cache-Control: no-cache
       caddy_1.3_handle.header.Content-Type: '"text/markdown; charset=utf-8"'
       caddy_1.3_handle.header.Link: '"<https://{host}/{re.markdown.1}/>; rel=\"canonical\""'
@@ -123,14 +165,14 @@ services:
       caddy_1.6_handle.file_server: ""
       caddy_1.7_handle: "@static"
       caddy_1.7_handle.root: "* /chapisho/pages/.static"
-      caddy_1.7_handle.rewrite: "/{re.static.1}"
+      caddy_1.7_handle.rewrite: "* /{re.static.1}"
       caddy_1.7_handle.header.Access-Control-Allow-Origin: '"*"'
       caddy_1.7_handle.header.Cache-Control: '"max-age=315360000, public, immutable"'
       caddy_1.7_handle.file_server.precompressed: br gzip
       # The headers of site_themes.py.
       caddy_1.9_handle: "@theme"
       caddy_1.9_handle.root: "* /chapisho/themes"
-      caddy_1.9_handle.rewrite: "/{re.theme.1}/assets/{re.theme.2}"
+      caddy_1.9_handle.rewrite: "* /{re.theme.1}/assets/{re.theme.2}"
       caddy_1.9_handle.header.Access-Control-Allow-Origin: '"*"'
       caddy_1.9_handle.header.Cache-Control: '"public, max-age=31536000, immutable"'
       caddy_1.9_handle.header.Content-Security-Policy: "\"default-src 'none'; style-src 'unsafe-inline'; sandbox\""
@@ -141,8 +183,21 @@ services:
       caddy_1.10_handle.reverse_proxy.lb_try_duration: 30s
 
   worker:
-    environment: *pages
+    <<: *app
+    command: worker
+    # The worker runs the tasks and enqueues the schedules.
+    # It finishes its current task on SIGTERM. Set this above the longest task.
+    stop_grace_period: 60s
+    depends_on:
+      # Only the web process migrates.
+      web:
+        condition: service_healthy
+
+volumes:
+  postgres-data:
+  app-data:
 
 networks:
   caddy:
+    name: ${CADDY_NETWORK:-caddy}
     external: true

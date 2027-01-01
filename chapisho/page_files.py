@@ -55,7 +55,7 @@ VERSIONS = ".versions"
 STATIC = ".static"
 STATIC_DAYS = 30
 MANIFEST = ".manifest.json"
-# Leads the AI bots to Django, which refuses them. See docker/caddy.yaml.
+# Leads the AI bots to Django, which refuses them. See docker/compose-complete.yaml.
 REFUSES_BOTS = ".refuses-bots"
 
 # The address in the head of a page, without its host.

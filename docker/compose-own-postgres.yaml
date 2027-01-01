@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Uses a PostgreSQL server that you already run, in place of the one in compose-complete.yaml.
+# It adds to compose-complete.yaml. .env needs, besides the other settings:
+#   COMPOSE_FILE=compose-complete.yaml:compose-own-postgres.yaml
+#   DATABASE_URL=postgres://<user>:<password>@<host>:5432/<database>
+# The host is host.docker.internal for a server on the same machine, outside of Docker.
+x-app: &app
+  environment:
+    DATABASE_URL: ${DATABASE_URL:?set it in .env}
+  extra_hosts:
+    - host.docker.internal:host-gateway
+
+services:
+  db: !reset null
+
+  web:
+    <<: *app
+    depends_on: !reset {}
+
+  worker: *app
+
+volumes:
+  postgres-data: !reset null

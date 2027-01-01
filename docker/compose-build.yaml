@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# Builds the image from this repository in place of the published one:
+#   docker compose -f docker/compose-complete.yaml -f docker/compose-build.yaml up --build --wait
+x-app: &app
+  build:
+    context: ..
+    dockerfile: docker/Dockerfile
+  image: chapisho:latest
+
+services:
+  web:
+    <<: *app
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  worker: *app

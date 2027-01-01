@@ -50,9 +50,16 @@ class PolicyTest(SimpleTestCase):
 def caddy_patterns() -> re.Pattern[str]:
     """The paths of all labels that let Caddy answer with a file of a blog."""
 
-    labels = (settings.BASE_DIR / "docker/caddy.yaml").read_text()
+    labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
     found = []
     for name in ("page", "markdown", "feed", "card", "text"):
+        # An expression holds the name of the regular expression first, as `path_regexp` does.
+        expression = rf"caddy_1\.@{name}\.expression: .*path_regexp\('\w+', '(.+?)'\)"
+        inside = re.findall(expression, labels)
+        if inside:
+            found.append(inside[0].replace("$$", "$"))
+            continue
+
         [(kind, value)] = re.findall(rf"caddy_1\.@{name}\.(path|path_regexp): (.+)", labels)
         if kind == "path_regexp":
             # The name of the expression comes first. Compose needs a second dollar sign.
@@ -60,6 +67,48 @@ def caddy_patterns() -> re.Pattern[str]:
         else:
             found += map(glob, value.strip('"').split())
     return re.compile("|".join(f"(?:{each})" for each in found))
+
+
+def rules_of_labels(labels: dict[str, str]) -> set[str]:
+    """Each rule of the blogs in one line with the blocks around it, as in the Caddyfile."""
+
+    def words(key: str) -> str:
+        parts = key.split(".")
+        found = []
+        for end, part in enumerate(parts, 1):
+            # The numbers keep the order or tell equal names apart.
+            found.append(re.sub(r"^\d+_|_\d+$", "", part))
+            found.append(labels.get(".".join(parts[:end]), ""))
+        return " ".join(filter(None, found))
+
+    ends = [key for key in labels if not any(other.startswith(f"{key}.") for other in labels)]
+    found = {plain(words(key)).removeprefix("caddy https:// ") for key in ends}
+    places = {
+        "chapisho-web:8000": "127.0.0.1:8000",
+        " /chapisho": " {$CHAPISHO_FOLDER:/srv/chapisho}",
+    }
+    for name, other in places.items():
+        found = {rule.replace(name, other) for rule in found}
+    return found
+
+
+def rules_of_caddyfile(text: str) -> set[str]:
+    found = set()
+    blocks = []
+    for line in map(str.strip, text.splitlines()):
+        if line == "}":
+            blocks.pop()
+        elif line.endswith(" {"):
+            blocks.append(line.removesuffix(" {"))
+        elif line and not line.startswith("#"):
+            found.add(plain(" ".join([*blocks[1:], line])))
+    return found
+
+
+def plain(rule: str) -> str:
+    """Without quotes, which YAML and Caddy need in different places."""
+
+    return " ".join(re.sub(r"[\"'`\\]", "", rule).replace("$$", "$").split())
 
 
 def glob(pattern: str) -> str:
@@ -79,7 +128,7 @@ def requested(name: str) -> str:
 
 
 class LabelsTest(SimpleTestCase):
-    """docker/caddy.yaml names the bots, since Caddy cannot ask django-bots."""
+    """docker/compose-complete.yaml names the bots, since Caddy cannot ask django-bots."""
 
     def pattern(self, names: list[str]) -> str:
         # As in django-bots: the longest name first, and whole words.
@@ -88,11 +137,45 @@ class LabelsTest(SimpleTestCase):
         return rf"(?i)\b(?:{words})\b"
 
     def test_caddy_knows_the_same_bots(self):
-        labels = (settings.BASE_DIR / "docker/caddy.yaml").read_text()
+        labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
         agents = [name for name in ai_bot_names() if ai_bot_category(name) == "agent"]
         for label, names in (("@bot", bots.refused_names()), ("@bot.not", agents)):
             line = f"caddy_1.{label}.header_regexp: 'User-Agent `{self.pattern(names)}`'"
-            self.assertTrue(line in labels, f"docker/caddy.yaml needs this line:\n{line}")
+            self.assertTrue(line in labels, f"compose-complete.yaml needs this line:\n{line}")
+
+    def test_a_file_named_by_a_regular_expression_is_sought_after_it(self):
+        """Caddy runs the matchers of a set in any order, and keeps the one of its start."""
+
+        labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
+        separate = re.findall(r"caddy_1\.(@\w+)\.file\S*: .*\{re\.", labels)
+        self.assertEqual(separate, [], "These need a single expression, such as that of @static.")
+
+    def test_rewrites_load_in_older_versions_of_caddy(self):
+        """Caddy 2.7 and older, as in Debian, take a lone path for a matcher and do not start."""
+
+        caddyfile = (settings.BASE_DIR / "docker/Caddyfile").read_text()
+        rewrites = re.findall(r"^ +rewrite (.+)$", caddyfile, re.MULTILINE)
+
+        self.assertTrue(rewrites)
+        self.assertEqual([each for each in rewrites if not each.startswith("* ")], [])
+
+    def test_chapisho_writes_into_the_folder_that_caddy_reads(self):
+        compose = (settings.BASE_DIR / "docker/compose-own-proxy.yaml").read_text()
+        self.assertIn("device: ${CHAPISHO_FOLDER:-/srv/chapisho}", compose)
+
+    def test_the_caddyfile_has_the_same_rules(self):
+        text = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
+        labels = dict(re.findall(r"^ +(caddy_1\S*): (.+)$", text, re.MULTILINE))
+        caddyfile = (settings.BASE_DIR / "docker/Caddyfile").read_text()
+
+        # It knows no variable of Compose. Its Caddy adds the header in the Caddyfile around it.
+        expected = {rule for rule in rules_of_labels(labels) if "Strict-Transport" not in rule}
+        self.assertEqual(rules_of_caddyfile(caddyfile), expected)
+
+        # The first block that fits answers.
+        blocks = re.findall(r"caddy_1\.(\d+)_handle: \"?(@\w+)", text)
+        order = [name for _number, name in sorted(blocks, key=lambda block: int(block[0]))]
+        self.assertEqual(re.findall(r"^    handle (@\w+)", caddyfile, re.MULTILINE), order)
 
 
 class PageFilesCase(PageCacheCase):
@@ -162,7 +245,9 @@ class WrittenTest(PageFilesCase):
 
         patterns = caddy_patterns()
         missing = {name for name in names if not patterns.fullmatch(requested(name))}
-        self.assertEqual(missing, set(), "docker/caddy.yaml needs a label for these files.")
+        self.assertEqual(
+            missing, set(), "docker/compose-complete.yaml needs a label for these files."
+        )
 
     def test_the_start_page_follows_the_authors(self):
         ada = baker.make(User, name="Ada", slug="ada", is_superuser=True)

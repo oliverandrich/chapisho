@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# The rules of compose-complete.yaml for a Caddy outside of Docker, which explains them.
+# Import this file into your Caddyfile, see https://chapisho.org/install/own-proxy/.
+# It reads the folder of compose-own-proxy.yaml. The variable CHAPISHO_FOLDER names another one.
+# tests/test_page_files.py compares both, so change them together.
+https:// {
+    @bot {
+        header_regexp User-Agent "(?i)\b(?:cloudflarebrowserrenderingcrawler|cohere-training-data-crawler|laion-huggingface-processor|apifywebsitecontentcrawler|netestate imprint crawler|poseidon research crawler|ai2bot-deepresearcheval|googleagent-urlcontext|geisthaus-pagefetcher|google-cloudvertexbot|google-gemininotebook|mycentralaiscraperbot|sidetrade indexer bot|velenpublicwebcrawler|gemini-deep-research|meta-externalfetcher|__usage_ai-training|generalretrievalbot|isscyberriskcrawler|yandexadditionalbot|cloudflare-autorag|meta-externalagent|mistralai-training|mistralai-user/1\.0|applebot-extended|azureai-searchbot|datenbank crawler|elevenlabscrawler|factset_spyderbot|google-notebooklm|googleother-image|googleother-video|amazon-qbusiness|aranet-searchbot|claude-searchbot|mozilla-tabstack|poggio-citations|querit-searchbot|yandexadditional|friendlycrawler|google-extended|google-firebase|haiku-searchbot|laiondownloader|meta-webindexer|mistralai-index|perplexity-user|sbintuitionsbot|semrushbot-ocob|webzio-extended|amzn-searchbot|chatglm-spider|cloudvertexbot|firecrawlagent|iaskspider/2\.0|kimi-searchbot|mistralai-user|semrushbot-swa|amazon-kendra|atlassian-bot|brightbot 1\.0|duckassistbot|elevenlabsbot|freeserpaibot|kunatocrawler|oai-searchbot|panscient\.com|perplexitybot|reflectionbot|addsearchbot|agentdatabot|ai2bot-dolma|anthropic-ai|chatgpt-user|diffbot-user|exasearchbot|imagesiftbot|kagi-fetcher|kangaroo bot|klaviyoaibot|qualifiedbot|quillbot\.com|tiktokspider|channel3bot|claude-user|cragcrawler|deepseekbot|echobot bot|facebookbot|googleother|icc-crawler|imagespider|img2dataset|keenablebot|linguee bot|moonshotbot|terra cotta|agenttimes|aiwebindex|bedrockbot|bytespider|claude-web|crawlspace|echoboxbot|iaskspider|lightpanda|liner-user|notebooklm|oai-adsbot|sofya-user|terracotta|zanistabot|amazonbot|amzn-user|bigsur\.ai|brightbot|claudebot|cohere-ai|doubaobot|hatchfeed|kimi-user|linkupbot|omgilibot|panscient|queritbot|shap-user|tavilybot|tongyibot|aihitbot|apifybot|bixelbot|bravebot|buddybot|cotoyogi|crawl4ai|erniebot|linerbot|nagetbot|pangubot|petalbot|phindbot|quillbot|sofyabot|thinkbot|timpibot|xai-grok|yiyanbot|andibot|anomura|diffbot|exauser|grokbot|henkbot|hunyuan|iaskbot|kimibot|qwenbot|scrybot|shapbot|wardbot|wrtnbot|ai2bot|awario|exabot|gptbot|newsai|omgili|openai|scrapy|youbot|ccbot|useai|wpbot|yibot|nbot|lcc|yak)\b"
+        not {
+            header_regexp User-Agent "(?i)\b(?:payhawk invoice fetching agent|cartai agentic commerce|googleagent-mariner|google-gemini-cli|amazonbuyforme|chatgpt agent|claude-agent|google-agent|minimaxagent|claude-code|cledarabot|kimi-agent|manus-user|agi agent|twinagent|grok bot|instinct|opencode|operator|qodercli|harkbot|novaact|cursor|codex|devin|code|muse|trae|dot)\b"
+        }
+    }
+    @card {
+        file {path}
+        method GET HEAD
+        path_regexp card ^/card/.+\.jpg$
+    }
+    @feed {
+        file {path}
+        method GET HEAD
+        path_regexp feed ^/((tag|author)/[a-z0-9_-]+/)?feed(/[a-z]+)?\.(xml|json)$
+    }
+    @for_bots {
+        expression `{vars.bot} == "yes" || {header.Accept}.startsWith("text/markdown")`
+        file {path}index.md
+        method GET HEAD
+        path */
+    }
+    @markdown {
+        expression "method('GET', 'HEAD') && path_regexp('markdown', '^/([a-z0-9-]+)[.]md$') && file({'try_files': ['/' + {re.markdown.1} + '/index.md']})"
+    }
+    @media {
+        file {
+            root {$CHAPISHO_FOLDER:/srv/chapisho}
+            try_files {path}
+        }
+        method GET HEAD
+        path /media/*
+    }
+    @page {
+        file {path}index.html
+        method GET HEAD
+        path */
+    }
+    @refused {
+        file /.refuses-bots
+        vars bot yes
+    }
+    @static {
+        expression "method('GET', 'HEAD') && path_regexp('static', '^/static/(.+)$') && file({'root': '{$CHAPISHO_FOLDER:/srv/chapisho}/pages/.static', 'try_files': ['/' + {re.static.1}]})"
+    }
+    @text {
+        file {path}
+        method GET HEAD
+        path /robots.txt /sitemap.xml /llms.txt
+    }
+    @theme {
+        expression "method('GET', 'HEAD') && path_regexp('theme', '^/theme/([0-9a-f]{32})/(.+)$') && file({'root': '{$CHAPISHO_FOLDER:/srv/chapisho}/themes', 'try_files': ['/' + {re.theme.1} + '/assets/' + {re.theme.2}]})"
+    }
+    handle @refused {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle @for_bots {
+        file_server
+        header {
+            Cache-Control no-cache
+            Content-Type "text/markdown; charset=utf-8"
+            Link `<https://{host}{http.request.orig_uri.path}>; rel="canonical"`
+            Vary "Accept, User-Agent"
+            X-Content-Type-Options nosniff
+        }
+        rewrite * {file_match.relative}
+    }
+    handle @page {
+        file_server
+        header {
+            Cache-Control no-cache
+            Content-Security-Policy "frame-ancestors 'none'"
+            Cross-Origin-Opener-Policy same-origin
+            Referrer-Policy same-origin
+            Vary "Accept, User-Agent"
+            X-Content-Type-Options nosniff
+            X-Frame-Options DENY
+        }
+        rewrite * {file_match.relative}
+    }
+    handle @markdown {
+        file_server
+        header {
+            Cache-Control no-cache
+            Content-Type "text/markdown; charset=utf-8"
+            Link `<https://{host}/{re.markdown.1}/>; rel="canonical"`
+            X-Content-Type-Options nosniff
+        }
+        rewrite * {file_match.relative}
+    }
+    handle @feed {
+        @json {
+            path *.json
+        }
+        @xml {
+            path *.xml
+        }
+        file_server
+        header @json Content-Type application/feed+json
+        header @xml Content-Type "application/atom+xml; charset=utf-8"
+        header Cache-Control no-cache
+        header X-Content-Type-Options nosniff
+    }
+    handle @text {
+        file_server
+        header {
+            Cache-Control no-cache
+            X-Content-Type-Options nosniff
+        }
+    }
+    handle @media {
+        file_server
+        header {
+            Cache-Control no-cache
+            Content-Security-Policy "default-src 'none'; sandbox"
+            X-Content-Type-Options nosniff
+        }
+        root * {$CHAPISHO_FOLDER:/srv/chapisho}
+    }
+    handle @static {
+        file_server {
+            precompressed br gzip
+        }
+        header {
+            Access-Control-Allow-Origin *
+            Cache-Control "max-age=315360000, public, immutable"
+        }
+        rewrite * /{re.static.1}
+        root * {$CHAPISHO_FOLDER:/srv/chapisho}/pages/.static
+    }
+    handle @card {
+        file_server
+        header {
+            Cache-Control "public, max-age=31536000, immutable"
+            X-Content-Type-Options nosniff
+        }
+    }
+    handle @theme {
+        file_server
+        header {
+            Access-Control-Allow-Origin *
+            Cache-Control "public, max-age=31536000, immutable"
+            Content-Security-Policy "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+            X-Content-Type-Options nosniff
+        }
+        rewrite * /{re.theme.1}/assets/{re.theme.2}
+        root * {$CHAPISHO_FOLDER:/srv/chapisho}/themes
+    }
+    handle {
+        reverse_proxy 127.0.0.1:8000 {
+            lb_try_duration 30s
+        }
+    }
+    encode zstd gzip
+    request_body {
+        max_size 30MB
+    }
+    root * {$CHAPISHO_FOLDER:/srv/chapisho}/pages/{host}
+    tls {
+        on_demand
+    }
+    vars @bot bot yes
+    vars bot no
+}

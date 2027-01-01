@@ -7,6 +7,8 @@ repos:
     hooks:
       - id: trailing-whitespace
       - id: check-yaml
+        # Checks the syntax alone, since Compose has tags of its own, such as !reset.
+        args: [--unsafe]
       - id: check-toml
       - id: check-added-large-files
         # Pele, which draws the diagrams, is one file.

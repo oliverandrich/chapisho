@@ -57,7 +57,7 @@ A theme must therefore show nothing about other posts on the page of a post. The
 Only the worker writes them, after each change and once a minute. It compares `wanted_pages()` with the manifest of the present version.
 One worker builds a blog. Others leave it alone, and the first one looks for changes after its build.
 Each minute, every outdated blog becomes a task of its own, with a low priority, so other tasks run in between.
-A key there changes with everything that its page shows. A new list or feed belongs into `list_paths()`, and its address into the labels of `docker/caddy.yaml`.
+A key there changes with everything that its page shows. A new list or feed belongs into `list_paths()`, and its address into the labels of `docker/compose-complete.yaml`.
 A build links unchanged pages to the former version. Then the symlink with the name of the host leads to the new folder.
 `release()` in `page_cache.py` is part of each key: a hash of the code, the templates and the installed packages.
 `draw_cards()` then adds the images for shared links, some seconds at a time, so the pages do not wait for them.
@@ -294,7 +294,7 @@ A setting of the type `image` has no default. It holds the number of an `Image`,
 Each image has a form of its own in the studio and stays when the other settings go back to their defaults. The media page counts it as used, also for a theme that is not shown.
 Templates get them as `settings.<key>`, but a file of `render` only if it is passed on. The form on the page "Look" is a `ThemeForm`.
 `site_themes.py` finds the themes of a site: those of Chapisho and each `UploadedTheme`, which belongs to one site. Code that shows a blog loads a theme there, not with `theme.load()`.
-A version of an uploaded theme is a folder below `THEMES_ROOT`, named by a hash of its content. `/theme/<version>/<file>` serves its assets, and `docker/caddy.yaml` does so with the same headers.
+A version of an uploaded theme is a folder below `THEMES_ROOT`, named by a hash of its content. `/theme/<version>/<file>` serves its assets, and the labels in `docker/compose-complete.yaml` do so with the same headers.
 The templates beside them stay private. `UploadedTheme.waiting` names a new version of the theme in use, until somebody takes it over.
 The task `prune_themes` deletes versions that no site has any more, after three days, since pages and browsers still name them.
 `theme_uploads.py` checks a ZIP file and renders every kind of page before a site can use the theme. A theme holds no JavaScript.
@@ -404,9 +404,14 @@ https:// {
 }
 ```
 
-`docker/caddy.yaml` holds the labels for [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy), which replace this Caddyfile and serve the pages from files.
+`docker/compose-complete.yaml` holds the labels for [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy), which replace this Caddyfile and serve the pages from files.
 Its header names what the Caddy container needs. `/data/pages/.static` keeps the static files of the last releases for them.
 The plugin sorts blocks by their content, so each `handle` has a number in front.
+`docker/Caddyfile` has the same rules for a Caddy outside of Docker, with the folder of `docker/compose-own-proxy.yaml`. A test compares both.
+`CHAPISHO_FOLDER` names another folder for both. Debian still has Caddy 2.6, so these rules must load there.
+Caddy runs the matchers of a set in any order. A file named by a regular expression therefore needs both in one `expression`.
+`docker/compose-tailscale.yaml` serves the studio on a tailnet alone. Its labels close each public connection that asks for the studio.
+Django normalizes a host name and Caddy does not, so these labels also refuse names with a dot at the end or in Unicode.
 
 ## Commands
 
@@ -768,7 +773,10 @@ Before that it runs `check --deploy`, which stops the start on errors but not on
 The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT` and at `/data/themes` through `THEMES_ROOT`.
 Every container, one-off commands included, mounts the same named volume, such as `-v app-data:/data`.
 Without it, each container gets an empty volume of its own.
-`docker/compose.yaml` runs the image with every process the project needs.
+`docker/compose-complete.yaml` runs the image with every process the project needs.
+Operators download this one file, and `docker/compose-tailscale.yaml`, `docker/compose-own-proxy.yaml` or `docker/compose-own-postgres.yaml` in addition, so none of them may need another file of the repository.
+`release.yml` attaches them to the release and writes its version into the name of the image.
+`docker/compose-build.yaml` builds the image from the repository instead.
 It reads its settings and secrets from `docker/.env`, which git and the image leave out.
 Its header lists the variables the deploy checks require.
 CI starts it through `docker/smoke-test.sh` and checks `/health/ready` and the login page.

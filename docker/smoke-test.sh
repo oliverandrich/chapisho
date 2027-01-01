@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Starts docker/compose.yaml with the image chapisho:latest and checks every process.
+# Starts docker/compose-complete.yaml with the image chapisho:latest and checks every process.
 # CI runs it after building the image. It uses throwaway settings in a temporary env file and
 # a project name of its own, so it leaves docker/.env and a running deployment alone.
 set -eu
@@ -8,7 +8,9 @@ set -eu
 cd "$(dirname "$0")"
 APP_ENV_FILE="$(mktemp)"
 export APP_ENV_FILE
-compose="docker compose -f compose.yaml --project-name chapisho-smoke --env-file $APP_ENV_FILE"
+# Caddy is not part of the test, but the Compose file needs its network.
+export CADDY_NETWORK=chapisho-smoke-caddy
+compose="docker compose -f compose-complete.yaml -f compose-build.yaml --project-name chapisho-smoke --env-file $APP_ENV_FILE"
 
 finish() {
     status=$?
@@ -16,6 +18,7 @@ finish() {
         $compose logs
     fi
     $compose down --volumes >/dev/null 2>&1
+    docker network rm "$CADDY_NETWORK" >/dev/null 2>&1 || true
     rm -f "$APP_ENV_FILE"
     exit "$status"
 }
@@ -27,6 +30,7 @@ trap finish EXIT
     echo "SITE_URL=https://app.example.org"
 } >"$APP_ENV_FILE"
 
+docker network create "$CADDY_NETWORK" >/dev/null
 $compose up --no-build --detach --wait
 
 curl --fail --silent --show-error http://127.0.0.1:8000/health/ready
@@ -35,6 +39,8 @@ echo
 curl --fail --silent --show-error --output /dev/null \
     --header "Host: app.example.org" --header "X-Forwarded-Proto: https" \
     http://127.0.0.1:8000/studio/login/
+# The guides create the first account with this command.
+$compose exec -T web chapisho claim | grep --quiet https://app.example.org/
 # A hole in the app must not let anybody change its code, the packages or Python.
 # uv leaves an empty .lock behind that everybody may write.
 writable="$($compose exec -T web \
