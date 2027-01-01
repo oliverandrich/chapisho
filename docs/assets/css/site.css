@@ -626,6 +626,17 @@ dialog.slash::backdrop {
 .home .hero h1 .dot {
   --signal: #fff;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .home .hero h1 .dot {
+    animation: pulse 2.8s ease-in-out infinite;
+  }
+}
+/* From the ring of the wordmark to a wider and fainter one. */
+@keyframes pulse {
+  50% {
+    box-shadow: 0 0 0 0.16em color-mix(in srgb, var(--signal) 12%, transparent);
+  }
+}
 
 /* The first picture lies half on the field and half on the paper below. */
 .home .hero {
@@ -696,8 +707,36 @@ dialog.slash::backdrop {
   height: 100%;
   aspect-ratio: auto;
   border-radius: 0;
-  background: radial-gradient(circle, #ffd166 0 2.6px, transparent 3px) 0 0 / 14px 14px;
-  mask: linear-gradient(to left, rgb(0 0 0 / 0.75), transparent);
+  --fade: to left;
+  mask:
+    radial-gradient(circle, #000 0 2.6px, transparent 3px) 0 0 / 14px 14px,
+    linear-gradient(var(--fade), #000, transparent);
+  mask-composite: intersect;
+}
+/* The ink behind the dots. It moves by one of its stripes, so the dots change only their color. */
+.home .inks i:nth-child(3)::before {
+  --stripe: 520px;
+  content: "";
+  position: absolute;
+  inset: 0 0 0 calc(-1 * var(--stripe));
+  background: repeating-linear-gradient(
+    115deg,
+    #ffd166 0,
+    #fff calc(var(--stripe) * sin(115deg) * 0.2),
+    #ffd166 calc(var(--stripe) * sin(115deg) * 0.4),
+    rgb(255 77 148 / 0.35) calc(var(--stripe) * sin(115deg) * 0.7),
+    #ffd166 calc(var(--stripe) * sin(115deg))
+  );
+}
+@media (prefers-reduced-motion: no-preference) {
+  .home .inks i:nth-child(3)::before {
+    animation: wave 6s linear infinite;
+  }
+}
+@keyframes wave {
+  to {
+    transform: translateX(var(--stripe));
+  }
 }
 
 /* Each feature is stamped in one of the inks. */
@@ -738,7 +777,7 @@ dialog.slash::backdrop {
     top: 34%;
     width: 100%;
     height: 66%;
-    mask: linear-gradient(to top, rgb(0 0 0 / 0.75), transparent);
+    --fade: to top;
   }
 }
 
