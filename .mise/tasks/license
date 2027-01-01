@@ -4,7 +4,7 @@
 # /// script
 # requires-python = ">=3.11"
 # ///
-"""Check that the project's source files name its license in an SPDX line.
+"""Check that the project's source files name their license in an SPDX line.
 
 A file copied out of the repository keeps its license statement only through its marker.
 pyproject.toml names the license. Without one, the project is proprietary and needs none.
@@ -14,6 +14,7 @@ vendor/ and the translation catalogues.
 
 [tool.license] extra-paths in pyproject.toml adds directories or files to the defaults.
 An extra path that does not exist, or lies outside the project, stops the check.
+[tool.license.directories] names the directories under another license than the project.
 In the project's own git repository, ignored files such as the built tailwind.css are left out.
 
 copier.yml runs `--fix` after `copier copy` and `copier update`; pre-commit runs the check.
@@ -29,10 +30,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PATHS = ("tests", "assets/js", ".mise/tasks", "manage.py", "docker")
 SKIPPED_DIRECTORIES = {"vendor", "locale", "__pycache__"}
-SKIPPED_NAMES = {".gitkeep", ".DS_Store"}
+SKIPPED_NAMES = {".gitkeep", ".DS_Store", "LICENSE"}
 
 # The license runs to the end of the comment, a template tag or the line.
-MARKER = re.compile(r"SPDX-License-Identifier:[ \t]*(.*?)[ \t\r]*(?:#\}|\*/|\{%|$)")
+MARKER = re.compile(r"SPDX-License-Identifier:[ \t]*(.*?)[ \t\r]*(?:#\}|\*/|\{%|-?%\}|$)")
 # Lines that must stay first: a shebang and the build file's parser directives.
 FIRST_LINE = re.compile(r"#!|# *(syntax|escape|check)=")
 
@@ -54,10 +55,12 @@ def comment_for(path: Path, marker: str) -> tuple[str, str] | None:
         return f"// {marker}", "\n"
     if path.suffix == ".css":
         return f"/* {marker} */", "\n"
+    if path.suffix == ".liquid":
+        return f"{{%- # {marker} -%}}", "\n"
     return None
 
 
-def read_project() -> tuple[str | None, str, list[str]]:
+def read_project() -> tuple[str | None, str, list[str], dict[Path, str]]:
     try:
         pyproject = tomllib.loads((ROOT / "pyproject.toml").read_text())
     except tomllib.TOMLDecodeError as error:
@@ -68,10 +71,15 @@ def read_project() -> tuple[str | None, str, list[str]]:
         raise CheckError("[project] license in pyproject.toml must be an SPDX expression string.")
     if not isinstance(name, str):
         raise CheckError("[project] name in pyproject.toml must name the package.")
-    extra = pyproject.get("tool", {}).get("license", {}).get("extra-paths", [])
+    options = pyproject.get("tool", {}).get("license", {})
+    extra = options.get("extra-paths", [])
     if not isinstance(extra, list) or not all(isinstance(path, str) for path in extra):
         raise CheckError("[tool.license] extra-paths in pyproject.toml must be a list of strings.")
-    return spdx_license, name, extra
+    directories = {ROOT / path: each for path, each in options.get("directories", {}).items()}
+    for path in directories:
+        if not path.is_dir():
+            raise CheckError(f"[tool.license.directories] names {path}, which does not exist.")
+    return spdx_license, name, extra, directories
 
 
 def paths_to_check(package: str, extra: list[str]) -> list[Path]:
@@ -146,13 +154,15 @@ def add_marker(text: str, comment: str, separator: str) -> str:
 
 
 def main(fix: bool) -> int:
-    spdx_license, package, extra = read_project()
-    if not spdx_license:
+    project_license, package, extra, directories = read_project()
+    if not project_license:
         print("pyproject.toml names no license, so no file needs a marker.")
         return 0
-    marker = f"SPDX-License-Identifier: {spdx_license}"
     missing = []
     for path in list_files(paths_to_check(package, extra)):
+        others = (each for folder, each in directories.items() if path.is_relative_to(folder))
+        spdx_license = next(others, project_license)
+        marker = f"SPDX-License-Identifier: {spdx_license}"
         comment = comment_for(path, marker)
         if comment is None:
             continue
@@ -168,7 +178,8 @@ def main(fix: bool) -> int:
             continue
         name = str(path.relative_to(ROOT))
         if not fix:
-            missing.append(f"  {name} (names {found[1].group(1)})" if found else f"  {name}")
+            present = f", not {found[1].group(1)}" if found else ""
+            missing.append(f"  {name} ({spdx_license}{present})")
             continue
         if found:
             number, match = found
@@ -186,8 +197,8 @@ def main(fix: bool) -> int:
             file.write(text)
     if missing:
         print("\n".join(missing))
-        print(f"\n{len(missing)} file(s) do not name {spdx_license} as their license.")
-        print(f"Run 'mise run license --fix', or add: {marker}")
+        print(f"\n{len(missing)} file(s) do not name the license in brackets.")
+        print("Run 'mise run license --fix'.")
         return 1
     return 0
 

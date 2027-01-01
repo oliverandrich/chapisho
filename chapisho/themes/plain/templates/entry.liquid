@@ -1,4 +1,4 @@
-{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+{%- # SPDX-License-Identifier: MIT -%}
 <article class="h-entry">
     {% if entry.kind == 'link' %}<h1>{% render 'link', post: entry %}</h1>{% elsif entry.title != blank and entry.is_start_page == false %}<h1 class="p-name">{{ entry.title }}</h1>{% endif %}
     {% if entry.lead != blank %}<p class="lead p-summary">{{ entry.lead }}</p>{% endif %}

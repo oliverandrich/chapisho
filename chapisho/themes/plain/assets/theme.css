@@ -1,4 +1,4 @@
-/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* SPDX-License-Identifier: MIT */
 :root { color-scheme: light dark; }
 body { max-width: 38rem; margin: 0 auto; padding: 1.5rem; font: 1.125rem/1.6 Georgia, serif; overflow-wrap: anywhere; -webkit-text-size-adjust: 100%; }
 /* The first link of each page, for the keyboard. Nobody sees it without the focus. */

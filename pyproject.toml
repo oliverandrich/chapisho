@@ -93,6 +93,10 @@ cache-keys = [{ file = "pyproject.toml" }, { git = { commit = true, tags = true 
 [tool.license]
 extra-paths = ["docs/assets/css", "docs/assets/js", "site-theme", "zensical.toml"]
 
+# A theme of somebody else may start as a copy of one, and stand under any license.
+[tool.license.directories]
+"chapisho/themes" = "MIT"
+
 [tool.ty.src]
 exclude = ["**/migrations"]
 

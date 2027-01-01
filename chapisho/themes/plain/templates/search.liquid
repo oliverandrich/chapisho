@@ -1,4 +1,4 @@
-{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+{%- # SPDX-License-Identifier: MIT -%}
 <h1>{{ 'search' | t }}</h1>
 <form class="search" action="/search/" role="search">
     <input name="q" type="search" value="{{ query }}" aria-label="{{ 'search' | t }}" maxlength="200"{% if query == blank %} autofocus{% endif %}>

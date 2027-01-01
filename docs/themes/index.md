@@ -90,6 +90,17 @@ If one fails, it names the file and the line, and nothing changes on your blog.
 A theme can still fail later, with content that the samples do not have.
 Readers then see that page in the default theme, and **Settings > Design > Look** shows the error.
 
+## License
+
+Chapisho itself is under the AGPL, but its themes are not.
+Default, Plain and the examples on these pages are under the MIT license.
+
+- A theme that you write for Chapisho may stand under any license, and you can sell it.
+  That holds too if you start with one of the two themes.
+- A copy of them brings a `LICENSE` file.
+  Keep its text in your theme, and put your own license beside it.
+- The font Mulish of the default theme is under the SIL Open Font License, and stays so in your copy.
+
 ## Where to read on
 
 - [Templates](templates.md): the pages, the layout, tags, filters and translations.

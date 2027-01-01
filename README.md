@@ -50,4 +50,6 @@ Questions and bugs belong into the [issues](https://github.com/oliverandrich/cha
 Copyright (C) 2026 Oliver Andrich and contributors
 
 Chapisho is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
+The themes in `chapisho/themes` are under the MIT license, and so are the examples for authors of themes.
+A theme that you write for Chapisho may stand under any license.
 [Built on](docs/built-on.md) names the projects that it uses.

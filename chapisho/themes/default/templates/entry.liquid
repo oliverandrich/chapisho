@@ -1,4 +1,4 @@
-{%- # SPDX-License-Identifier: AGPL-3.0-or-later -%}
+{%- # SPDX-License-Identifier: MIT -%}
 <article class="entry {{ entry.kind }} h-entry">
     {% if entry.kind != 'page' %}
         <p class="mb-2 text-sm font-semibold text-accent"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="font-normal text-quiet before:mx-2 before:content-['·']">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>

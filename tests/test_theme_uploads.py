@@ -707,6 +707,14 @@ class AssetTest(UploadCase):
 
 
 class DownloadTest(UploadCase):
+    def test_a_theme_of_chapisho_brings_its_license(self):
+        for name in theme.names():
+            with self.subTest(name):
+                files = self.download(name)
+                self.assertIn(b"MIT License", files[f"{name}/LICENSE"])
+                for path, data in files.items():
+                    self.assertNotIn(b"AGPL", data, path)
+
     def download(self, name: str) -> dict[str, bytes]:
         response = self.client.get(reverse("download_theme", args=["ada", name]))
         self.assertEqual(response["Content-Disposition"], f'attachment; filename="{name}.zip"')
