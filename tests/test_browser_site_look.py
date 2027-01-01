@@ -74,7 +74,7 @@ class SiteLookTest(BrowserTestCase):
         look = self.url("/studio/sites/ada/settings/look/")
         self.page.goto(look)
         form = self.page.locator("#theme-settings")
-        color = form.get_by_label("Accent color")
+        color = form.get_by_label("Accent colour")
         link = form.get_by_role("link", name="Preview")
         before = link.get_attribute("href")
 
@@ -186,7 +186,7 @@ class SiteLookTest(BrowserTestCase):
 
         page = self.page
         page.goto(self.url("/studio/sites/ada/settings/look/"))
-        color = page.get_by_label("Accent color")
+        color = page.get_by_label("Accent colour")
         color.fill("#0f766e")
         link = page.locator("#theme-preview a")
         expect(link).to_be_visible()
