@@ -116,6 +116,7 @@ CUSTOM_HTML = '<div class="custom-html'
 # All that a blog loads, by head() and by the frames of blocks for HTML. The policy names each one:
 # with all scripts of the host, a theme could load htmx and send requests to a studio there.
 SCRIPTS = (
+    "js/copy_code.mjs",
     "js/embeds.mjs",
     "js/frames.mjs",
     "js/html_blocks.mjs",
@@ -249,7 +250,12 @@ def head(
         accounts = linked_accounts(request, data)
         links += [Markup('<link rel="me" href="{}">').format(url) for url in accounts]
     sources = image_credits(request, data) if is_public else Markup("")
-    scripts = [embed_script(site, data), html_block_script(data), lightbox(site, data)]
+    scripts = [
+        embed_script(site, data),
+        html_block_script(data),
+        lightbox(site, data),
+        copy_button(data),
+    ]
     return Markup("").join([metas, *icons, *links, sources, diagram_styles(data), *scripts])
 
 
@@ -367,6 +373,19 @@ def lightbox(site: Site, data: dict[str, Any]) -> Markup:
     return Markup(
         '<link rel="stylesheet" href="{}"><script type="module" src="{}" data-lightbox{}></script>'
     ).format(static("css/lightbox.css"), static("js/lightbox.mjs"), attributes)
+
+
+def copy_button(data: dict[str, Any]) -> Markup:
+    """What puts a button on each piece of code, if the page has any."""
+
+    if not is_shown("<pre", data):
+        return Markup("")
+    return Markup(
+        '<link rel="stylesheet" href="{}">'
+        '<script type="module" src="{}" data-copy="{}" data-copied="{}"></script>'
+    ).format(
+        static("css/copy_code.css"), static("js/copy_code.mjs"), _("Copy the code"), _("Copied")
+    )
 
 
 def themed(

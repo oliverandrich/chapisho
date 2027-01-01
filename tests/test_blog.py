@@ -226,6 +226,26 @@ class EntryPageTest(BlogCase):
             self.assertContains(self.get(path), "Bild vergrößern")
         self.assertFalse(loads("/archive/"))
 
+    def test_only_pages_with_code_load_the_button_that_copies_it(self):
+        def loads(path: str) -> bool:
+            html = self.get(path).text
+            self.assertEqual("css/copy_code.css" in html, "js/copy_code.mjs" in html)
+            return "js/copy_code.mjs" in html
+
+        self.site.language = "de"
+        self.site.save()
+        plain = self.published()
+        self.assertFalse(loads(f"/{plain.address}/"))
+
+        note = make_entry(Post, site=self.site, kind="note")
+        note.draft.content = showing({"type": "code", "children": []})
+        note.draft.save()
+        note.publish()
+        for path in (f"/{note.address}/", "/"):
+            self.assertTrue(loads(path))
+            self.assertContains(self.get(path), 'data-copy="Code kopieren"')
+        self.assertFalse(loads("/archive/"))
+
     def test_a_page_allows_only_the_servers_whose_videos_it_shows(self):
         def frames(path: str) -> list[str]:
             policy = self.get(path).headers["Content-Security-Policy"]

@@ -1,0 +1,64 @@
+/* SPDX-License-Identifier: AGPL-3.0-or-later */
+/* The button that copies a piece of code. A theme sets the variables --copy-code-*. */
+
+/* As wide as its longest line, so that the button can stay at the edge while the code scrolls. */
+pre > code:has(> .copy-code) {
+  display: block;
+  width: fit-content;
+  min-width: 100%;
+}
+/* Without a height, it moves no line of the code. */
+.copy-code {
+  --size: 1.75rem;
+  position: sticky;
+  right: 0;
+  float: right;
+  height: 0;
+  user-select: none;
+}
+.copy-code > button {
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: var(--size);
+  height: var(--size);
+  /* In the middle of the first line. */
+  margin: calc((1lh - var(--size)) / 2) 0 0;
+  border: 0;
+  border-radius: var(--copy-code-radius, 0.375rem);
+  padding: 0;
+  background: var(--copy-code-background, transparent);
+  /* Only seen where a long line goes on below the icon. */
+  backdrop-filter: blur(6px);
+  color: var(--copy-code-text, inherit);
+  cursor: pointer;
+}
+.copy-code > button:hover {
+  background: var(--copy-code-hover, color-mix(in srgb, currentColor 10%, transparent));
+}
+.copy-code > button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: -2px;
+}
+.copy-code svg {
+  width: 1rem;
+  height: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* For screen readers alone. */
+.copy-code > [role="status"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+@media print {
+  .copy-code {
+    display: none;
+  }
+}

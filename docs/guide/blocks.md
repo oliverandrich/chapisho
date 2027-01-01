@@ -118,6 +118,9 @@ The editor and the blog then colour the code.
 The colours on the blog belong to its theme, so they may differ from those in the editor.
 A block with more than 6,000 characters stays in one colour.
 
+On the blog, a button at the top right copies the code.
+It needs HTTPS, as browsers allow no copying without it.
+
 ## Diagram
 
 A drawing that Chapisho makes from text.

@@ -181,6 +181,7 @@ class UploadTest(UploadCase):
                     {
                         "embeds.mjs",
                         "frames.mjs",
+                        "copy_code.mjs",
                         "html_block.js",
                         "html_blocks.mjs",
                         "lightbox.mjs",

@@ -79,7 +79,8 @@ blockquote > :last-child { margin-bottom: 0; }
 /* No flow-root, which would keep the margins of the first and last block inside. */
 .e-content::after { display: block; clear: both; content: ""; }
 .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .series, .custom-html) { clear: both; }
-pre { overflow-x: auto; font-size: 0.9rem; }
+/* Room for the button that copies the code, which is higher than a line. */
+pre { overflow-x: auto; padding-block: 0.5rem; font-size: 0.9rem; }
 .diagram { --pele-font: Georgia, serif; }
 .code-keyword { font-weight: bold; }
 .code-comment { font-style: italic; }

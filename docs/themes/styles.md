@@ -90,6 +90,13 @@ Follow the system of the reader, such as with `color-scheme: light dark` and `li
 
 Parts of code have the classes `code-keyword`, `code-comment`, `code-string`, `code-number`, `code-name`, `code-attribute`, `code-inserted` and `code-deleted`.
 
+Chapisho puts a button on each piece of code that copies its text.
+It works in every theme, and stands at the right end of the first line.
+The button is a little higher than a line, so give `pre` a padding of at least `0.5rem`.
+These variables on `pre` change its look:
+
+`--copy-code-background`, `--copy-code-hover`, `--copy-code-text`, `--copy-code-radius`
+
 ## Diagrams
 
 A diagram takes its colours from variables on `.diagram`:
