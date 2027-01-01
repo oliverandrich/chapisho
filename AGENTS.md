@@ -41,6 +41,7 @@ mise run license --fix   # add the SPDX marker to files that lack it
 mise run check           # ruff and ty alone, on tracked and untracked files
 mise run test            # test suite with coverage, without the browser tests
 mise run test-browser    # browser tests in Chromium
+mise run messages        # compile the translations, after a change to a .po file
 mise run serve-docs      # the product site on localhost
 mise run build-docs      # build it, failing on any warning
 mise run screenshots     # take its pictures, after a change that they show

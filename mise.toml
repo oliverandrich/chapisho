@@ -67,6 +67,8 @@ description = "Run the test suite with coverage"
 # No --settings: manage.py already points at the project's settings, which is where TEST_RUNNER
 # lives. The justfile this replaced named a tests.settings module that never existed.
 run = [
+  # git ignores the compiled catalogues, and many tests read German pages.
+  "mise run messages",
   # The tests of uploaded themes compile their CSS.
   "uv run python manage.py tailwind build",
   "uv run python -m coverage run manage.py test --exclude-tag browser",
@@ -77,9 +79,16 @@ run = [
 description = "Build tailwind.css and run the browser tests in Chromium; `uv run python -m playwright install chromium` first"
 # git ignores tailwind.css, so a fresh clone and CI have none. Tests of layout need it.
 run = [
+  "mise run messages",
   "uv run python manage.py tailwind build",
   "uv run python manage.py test --tag browser",
 ]
+
+[tasks.messages]
+description = "Compile the translations, which needs gettext"
+# In the package, since Django would also compile the catalogues in .venv.
+dir = "{{config_root}}/chapisho"
+run = "uv run python ../manage.py compilemessages"
 
 [tasks.lint]
 description = "Run pre-commit rules on all files"

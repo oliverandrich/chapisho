@@ -25,7 +25,7 @@ Chapisho runs with Docker Compose on a Linux server.
 ## Develop
 
 Chapisho is a Django project.
-You need [mise](https://mise.jdx.dev/) and a running PostgreSQL server.
+You need [mise](https://mise.jdx.dev/), gettext and a running PostgreSQL server.
 
 ```sh
 git clone git@github.com:oliverandrich/chapisho.git

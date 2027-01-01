@@ -31,6 +31,13 @@ fi
 uv run python manage.py tailwind build >/dev/null
 green "Built the initial tailwind.css."
 
+# Needs gettext. Without the catalogues, every page is in English.
+if mise run messages >/dev/null; then
+    green "Compiled the translations."
+else
+    printf '\033[33m!\033[0m %s\n' "No translations: install gettext, then run 'mise run messages'."
+fi
+
 # Guarded: bootstrap may run again in a project that already has a history.
 if [ ! -d .git ]; then
     git init --quiet
