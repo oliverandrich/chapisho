@@ -76,3 +76,27 @@ Each process needs memory of its own and up to 16 connections to the database.
 
 The server is [Granian](https://github.com/emmett-framework/granian), and its other `GRANIAN_*` variables work too.
 Leave `GRANIAN_HOST` and `GRANIAN_PORT` as they are, because the Compose files rely on them.
+
+### The access log
+
+Caddy writes one line of JSON for each request to a blog.
+Chapisho alone could not do that, since Caddy serves most pages without it.
+
+| Installation | File |
+| --- | --- |
+| [Recommended](../install/recommended.md) | `/var/log/chapisho/access.log` in the container of Caddy, on the volume `chapisho_access-log` |
+| [Your own Caddy](../install/own-proxy.md) | `/var/log/caddy/chapisho.log` |
+
+Show it with this command in the folder of Caddy:
+
+```sh
+docker compose exec caddy tail -f /var/log/chapisho/access.log
+```
+
+Requests for the studio, previews, images and styles are not in it.
+Caddy deletes former files after seven days.
+In its container, it starts a new one each midnight (UTC).
+Your own Caddy starts a new one after 1 MB instead, which is about 2,000 requests, so the log of a small blog stays longer.
+From Caddy 2.11 on, you can add the line `roll_at 00:00` below `roll_size` in `chapisho.caddy` for a new file each day.
+Older versions may not start with it.
+[Privacy](../reference/privacy.md#what-the-server-stores-about-readers) says what a line holds about a reader.

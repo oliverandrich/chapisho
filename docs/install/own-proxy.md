@@ -148,6 +148,7 @@ sudo systemctl reload caddy
 ```
 
 The imported file takes every domain that no other block names, so other sites in the same Caddy keep their own blocks.
+It also writes an [access log](../operate/settings.md#the-access-log) to `/var/log/caddy/chapisho.log`.
 Caddy asks Chapisho whether it knows a domain, and only then requests a certificate.
 
 !!! tip "If you chose another folder"

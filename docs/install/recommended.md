@@ -144,6 +144,8 @@ services:
       - caddy-data:/data
       # The pages, images and themes of the blogs.
       - chapisho_app-data:/chapisho:ro
+      # The access log.
+      - chapisho_access-log:/var/log/chapisho
 
 networks:
   caddy:
@@ -153,6 +155,8 @@ volumes:
   caddy-data:
   chapisho_app-data:
     external: true
+  chapisho_access-log:
+    external: true
 ```
 
 Then start it:
@@ -161,7 +165,8 @@ Then start it:
 docker compose up --detach
 ```
 
-If you already run caddy-docker-proxy, add the variable `CADDY_DOCKER_SCAN_STOPPED_CONTAINERS` and the volume `chapisho_app-data` to it.
+If you already run caddy-docker-proxy, add the variable `CADDY_DOCKER_SCAN_STOPPED_CONTAINERS` and the volumes `chapisho_app-data` and `chapisho_access-log` to it.
+It has to be version 2.13 or newer.
 <!-- --8<-- [end:caddy] -->
 
 Open your domain.

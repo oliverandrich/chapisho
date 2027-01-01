@@ -6,8 +6,9 @@
 #   SECRET_KEY=<a long random value>
 #   POSTGRES_PASSWORD=<URL-safe random value, such as from openssl rand -hex 32>
 #   It goes into DATABASE_URL below unencoded, so @ / : # ? % would break it.
-# The Caddy container needs, besides the network `caddy`:
+# The Caddy container needs Caddy 2.11 and, besides the network `caddy`:
 #   - the volume `chapisho_app-data` at /chapisho, read-only
+#   - the volume `chapisho_access-log` at /var/log/chapisho
 #   - CADDY_DOCKER_SCAN_STOPPED_CONTAINERS=true, so the blogs stay while the app is stopped
 # If Caddy itself starts while the app is stopped, HTTPS waits for the app, which knows the hosts.
 # https://github.com/lucaslorentz/caddy-docker-proxy
@@ -75,6 +76,42 @@ services:
       # As Django sends it. 0 means none.
       caddy_1.header: "?Strict-Transport-Security max-age=${SECURE_HSTS_SECONDS:-0}"
       caddy_1.root: "* /chapisho/pages/{host}"
+      # The access log. Caddy serves the finished pages, so Chapisho does not see most requests.
+      # It leaves out the studio and previews, whose addresses are private, and files of a page.
+      caddy_1.@unlogged.path: /studio/* /preview/* /static/* /media/* /theme/* /card/*
+      caddy_1.vars_2: "@unlogged"
+      caddy_1.vars_2.log_skip: "true"
+      # Its name before Caddy 2.8.
+      caddy_1.vars_2.skip_log: "true"
+      caddy_1.log.output: file /var/log/chapisho/access.log
+      # The worker is not root.
+      caddy_1.log.output.mode: "0644"
+      # Caddy deletes former files alone, so each day starts a new one. It needs Caddy 2.11.
+      caddy_1.log.output.roll_at: "00:00"
+      caddy_1.log.output.roll_keep_for: 168h
+      caddy_1.log.format: filter
+      caddy_1.log.format.wrap: json
+      # Nothing that names a reader or holds search words reaches the disk.
+      caddy_1.log.format.fields.request>remote_ip: ip_mask
+      caddy_1.log.format.fields.request>remote_ip.ipv4: 16
+      caddy_1.log.format.fields.request>remote_ip.ipv6: 32
+      caddy_1.log.format.fields.request>client_ip: ip_mask
+      caddy_1.log.format.fields.request>client_ip.ipv4: 16
+      caddy_1.log.format.fields.request>client_ip.ipv6: 32
+      caddy_1.log.format.fields.request>remote_port: delete
+      caddy_1.log.format.fields.request>tls: delete
+      caddy_1.log.format.fields.request>uri: 'regexp "\?.*" ""'
+      caddy_1.log.format.fields.request>headers>Referer: 'regexp "(\?|/(preview|studio)/).*" ""'
+      caddy_1.log.format.fields.request>headers>Authorization: delete
+      caddy_1.log.format.fields.request>headers>Cookie: delete
+      caddy_1.log.format.fields.request>headers>Proxy-Authorization: delete
+      caddy_1.log.format.fields.request>headers>Accept-Language: delete
+      caddy_1.log.format.fields.request>headers>Forwarded: delete
+      caddy_1.log.format.fields.request>headers>X-Forwarded-For: delete
+      caddy_1.log.format.fields.request>headers>X-Real-Ip: delete
+      caddy_1.log.format.fields.request>headers>Cf-Connecting-Ip: delete
+      caddy_1.log.format.fields.request>headers>True-Client-Ip: delete
+      caddy_1.log.format.fields.resp_headers: delete
       # The AI bots by their names. tests/test_page_files.py compares them with django-bots.
       # An agent acts for a person, so it counts as a reader.
       caddy_1.@bot.header_regexp: 'User-Agent `(?i)\b(?:cloudflarebrowserrenderingcrawler|cohere-training-data-crawler|laion-huggingface-processor|apifywebsitecontentcrawler|netestate imprint crawler|poseidon research crawler|ai2bot-deepresearcheval|googleagent-urlcontext|geisthaus-pagefetcher|google-cloudvertexbot|google-gemininotebook|mycentralaiscraperbot|sidetrade indexer bot|velenpublicwebcrawler|gemini-deep-research|meta-externalfetcher|__usage_ai-training|generalretrievalbot|isscyberriskcrawler|yandexadditionalbot|cloudflare-autorag|meta-externalagent|mistralai-training|mistralai-user/1\.0|applebot-extended|azureai-searchbot|datenbank crawler|elevenlabscrawler|factset_spyderbot|google-notebooklm|googleother-image|googleother-video|amazon-qbusiness|aranet-searchbot|claude-searchbot|mozilla-tabstack|poggio-citations|querit-searchbot|yandexadditional|friendlycrawler|google-extended|google-firebase|haiku-searchbot|laiondownloader|meta-webindexer|mistralai-index|perplexity-user|sbintuitionsbot|semrushbot-ocob|webzio-extended|amzn-searchbot|chatglm-spider|cloudvertexbot|firecrawlagent|iaskspider/2\.0|kimi-searchbot|mistralai-user|semrushbot-swa|amazon-kendra|atlassian-bot|brightbot 1\.0|duckassistbot|elevenlabsbot|freeserpaibot|kunatocrawler|oai-searchbot|panscient\.com|perplexitybot|reflectionbot|addsearchbot|agentdatabot|ai2bot-dolma|anthropic-ai|chatgpt-user|diffbot-user|exasearchbot|imagesiftbot|kagi-fetcher|kangaroo bot|klaviyoaibot|qualifiedbot|quillbot\.com|tiktokspider|channel3bot|claude-user|cragcrawler|deepseekbot|echobot bot|facebookbot|googleother|icc-crawler|imagespider|img2dataset|keenablebot|linguee bot|moonshotbot|terra cotta|agenttimes|aiwebindex|bedrockbot|bytespider|claude-web|crawlspace|echoboxbot|iaskspider|lightpanda|liner-user|notebooklm|oai-adsbot|sofya-user|terracotta|zanistabot|amazonbot|amzn-user|bigsur\.ai|brightbot|claudebot|cohere-ai|doubaobot|hatchfeed|kimi-user|linkupbot|omgilibot|panscient|queritbot|shap-user|tavilybot|tongyibot|aihitbot|apifybot|bixelbot|bravebot|buddybot|cotoyogi|crawl4ai|erniebot|linerbot|nagetbot|pangubot|petalbot|phindbot|quillbot|sofyabot|thinkbot|timpibot|xai-grok|yiyanbot|andibot|anomura|diffbot|exauser|grokbot|henkbot|hunyuan|iaskbot|kimibot|qwenbot|scrybot|shapbot|wardbot|wrtnbot|ai2bot|awario|exabot|gptbot|newsai|omgili|openai|scrapy|youbot|ccbot|useai|wpbot|yibot|nbot|lcc|yak)\b`'
@@ -186,6 +223,10 @@ services:
   worker:
     <<: *app
     command: worker
+    volumes:
+      - app-data:/data
+      # Caddy writes it, see the labels of web.
+      - access-log:/var/log/chapisho:ro
     # The worker runs the tasks and enqueues the schedules.
     # It finishes its current task on SIGTERM. Set this above the longest task.
     stop_grace_period: 60s
@@ -197,6 +238,7 @@ services:
 volumes:
   postgres-data:
   app-data:
+  access-log:
 
 networks:
   caddy:

@@ -31,8 +31,13 @@ The studio uses cookies for the sign-in and for the protection of its forms.
 
 ## What the server stores about readers
 
-- **Logs** hold no IP address, no browser and no search words.
-  Your proxy may keep logs of its own.
+- **The access log** holds each request for a page of a blog: time, address of the page, the page that linked to it, browser, and a shortened IP address.
+  Caddy removes the second half of an IPv4 address before it writes the line, and three quarters of an IPv6 address.
+  Cookies, search words and everything else behind a question mark are left out.
+  The recommended installation deletes a line after about a week.
+  [Settings](../operate/settings.md#the-access-log) has the details.
+  A proxy other than Caddy decides itself what it logs.
+- **The logs of Chapisho itself** hold no IP address, no browser and no search words.
 - **Passwords and the search** are limited per hour.
   For that, Chapisho stores a hash of the reader's address for about a day.
 

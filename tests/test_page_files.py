@@ -85,6 +85,7 @@ def rules_of_labels(labels: dict[str, str]) -> set[str]:
     found = {plain(words(key)).removeprefix("caddy https:// ") for key in ends}
     places = {
         "chapisho-web:8000": "127.0.0.1:8000",
+        "/var/log/chapisho/access.log": "/var/log/caddy/chapisho.log",
         " /chapisho": " {$CHAPISHO_FOLDER:/srv/chapisho}",
     }
     for name, other in places.items():
@@ -163,14 +164,50 @@ class LabelsTest(SimpleTestCase):
         compose = (settings.BASE_DIR / "docker/compose-own-proxy.yaml").read_text()
         self.assertIn("device: ${CHAPISHO_FOLDER:-/srv/chapisho}", compose)
 
+    def test_caddy_writes_the_access_log_into_its_volume(self):
+        labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
+        guide = (settings.BASE_DIR / "docs/install/recommended.md").read_text()
+
+        self.assertIn("log.output: file /var/log/chapisho/access.log", labels)
+        self.assertIn("- access-log:/var/log/chapisho:ro", labels)
+        self.assertIn("- chapisho_access-log:/var/log/chapisho\n", guide)
+
+    def test_the_access_log_holds_no_private_address(self):
+        """The links to previews open a draft, and those of the studio an invitation."""
+
+        labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
+        [paths] = re.findall(r"caddy_1\.@unlogged\.path: (.+)", labels)
+        unlogged = re.compile("|".join(map(glob, paths.split())))
+
+        token = "x" * 20
+        for name in ("preview", "theme_preview"):
+            address = reverse(name, args=[token], urlconf="chapisho.blog_urls")
+            self.assertTrue(unlogged.fullmatch(address), address)
+        self.assertTrue(unlogged.fullmatch("/studio/accounts/"))
+        self.assertFalse(unlogged.fullmatch("/a-walk-x7k2/"))
+
+        # A link in a preview sends its address as the referrer.
+        [private] = re.findall(r"headers>Referer: 'regexp \"(.+)\" \"\"'", labels)
+        for address, logged in (
+            ("https://ada.example/preview/theme/x7k2/", "https://ada.example"),
+            ("https://ada.example/studio/accounts/", "https://ada.example"),
+            ("https://ada.example/search/?q=word", "https://ada.example/search/"),
+            ("https://bob.example/a-walk/", "https://bob.example/a-walk/"),
+        ):
+            self.assertEqual(re.sub(private, "", address), logged)
+
     def test_the_caddyfile_has_the_same_rules(self):
         text = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
         labels = dict(re.findall(r"^ +(caddy_1\S*): (.+)$", text, re.MULTILINE))
         caddyfile = (settings.BASE_DIR / "docker/Caddyfile").read_text()
 
         # It knows no variable of Compose. Its Caddy adds the header in the Caddyfile around it.
-        expected = {rule for rule in rules_of_labels(labels) if "Strict-Transport" not in rule}
-        self.assertEqual(rules_of_caddyfile(caddyfile), expected)
+        # An older Caddy does not start with roll_at, so a size takes its place.
+        def shared(rules: set[str]) -> set[str]:
+            return {each for each in rules if not re.search("Strict-Transport| roll_", each)}
+
+        self.assertEqual(shared(rules_of_caddyfile(caddyfile)), shared(rules_of_labels(labels)))
+        self.assertNotRegex(caddyfile, r"(?m)^ +roll_at")
 
         # The first block that fits answers.
         blocks = re.findall(r"caddy_1\.(\d+)_handle: \"?(@\w+)", text)

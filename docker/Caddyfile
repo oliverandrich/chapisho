@@ -57,6 +57,9 @@ https:// {
     @theme {
         expression "method('GET', 'HEAD') && path_regexp('theme', '^/theme/([0-9a-f]{32})/(.+)$') && file({'root': '{$CHAPISHO_FOLDER:/srv/chapisho}/themes', 'try_files': ['/' + {re.theme.1} + '/assets/' + {re.theme.2}]})"
     }
+    @unlogged {
+        path /studio/* /preview/* /static/* /media/* /theme/* /card/*
+    }
     handle @refused {
         reverse_proxy 127.0.0.1:8000
     }
@@ -158,12 +161,52 @@ https:// {
         }
     }
     encode zstd gzip
+    log {
+        output file /var/log/caddy/chapisho.log {
+            mode 0644
+            # Caddy 2.10 does not start with roll_at, so small files take its place.
+            roll_keep 1000
+            roll_keep_for 168h
+            roll_size 1MB
+        }
+        format filter {
+            wrap json
+            fields {
+                request>remote_ip ip_mask {
+                    ipv4 16
+                    ipv6 32
+                }
+                request>client_ip ip_mask {
+                    ipv4 16
+                    ipv6 32
+                }
+                request>remote_port delete
+                request>tls delete
+                request>uri regexp "\?.*" ""
+                request>headers>Referer regexp "(\?|/(preview|studio)/).*" ""
+                request>headers>Authorization delete
+                request>headers>Cookie delete
+                request>headers>Proxy-Authorization delete
+                request>headers>Accept-Language delete
+                request>headers>Forwarded delete
+                request>headers>X-Forwarded-For delete
+                request>headers>X-Real-Ip delete
+                request>headers>Cf-Connecting-Ip delete
+                request>headers>True-Client-Ip delete
+                resp_headers delete
+            }
+        }
+    }
     request_body {
         max_size 30MB
     }
     root * {$CHAPISHO_FOLDER:/srv/chapisho}/pages/{host}
     tls {
         on_demand
+    }
+    vars @unlogged {
+        log_skip true
+        skip_log true
     }
     vars @bot bot yes
     vars bot no
