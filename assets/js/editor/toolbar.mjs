@@ -294,11 +294,15 @@ export function registerToolbar(editor, shell, { $toCard } = {}) {
         editor.registerCommand(
             KEY_DOWN_COMMAND,
             (event) => {
-                if (event.key.toLowerCase() !== "k" || !(event.metaKey || event.ctrlKey))
-                    return false;
+                if (!(event.metaKey || event.ctrlKey)) return false;
+
+                const key = event.key.toLowerCase();
+                if (key === "k") openLink();
+                // Lexical has keys for bold, italic and underlined text only. Word and Slack use these.
+                else if (key === "x" && event.shiftKey && !event.altKey) format("strikethrough")();
+                else return false;
 
                 event.preventDefault();
-                openLink();
                 return true;
             },
             COMMAND_PRIORITY_NORMAL,

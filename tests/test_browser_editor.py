@@ -420,6 +420,18 @@ class WritingTest(EditorCase):
         words = self.text.get_by_text("words").last
         expect(words).to_have_css("text-decoration-line", "underline line-through")
 
+    def test_the_keys_for_strikethrough(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.keyboard.type("words")
+        self.page.keyboard.press("ControlOrMeta+a")
+
+        self.page.keyboard.press("ControlOrMeta+Shift+x")
+        self.assertEqual(self.saved(post), "<p><s>words</s></p>")
+
+        self.page.keyboard.press("ControlOrMeta+Shift+x")
+        self.assertEqual(self.saved(post), "<p>words</p>")
+
     def test_a_link(self):
         post = self.new_post()
         self.text.click()
