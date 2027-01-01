@@ -67,7 +67,7 @@ class PageField(forms.ModelChoiceField):
 class SiteForm(forms.ModelForm):
     class Meta:
         model = Site
-        fields = ("name", "description", "language", "time_zone")
+        fields = ("name", "description", "copyright", "language", "time_zone")
         field_classes = {"description": DescriptionField}  # noqa: RUF012
         help_texts = {  # noqa: RUF012
             "description": _("It stands above the latest posts, and search engines can show it.")

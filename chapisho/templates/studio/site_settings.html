@@ -28,6 +28,7 @@
         {% csrf_token %}
         {% include "studio/_field.html" with field=form.name %}
         {% include "studio/_field.html" with field=form.description %}
+        {% include "studio/_field.html" with field=form.copyright %}
         {% include "studio/_field.html" with field=form.language %}
         {% include "studio/_field.html" with field=form.time_zone %}
         <div><button class="button-main">{% translate "Save changes" %}</button></div>

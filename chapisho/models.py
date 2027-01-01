@@ -346,6 +346,12 @@ class Site(Described):
         GREY = "grey", _("Grey")
 
     name = models.CharField(_("name"), max_length=100)
+    copyright = models.CharField(
+        _("copyright"),
+        max_length=200,
+        blank=True,
+        help_text=_("Stands after the © at the end of each page. If empty, the name stands there."),
+    )
     # Names the site in the studio's URLs, so it is no public address.
     slug = models.SlugField(_("short name"), unique=True)
     # site_icon.py makes it a square.

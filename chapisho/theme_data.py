@@ -80,6 +80,7 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
     links: dict[str, list[dict[str, Any]]] = {place.value: [] for place in Link.Place}
     data = {
         "name": site.name,
+        "copyright": site.name,
         "description": "",
         "language": site.language,
         "icon": None,
@@ -104,7 +105,12 @@ def site_data(site: Site, *, is_locked: bool = False, path: str = "") -> dict[st
             links[link.place].append({"title": title, "url": url, "is_current": url == path})
 
     icon = site.icon_image(site_icon.MEDIUM) if site.icon else None
-    return data | links | {"description": Markup(site.description_html), "icon": icon}
+    own = {
+        "copyright": site.copyright or site.name,
+        "description": Markup(site.description_html),
+        "icon": icon,
+    }
+    return data | links | own
 
 
 def theme_images(site: Site, found: theme.Theme, stored: object) -> dict[str, Any]:

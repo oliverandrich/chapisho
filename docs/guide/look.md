@@ -8,21 +8,22 @@ Only admins can change these settings.
 
 | Page in the sidebar | What you change there |
 | --- | --- |
-| **Settings > Blog > General** | Icon, name, description, language and time zone |
+| **Settings > Blog > General** | Icon, name, description, copyright, language and time zone |
 | **Settings > Design > Look** | Start page, theme and colours, and what appears with a post |
 | **Settings > Design > Menus** | The links at the top and bottom, and your profiles elsewhere |
 | **Settings > Design > Preview images** | The image that other sites show with a shared link |
 
 ## General
 
-![The page General with the icon, the name, the description, the language and the time zone of a blog](../assets/shots/settings-site-light.webp#only-light)
-![The page General with the icon, the name, the description, the language and the time zone of a blog](../assets/shots/settings-site-dark.webp#only-dark)
+![The page General with the icon, the name, the description, the copyright, the language and the time zone of a blog](../assets/shots/settings-site-light.webp#only-light)
+![The page General with the icon, the name, the description, the copyright, the language and the time zone of a blog](../assets/shots/settings-site-dark.webp#only-dark)
 
 | Setting | What it does |
 | --- | --- |
 | Icon | Appears in the browser tab, on the home screen of phones and in feed readers. A square of 512 pixels or more is best. |
 | Name | Stands at the top of the blog and in the title of its feed |
 | Description | Stands above the latest posts, and search engines can show it. It can have bold words and links. |
+| Copyright | Stands after the © at the end of each page, such as `2019–2027 Ada Lovelace`. If empty, the name of the blog stands there. |
 | Language | Sets the words of the theme, the form of dates and the rules of the search |
 | Time zone | Counts for the dates on the blog and for planned posts |
 

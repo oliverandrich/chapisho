@@ -3656,3 +3656,11 @@ msgstr "Das ist jetzt frei."
 #: chapisho/templates/studio/locked.html
 msgid "Edit"
 msgstr "Bearbeiten"
+
+#: chapisho/models.py
+msgid "copyright"
+msgstr "Copyright"
+
+#: chapisho/models.py
+msgid "Stands after the © at the end of each page. If empty, the name stands there."
+msgstr "Steht am Ende jeder Seite hinter dem ©. Ist es leer, steht dort der Name."

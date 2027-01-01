@@ -5,6 +5,7 @@ import io
 import json
 import re
 from base64 import b64decode
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any, cast
@@ -153,6 +154,31 @@ class LinksTest(LookCase):
             self.assertEqual(self.post(name, link.pk, direction="up").status_code, 404)
         self.assertTrue(Link.objects.filter(pk=link.pk).exists())
         self.assertEqual(self.client.post(f"{MENUS}other/").status_code, 404)
+
+
+class CopyrightTest(LookCase):
+    def test_the_footer_names_the_site_unless_it_has_a_line_of_its_own(self):
+        self.published()
+        fields = {"name": "Ada & Co", "language": "en", "time_zone": "UTC"}
+        lines = {"": "© Ada &amp; Co", " 2019–2027 <b>Ada ": "© 2019–2027 &lt;b&gt;Ada"}
+        for theme, line in product(("default", "plain"), lines):
+            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+            with self.subTest(theme=theme, line=line):
+                self.assertRedirects(
+                    self.client.post(SETTINGS, fields | {"copyright": line}), SETTINGS
+                )
+                for path in ("/", "/hello/", "/missing/"):
+                    footer = self.get(path).text.partition("<footer")[2]
+                    self.assertIn(lines[line], footer)
+
+    def test_a_locked_blog_tells_its_name_alone(self):
+        self.published()
+        fields = {"copyright": "Ada Lovelace", "password": make_password("fog")}
+        Site.objects.filter(pk=self.site.pk).update(**fields)
+        text = self.get().text
+        self.assertIn("© ada", text)
+        self.assertNotIn('href="/search/"', text)
+        self.assertNotIn("Ada Lovelace", text)
 
 
 class IconTest(LookCase):

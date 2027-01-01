@@ -173,7 +173,8 @@ class ArchiveTest(BlogCase):
             with self.subTest(kind=kind):
                 Post.objects.all().delete()
                 self.published(draft__title="Fog", kind=kind)
-                [icon] = re.findall(r"<svg.*?</svg>", self.get("/archive/").text, re.DOTALL)
+                posts = self.get("/archive/").text.partition("<main")[2].partition("</main>")[0]
+                [icon] = re.findall(r"<svg.*?</svg>", posts, re.DOTALL)
                 self.assertIn(f'role="img" aria-label="{label}"', icon)
                 icons.add(icon.partition(">")[2])
         self.assertEqual(len(icons), len(Post.Kind))

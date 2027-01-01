@@ -13,21 +13,25 @@
     <body class="flex min-h-dvh flex-col">
         <a class="fixed top-2 left-2 z-10 rounded-md bg-soft px-4 py-2 text-base font-medium text-strong not-focus:sr-only" href="#content">{{ 'skip' | t }}</a>
         {% if notice %}<p class="bg-soft px-4 py-2 text-center text-sm">{{ notice }}</p>{% endif %}
-        <header class="column flex flex-wrap items-baseline gap-x-8 gap-y-1 py-6 text-base font-medium text-strong sm:py-10">
+        <header class="column max-w-255 flex flex-wrap items-center gap-x-8 gap-y-1 py-6 text-base font-medium text-strong sm:py-10">
             <a class="text-xl font-extrabold tracking-tight text-inherit no-underline hover:text-accent" href="/">{{ site.name }}</a>
             {% if site.menu.size > 0 %}
-                <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+                <nav class="flex flex-wrap gap-x-6 gap-y-1 max-sm:order-last max-sm:basis-full" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>
+            {% endif %}
+            {% if template != 'password' %}
+                {%- # Search from https://lucide.dev. The margin takes back the padding for the finger. -%}
+                <a class="-my-2.5 -mr-2.5 ml-auto p-2.5 leading-0 text-inherit hover:text-accent aria-[current]:text-accent" href="/search/"{% if template == 'search' %} aria-current="page"{% endif %} title="{{ 'search' | t }}" aria-label="{{ 'search' | t }}"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></a>
             {% endif %}
         </header>
         <main id="content" class="flex-1">
 {{ content_for_layout }}
         </main>
-        <footer class="column mt-16 flex flex-wrap items-baseline justify-between gap-x-8 gap-y-1 border-t border-line pt-8 pb-12 text-sm text-quiet">
-            <span>{{ site.name }}</span>
-            <nav class="flex flex-wrap gap-x-6 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}</nav>
+        <footer class="column mt-16 max-w-255 grid justify-items-center gap-x-8 gap-y-4 border-t border-line pt-8 pb-12 text-center text-sm text-quiet sm:grid-cols-[1fr_auto_1fr] sm:items-center sm:justify-items-stretch sm:text-left">
+            <p>© {{ site.copyright }}</p>
             {% if site.social.size > 0 %}
-                <nav class="-ml-2.5 flex basis-full flex-wrap gap-x-1" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
+                <nav class="-my-2.5 flex flex-wrap justify-center gap-x-1" aria-label="{{ 'social' | t }}">{% render 'icon_links', links: site.social %}</nav>
             {% endif %}
+            <nav class="flex flex-wrap justify-center sm:col-start-3 sm:justify-end gap-x-6 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}</nav>
         </footer>
     </body>
 </html>

@@ -16,11 +16,11 @@ from django.conf import settings
 from django.core import signing
 from django.test import override_settings
 from model_bakery import baker
-from playwright.sync_api import FilePayload, expect
+from playwright.sync_api import FilePayload, FloatRect, Locator, expect
 from playwright.sync_api import Page as BrowserPage
 
 from chapisho import highlighting, theme
-from chapisho.models import Domain, Image, Membership, Page, Post, Site, Tag, User
+from chapisho.models import Domain, Image, Link, Membership, Page, Post, Site, Tag, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_diagrams import FLOW
@@ -62,6 +62,67 @@ class SiteLookTest(BrowserTestCase):
         self.site = Site.objects.create(name="Ada's Notes", slug="ada")
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
         self.blog = f"http://ada.localhost:{urlsplit(self.live_server_url).port}"
+
+    def test_the_header_leads_to_the_search_and_is_as_wide_as_the_footer(self):
+        Link.objects.create(site=self.site, place="menu", title="About", url="/about/")
+        page = self.page
+        page.goto(f"{self.blog}/")
+        places = "(node) => [node.getBoundingClientRect().left, node.getBoundingClientRect().right]"
+        header, footer = page.locator("body > header"), page.locator("footer")
+        left, right = header.evaluate(places)
+        self.assertEqual((right - left, footer.evaluate(places)), (1020, [left, right]))
+
+        search = header.get_by_role("link", name="Search")
+        self.assertAlmostEqual(search.locator("svg").evaluate(places)[1], right, delta=1)
+
+        # On a phone the menu has a line of its own.
+        page.set_viewport_size({"width": 375, "height": 700})
+        top = "(node) => node.getBoundingClientRect().top"
+        menu = header.get_by_role("link", name="About")
+        self.assertGreater(menu.evaluate(top), search.evaluate(top) + 20)
+        self.assertAlmostEqual(
+            search.locator("svg").evaluate(places)[1], header.evaluate(places)[1], delta=1
+        )
+
+        search.click()
+        expect(page.get_by_role("searchbox")).to_be_visible()
+        expect(search).to_have_attribute("aria-current", "page")
+
+    def test_the_footer_has_the_social_links_in_its_middle(self):
+        Link.objects.create(site=self.site, place="footer", title="Imprint", url="/imprint/")
+        page = self.page
+        page.goto(f"{self.blog}/")
+        footer = page.locator("footer")
+        feed = footer.get_by_role("link", name="Feed")
+
+        def box(part: Locator) -> FloatRect:
+            found = part.bounding_box()
+            assert found is not None
+            return found
+
+        def right(of: FloatRect) -> float:
+            return of["x"] + of["width"]
+
+        # The links stay at the right without any social link.
+        self.assertAlmostEqual(right(box(feed)), right(box(footer)), delta=1)
+
+        address = "https://mastodon.example/@ada"
+        Link.objects.create(site=self.site, place="social", service="mastodon", url=address)
+        page.reload()
+        whole, icon = box(footer), box(footer.locator("svg"))
+        line = box(footer.get_by_text("© Ada's Notes"))
+        middle = whole["x"] + whole["width"] / 2
+        self.assertAlmostEqual(icon["x"] + icon["width"] / 2, middle, delta=1)
+        self.assertAlmostEqual(line["x"], whole["x"], delta=1)
+        self.assertAlmostEqual(right(box(feed)), right(whole), delta=1)
+        heights = [each["y"] + each["height"] / 2 for each in (line, icon, box(feed))]
+        self.assertLess(max(heights) - min(heights), 3)
+
+        # One below the other on a phone.
+        page.set_viewport_size({"width": 375, "height": 700})
+        places = [box(footer.get_by_text("© Ada's Notes")), box(footer.locator("svg")), box(feed)]
+        self.assertEqual([each["y"] for each in places], sorted({each["y"] for each in places}))
+        self.assertLessEqual(page.evaluate("document.documentElement.scrollWidth"), 375)
 
     def test_the_color_of_a_theme_with_a_preview(self):
         post = make_entry(Post, site=self.site, draft__title="Fog", draft__revision=1)

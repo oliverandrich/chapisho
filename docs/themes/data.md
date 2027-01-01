@@ -25,6 +25,7 @@ A value that is not there is empty, so test it with `blank`:
 | Value | What it is |
 | --- | --- |
 | `name` | The name of the blog |
+| `copyright` | The line for the end of each page, without the ©. The name of the blog if nobody wrote one. |
 | `description` | The description, as HTML |
 | `language` | Such as `en` |
 | `icon` | An image with `src`, `width` and `height`, or nothing |
@@ -37,6 +38,7 @@ The `icon` of a social link is an SVG that takes the colour of the text.
 Add `rel="me"` to a link with `is_profile`, so other services can verify it.
 
 Until a reader has entered the password of a blog, `site` holds only the name and the language.
+`copyright` is the name then.
 
 ## timeline
 
