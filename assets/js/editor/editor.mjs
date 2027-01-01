@@ -85,6 +85,7 @@ import { registerHighlighting } from "./highlight.mjs";
 import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { PlainTextPaste } from "./paste.mjs";
+import { registerSelectAll } from "./select_all.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 const BLOCKS = [
@@ -441,6 +442,7 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });
     registerAutolink(editor);
     registerContainers(editor);
+    registerSelectAll(editor);
     // The bar sets the width of the code, and the other button stands in its corner.
     registerBlockBar(editor, shell);
     registerLanguages(editor, shell);

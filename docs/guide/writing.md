@@ -117,6 +117,7 @@ It links the newer version, so neither text overwrites the other.
 | Cmd or Ctrl and `K` | Add a link to the selected words |
 | Cmd or Ctrl and `Z` | Undo |
 | Cmd or Ctrl, Shift and `Z` | Redo |
+| Cmd or Ctrl and `A` | Select everything in a code block, an info box or a quote. Press it again for the whole text |
 
 Everything else has Markdown instead of a key:
 
