@@ -5,6 +5,11 @@ description: Three ways to install Chapisho, and what it does not include yet.
 
 # Install Chapisho
 
+!!! note "Not released yet"
+
+    Chapisho 1.0 is not released yet.
+    The downloads in these guides work once it is.
+
 Chapisho runs with Docker Compose on a Linux server.
 There are three ways, which differ in what stands in front of it:
 
