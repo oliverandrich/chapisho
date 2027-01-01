@@ -11,24 +11,25 @@
 {# Each section with its icon and the words that find it in the slash menu. #}
 {% set sections = [
   ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
+  ("static", "Static pages", "file-check", "static site generator files fast wordpress hugo jekyll caddy"),
   ("write", "Drafts and versions", "history", "writing editor rewrite compare update"),
   ("kinds", "Articles, notes, photos, links", "shapes", "post kinds phone"),
   ("themes", "Themes", "paintbrush", "design look tailwind liquid"),
-  ("replies", "Replies from elsewhere", "messages-square", "mastodon webmentions fediverse reactions"),
-  ("privacy", "What readers give away", "lock", "privacy cookies tracking passkeys"),
-  ("run", "Run your own", "server", "install docker postgresql caddy"),
+  ("replies", "Replies", "messages-square", "mastodon webmentions fediverse reactions"),
+  ("privacy", "Privacy and security", "lock", "cookies tracking passkeys embeds ai bots"),
+  ("run", "Run it on your own server", "server", "install docker postgresql caddy"),
 ] %}
 
 {# `features` is a name of the theme. #}
 {% set abilities = [
-  ("square-pen", "An editor for blocks", "Type / for images, quotes, code, diagrams, videos and more. It saves by itself."),
-  ("history", "Drafts and versions", "Rework a published post unseen, compare versions, and bring one back."),
-  ("shapes", "Four kinds of posts", "Articles, notes, photos and links, each with a feed of its own."),
-  ("library", "Series, tags and search", "Posts in an order of your own, and a search that knows the forms of a word."),
-  ("paintbrush", "Themes", "Pick a color, or upload a theme of your own as a ZIP file."),
-  ("messages-square", "Mastodon and webmentions", "Share posts, collect the replies, and answer them from the studio."),
-  ("key-round", "Private, if you like", "Give a post to those with the link, or put a password in front of the whole blog."),
-  ("zap", "Finished pages", "Readers get stored pages. Caddy can serve them even while the app restarts."),
+  ("square-pen", "The editor", "Type / to add images, quotes, code, diagrams and videos. Your changes are saved automatically while you write."),
+  ("history", "Drafts and versions", "Changes to a published post stay a draft until you publish them. Compare versions and restore an older one."),
+  ("shapes", "Four kinds of posts", "Articles, notes, photos and links, each with its own feed."),
+  ("library", "Series and search", "Group posts into a series and arrange them in any order. Searching for “run” also finds “running”."),
+  ("paintbrush", "Themes", "Choose an accent colour, or upload your own theme as a ZIP file."),
+  ("messages-square", "Mastodon and webmentions", "Share posts on Mastodon and reply to the answers from Chapisho. Mentions on other blogs appear below your post too."),
+  ("key-round", "Private posts and blogs", "Share a post only with people who have the link, or protect your whole blog with a password."),
+  ("zap", "Fast pages", "Caddy can serve your blog from files rendered in advance, so it stays online even while Chapisho restarts."),
 ] %}
 
 {% block htmltitle %}
@@ -48,7 +49,7 @@
         <p class="entry">cha·pi·sho, <i>noun, Swahili</i>, plural <i>machapisho</i></p>
         <ol class="senses">
           <li>A publication.</li>
-          <li>A blog engine for your own server, for articles, notes, photos and links.</li>
+          <li>A blog engine for your own server. You write in the browser, your readers get static pages.</li>
         </ol>
         <p class="actions">
           <a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a>
@@ -71,8 +72,8 @@
     <div class="wrap split">
       <div class="text">
         <h2>One installation. All your blogs.</h2>
-        <p>Your own blog, the one of your choir, and the one you write with friends: each has its own domain, language, theme and team. You update and back up one application.</p>
-        <p>One account is enough for all of them, with a role on each. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins invite the others.</p>
+        <p>Your own blog, the one of your choir, and the one you write with friends: each has its own domain, language, theme and team. You only have to manage a single deployment.</p>
+        <p>With a single account, you can fulfil different roles in each blog. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins manage the blog and invite the others.</p>
       </div>
       {{ shot("blogs", "Three blogs in the menu of the studio, above the posts of one of them") }}
     </div>
@@ -83,12 +84,37 @@
     </ul>
   </section>
 
+  <section id="static">
+    <div class="wrap split">
+      <div class="text">
+        <h2>Static pages without a static site generator</h2>
+        <p>You write in the browser, as you would in WordPress. There is no repository to push and no build to start. You can schedule posts, work with others and edit from any computer.</p>
+        <p>Your readers can get static files, as they would from Hugo or Jekyll. Chapisho renders the pages after each change, and Caddy serves them without asking the application. Your blog stays online even while Chapisho restarts.</p>
+        <p>The search and pages behind a password still need the application.</p>
+        <p><a href="{{ 'install/recommended/'|url }}">How to install it</a></p>
+      </div>
+      {# The way of a post to its readers. Chapisho restarts, and the lower row goes on. #}
+      <div class="way" role="img" aria-label="You write in Chapisho, which writes files. Caddy serves these files to your readers, even while Chapisho restarts.">
+        {% for name, title, icon in [
+          ("you", "You", "user-pen"),
+          ("app", "Chapisho", "refresh-cw"),
+          ("files", "Files", "file-stack"),
+          ("caddy", "Caddy", "server"),
+          ("readers", "Readers", "users"),
+        ] %}
+          <p class="{{ name }}">{% include ".icons/lucide/" ~ icon ~ ".svg" %}<b>{{ title }}</b>{% if name == "app" %}<span>is restarting</span>{% endif %}</p>
+        {% endfor %}
+        <i class="to-app"></i><i class="to-files"></i><i class="to-caddy"></i><i class="to-readers"></i>
+      </div>
+    </div>
+  </section>
+
   <section id="write">
     <div class="wrap split flip">
       <div class="text">
-        <h2>Rewrite in peace</h2>
-        <p>Work on a published post for as long as you like. Readers see the new text when you press <em>Update</em>, and not a word before.</p>
-        <p>Every published version stays. Compare two of them word by word, and take an old one back.</p>
+        <h2>Drafts and versions</h2>
+        <p>You can keep working on a post after you have published it. Your changes are saved as a draft, and readers see them when you press <em>Update</em>.</p>
+        <p>Chapisho keeps every published version. You can compare two versions word by word and restore an older one.</p>
         <p><a href="{{ 'guide/'|url }}">More about writing</a></p>
       </div>
       {{ shot("versions", "Two versions of a post compared, with new words in green and removed ones struck") }}
@@ -99,7 +125,7 @@
     <div class="wrap">
       <div class="text">
         <h2>Not everything is an article</h2>
-        <p>A note needs no title, and a photo stands for itself. A link leads to the page you want to talk about. All photos meet again on a page of their own.</p>
+        <p>Post a short note without a title, a photo with a caption, or a link to a page you want to recommend. All of them appear in your timeline next to your articles. Your photos also have their own page.</p>
       </div>
       <div class="phones">
         {{ shot("phone-blog", "A blog on a phone with an article and a short note", 780, 1688) }}
@@ -113,7 +139,9 @@
     <div class="wrap">
       <div class="text">
         <h2>Themes</h2>
-        <p>One blog, two themes. Download the one you like better and make it yours. The templates are Liquid, and the server compiles Tailwind CSS during the upload.</p>
+        <p>Chapisho comes with two themes, and you can choose the accent colour of the default one. To build your own, download one of them, edit its templates and styles, and upload it as a ZIP file.</p>
+        <p>Templates are written in Liquid. You can use plain CSS or Tailwind CSS, which Chapisho compiles during the upload, so you need no build tools.</p>
+        <p><a href="{{ 'themes/'|url }}">How to make a theme</a></p>
       </div>
       <div class="pair">
         {{ shot("blog", "A blog in the default theme") }}
@@ -125,9 +153,9 @@
   <section id="replies">
     <div class="wrap split flip">
       <div class="text">
-        <h2>Replies from elsewhere</h2>
-        <p>There is no comment form. What people answer on Mastodon appears below the post, and so do the replies of other blogs.</p>
-        <p>The first reply of a person waits until you approve it.</p>
+        <h2>Replies from Mastodon and other blogs</h2>
+        <p>When you share a post on Mastodon, the replies appear below it on your blog. Replies from other blogs arrive as webmentions. You can answer replies from Mastodon without leaving Chapisho.</p>
+        <p>You approve a person's first reply. After that, they can join the conversation without waiting for you.</p>
       </div>
       {{ shot("reactions", "Two replies from Mastodon below a post") }}
     </div>
@@ -136,16 +164,16 @@
   <section id="privacy">
     <div class="wrap">
       <div class="text">
-        <h2>What readers give away</h2>
-        <p>With the themes that come with Chapisho, a page loads from your server alone, until a reader asks for more.</p>
+        <h2>Privacy and security</h2>
+        <p>Your blog sets no cookies for tracking and loads nothing from other servers until a reader asks for it. This is true for the themes that come with Chapisho.</p>
       </div>
       <dl class="facts">
-        <div><dt>Fonts and scripts</dt><dd>They come from your server. There is no analytics and no advertising.</dd></div>
-        <div><dt>Videos</dt><dd>YouTube and PeerTube show a preview image from your server. The player loads after a click.</dd></div>
-        <div><dt>Other embeds</dt><dd>Maps, charts and the like wait for a click too, unless you choose otherwise.</dd></div>
-        <div><dt>Posts from Mastodon, Bluesky and X</dt><dd>Chapisho stores a copy as a card, so reading it contacts nobody.</dd></div>
-        <div><dt>Sign-in</dt><dd>Passkeys only, for the people who write. There is no password to leak.</dd></div>
-        <div><dt>AI bots</dt><dd>You decide for each blog: ignore them, block them, or serve them Markdown.</dd></div>
+        <div><dt>Fonts and scripts</dt><dd>They come from your own server. Chapisho includes no tracking and no advertising.</dd></div>
+        <div><dt>Videos</dt><dd>YouTube and PeerTube videos show a preview image from your server. The player loads after a click.</dd></div>
+        <div><dt>Other embeds</dt><dd>Maps and charts also wait for a click, unless you turn that off.</dd></div>
+        <div><dt>Posts from Mastodon, Bluesky and X</dt><dd>They appear as cards with text and images stored on your server.</dd></div>
+        <div><dt>Sign-in</dt><dd>You and your team sign in with passkeys, so there are no passwords to steal.</dd></div>
+        <div><dt>AI bots</dt><dd>You decide for each blog whether to ignore them, block them or offer them Markdown.</dd></div>
       </dl>
     </div>
   </section>
@@ -153,23 +181,17 @@
   <section id="run" class="field pink">
     <div class="wrap split">
       <div class="text">
-        <h2>Run your own</h2>
-        <p>One container image and PostgreSQL. Put it behind Caddy, which fetches a certificate for each domain you add.</p>
+        <h2>Run it on your own server</h2>
+        <p>Docker Compose starts everything Chapisho needs, including the database. Put Caddy in front of it, and every domain you add gets its HTTPS certificate automatically.</p>
         <p class="actions"><a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a></p>
-        <h3>Before you start</h3>
-        <ul class="plain">
-          <li>There is no import from WordPress or Ghost yet.</li>
-          <li>Sharing works with Mastodon. Bluesky is planned.</li>
-          <li>Readers cannot subscribe by email. There are feeds.</li>
-        </ul>
       </div>
       <figure class="terminal">
-        <figcaption>The short version of <a href="{{ 'install/'|url }}">the installation</a></figcaption>
-<pre><code><i># set your domain and the secrets in docker/.env, then</i>
-docker compose -f docker/compose.yaml up --build --wait
+        <figcaption>The short version of <a href="{{ 'install/recommended/'|url }}">the installation</a></figcaption>
+<pre><code><i># set your domain and the secrets in .env, then</i>
+docker compose up --detach --wait
 
 <i># prints the invitation for the first account</i>
-docker compose -f docker/compose.yaml exec web python manage.py claim</code></pre>
+docker compose exec web chapisho claim</code></pre>
       </figure>
     </div>
   </section>

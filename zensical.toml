@@ -14,8 +14,34 @@ extra_css = ["assets/css/site.css"]
 extra_javascript = [{ path = "assets/js/slash-menu.js", type = "module" }]
 nav = [
   { "Home" = "index.md" },
-  { "Guide" = ["guide/index.md"] },
-  { "Install" = ["install/index.md"] },
+  { "Install" = [{ "Overview" = "install/index.md" }, "install/recommended.md", "install/tailscale.md", "install/own-proxy.md", "install/own-postgres.md"] },
+  { "Guide" = [
+    { "Overview" = "guide/index.md" },
+    "guide/writing.md",
+    "guide/blocks.md",
+    "guide/images.md",
+    "guide/embeds.md",
+    "guide/publishing.md",
+    "guide/organising.md",
+    "guide/look.md",
+    "guide/reactions.md",
+    "guide/team.md",
+    "guide/access.md",
+  ] },
+  { "Themes" = [
+    { "Overview" = "themes/index.md" },
+    "themes/templates.md",
+    "themes/data.md",
+    "themes/styles.md",
+    "themes/settings.md",
+  ] },
+  { "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"] },
+  { "Reference" = [
+    "reference/addresses.md",
+    "reference/ai-bots.md",
+    "reference/privacy.md",
+    "reference/built-on.md",
+  ] },
 ]
 
 [project.theme]
@@ -28,8 +54,8 @@ icon.repo = "fontawesome/brands/github"
 features = [
   "content.action.edit",
   "content.code.copy",
+  "content.tabs.link",
   "navigation.footer",
-  "navigation.indexes",
   "navigation.instant",
   "navigation.sections",
   "navigation.tabs",
@@ -64,12 +90,18 @@ toggle.name = "Switch to system preference"
 
 [project.markdown_extensions]
 admonition = {}
+def_list = {}
 attr_list = {}
 md_in_html = {}
 tables = {}
 toc.permalink = true
 pymdownx.details = {}
+pymdownx.emoji.emoji_generator = "zensical.extensions.emoji.to_svg"
+pymdownx.emoji.emoji_index = "zensical.extensions.emoji.twemoji"
 pymdownx.highlight.anchor_linenums = true
 pymdownx.highlight.pygments_lang_class = true
 pymdownx.inlinehilite = {}
+# A guide takes the steps that it shares with another one from there. A missing part fails the build.
+pymdownx.snippets = { check_paths = true }
 pymdownx.superfences = {}
+pymdownx.tabbed = { alternate_style = true }

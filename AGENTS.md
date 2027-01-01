@@ -302,6 +302,7 @@ The task `prune_themes` deletes versions that no site has any more, after three 
 `theme_uploads.py` checks a ZIP file and renders every kind of page before a site can use the theme. A theme holds no JavaScript.
 The policy of a blog admits the scripts in `SCRIPTS` of `blog.py` alone. With all scripts of the host, a theme could load htmx and send requests to a studio there. A new script of the blogs belongs into that list.
 Data that a theme gets for the first time belongs into `sample_pages()` there too. `tests/test_theme_uploads.py` compares it with real pages. A new template belongs into `PAGES`.
+`docs/themes` explains this data, the templates, the tags and the filters. `tests/test_theme_docs.py` names what is missing there.
 `theme_styles.py` compiles a `tailwind.css` beside `theme.json` to `assets/tailwind.css`, once, during the upload.
 A plugin is JavaScript that the CLI runs on the server, and a source or an import may name any file. `check()` there admits a fixed list of these rules.
 A theme may bring plugins of its own as files in the folder `plugins`, but only from a superadmin and while `Installation.allows_theme_plugins` is on. They run with the rights of Chapisho.

@@ -19,7 +19,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import override_settings
 from django.utils import timezone
 from PIL import Image as Pillow
-from playwright.sync_api import Page, ViewportSize, expect
+from playwright.sync_api import FloatRect, Page, ViewportSize, expect
 
 from chapisho import site_icon
 from chapisho.models import (
@@ -30,6 +30,7 @@ from chapisho.models import (
     Membership,
     Mention,
     Post,
+    Series,
     Site,
     Tag,
     User,
@@ -238,7 +239,7 @@ class Screenshots(BrowserTestCase):
             "The lamp room is open on Sundays",
             1,
             paragraph(
-                "There are 142 steps, and somebody has numbered every tenth one in white paint. "
+                "The stairs are narrow, and somebody has painted the whole handrail white. "
                 "At the top, Ida unlocks a small door and says what she says to everyone: "
                 "mind your head, then look left."
             ),
@@ -349,7 +350,7 @@ class Screenshots(BrowserTestCase):
         draft.title = "The lamp room opens on Saturdays too"
         blocks = draft.content["root"]["children"]
         blocks[0] = paragraph(
-            "There are 142 steps, and somebody has numbered every tenth one in red paint. "
+            "The stairs are narrow, and somebody has painted the whole handrail red. "
             "At the top, Ida unlocks a small door and says what she says to everyone: "
             "mind your head, then look left. Look right as well."
         )
@@ -362,7 +363,7 @@ class Screenshots(BrowserTestCase):
             (
                 "Ida Brandt",
                 "ida",
-                "Tell them to bring good shoes. The last ten steps are steep.",
+                "Tell them to bring good shoes. The stairs are steep near the top.",
             ),
             ("Mateo Ruiz", "mateo", "Nine seconds! I have counted eight for thirty years."),
         )
@@ -396,27 +397,200 @@ class Screenshots(BrowserTestCase):
                 published_at=now,
             )
 
-    def shoot(self, page: Page, name: str) -> None:
+    def shoot(self, page: Page, name: str, clip: FloatRect | None = None) -> None:
         for scheme in ("light", "dark"):
             page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
             page.evaluate(PICTURES_LOADED)
-            image = Pillow.open(io.BytesIO(page.screenshot(animations="disabled")))
+            image = Pillow.open(io.BytesIO(page.screenshot(animations="disabled", clip=clip)))
             image.convert("RGB").save(SHOTS / f"{name}-{scheme}.webp", quality=86, method=6)
 
     def blog(self, path: str = "/") -> str:
         port = urlsplit(self.live_server_url).port
         return f"http://tide.localhost:{port}{path}"
 
-    def test_studio(self):
-        page = self.new_page(viewport=WIDE, device_scale_factor=2)
+    def studio(self, viewport: ViewportSize) -> Page:
+        page = self.new_page(viewport=viewport, device_scale_factor=2)
         name = settings.SESSION_COOKIE_NAME
         self.sign_in(self.robin)
         value = self.client.cookies[name].value
         page.context.add_cookies([{"name": name, "value": value, "url": self.live_server_url}])
+        return page
 
+    def blocks(self) -> dict[str, dict[str, Any]]:
+        """One of each block. Everything of another site lies here already, so nothing loads."""
+
+        def points(tag: str, *lines: str) -> dict[str, Any]:
+            items = [node("listitem", text(line), value=n) for n, line in enumerate(lines, 1)]
+            return node("list", *items, tag=tag, listType="number" if tag == "ol" else "bullet")
+
+        code = (
+            "def next_ferry(now):",
+            "    for departure in TIMETABLE:",
+            "        if departure > now:",
+            "            return departure",
+        )
+        lines = [text(code[0])]
+        for line in code[1:]:
+            lines += [{"type": "linebreak"}, text(line)]
+        mermaid = (
+            "flowchart LR\n    A[Bell] --> B{Fog?}\n    B -->|No| C[Ferry]\n    B -->|Yes| D[Tea]"
+        )
+        html = (
+            "<style>\n  th, td { padding: 4px 24px 4px 0; text-align: left }\n</style>\n"
+            "<table>\n  <tr><th>Tide</th><th>Time</th></tr>\n"
+            "  <tr><td>High</td><td>06:12</td></tr>\n"
+            "  <tr><td>Low</td><td>12:25</td></tr>\n</table>"
+        )
+        return {
+            "image": {
+                "type": "image",
+                "image": self.pictures[lighthouse].pk,
+                "caption": "The lamp, an hour after sunset",
+            },
+            "gallery": {
+                "type": "gallery",
+                "images": [{"image": self.pictures[art].pk} for art in (rope, boats, huts)],
+                "caption": "A morning at the harbour",
+            },
+            "embed": {
+                "type": "embed",
+                "url": "https://video.example/w/mLbXjpfSQ1qS1p8HgkV1hB",
+                "platform": "peertube",
+                "title": "The ferry in a north-easter",
+                "image": self.pictures[boats].pk,
+            },
+            "link-card": {
+                "type": "bookmark",
+                "url": "https://tides.example/harbour",
+                "title": "Tide tables for the harbour",
+                "description": "High and low water for every day of the year.",
+                "site": "Tides and Winds",
+                "image": self.pictures[mudflat].pk,
+            },
+            "quote": node(
+                "quote-container",
+                paragraph("The sea does not wait, but it does come back."),
+                node("quote-source", text("Ida Brandt, keeper of the lamp")),
+            ),
+            "info-box": node(
+                "infobox",
+                node("paragraph", text("Going there", 1)),
+                paragraph("Sundays from two to five, from Easter until October. Bring a jacket."),
+            ),
+            "list": points("ul", "A torch", "Good shoes", "Something warm to drink"),
+            "numbered-list": points(
+                "ol", "Ring the bell twice.", "Wait on the left.", "Pay on the boat."
+            ),
+            "code": node("code", *lines, language="python"),
+            "diagram": {"type": "diagram", "code": mermaid, "caption": "How the ferry decides"},
+            "html": {"type": "html", "html": html, "images": [], "size": "regular"},
+            "series": {"type": "series"},
+            "divider": {"type": "horizontalrule"},
+        }
+
+    def test_blocks(self):
+        """Each block in the editor with its bar, as docs/guide/blocks.md shows them."""
+
+        series = Series.objects.create(site=self.site, name="Harbour history", slug="history")
+        for days, title in ((30, "The bell on the post"), (29, "A horse called Anchor")):
+            self.write(title, days, paragraph("Long ago."), series=series)
+
+        page = self.studio(ViewportSize(width=1200, height=1400))
+        for name, block in self.blocks().items():
+            with self.subTest(block=name):
+                # Short enough to end beside the bar of the block.
+                around = (paragraph("The lamp still works."), paragraph("It shines until dawn."))
+                post = make_entry(
+                    Post,
+                    site=self.site,
+                    author=self.robin,
+                    draft__title="A walk to the lamp",
+                    draft__content=document(around[0], block, around[1]),
+                    draft__series=series if name == "series" else None,
+                )
+                page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{post.pk}/")
+
+                shown = page.locator("#text > :nth-child(2)")
+                expect(shown).to_be_visible()
+                # A selected divider looks like an empty field.
+                if name != "divider":
+                    shown.click(position={"x": 12, "y": 12})
+                # The server draws diagrams and renders HTML, and the block grows with the result.
+                page.wait_for_load_state("networkidle")
+                self.shoot(page, f"block-{name}", self.surroundings(page))
+
+    def test_slash_menu(self):
+        """The whole menu, which docs/guide/writing.md shows above its table."""
+
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.robin,
+            draft__title="A walk to the lamp",
+            draft__content=document(paragraph("The lamp still works."), node("paragraph")),
+        )
+        page = self.studio(ViewportSize(width=1200, height=1400))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{post.pk}/")
+
+        page.locator("#text p").last.click()
+        page.keyboard.type("/")
+        menu = page.get_by_role("listbox", name="Insert a block")
+        expect(menu).to_be_visible()
+
+        line, listed = page.locator("#text p").first.bounding_box(), menu.bounding_box()
+        assert line and listed
+        top, bottom = line["y"] - 16, listed["y"] + listed["height"] + 24
+        clip = FloatRect(x=line["x"] - 32, y=top, width=line["width"] + 64, height=bottom - top)
+        self.shoot(page, "slash-menu", clip)
+
+    def test_format_bar(self):
+        """The bar above selected words, which docs/guide/writing.md shows above its table."""
+
+        words = "It turns once every nine seconds, and you can see it from the pier."
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.robin,
+            draft__title="A walk to the lamp",
+            draft__content=document(
+                paragraph("The lamp still works."),
+                paragraph(words),
+                paragraph("It shines until dawn."),
+            ),
+        )
+        page = self.studio(ViewportSize(width=1200, height=1400))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{post.pk}/")
+
+        # Far enough to the right that the bar leaves the line above readable.
+        page.get_by_text(words).dblclick(position={"x": 405, "y": 12})
+        for _ in " it from":
+            page.keyboard.press("Shift+ArrowRight")
+        expect(page.get_by_role("button", name="Bold")).to_be_visible()
+        self.shoot(page, "format-bar", self.surroundings(page))
+
+    def surroundings(self, page: Page) -> FloatRect:
+        """The middle block of a text with the lines above and below it."""
+
+        first, block, last = (
+            page.locator(f"#text > :nth-child({number})").bounding_box() for number in (1, 2, 3)
+        )
+        assert first and block and last
+        top, bottom = first["y"] - 16, last["y"] + last["height"] + 16
+        return FloatRect(x=block["x"] - 32, y=top, width=block["width"] + 64, height=bottom - top)
+
+    def test_studio(self):
+        page = self.studio(WIDE)
         page.goto(f"{self.live_server_url}/studio/sites/tide/posts/")
 
         page.set_viewport_size(DESK)
+        page.get_by_role("button", name="More kinds of posts").click()
+        expect(page.locator("#kinds")).to_be_visible()
+        # The head of the list beside the sidebar, or the menu would be too small to read.
+        area = page.locator("#content").bounding_box()
+        assert area
+        self.shoot(page, "kinds", FloatRect(x=area["x"], y=48, width=area["width"], height=300))
+        page.keyboard.press("Escape")
+
         page.locator("#site-switcher").click()
         expect(page.locator("#sites")).to_be_visible()
         self.shoot(page, "blogs")
