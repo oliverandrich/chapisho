@@ -4,6 +4,10 @@ description: Uploading images, alt texts, captions, credits, covers and the medi
 
 # Images
 
+## In the studio
+
+### Add an image
+
 Drop an image into the text, or insert the block **Image** or **Gallery**.
 Both take new files and images from the media page.
 JPEG, PNG, WebP, AVIF and GIF work, up to 25 MB each.
@@ -11,7 +15,7 @@ JPEG, PNG, WebP, AVIF and GIF work, up to 25 MB each.
 Chapisho scales large photos to 2560 pixels and makes smaller copies for phones.
 It removes the metadata, such as the place and the camera.
 
-## Alt text, caption and credit
+### Alt text, caption and credit
 
 | Text | Belongs to | Who gets it |
 | --- | --- | --- |
@@ -35,25 +39,13 @@ Admins can turn this off in the settings, under **Site administration**, **Blog*
 
 Authors and contributors cannot change the alt text or credit of an image while the blog shows it in an entry they may not edit.
 
-## Cover images
+### Cover images
 
 Articles and pages can have a cover above the title.
 Turn covers on under **Design**, then **Look**.
 Turning them off hides the covers and keeps them.
 
-## Large view
-
-A click on an image in a post shows it large, with its caption and credit.
-Arrows, keys and a swipe lead to the other images of the post.
-
-![The large view of the second of three images, with its text and credit below](../assets/shots/large-view-light.webp#only-light)
-![The large view of the second of three images, with its text and credit below](../assets/shots/large-view-dark.webp#only-dark)
-
-`/photos/` shows the images of all public posts, sorted by year.
-Each one leads to its post.
-Add **Photos** to a [menu](look.md#menus) so that readers find the page.
-
-## The media page
+### The media page
 
 **Media** lists every image of the blog, as tiles or as a list.
 Editors and admins see all of them, others see their own.
@@ -73,3 +65,19 @@ The field for the alt text is called **Description**.
 
 ![The dialog of an image: the image with the two posts that use it, and the fields Name, Description, Credit and Link of the credit](../assets/shots/image-dialog-light.webp#only-light)
 ![The dialog of an image: the image with the two posts that use it, and the fields Name, Description, Credit and Link of the credit](../assets/shots/image-dialog-dark.webp#only-dark)
+
+## On the blog
+
+### Large view
+
+A click on an image in a post shows it large, with its caption and credit.
+Arrows, keys and a swipe lead to the other images of the post.
+
+![The large view of the second of three images, with its text and credit below](../assets/shots/large-view-light.webp#only-light)
+![The large view of the second of three images, with its text and credit below](../assets/shots/large-view-dark.webp#only-dark)
+
+### The page Photos
+
+`/photos/` shows the images of all public posts, sorted by year.
+Each one leads to its post.
+Add **Photos** to a [menu](look.md#menus) so that readers find the page.
