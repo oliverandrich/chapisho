@@ -16,7 +16,7 @@ class SavedDetailsTest(EditorCase):
         self.panel = self.page.get_by_role("complementary", name="Details")
         self.page.get_by_role("banner").get_by_role("button", name="Details").click()
         # panel.js remembers it a moment later, and opens it again after a reload.
-        self.page.wait_for_function("() => sessionStorage.length > 0")
+        self.wait_until("() => sessionStorage.length > 0")
         self.state = self.page.locator("#save-state")
         self.problem = self.page.locator("#save-problem")
 

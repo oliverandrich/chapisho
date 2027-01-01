@@ -153,7 +153,9 @@ class SiteLookTest(BrowserTestCase):
             other.goto(f"{self.blog}/")
             expect(other.locator("#mark")).to_have_text("One")
             # The font of the theme comes from its new address.
-            other.wait_for_function("[...document.fonts].some((font) => font.status === 'loaded')")
+            self.wait_until(
+                "[...document.fonts].some((font) => font.status === 'loaded')", page=other
+            )
             expect(other.locator("body")).to_have_css("font-family", re.compile("Mulish"))
 
             upload(timeline="<p id=mark>Two</p>")

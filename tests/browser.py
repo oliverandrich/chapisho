@@ -154,6 +154,19 @@ class BrowserTestCase(StaticLiveServerTestCase):
     def url(self, path: str) -> str:
         return f"{self.live_server_url}{path}"
 
+    def wait_until(self, condition: str, page: Page | None = None) -> None:
+        """Wait until the JavaScript `condition` holds in the page.
+
+        page.wait_for_function() polls with eval(), which the policy of the pages blocks. It fails
+        only if its first look comes too early, so mostly on a slow computer.
+        """
+
+        page = page or self.page
+        end = time.monotonic() + 10
+        while not page.evaluate(condition):
+            self.assertLess(time.monotonic(), end, f"This never held: {condition}")
+            page.wait_for_timeout(50)
+
     def open_details(self) -> None:
         """Open the panel of the editor, unless it is still open after a form or a reload."""
 

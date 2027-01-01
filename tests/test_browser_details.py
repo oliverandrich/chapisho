@@ -37,7 +37,7 @@ class DetailsTest(EditorCase):
     def still(self) -> None:
         """Wait for the end of each movement."""
 
-        self.page.wait_for_function(
+        self.wait_until(
             "() => document.getAnimations().every((each) => each.playState !== 'running'"
             " || each.effect.getTiming().iterations === Infinity)"
         )

@@ -83,7 +83,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.goto(self.url("/studio/invite/#expired"))
         # Only the fragment changes, so the browser does not load the page again.
         page.evaluate("(hash) => { location.hash = hash }", link.partition("#")[2])
-        page.wait_for_function("!location.hash")
+        self.wait_until("!location.hash")
         page.get_by_role("button", name="Join with this account").click()
         page.wait_for_url(self.url("/studio/sites/ada/"))
 
