@@ -39,7 +39,7 @@ ssh you@server 'tar -C /opt/chapisho -cz .' > chapisho-settings.tar.gz
 
 `/data/pages` holds finished pages, which Chapisho writes again.
 
-The files contain secrets, so keep them where nobody else can read them.
+`.env` holds passwords, so keep the copies where only you can read them.
 
 These commands copy every image each time.
 With many images, a program such as [restic](https://restic.net) is a better choice, since it copies only what is new.
@@ -67,6 +67,7 @@ Then [start Caddy](../install/recommended.md#4-start-caddy).
 
 This restores the newest dump.
 What somebody wrote after it is missing.
+The dump holds no sessions, so everybody has to sign in again.
 About an hour later, **Failures** may list **Back up the database** as interrupted.
 The task was still running when it wrote the dump, so you can delete this entry.
 

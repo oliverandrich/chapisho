@@ -10,6 +10,7 @@ from datetime import timedelta
 from uuid import uuid4
 
 from django.conf import settings
+from django.contrib.sessions.models import Session
 from django.db import connection
 from django.tasks import task
 from django.utils import timezone
@@ -59,7 +60,9 @@ def delete_interrupted() -> None:
 
 def run_pg_dump(path: os.PathLike[str]) -> None:
     # The cache is an unlogged table, which a crash empties anyway.
-    options = ["--format=custom", "--no-unlogged-table-data"]
+    # Whoever has a dump could act as somebody whose session it holds.
+    sessions = f"--exclude-table-data={Session._meta.db_table}"
+    options = ["--format=custom", "--no-unlogged-table-data", sessions]
     # Those of psql, which pg_dump takes too. The password is in `env`, since everybody on a
     # computer can read the arguments of a process.
     (_psql, *arguments), env = connection.client.settings_to_cmd_args_env(

@@ -11,6 +11,7 @@ from unittest import mock
 
 import psycopg
 from django.conf import settings
+from django.contrib.sessions.backends.db import SessionStore
 from django.db import connection
 from django.db.backends.postgresql.client import DatabaseClient
 from django.test import SimpleTestCase, TransactionTestCase, override_settings
@@ -138,6 +139,7 @@ class RestoreTest(BackupCase, TransactionTestCase):
     def test_a_restored_dump_holds_everything(self):
         site = Site.objects.create(name="Ada", slug="ada")
         post = make_entry(Post, site=site, title="Grüße vom Meer")
+        SessionStore().create()
 
         backups.write_backup.call()
         (dump,) = self.root.iterdir()
@@ -159,6 +161,10 @@ class RestoreTest(BackupCase, TransactionTestCase):
 
             extension = restored.execute("SELECT 1 FROM pg_extension WHERE extname = 'pg_trgm'")
             self.assertEqual(extension.fetchall(), [(1,)])
+
+            # Whoever has the dump could use them to act as somebody who is signed in.
+            sessions = restored.execute("SELECT count(*) FROM django_session")
+            self.assertEqual(sessions.fetchall(), [(0,)])
 
             count = "SELECT count(*) FROM django_migrations"
             applied = restored.execute(count).fetchall()
