@@ -39,6 +39,7 @@ import {
     sendImage,
 } from "./images.mjs";
 import { pickImages } from "./picker.mjs";
+import { makeSortable } from "./sorting.mjs";
 import { pageUrl } from "./toolbar.mjs";
 
 const SOFT = "bg-zinc-100 dark:bg-zinc-800";
@@ -550,7 +551,6 @@ export class GalleryNode extends Block {
             caption,
         );
 
-        let dragged = null;
         const reorder = (from, to) =>
             change(editor, key, (node) => {
                 const images = [...node.__images];
@@ -618,23 +618,6 @@ export class GalleryNode extends Block {
             // The share of a row follows the aspect ratio, so all images of a row get the same height.
             cell.style.flexGrow = String(item.width / item.height || 1);
             cell.style.flexBasis = `${Math.round((item.width / item.height || 1) * 180)}px`;
-            image.addEventListener("dragstart", (event) => {
-                event.stopPropagation();
-                dragged = index;
-            });
-            image.addEventListener("dragend", () => {
-                dragged = null;
-            });
-            cell.addEventListener("dragover", (event) => {
-                if (dragged !== null) event.preventDefault();
-            });
-            cell.addEventListener("drop", (event) => {
-                if (dragged === null) return;
-                event.preventDefault();
-                event.stopPropagation();
-                reorder(dragged, index);
-                dragged = null;
-            });
             return cell;
         };
 
@@ -642,6 +625,11 @@ export class GalleryNode extends Block {
         let edits = [];
         let arrows = [];
         let drawn = null;
+        makeSortable(rows, (from, to) => {
+            // The buttons of a moved tile still have its old place, so all are drawn again.
+            drawn = null;
+            reorder(from, to);
+        });
         return (node) => {
             const pending = uploads.get(key);
             const unknown = { src: "", width: 3, height: 2 };
