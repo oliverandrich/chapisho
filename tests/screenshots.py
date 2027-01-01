@@ -11,6 +11,7 @@ from datetime import timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import Any
+from unittest import mock
 from urllib.parse import urlsplit
 
 from django.conf import settings
@@ -23,13 +24,15 @@ from PIL import Image as Pillow
 from playwright.sync_api import FloatRect, ViewportSize, expect
 from playwright.sync_api import Page as BrowserPage
 
-from chapisho import site_icon
+from chapisho import connections, site_icon
 from chapisho.models import (
     Domain,
     EntryVersion,
     Folder,
     Image,
     Link,
+    MastodonAccount,
+    MastodonStatus,
     Membership,
     Mention,
     Page,
@@ -38,6 +41,7 @@ from chapisho.models import (
     Site,
     Tag,
     User,
+    status_source,
 )
 from chapisho.versions import record
 from tests.browser import BrowserTestCase
@@ -62,6 +66,18 @@ PICTURES_LOADED = """() => Promise.all([
         .filter((image) => !image.complete)
         .map((image) => new Promise((resolve) => image.addEventListener("load", resolve))),
 ])"""
+
+# The test server has another port each time, which no blog of a reader has.
+REAL_ADDRESSES = """() => {
+    const texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    while (texts.nextNode()) {
+        const text = texts.currentNode;
+        const shown = text.data
+            .replace(/http:\\/\\/tide\\.localhost:\\d+/g, "https://tide.example")
+            .replace(/tide\\.localhost/g, "tide.example");
+        if (shown !== text.data) text.data = shown;
+    }
+}"""
 
 
 def lighthouse(w: int, h: int) -> str:
@@ -363,30 +379,44 @@ class Screenshots(BrowserTestCase):
 
     def add_reactions(self) -> None:
         now = timezone.now()
+        server = "social.example"
+        # The blog shows the numbers and the link to Mastodon only for a shared post.
+        shared = MastodonStatus.objects.create(
+            site=self.site,
+            post=self.lamp,
+            server=server,
+            username="tide",
+            status_id="100",
+            url=f"https://{server}/@tide/100",
+        )
         replies = (
             (
                 "Ida Brandt",
                 "ida",
                 "Tell them to bring good shoes. The stairs are steep near the top.",
+                "",
             ),
-            ("Mateo Ruiz", "mateo", "Nine seconds! I have counted eight for thirty years."),
+            ("Low Tide", "tide", "Thank you, we will put that on the sign.", "1"),
+            ("Mateo Ruiz", "mateo", "Nine seconds! I have counted eight for thirty years.", ""),
         )
-        for number, (name, person, words) in enumerate(replies):
-            address = f"https://social.example/@{person}"
+        for number, (name, person, words, answered) in enumerate(replies, start=1):
+            address = f"https://{server}/@{person}"
             Mention.objects.create(
                 site=self.site,
                 post=self.lamp,
                 origin=Mention.Origin.MASTODON,
                 kind=Mention.Kind.REPLY,
                 status=Mention.Status.SHOWN,
-                source=f"{number + 1}",
-                url=f"{address}/{number + 1}",
-                host="social.example",
-                person=f"@{person}@social.example",
+                source=status_source(server, str(number)),
+                answers=status_source(server, answered) if answered else "",
+                url=f"{address}/{number}",
+                host=server,
+                person=f"@{person}@{server}",
+                is_own=person == "tide",
                 author_name=name,
                 author_url=address,
                 text=words,
-                published_at=now - timedelta(hours=9 - number * 4),
+                published_at=now - timedelta(hours=9 - number * 2),
             )
         for number in range(3, 12):
             Mention.objects.create(
@@ -395,9 +425,9 @@ class Screenshots(BrowserTestCase):
                 origin=Mention.Origin.MASTODON,
                 kind=Mention.Kind.LIKE if number % 3 else Mention.Kind.REPOST,
                 status=Mention.Status.SHOWN,
-                source=f"{number}",
-                host="social.example",
-                person=f"@{number}@social.example",
+                source=f"{shared.source}/people#{number}",
+                host=server,
+                person=f"@{number}@{server}",
                 published_at=now,
             )
 
@@ -670,9 +700,7 @@ class Screenshots(BrowserTestCase):
         page = self.studio(ViewportSize(width=1200, height=860))
         page.goto(f"{self.live_server_url}/studio/sites/tide/series/{series.pk}/")
         expect(page.get_by_role("heading", name="Posts of the series")).to_be_visible()
-        # The test server has another port each time, which no blog of a reader has.
-        address = page.get_by_role("link", name="/series/history/")
-        address.evaluate("(link) => { link.textContent = 'https://tide.example/series/history/' }")
+        page.evaluate(REAL_ADDRESSES)
         self.shoot(page, "series")
 
         blog = self.new_page(viewport=DESK, device_scale_factor=2)
@@ -714,6 +742,83 @@ class Screenshots(BrowserTestCase):
                 # The server draws the card and links the preview after the page.
                 page.wait_for_load_state("networkidle")
                 self.shoot(page, f"settings-{name}")
+
+    def test_mastodon(self):
+        """The studio with a connected account, as docs/guide/reactions.md shows it."""
+
+        server = "social.example"
+        MastodonAccount.objects.create(
+            site=self.site, server=server, username="tide", url=f"https://{server}/@tide"
+        )
+        # The server would be asked otherwise.
+        self.enterContext(mock.patch.object(connections, "allows_credit", return_value=False))
+        self.add_waiting_reactions(server)
+        page = self.studio(ViewportSize(width=1200, height=800))
+
+        page.goto(f"{self.live_server_url}{reverse('mastodon_settings', args=['tide'])}")
+        page.wait_for_load_state("networkidle")
+        page.evaluate(REAL_ADDRESSES)
+        self.shoot(page, "mastodon-settings")
+
+        page.goto(f"{self.live_server_url}{reverse('mentions', args=['tide'])}")
+        expect(page.get_by_text("Nine seconds!")).to_be_visible()
+        self.shoot(page, "reactions-waiting")
+
+        page.get_by_role("button", name="Answer", exact=True).first.click()
+        page.get_by_role("textbox", name="Answer @").fill(
+            "Thank you, we will put that on the sign."
+        )
+        page.wait_for_load_state("networkidle")
+        self.shoot(page, "reactions-answer")
+
+        page.set_viewport_size(ViewportSize(width=1200, height=1400))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{self.waiting.pk}/")
+        page.get_by_role("banner").get_by_role("button", name="Details").click()
+        section = page.get_by_role("region", name="Mastodon")
+        expect(section.get_by_text("/ 500")).to_be_visible()
+        page.evaluate(REAL_ADDRESSES)
+        # The bar with the buttons covers the end of the panel.
+        section.evaluate("(section) => section.scrollIntoView({ block: 'center' })")
+        area = section.bounding_box()
+        assert area
+        clip = FloatRect(
+            x=area["x"] - 20, y=area["y"], width=area["width"] + 40, height=area["height"] + 16
+        )
+        self.shoot(page, "mastodon-details", clip)
+
+    def add_waiting_reactions(self, server: str) -> None:
+        now = timezone.now()
+        replies = (
+            ("Mateo Ruiz", "mateo", "Nine seconds! I have counted eight for thirty years."),
+            ("Ida Brandt", "ida", "Tell them to bring good shoes. The stairs are steep."),
+        )
+        for number, (name, person, words) in enumerate(replies, start=1):
+            Mention.objects.create(
+                site=self.site,
+                post=self.lamp,
+                origin=Mention.Origin.MASTODON,
+                kind=Mention.Kind.REPLY,
+                status=Mention.Status.WAITING,
+                source=status_source(server, str(number)),
+                url=f"https://{server}/@{person}/{number}",
+                host=server,
+                person=f"@{person}@{server}",
+                author_name=name,
+                text=words,
+                published_at=now,
+            )
+        Mention.objects.create(
+            site=self.site,
+            post=self.lamp,
+            origin=Mention.Origin.WEBMENTION,
+            status=Mention.Status.WAITING,
+            source="https://lights.example/north/",
+            url="https://lights.example/north/",
+            host="lights.example",
+            author_name="Noor Haddad",
+            title="Every lighthouse that lets you in",
+            published_at=now,
+        )
 
     def surroundings(self, page: BrowserPage) -> FloatRect:
         """The middle block of a text with the lines above and below it."""
@@ -763,7 +868,8 @@ class Screenshots(BrowserTestCase):
         page.goto(self.blog())
         self.shoot(page, "blog")
         page.get_by_role("link", name="The lamp room is open on Sundays").first.click()
-        page.locator("#mentions").scroll_into_view_if_needed()
+        reactions = page.get_by_role("region", name="Reactions")
+        reactions.evaluate("(section) => section.scrollIntoView({ block: 'center' })")
         self.shoot(page, "reactions")
 
         phone = self.new_page(viewport=PHONE, device_scale_factor=2)

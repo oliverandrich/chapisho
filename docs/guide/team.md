@@ -45,8 +45,16 @@ It is off at first.
 With it, each author also has a page at `/author/<address>/` with their posts and a feed.
 You set the address in your profile.
 
-If you link your Mastodon account in your profile, Mastodon can mark your author page and the blog as verified.
-The profile lists the addresses to enter there.
+## Your name on Mastodon
+
+Add your Mastodon account to the links in your profile.
+On a blog that shows authors, Mastodon can then do two things:
+
+- **Name you below links to your posts.**
+  Your account has to allow the domain of the blog first.
+- **Mark your author page and the blog as verified** in your profile on Mastodon.
+
+Your profile in Chapisho lists the domains and addresses to enter on Mastodon.
 
 ## Passkeys
 
