@@ -105,6 +105,8 @@ class SiteLookTest(BrowserTestCase):
     def assert_readable(self, page: BrowserPage) -> None:
         """The date has the chosen yellow in a tone that fits the background."""
 
+        # A new tab may still wait for its styles.
+        page.wait_for_load_state()
         date = page.locator("main time")
         tones = set()
         for scheme in ("light", "dark"):

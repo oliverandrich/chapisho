@@ -30,6 +30,8 @@ class ContributorToReaderTest(BrowserTestCase):
         self.sign_in(user)
         self.page.goto(self.url("/studio/sites/ada/"))
         self.page.get_by_role("navigation").get_by_role("link", name="Posts").click()
+        # The overview before it shows the same posts.
+        expect(self.page.get_by_role("heading", name="Posts", exact=True)).to_be_visible()
 
     def test_the_texts_of_a_published_image_are_locked(self):
         image = stored_image(self.site, self.contributor, image_file((900, 600)))
@@ -205,7 +207,8 @@ class ContributorToReaderTest(BrowserTestCase):
         # The contributor still sees the post and the image, but no longer changes them.
         self.open_posts(self.contributor)
         expect(self.page.get_by_text("Our summer")).to_be_visible()
-        expect(self.page.get_by_role("link", name="Our summer")).to_have_count(0)
+        expect(self.page.get_by_role("link", name="View Our summer on the blog")).to_be_visible()
+        expect(self.page.locator(f"main a[href*='/posts/{post.pk}/']")).to_have_count(0)
         self.page.get_by_role("navigation").get_by_role("link", name="Media").click()
         expect(self.page.get_by_text("In use: 1")).to_be_visible()
         self.page.get_by_role("checkbox").check()

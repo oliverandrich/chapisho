@@ -301,17 +301,18 @@ class CustomHtmlTest(EditorCase):
         """
         post = self.holding(f"<output></output><script>{script}</script>")
         # In Firefox, Playwright reads a frame as if somebody had clicked there. A click may lead
-        # away, so the page tells the result.
+        # away, so the page tells the result. It is an attribute, since wait_for_function() polls
+        # with eval(), which the policy blocks.
         self.page.add_init_script("""
             addEventListener("message", ({ data }) => {
-                if (typeof data === "string" && data.endsWith("done")) window.told = data;
+                if (typeof data === "string" && data.endsWith("done"))
+                    document.documentElement.dataset.told = data;
             });
         """)
         with self.settings(SITE_URL=self.live_server_url.replace("localhost", "ada.localhost")):
             self.read(post)
             address = self.page.url
-            self.page.wait_for_function("window.told")
-            self.assertEqual(self.page.evaluate("window.told"), "done")
+            expect(self.page.locator("html")).to_have_attribute("data-told", "done")
         self.assertEqual(self.page.url, address)
         # WebKit counts the refused request to the studio as one.
         self.csp_violations.clear()
