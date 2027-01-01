@@ -3664,3 +3664,11 @@ msgstr "Copyright"
 #: chapisho/models.py
 msgid "Stands after the © at the end of each page. If empty, the name stands there."
 msgstr "Steht am Ende jeder Seite hinter dem ©. Ist es leer, steht dort der Name."
+
+#: chapisho/templates/studio/bluesky_settings.html
+msgid "Coming soon: sharing posts on Bluesky and showing the replies on your blog, as for Mastodon."
+msgstr "Kommt bald: Beiträge auf Bluesky teilen und die Antworten auf deinem Blog zeigen, wie bei Mastodon."
+
+#: chapisho/templates/studio/bluesky_settings.html
+msgid "Posts from Bluesky can stand in your texts already. Paste the link of one into an empty line."
+msgstr "Beiträge von Bluesky kannst du jetzt schon in deine Texte einbetten. Füge dafür den Link in eine leere Zeile ein."

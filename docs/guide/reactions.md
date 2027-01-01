@@ -11,7 +11,7 @@ Instead, it connects your blog with the places where people already talk about i
 | --- | --- |
 | **Mastodon** | Shares your posts there, and shows the replies, likes and shares below them. You can answer from the studio. |
 | **[Webmentions](#webmentions)** | Messages between blogs about links. Your blog shows who links to your posts and pages, and tells other blogs when you link to them. |
-| **Bluesky** | Coming very soon: sharing posts and showing replies, as for Mastodon. |
+| **Bluesky** | Coming soon: sharing posts and showing replies, as for Mastodon. |
 
 Posts from Mastodon, Bluesky and X can also [stand in your text](embeds.md) as cards.
 That needs no connected account.

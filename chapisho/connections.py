@@ -10,7 +10,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.crypto import constant_time_compare
 from django.utils.text import slugify
 from django.utils.translation import gettext as _
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_safe
 from django_htmx.http import HttpResponseClientRedirect
 
 from chapisho.addresses import entry_path
@@ -53,6 +53,14 @@ def mastodon_settings(request: HttpRequest, access: Access) -> HttpResponse:
         "is_refused": bool(account and account.is_refused) or refused.exists(),
     }
     return site_page(request, access, "studio/mastodon_settings.html", context)
+
+
+@site_view(Right.CHANGE_SITE)
+@require_safe
+def bluesky_settings(request: HttpRequest, access: Access) -> HttpResponse:
+    """Only an announcement so far."""
+
+    return site_page(request, access, "studio/bluesky_settings.html", {})
 
 
 def credit_context(account: MastodonAccount | None) -> dict[str, str]:

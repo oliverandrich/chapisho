@@ -155,6 +155,7 @@ site_urlpatterns = [
     ),
     path("settings/mastodon/default/", connections.mastodon_default, name="mastodon_default"),
     path("settings/mastodon/credit/", connections.mastodon_credit, name="mastodon_credit"),
+    path("settings/bluesky/", connections.bluesky_settings, name="bluesky_settings"),
     path("posts/<int:pk>/mastodon/", connections.mastodon_preview, name="mastodon_preview"),
     path("settings/domains/", studio.domain_settings, name="domain_settings"),
     path("settings/domains/add/", studio.add_domain, name="add_domain"),

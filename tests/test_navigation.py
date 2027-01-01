@@ -47,7 +47,7 @@ class NavigationTest(WritingCase):
                 ("Password", "settings/access/"),
                 ("AI bots", "settings/ai-bots/"),
             ],
-            "Networks": [("Mastodon", "settings/mastodon/")],
+            "Networks": [("Mastodon", "settings/mastodon/"), ("Bluesky", "settings/bluesky/")],
         }
         for section, pages in sections.items():
             for page, path in pages:
@@ -64,6 +64,17 @@ class NavigationTest(WritingCase):
                     names = re.findall(r">([^<>]+)</a></li>", opened[0])
                     self.assertEqual(names, [name for name, _url in pages])
                     self.assertEqual(re.findall(r'"page">([^<]+)<', found), [page])
+
+    def test_the_page_for_bluesky_is_for_admins_and_has_nothing_to_send(self):
+        self.sign_in(Role.ADMIN)
+        response = self.client.get("/studio/sites/ada/settings/bluesky/")
+        self.assertContains(response, "Coming soon")
+        main = response.text.partition("<main")[2].partition("</main>")[0]
+        self.assertNotIn("<form", main)
+
+        self.sign_in(Role.EDITOR)
+        response = self.client.get("/studio/sites/ada/settings/bluesky/")
+        self.assertEqual(response.status_code, 403)
 
     def test_no_group_without_a_page(self):
         self.sign_in(Role.AUTHOR)

@@ -84,7 +84,10 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
             (_("Password"), "access_settings"),
             (_("AI bots"), "ai_settings"),
         ],
-        "mastodon_settings": [("Mastodon", "mastodon_settings")],
+        "mastodon_settings": [
+            ("Mastodon", "mastodon_settings"),
+            ("Bluesky", "bluesky_settings"),
+        ],
     }
 
     def address(name: str) -> str:
