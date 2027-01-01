@@ -28,6 +28,7 @@ from chapisho.models import (
 )
 from tests.test_crossposting import HOST, Server, SharingCase
 from tests.test_writing import Role
+from tests.utils import SHIPPED_THEMES
 
 Kind, Status = Mention.Kind, Mention.Status
 EVE = "@eve@other.example"
@@ -654,7 +655,7 @@ class DisplayTest(ReactionCase):
         network = {"name": "Mastodon", "url": url, "likes": 2, "reposts": 1}
         self.assertEqual(found["networks"], [network])
         self.assertEqual((found["likes"], found["reposts"]), ([], []))
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 html = self.page(theme)
                 self.assertIn("2 likes, 1 share on Mastodon", html)
@@ -697,7 +698,7 @@ class DisplayTest(ReactionCase):
         self.server.reply("ada", "Thanks", to=first)
         self.show()
         avatar = Avatar.objects.get(person=EVE)
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 html = self.page(theme)
                 self.assertIn(f'src="{avatar.file.url}"', html)
@@ -715,7 +716,7 @@ class DisplayTest(ReactionCase):
         found = {each["name"]: each["on"] for each in self.found_data()["replies"]}
         # The host stands there as the name already.
         self.assertEqual(found, {"Eve": "Mastodon", "Bob": "bob.example", "cleo.example": ""})
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 html = self.page(theme)
                 self.assertIn(">on Mastodon<", html)
@@ -727,7 +728,7 @@ class DisplayTest(ReactionCase):
         first = self.server.reply("eve", "One", account=sender)
         self.server.reply("bob", "Two", to=first)
         self.show()
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 self.assertNotIn("<b>Eve", self.page(theme))
 

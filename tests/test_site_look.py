@@ -24,7 +24,7 @@ from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import single
-from tests.utils import image_file, without_classes
+from tests.utils import SHIPPED_THEMES, image_file, without_classes
 from model_bakery import baker
 from PIL import Image as Pillow
 
@@ -161,7 +161,7 @@ class CopyrightTest(LookCase):
         self.published()
         fields = {"name": "Ada & Co", "language": "en", "time_zone": "UTC"}
         lines = {"": "© Ada &amp; Co", " 2019–2027 <b>Ada ": "© 2019–2027 &lt;b&gt;Ada"}
-        for theme, line in product(("default", "plain"), lines):
+        for theme, line in product(SHIPPED_THEMES, lines):
             Site.objects.filter(pk=self.site.pk).update(theme=theme)
             with self.subTest(theme=theme, line=line):
                 self.assertRedirects(
@@ -199,7 +199,7 @@ class IconTest(LookCase):
         self.published(draft__title="Fog", slug="fog")
         self.assertNotContains(self.get(), 'rel="icon"')
         self.assertRedirects(self.upload(), SETTINGS)
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=name)
             for path in ("/", "/archive/", "/missing/"):
                 with self.subTest(name=name, path=path):

@@ -11,16 +11,19 @@ You upload it in the studio, so you need no access to the server.
 
 ## Change an existing theme
 
-The shortest way starts with one of the two themes of Chapisho.
+The shortest way starts with one of the themes of Chapisho.
 
-| Theme | Written with |
-| --- | --- |
-| Default | Tailwind CSS |
-| Plain | One plain CSS file |
+| Theme | Start page | Written with |
+| --- | --- | --- |
+| Default | Posts one below the other, with the date at the side | Tailwind CSS |
+| Microblog | A narrow column for short posts | Tailwind CSS |
+| Photos | A grid of pictures | Tailwind CSS |
+| Plain | Posts one below the other, as simple as possible | One plain CSS file |
 
 1. Open **Settings > Design > Look**, and download the theme.
 2. Unpack the ZIP file and open `theme.json`.
-   The theme is called `default-copy` or `plain-copy` there; give it a name of your own.
+   The theme is called `default-copy` there, or the same with the name of another one.
+   Give it a name of your own.
 3. Change the templates and styles.
 4. Pack the folder as a ZIP file and drop it on **Upload a theme**.
 5. Press **Preview** to see your blog in it, then **Use**.
@@ -70,6 +73,17 @@ The ZIP file may have 10 MB, and its content 30 MB in 300 files.
 ```
 
 It can also declare [settings](settings.md) that people change in the studio.
+
+A list of posts shows ten of them on each page.
+`posts_per_page` changes that to a number from 1 to 50, such as 12 for full rows of three:
+
+```json
+{
+    "name": "my-theme",
+    "posts_per_page": 12
+}
+```
+
 The name and description that the studio shows are in `locales`, as `theme_name` and `theme_description`.
 
 ## What a theme cannot do
@@ -101,10 +115,10 @@ Give it the theme that you downloaded and the address of this documentation as t
 ## License
 
 Chapisho itself is under the AGPL, but its themes are not.
-Default, Plain and the examples on these pages are under the MIT license.
+Default, Microblog, Photos, Plain and the examples on these pages are under the MIT license.
 
 - A theme that you write for Chapisho may stand under any license, and you can sell it.
-  That holds too if you start with one of the two themes.
+  That holds too if you start with one of these themes.
 - A copy of them brings a `LICENSE` file.
   Keep its text in your theme, and put your own license beside it.
 - The font Mulish of the default theme is under the SIL Open Font License, and stays so in your copy.

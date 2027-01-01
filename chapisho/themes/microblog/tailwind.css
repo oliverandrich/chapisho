@@ -1,0 +1,535 @@
+/* SPDX-License-Identifier: MIT */
+
+/* Tailwind compiles this file to assets/tailwind.css. The templates hold the classes of what they
+   show themselves. The rules below are for the HTML of the posts, which is the same for each theme
+   and names only what something is, such as a "quote". */
+@import "tailwindcss" source(none);
+@source "./templates";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, sans-serif;
+
+  /* Each color has a light and a dark value, so no class needs the variant "dark". */
+  --color-back: light-dark(var(--color-white), var(--color-zinc-900));
+  --color-soft: light-dark(var(--color-zinc-50), var(--color-zinc-800));
+  --color-line: light-dark(var(--color-zinc-200), var(--color-zinc-700));
+  --color-strong: light-dark(var(--color-zinc-900), var(--color-zinc-50));
+  --color-body: light-dark(var(--color-zinc-700), var(--color-zinc-300));
+  --color-quiet: light-dark(var(--color-zinc-500), var(--color-zinc-400));
+  /* The setting "accent" of theme.json. The fallbacks are its default. */
+  --color-accent: light-dark(var(--setting-accent-light, #0f766e), var(--setting-accent-dark, #5eead4));
+  --color-problem: light-dark(var(--color-red-700), var(--color-red-300));
+}
+
+/* As wide as the text, with some space at the sides of a phone. */
+@utility column {
+  @apply mx-auto w-[calc(100%-3rem)] max-w-152;
+}
+
+@layer base {
+  /* Not in layout.liquid, since an HTML block with a script stands in a page of its own. It loads
+     this file, but shows no template. */
+  html {
+    @apply scheme-light-dark;
+  }
+  body {
+    @apply bg-back font-sans text-base/relaxed text-body sm:text-lg/relaxed;
+  }
+
+  /* Whoever writes HTML of their own expects the margins and sizes that a browser gives it.
+     The layer "components" comes later, so its rules for elements apply here too.
+     Inside of a drawing, "revert" would also drop attributes such as font-size. */
+  .custom-html *:not(svg *) {
+    margin: revert;
+    border: revert;
+    border-collapse: revert;
+    border-radius: revert;
+    padding: revert;
+    background-color: revert;
+    color: revert;
+    display: revert;
+    font: revert;
+    inset: revert;
+    letter-spacing: revert;
+    list-style: revert;
+    opacity: revert;
+    position: revert;
+    text-decoration: revert;
+    vertical-align: revert;
+  }
+}
+
+/* Elements, wherever they stand. */
+@layer components {
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-bold tracking-tight text-balance text-strong;
+  }
+  h1 {
+    @apply text-2xl/tight sm:text-3xl/tight;
+  }
+  h2 {
+    @apply text-2xl/tight;
+  }
+  h3 {
+    @apply text-xl/tight;
+  }
+  h4, h5, h6 {
+    @apply text-lg/tight;
+  }
+  a {
+    @apply text-accent underline decoration-1 underline-offset-3;
+  }
+  a:focus-visible {
+    @apply rounded-xs outline-2 outline-offset-3 outline-accent;
+  }
+  img {
+    @apply block h-auto max-w-full;
+  }
+  strong {
+    @apply text-strong;
+  }
+  ul, ol {
+    @apply pl-6 marker:text-quiet;
+  }
+  ul {
+    @apply list-disc;
+  }
+  ol {
+    @apply list-decimal;
+  }
+  hr {
+    @apply my-8 border-0 border-t border-line;
+  }
+  summary {
+    @apply cursor-pointer;
+  }
+  blockquote {
+    @apply m-0 space-y-4 border-l-3 border-accent pl-5 text-lg/relaxed text-strong sm:text-xl/relaxed;
+  }
+  pre {
+    @apply overflow-x-auto rounded-xl border border-line bg-soft px-5 py-4 font-mono text-sm/relaxed;
+  }
+  :not(pre) > code {
+    @apply rounded-sm bg-soft px-1.5 py-0.5 font-mono text-[0.875em];
+  }
+  mark {
+    @apply rounded-xs bg-[light-dark(var(--color-amber-100),var(--color-amber-900))] px-0.5 text-strong;
+  }
+  mark :is(strong, code) {
+    @apply bg-transparent text-inherit;
+  }
+  figure {
+    @apply m-0;
+  }
+  figure img {
+    @apply rounded-xl;
+  }
+  figcaption {
+    @apply mt-3 text-center text-sm text-quiet;
+  }
+  .credit {
+    @apply text-xs;
+  }
+  .credit a {
+    @apply text-inherit hover:text-accent;
+  }
+  /* The icon "tag" of Lucide. As a mask it takes the color of the text. */
+  [rel="tag"]::before {
+    @apply mr-1 inline-block size-[1em] bg-current align-[-0.125em];
+    content: "";
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12.586 2.586A2 2 0 0 0 11.172 2H4a2 2 0 0 0-2 2v7.172a2 2 0 0 0 .586 1.414l8.704 8.704a2.426 2.426 0 0 0 3.42 0l6.58-6.58a2.426 2.426 0 0 0 0-3.42z'/%3E%3Ccircle cx='7.5' cy='7.5' r='.5' fill='black'/%3E%3C/svg%3E") center / contain no-repeat;
+  }
+}
+
+/* The page of a post, and the places of its blocks. */
+@layer components {
+  .entry {
+    @apply grid border-t border-line pt-7 sm:border-t-0 sm:pt-2;
+    grid-template-columns: [full-start] minmax(1.5rem, 1fr) [wide-start] minmax(0, 8rem) [text-start] min(100% - 3rem, 38rem) [text-end] minmax(0, 8rem) [wide-end] minmax(1.5rem, 1fr) [full-end];
+  }
+  .entry > *, .e-content > * {
+    @apply mb-6 min-w-0 wrap-anywhere;
+    grid-column: text;
+  }
+  /* The lists of posts are closer. */
+  .h-feed .e-content > * {
+    @apply mb-4 last:mb-0;
+  }
+  .entry > .wide {
+    grid-column: wide;
+  }
+  /* Its blocks are as wide as the columns, but no part of the grid, since the text flows around a
+     box. A margin at the top would join the one above, so blocks with one have a padding instead. */
+  .entry > .e-content {
+    --text: max(1.5rem, (100% - 38rem) / 2);
+    --wide: max(1.5rem, (100% - 54rem) / 2);
+    @apply mb-0;
+    grid-column: full;
+  }
+  .entry > .e-content > * {
+    @apply mx-(--text);
+  }
+  .entry > .e-content > .wide {
+    @apply mx-(--wide);
+  }
+  .entry > .e-content > .full {
+    @apply mx-0;
+  }
+  .entry > .e-content > :is(h2, h3, h4, h5, h6, figure:not(.quote), pre, hr, .infobox, .series, .custom-html) {
+    @apply clear-both;
+  }
+  .entry > .e-content > h2 {
+    @apply mb-3 pt-6;
+  }
+  .entry > .e-content > :is(h3, h4, h5, h6) {
+    @apply mb-2 pt-4;
+  }
+  .entry > .e-content > hr {
+    @apply my-8;
+  }
+  .entry > .cover {
+    @apply mt-3 mb-9;
+  }
+  .entry > .e-content > figure:not(.quote) {
+    @apply mb-9 pt-3;
+  }
+  .entry > .e-content > :is(.left, .right) {
+    @apply md:mt-2 md:w-75;
+  }
+  .entry > .e-content > .left {
+    @apply md:float-left md:mr-8 md:ml-(--wide);
+  }
+  .entry > .e-content > .right {
+    @apply md:float-right md:mr-(--wide) md:ml-8;
+  }
+  /* As wide as the space beside the box, so that their markers and lines stand there too. */
+  .entry > .e-content > .left ~ :is(ul, ol, blockquote, .quote) {
+    @apply md:flow-root;
+  }
+
+  /* A link. Its title is the start of its text, unless that starts with an image or a list. */
+  .run-in > :is(h1, h2), .run-in > .e-content, .run-in > .e-content > p:first-child {
+    @apply inline;
+  }
+  .run-in > :is(h1, h2) {
+    @apply text-[length:inherit] leading-[inherit] font-bold tracking-normal;
+  }
+  .run-in > :is(h1, h2):has(+ .e-content > p:first-child)::after {
+    @apply font-normal content-['_–_'];
+  }
+  .run-in > .e-content > p:first-child + * {
+    @apply mt-4;
+  }
+  .run-in > .e-content > :last-child {
+    @apply mb-0;
+  }
+}
+
+/* The blocks of the editor. */
+@layer components {
+  .quote {
+    @apply border-l-3 border-accent pl-5;
+  }
+  /* The line at the side stands beside the quote and its source. */
+  .quote > blockquote {
+    @apply border-0 pl-0;
+  }
+  .quote > figcaption {
+    @apply text-left before:content-['—_'];
+  }
+
+  .infobox, .series {
+    @apply rounded-xl border border-line bg-soft px-5 py-4 text-base/relaxed;
+  }
+  .infobox {
+    @apply space-y-3;
+  }
+  .infobox > h3 {
+    @apply mt-5 mb-1 text-lg first:mt-0;
+  }
+  .series > p {
+    @apply text-quiet;
+  }
+  .series > p > a {
+    @apply font-bold text-strong no-underline hover:text-accent;
+  }
+  .series > ol {
+    @apply mt-2;
+  }
+  .series [aria-current] {
+    @apply font-semibold text-strong;
+  }
+
+  /* A small image keeps the size in its attributes. "w-auto" would take that of "sizes". */
+  :is(.image, .cover, .gallery) img {
+    @apply mx-auto;
+  }
+  figure:where(:not(.image, .cover, .gallery)) img {
+    @apply w-full;
+  }
+  .full img {
+    @apply rounded-none;
+  }
+  .gallery > div {
+    @apply grid grid-cols-3 gap-2.5;
+  }
+  .gallery > div:has(> :nth-child(2):last-child) {
+    @apply grid-cols-2;
+  }
+  /* In rows of three, one image would stand alone in the last one. */
+  .gallery > div:has(> :nth-child(3n + 4):last-child) {
+    @apply sm:grid-cols-4;
+  }
+  .gallery > div:has(> :nth-child(4):last-child) {
+    @apply max-sm:grid-cols-2;
+  }
+  .gallery > div:has(> :only-child) {
+    @apply block;
+  }
+  .gallery > div:has(> :nth-child(2)) img {
+    @apply aspect-square w-full object-cover;
+  }
+
+  .code-keyword {
+    @apply text-accent;
+  }
+  .code-comment {
+    @apply text-quiet italic;
+  }
+  .code-string, .code-inserted {
+    @apply text-[light-dark(var(--color-green-800),var(--color-green-300))];
+  }
+  .code-number {
+    @apply text-[light-dark(var(--color-orange-800),var(--color-orange-300))];
+  }
+  .code-name {
+    @apply text-[light-dark(var(--color-blue-700),var(--color-blue-300))];
+  }
+  .code-attribute {
+    @apply text-[light-dark(var(--color-teal-700),var(--color-teal-300))];
+  }
+  .code-deleted {
+    @apply text-problem;
+  }
+
+  /* Pele draws the diagrams and reads their colors from these variables. */
+  .diagram {
+    --pele-font: var(--font-sans);
+    --pele-bg: var(--color-back);
+    --pele-fg: var(--color-strong);
+    --pele-muted: var(--color-quiet);
+    --pele-line: light-dark(var(--color-zinc-400), var(--color-zinc-500));
+    --pele-surface: var(--color-soft);
+    --pele-surface-alt: light-dark(var(--color-zinc-100), var(--color-zinc-900));
+    --pele-border: light-dark(var(--color-zinc-300), var(--color-zinc-600));
+    --pele-accent: var(--color-accent);
+    --pele-critical: var(--color-problem);
+    --pele-radius: var(--radius-lg);
+    --pele-series-1: light-dark(var(--color-pink-700), var(--color-pink-400));
+    --pele-series-2: light-dark(var(--color-indigo-700), var(--color-indigo-300));
+    --pele-series-3: light-dark(var(--color-teal-700), var(--color-teal-300));
+    --pele-series-4: light-dark(var(--color-amber-700), var(--color-amber-300));
+    --pele-series-5: light-dark(var(--color-sky-700), var(--color-sky-300));
+    --pele-series-6: light-dark(var(--color-purple-700), var(--color-purple-300));
+    --pele-series-7: light-dark(var(--color-lime-700), var(--color-lime-300));
+    --pele-series-8: light-dark(var(--color-zinc-600), var(--color-zinc-300));
+  }
+}
+
+/* Chapisho shows the images of a post large and reads these variables. */
+@layer components {
+  .lightbox {
+    --lightbox-background: var(--color-zinc-950);
+    --lightbox-text: var(--color-zinc-100);
+    --lightbox-quiet: var(--color-zinc-400);
+    --lightbox-button: --alpha(var(--color-zinc-800) / 70%);
+    --lightbox-button-hover: var(--color-zinc-700);
+    --lightbox-radius: var(--radius-lg);
+  }
+}
+
+/* The page of another site as a card. */
+@layer components {
+  .bookmark a {
+    @apply flex overflow-hidden rounded-xl border border-line text-inherit no-underline hover:border-accent max-sm:flex-col-reverse;
+  }
+  .bookmark a > span {
+    @apply grid min-w-0 flex-1 content-center gap-1.5 px-5 py-4;
+  }
+  .bookmark a:has(img) > span {
+    @apply sm:min-h-34;
+  }
+  .bookmark strong {
+    @apply text-base/snug;
+  }
+  .bookmark span > span {
+    @apply line-clamp-2 text-sm text-quiet;
+  }
+  /* The words set the height of the card, and the image fills it. */
+  .bookmark a > :is(picture, img) {
+    @apply relative w-full flex-none max-sm:aspect-1200/630 sm:w-9/25;
+  }
+  .bookmark img {
+    @apply rounded-none object-cover;
+  }
+  .bookmark picture img {
+    @apply absolute inset-0 size-full;
+  }
+}
+
+/* A video or the frame of another site. embeds.mjs puts the player in place of the image. */
+@layer components {
+  .video a {
+    @apply flex items-center gap-4 rounded-xl border border-line bg-soft p-5 text-strong no-underline hover:border-accent;
+  }
+  .video a::before {
+    @apply w-0 flex-none border-y-10 border-l-16 border-y-transparent border-l-accent content-[''];
+  }
+  .video a:has(img) {
+    @apply relative block overflow-hidden p-0;
+  }
+  .video a img {
+    @apply aspect-video rounded-none object-cover;
+  }
+  .video a:has(img) span {
+    @apply block px-5 py-3;
+  }
+  /* The play button: a disc and a triangle in the middle of the image. */
+  .video a:has(img)::before, .video a:has(img)::after {
+    @apply absolute inset-x-0 top-0 aspect-video w-auto border-0 content-[''];
+  }
+  .video a:has(img)::before {
+    background: radial-gradient(circle, rgb(0 0 0 / 0.65) 2.2rem, transparent calc(2.2rem + 1px));
+  }
+  .video a:has(img)::after {
+    @apply bg-white;
+    clip-path: polygon(calc(50% - 0.55rem) calc(50% - 0.95rem), calc(50% + 1.05rem) 50%, calc(50% - 0.55rem) calc(50% + 0.95rem));
+  }
+  .video small {
+    @apply mt-2 block text-sm text-quiet;
+  }
+  .video iframe {
+    @apply aspect-video h-auto w-full rounded-xl;
+  }
+  .video:is(.playing, .frame) a::before {
+    @apply content-none;
+  }
+  /* The title stays below the player, in one frame with it. */
+  .playing.video > a {
+    @apply block rounded-t-none border-t-0 px-5 py-3;
+  }
+  .playing.video iframe {
+    @apply rounded-b-none border border-b-0 border-line;
+  }
+  .video .overlay {
+    @apply flex aspect-video min-h-fit w-full flex-col items-center justify-center gap-3 rounded-xl border border-line bg-soft px-5 py-4 text-center wrap-anywhere;
+  }
+  .overlay button {
+    @apply cursor-pointer rounded-full bg-accent px-5 py-2 font-semibold text-back;
+  }
+  .overlay small {
+    @apply mt-0;
+  }
+  .video figcaption a {
+    @apply inline border-0 bg-transparent p-0 text-inherit underline;
+  }
+  .full.video :is(.overlay, a, iframe) {
+    @apply rounded-none border-x-0;
+  }
+  .full.video small {
+    @apply px-5;
+  }
+}
+
+/* The post of somebody else, or the frame with its original. */
+@layer components {
+  .social-post:not(:has(iframe)) {
+    @apply rounded-xl border border-line px-5 py-4;
+  }
+  /* The border needs the distance outside, unlike other figures. */
+  .entry > .e-content > figure.social-post:not(:has(iframe)) {
+    @apply mt-3 pt-4;
+  }
+  .social-post > p {
+    @apply leading-normal;
+  }
+  .social-post > p a {
+    @apply text-strong no-underline;
+  }
+  .social-post > p span {
+    @apply text-sm text-quiet;
+  }
+  .social-post > p:has(img) {
+    @apply grid grid-cols-[--spacing(11)_1fr] gap-x-3 leading-snug;
+  }
+  .social-post > p:has(img) > * {
+    @apply col-start-2;
+  }
+  .social-post > p:has(img) > :is(picture, img) {
+    @apply col-start-1 row-span-2 row-start-1;
+  }
+  .social-post > p img {
+    @apply size-11 rounded-full object-cover;
+  }
+  .social-post blockquote {
+    @apply border-0 pt-2 pl-0 text-[length:inherit] leading-[inherit] wrap-anywhere;
+  }
+  .social-post summary {
+    @apply pt-2 font-semibold;
+  }
+  .social-post .images {
+    @apply mt-3 grid grid-cols-2 gap-1.5;
+  }
+  .social-post .images img {
+    @apply aspect-4/3 size-full object-cover;
+  }
+  .social-post .images:has(> :nth-child(3):last-child) > :first-child {
+    @apply row-span-2;
+  }
+  .social-post .images:has(> :only-child) {
+    @apply block;
+  }
+  .social-post .images:has(> :only-child) img {
+    @apply aspect-auto size-auto;
+  }
+  .social-post .play {
+    @apply relative block w-fit;
+  }
+  .social-post .play > span {
+    @apply absolute bottom-3 left-3 rounded-md bg-black/75 px-2.5 text-sm/6 text-white;
+  }
+  /* Screen readers skip the triangle. */
+  .social-post .play > span::before {
+    content: "\25B6\FE0E\2002" / "";
+  }
+  .social-post .preview {
+    @apply mt-3 flex overflow-hidden rounded-xl border border-line leading-snug text-strong no-underline;
+  }
+  .social-post .preview img {
+    @apply h-full min-h-20 w-30 rounded-none object-cover;
+  }
+  .social-post .preview > span {
+    @apply grid min-w-0 content-center px-4 py-2.5;
+  }
+  .social-post .preview span span {
+    @apply text-sm text-quiet;
+  }
+  .social-post > figcaption {
+    @apply flex flex-wrap justify-between gap-x-4 gap-y-1 text-left;
+  }
+  .social-post iframe {
+    @apply w-full max-w-150;
+  }
+  .social-post iframe + figcaption {
+    @apply max-w-150;
+  }
+  .social-post small {
+    @apply text-[length:inherit];
+  }
+  .social-post figcaption a {
+    @apply text-inherit;
+  }
+  .social-post button {
+    @apply cursor-pointer text-accent hover:underline;
+  }
+}

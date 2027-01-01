@@ -15,6 +15,7 @@ from chapisho.outbound import Answer
 from tests.test_blog import DAY, BlogCase
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role
+from tests.utils import SHIPPED_THEMES
 
 URL = "https://eve.example/walk/"
 
@@ -109,7 +110,7 @@ class ShownTest(BlogCase):
         self.site.save()
 
     def test_other_sites_read_the_kind(self):
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             self.theme(theme)
             for kind, name in (
                 ("reply", "in-reply-to"),
@@ -123,13 +124,23 @@ class ShownTest(BlogCase):
                     self.assertNotIn("walk", item["properties"]["content"][0]["value"])
                     self.assertIn(">A &lt;walk&gt;</a>", html)
 
+    def test_the_page_of_a_photo_names_the_reference(self):
+        post = self.referring("reply")
+        post.kind = Post.Kind.PHOTO
+        post.save()
+
+        for theme in SHIPPED_THEMES:
+            self.theme(theme)
+            with self.subTest(theme):
+                self.assertContains(self.get(f"/{post.address}/"), 'class="u-in-reply-to"', count=1)
+
     def test_the_host_stands_for_a_missing_title(self):
         post = self.referring("reply", reference_title="")
         self.assertContains(self.get(f"/{post.address}/"), ">eve.example</a>")
 
     def test_a_post_without_a_reference_shows_none(self):
         post = self.referring("reply", reference="")
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             self.theme(theme)
             for path in ("/", f"/{post.address}/"):
                 with self.subTest(theme, path=path):
@@ -152,9 +163,11 @@ class ShownTest(BlogCase):
 
     def test_the_text_comes_first_in_a_list_and_last_on_its_own_page(self):
         post = self.referring("reply", text="My words")
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             self.theme(theme)
-            for path, text_is_first in (("/", True), (f"/{post.address}/", False)):
+            # A tile of the theme Photos has no room for the reference.
+            places = (("/", True), (f"/{post.address}/", False))[theme == "photos" :]
+            for path, text_is_first in places:
                 with self.subTest(theme, path=path):
                     html = self.get(path).content.decode()
                     text, reference = html.index("<p>My words"), html.index("u-in-reply-to")

@@ -11,7 +11,7 @@ from chapisho.models import Domain, Post, Site, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import showing
-from tests.utils import image_file, stored_image
+from tests.utils import SHIPPED_THEMES, image_file, stored_image
 
 YOUTUBE = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
 
@@ -87,7 +87,7 @@ class VideoTest(BrowserTestCase):
 
     def test_a_frame_waits_below_an_overlay_of_its_size(self):
         heights = {"height": 352, "narrowHeight": 410}
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             for width, height in ((1280, 352), (390, 410)):
                 with (
                     self.subTest(theme=theme, width=width),

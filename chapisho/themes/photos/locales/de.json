@@ -1,0 +1,72 @@
+{
+    "archive": "Archiv",
+    "article": "Artikel",
+    "attachments": {
+        "one": "{count} Anhang auf {name}",
+        "other": "{count} Anhänge auf {name}"
+    },
+    "author": "Autor*in",
+    "blog": "Blog",
+    "credit": "Foto:",
+    "feed": "Feed",
+    "footer": "Fußzeile",
+    "in_answer_to": "als Antwort an {name}",
+    "in_reply_to": "Antwort auf",
+    "liked": "Gefällt mir:",
+    "liked_by": "Gefällt",
+    "likes": {
+        "one": "{count} Like",
+        "other": "{count} Likes"
+    },
+    "link": "Link",
+    "menu": "Menü",
+    "minutes": {
+        "one": "{count} Minute Lesezeit",
+        "other": "{count} Minuten Lesezeit"
+    },
+    "more_posts": "Weitere Beiträge",
+    "newer": "Neuere Beiträge",
+    "next": "Weiter",
+    "no_results": "Nichts gefunden.",
+    "not_found": "Seite nicht gefunden",
+    "note": "Notiz",
+    "nothing_yet": "Hier ist noch nichts.",
+    "older": "Ältere Beiträge",
+    "on": "auf {name}",
+    "open": "Öffnen",
+    "password": "Passwort",
+    "photo": "Foto",
+    "photos": "Fotos",
+    "previous": "Zurück",
+    "protected": "Dieser Beitrag braucht ein Passwort",
+    "protected_blog": "Dieses Blog braucht ein Passwort",
+    "reactions": "Reaktionen",
+    "reply_on": "Auf {name} antworten",
+    "reposts": {
+        "one": "{count} Mal geteilt",
+        "other": "{count} Mal geteilt"
+    },
+    "results": {
+        "one": "{count} Treffer",
+        "other": "{count} Treffer"
+    },
+    "search": "Suche",
+    "search_now": "Suchen",
+    "setting_accent": "Akzentfarbe",
+    "setting_accent_hint": "Für Links, Daten und Knöpfe. Das Blog macht sie dunkler oder heller, wo der Text sonst schwer zu lesen wäre.",
+    "several_images": {
+        "one": "{count} Bild",
+        "other": "{count} Bilder"
+    },
+    "shared": "Geteilt:",
+    "shared_by": "Geteilt von",
+    "skip": "Zum Inhalt springen",
+    "social": "Social Media",
+    "theme_description": "Ein Raster aus Bildern, mit dem Text neben jedem Foto.",
+    "theme_name": "Fotos",
+    "to_the_start": "Zur Startseite",
+    "too_many_attempts": "Zu viele Versuche. Bitte versuche es in einer Stunde noch einmal.",
+    "too_many_searches": "Zu viele Suchen. Bitte versuche es in einer Stunde noch einmal.",
+    "untitled": "Ohne Titel",
+    "wrong_password": "Das Passwort stimmt nicht."
+}

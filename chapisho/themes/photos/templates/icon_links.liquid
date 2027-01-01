@@ -1,0 +1,3 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{%- # The padding keeps the icons the size of a finger apart. -%}
+{% for item in links %}<a class="p-2.5 leading-0 text-inherit hover:text-accent" href="{{ item.url }}"{% if item.is_profile %} rel="me"{% endif %} title="{{ item.title }}" aria-label="{{ item.title }}">{{ item.icon }}</a>{% endfor -%}

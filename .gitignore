@@ -82,7 +82,7 @@ yarn-error.log
 # django-tailwind-cli
 .django_tailwind_cli
 assets/css/tailwind.css
-chapisho/themes/default/assets/tailwind.css
+chapisho/themes/*/assets/tailwind.css
 
 # Uploads in development; see MEDIA_ROOT and THEMES_ROOT
 /media/

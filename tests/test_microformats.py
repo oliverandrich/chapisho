@@ -5,6 +5,7 @@ import mf2py
 
 from chapisho.models import Page, Tag
 from tests.test_blog import DAY, BlogCase
+from tests.utils import SHIPPED_THEMES
 
 HOME = "http://ada.example/"
 
@@ -22,7 +23,7 @@ class MicroformatsTest(BlogCase):
         post = self.published(draft__title="Beach", text="Salt and wind")
         post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
 
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             with self.subTest(name):
                 self.site.theme = name
                 self.site.save()
@@ -43,7 +44,7 @@ class MicroformatsTest(BlogCase):
     def test_a_note_has_no_name_and_a_page_no_date(self):
         note = self.published(draft__title="", slug="", kind="note", text="Short")
         page = self.published(Page, draft__title="About", slug="about")
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             with self.subTest(name):
                 self.site.theme = name
                 self.site.save()
@@ -55,7 +56,7 @@ class MicroformatsTest(BlogCase):
         post = self.published(draft__title="Beach", text="Salt and wind")
         post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
         self.published(draft__title="", slug="", kind="note", text="Short")
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             with self.subTest(name):
                 self.site.theme = name
                 self.site.save()

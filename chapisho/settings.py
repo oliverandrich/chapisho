@@ -411,6 +411,14 @@ TAILWIND_CLI_CSS_MAP = [
         "chapisho/themes/default/tailwind.css",
         str(BASE_DIR / "chapisho/themes/default/assets/tailwind.css"),
     ),
+    # The CLI names a source by its file, and no two may share a name. So these import the theme's.
+    *(
+        (
+            f"chapisho/styles/{name}.css",
+            str(BASE_DIR / f"chapisho/themes/{name}/assets/tailwind.css"),
+        )
+        for name in ("microblog", "photos")
+    ),
 ]
 # One release, since theme_styles.py must know every rule of the CLI that loads a file. It also
 # keeps a server from asking GitHub during an upload. The tests check a newer one.

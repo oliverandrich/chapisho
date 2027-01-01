@@ -12,6 +12,7 @@ from model_bakery import baker
 
 from chapisho import theme
 from chapisho.models import Membership, Page, User
+from chapisho.page_files import list_paths
 from tests.test_blog import BlogCase
 
 SETTINGS = "/studio/sites/ada/settings/look/"
@@ -45,6 +46,53 @@ class SiteThemeCase(BlogCase):
         patch.start()
         self.addCleanup(patch.stop)
         return themes / "broken"
+
+
+class PostsPerPageTest(SiteThemeCase):
+    """A theme may declare how many posts a page of the timeline shows."""
+
+    def declare(self, declared: str) -> None:
+        folder = self.broken("{{ posts.size }} on this page")
+        (folder / "theme.json").write_text(declared)
+        for number in range(5):
+            self.published(draft__title=f"Post {number}").set_tags(["Sea"])
+        self.choose("broken")
+
+    def test_every_timeline_has_this_number(self):
+        self.declare('{"posts_per_page": 3}')
+
+        for path in ("/", "/tag/sea/"):
+            with self.subTest(path):
+                self.assertContains(self.get(path), "3 on this page")
+                self.assertContains(self.get(f"{path}page/2/"), "2 on this page")
+                self.assertEqual(self.get(f"{path}page/3/").status_code, 404)
+
+    def test_the_finished_pages_have_the_same_number(self):
+        self.declare('{"posts_per_page": 3}')
+        self.site.refresh_from_db()
+
+        paths = list_paths(self.site, 5, 0, has_start_page=False)
+
+        self.assertIn("/page/2/", paths)
+        self.assertIn("/tag/sea/page/2/", paths)
+        self.assertNotIn("/page/3/", paths)
+
+    def test_a_preview_has_it_too(self):
+        self.declare('{"posts_per_page": 3}')
+        self.choose("default")
+
+        self.assertContains(self.get(self.preview("broken")), "3 on this page")
+
+    def test_a_theme_without_it_shows_ten(self):
+        self.declare("{}")
+
+        self.assertContains(self.get(), "5 on this page")
+
+    def test_a_faulty_number_does_not_take_the_blog_down(self):
+        for number in ("0", "51", "true", '"3"', "2.5"):
+            with self.subTest(number), self.assertLogs("chapisho", "ERROR"):
+                self.declare(f'{{"posts_per_page": {number}}}')
+                self.assertContains(self.get(), "/themes/default/tailwind")
 
 
 class ChoiceTest(SiteThemeCase):

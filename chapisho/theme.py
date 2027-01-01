@@ -50,6 +50,8 @@ COLOR = re.compile(r"#[0-9a-f]{6}")
 TONES = ("light", "dark")
 # It lists the settings of a theme, which may have none.
 DECLARATION = "theme.json"
+# A timeline holds the whole text of each post.
+MAX_POSTS_PER_PAGE = 50
 
 logger = logging.getLogger(__name__)
 
@@ -315,6 +317,15 @@ def color_variables(key: str, color: str) -> str:
     )
 
 
+def read_posts_per_page(path: Path) -> int | None:
+    """The number in theme.json, or None without one. Raises an error for a faulty one."""
+
+    found = json.loads(path.read_text("utf-8")).get("posts_per_page") if path.exists() else None
+    if found is not None and (type(found) is not int or not 1 <= found <= MAX_POSTS_PER_PAGE):
+        raise ValueError(f'"posts_per_page" is a number from 1 to {MAX_POSTS_PER_PAGE}.')
+    return found
+
+
 def read_settings(path: Path) -> tuple[Setting, ...]:
     """What theme.json declares. Raises an error of any kind for a faulty file."""
 
@@ -346,6 +357,7 @@ class Theme:
         # Where the assets are. Those of Chapisho are static files.
         self.address = address
         self.settings = read_settings(folder / DECLARATION)
+        self.posts_per_page = read_posts_per_page(folder / DECLARATION)
         self.texts: dict[str, dict[str, str | dict[str, str]]] = {
             path.stem: json.loads(path.read_text("utf-8"))
             for path in (folder / "locales").glob("*.json")

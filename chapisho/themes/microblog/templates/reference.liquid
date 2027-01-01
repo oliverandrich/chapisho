@@ -1,0 +1,2 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{% if page.kind == 'like' %}{{ 'liked' | t }} <a class="u-like-of" href="{{ page.url }}">{{ page.title }}</a>{% elsif page.kind == 'repost' %}{{ 'shared' | t }} <a class="u-repost-of" href="{{ page.url }}">{{ page.title }}</a>{% else %}{{ 'in_reply_to' | t }} <a class="u-in-reply-to" href="{{ page.url }}">{{ page.title }}</a>{% endif %}

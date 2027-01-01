@@ -1054,6 +1054,13 @@ class Screenshots(BrowserTestCase):
         phone.get_by_role("link", name="The lamp room is open on Sundays").first.click()
         self.shoot(phone, "phone-post")
 
-        Site.objects.filter(pk=self.site.pk).update(theme="plain")
+        for theme in ("microblog", "plain"):
+            Site.objects.filter(pk=self.site.pk).update(theme=theme)
+            page.goto(self.blog())
+            self.shoot(page, theme)
+
+        # A blog with this theme is mostly about photos.
+        Post.objects.filter(site=self.site).exclude(kind=Post.Kind.PHOTO).delete()
+        Site.objects.filter(pk=self.site.pk).update(theme="photos")
         page.goto(self.blog())
-        self.shoot(page, "plain")
+        self.shoot(page, "photos-theme")

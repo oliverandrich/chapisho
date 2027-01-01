@@ -128,13 +128,13 @@ class LanguageTest(ThemeCase):
 
 class InstalledThemesTest(SimpleTestCase):
     def test_the_default_theme_comes_first(self):
-        self.assertEqual(names(), ["default", "plain"])
+        self.assertEqual(names(), ["default", "microblog", "photos", "plain"])
 
     def test_every_theme_is_complete(self):
         languages = {language for language, _name in settings.LANGUAGES}
         for name in names():
-            # `manage.py tailwind build` writes that of the default theme.
-            style = "tailwind.css" if name == "default" else "theme.css"
+            # `manage.py tailwind build` writes a tailwind.css.
+            style = "theme.css" if name == "plain" else "tailwind.css"
             self.assertTrue(finders.find(f"themes/{name}/{style}"))
             texts = load(name).texts
             self.assertLessEqual(languages, set(texts))

@@ -1,0 +1,18 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{%- # A post without an image shows its first words, so that the list holds every post. -%}
+{% if post.cover %}{% assign image = post.cover %}{% else %}{% assign image = post.images.first %}{% endif %}
+<a class="group relative block text-inherit no-underline u-url" href="{{ post.url }}">
+    {% if image %}
+        <picture>{% if image.srcset != blank %}<source type="image/avif" srcset="{{ image.srcset }}" sizes="(min-width: 1068px) 338px, 33vw">{% endif %}<img class="aspect-square w-full object-cover transition-opacity group-hover:opacity-85 u-photo" src="{{ image.src }}" width="{{ image.width }}" height="{{ image.height }}" alt="{% if image.alt != blank %}{{ image.alt }}{% elsif post.title != blank %}{{ post.title }}{% else %}{{ 'photo' | t }}{% endif %}" loading="lazy"></picture>
+        {% if post.images.size > 1 %}<span class="absolute top-1.5 right-1.5 flex items-center gap-1 rounded-sm bg-black/60 px-1.5 text-xs/5 text-white sm:top-2.5 sm:right-2.5"><span class="sr-only">{{ 'several_images' | t: count: post.images.size }}</span><svg class="size-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 22H4a2 2 0 0 1-2-2V6"/><rect width="16" height="16" x="6" y="2" rx="2"/></svg></span>{% endif %}
+    {% else %}
+        <span class="flex aspect-square flex-col overflow-hidden bg-soft p-2.5 wrap-anywhere group-hover:text-accent sm:p-6">
+            {% render 'kind_icon', kind: post.kind, class: 'size-4 flex-none text-quiet sm:size-5' %}
+            <span class="my-auto {% if post.title != blank %}font-bold text-strong group-hover:text-accent {% endif %}line-clamp-4 text-xs/snug sm:text-lg/snug">{% if post.title != blank %}{{ post.title }}{% elsif post.excerpt != blank or post.reference == blank %}{{ post.excerpt }}{% else %}{{ post.reference.title }}{% endif %}</span>
+        </span>
+    {% endif %}
+    {%- # What the picture does not show, for readers of microformats. -%}
+    {% if post.title != blank %}<data class="p-name" value="{{ post.title }}"></data>{% endif %}
+    {% if post.excerpt != blank %}<data class="p-summary" value="{{ post.excerpt }}"></data>{% endif %}
+    <time class="dt-published" datetime="{{ post.date | date: 'iso' }}" hidden>{{ post.date | date }}</time>
+</a>

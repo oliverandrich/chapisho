@@ -1,0 +1,8 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{% if newer_url or older_url or archive_url %}
+    <nav class="column my-4 grid grid-cols-[1fr_auto_1fr] gap-4 border-t border-line pt-8" aria-label="{{ 'more_posts' | t }}">
+        <span>{% if newer_url %}<a href="{{ newer_url }}" rel="prev">{{ 'newer' | t }}</a>{% endif %}</span>
+        <span>{% if archive_url %}<a href="{{ archive_url }}">{{ 'archive' | t }}</a>{% endif %}</span>
+        <span class="text-right">{% if older_url %}<a href="{{ older_url }}" rel="next">{{ 'older' | t }}</a>{% endif %}</span>
+    </nav>
+{% endif %}

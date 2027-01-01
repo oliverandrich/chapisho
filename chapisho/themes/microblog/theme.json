@@ -1,0 +1,9 @@
+{
+    "settings": [
+        {
+            "key": "accent",
+            "type": "color",
+            "default": "#0f766e"
+        }
+    ]
+}

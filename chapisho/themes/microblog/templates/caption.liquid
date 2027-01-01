@@ -1,0 +1,4 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{%- if image.caption != blank or image.credit != blank -%}
+<figcaption>{{ image.caption }}{% if image.credit != blank %}{% if image.caption != blank %} · {% endif %}<small class="credit">{% assign label = 'credit' | t %}{% if label != 'credit' %}{{ label }} {% endif %}{% if image.credit_url != blank %}<a href="{{ image.credit_url }}">{{ image.credit }}</a>{% else %}{{ image.credit }}{% endif %}</small>{% endif %}</figcaption>
+{%- endif -%}

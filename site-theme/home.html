@@ -139,12 +139,14 @@
     <div class="wrap">
       <div class="text">
         <h2>Themes</h2>
-        <p>Chapisho comes with two themes, and you can choose the accent colour of the default one. To build your own, download one of them, edit its templates and styles, and upload it as a ZIP file.</p>
+        <p>Chapisho comes with four themes: one for articles, one for short posts, one for photos and a plain one. To build your own, download one of them, edit its templates and styles, and upload it as a ZIP file.</p>
         <p>Templates are written in Liquid. You can use plain CSS or Tailwind CSS, which Chapisho compiles during the upload, so you need no build tools.</p>
         <p><a href="{{ 'themes/'|url }}">How to make a theme</a></p>
       </div>
       <div class="pair">
         {{ shot("blog", "A blog in the default theme") }}
+        {{ shot("microblog", "The same blog in the theme Microblog, as a narrow column of short posts") }}
+        {{ shot("photos-theme", "A blog with photo posts in the theme Photos, as a grid of pictures") }}
         {{ shot("plain", "The same blog in the theme Plain, with a serif font and blue links") }}
       </div>
     </div>

@@ -292,6 +292,7 @@ def try_out(site: Site, files: Files, folder: Path, address: str) -> None:
             check_texts(name, read_json(files, name))
     try:
         theme.read_settings(folder / theme.DECLARATION)
+        theme.read_posts_per_page(folder / theme.DECLARATION)
     except Exception as error:
         # It holds anything at all in place of what it should.
         raise failure(theme.DECLARATION, error) from error

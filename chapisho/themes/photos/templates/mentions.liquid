@@ -1,0 +1,32 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{% if found.replies.size > 0 or found.likes.size > 0 or found.reposts.size > 0 or found.networks.size > 0 %}
+    <section class="group border-t border-line wrap-anywhere {{ class }}" aria-labelledby="mentions">
+        <h2 class="mb-4 text-xl" id="mentions">{{ 'reactions' | t }}</h2>
+        {% for network in found.networks %}
+            <p class="mb-1.5 flex flex-wrap gap-x-6 gap-y-1 text-base">
+                {% if network.likes > 0 or network.reposts > 0 %}
+                    <a href="{{ network.url }}">{% if network.likes > 0 %}{{ 'likes' | t: count: network.likes }}{% if network.reposts > 0 %}, {% endif %}{% endif %}{% if network.reposts > 0 %}{{ 'reposts' | t: count: network.reposts }}{% endif %} {{ 'on' | t: name: network.name }}</a>
+                {% endif %}
+                <a href="{{ network.url }}">{{ 'reply_on' | t: name: network.name }}</a>
+            </p>
+        {% endfor %}
+        {% if found.likes.size > 0 %}
+            <p class="mb-1.5 text-base">{{ 'liked_by' | t }} {% for each in found.likes %}<a href="{{ each.url }}" rel="nofollow ugc">{{ each.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+        {% endif %}
+        {% if found.reposts.size > 0 %}
+            <p class="mb-1.5 text-base">{{ 'shared_by' | t }} {% for each in found.reposts %}<a href="{{ each.url }}" rel="nofollow ugc">{{ each.name }}</a>{% unless forloop.last %}, {% endunless %}{% endfor %}</p>
+        {% endif %}
+        {% for reply in found.replies %}
+            {%- # Deeper ones stay in line, so that a phone has room for the words. The pictures have a column of their own, if there are any. -%}
+            <article class="{% if reply.depth > 0 %}ml-5 sm:ml-14 {% endif %}relative mt-6 group-has-[article>img]:min-h-10 group-has-[article>img]:pl-14">
+                {% if reply.avatar != blank %}<img class="absolute top-0.5 left-0 size-10 rounded-full object-cover" src="{{ reply.avatar }}" width="40" height="40" alt="" loading="lazy">{% endif %}
+                <p><a class="font-semibold text-strong no-underline hover:text-accent" href="{{ reply.url }}" rel="nofollow ugc">{{ reply.name }}</a>{% if reply.is_own %} <span class="ml-1 rounded-full border border-line px-2 py-0.5 text-xs text-quiet">{{ 'author' | t }}</span>{% endif %}{% if reply.to != blank %} <span class="ml-1 text-sm text-quiet">{{ 'in_answer_to' | t: name: reply.to }}</span>{% endif %} <time class="ml-1.5 inline-block text-sm text-quiet [&:has(+span)]:after:content-['_·']" datetime="{{ reply.date | date: 'iso' }}">{{ reply.date | date }}</time>{% if reply.on != blank %} <span class="inline-block text-sm text-quiet">{{ 'on' | t: name: reply.on }}</span>{% endif %}</p>
+                {% if reply.title != blank %}<h3 class="text-base font-semibold">{{ reply.title }}</h3>{% endif %}
+                {% if reply.warning != blank %}<details><summary>{{ reply.warning }}</summary>{% endif %}
+                {% if reply.text != blank %}<p>{{ reply.text }}</p>{% endif %}
+                {% if reply.attachments > 0 %}<p class="text-base"><a href="{{ reply.url }}" rel="nofollow ugc">{{ 'attachments' | t: count: reply.attachments, name: reply.on }}</a></p>{% endif %}
+                {% if reply.warning != blank %}</details>{% endif %}
+            </article>
+        {% endfor %}
+    </section>
+{% endif %}

@@ -13,6 +13,7 @@ from tests.test_blog import DAY, BlogCase
 from tests.test_media import showing
 from tests.test_publishing import PublishingCase
 from tests.test_writing import written
+from tests.utils import SHIPPED_THEMES
 
 Role = Membership.Role
 
@@ -183,7 +184,7 @@ class ReaderTest(BlogCase):
         return self.published(model, **{"draft__cover": cover} | fields)
 
     def test_the_themes_show_the_cover_above_the_text(self):
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=theme)
             for model in (Post, Page):
                 with self.subTest(theme=theme, model=model):

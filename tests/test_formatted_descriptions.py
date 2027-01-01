@@ -13,6 +13,7 @@ from chapisho.models import Domain, Membership, Post, Series, Site, Tag
 from tests.entries import make_entry
 from tests.test_content import document, node, paragraph, text
 from tests.test_writing import WritingCase
+from tests.utils import SHIPPED_THEMES
 
 BOLD = 1
 LINK = node("link", text("the coast"), url="https://coast.example/")
@@ -94,7 +95,7 @@ class BlogTest(DescriptionCase):
     def test_readers_see_the_formatting_and_others_the_words(self):
         for model, path in ((Site, "/"), (Tag, "/tag/sea/"), (Series, "/series/walks/")):
             model.objects.update(description=STATE)
-            for theme in ("default", "plain"):
+            for theme in SHIPPED_THEMES:
                 Site.objects.update(theme=theme)
                 with self.subTest(path=path, theme=theme):
                     page = self.read(path)
@@ -105,7 +106,8 @@ class BlogTest(DescriptionCase):
 
     def test_that_of_the_site_stands_above_the_latest_posts_alone(self):
         Site.objects.update(description=STATE)
-        for theme in ("default", "plain"):
+        # Microblog has it in the header of each page.
+        for theme in set(SHIPPED_THEMES) - {"microblog"}:
             Site.objects.update(theme=theme)
             for path in (f"/{self.post.address}/", "/tag/sea/", "/archive/", "/series/walks/"):
                 with self.subTest(path=path, theme=theme):

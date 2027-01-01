@@ -1,0 +1,29 @@
+{%- # SPDX-License-Identifier: MIT -%}
+<!DOCTYPE html>
+<html lang="{{ site.language }}">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% if template == '404' %}{{ 'not_found' | t }} – {% elsif template == 'password' %}{{ heading | t }} – {% elsif template == 'archive' %}{{ 'archive' | t }} – {% elsif template == 'photos' %}{{ 'photos' | t }} – {% elsif template == 'search' %}{{ 'search' | t }} – {% elsif tag %}{{ tag.name }} – {% elsif author %}{{ author.name }} – {% elsif series %}{{ series.name }} – {% elsif is_blog %}{{ 'blog' | t }} – {% elsif entry.is_start_page %}{% elsif entry.title != blank %}{{ entry.title }} – {% elsif entry.excerpt != blank %}{{ entry.excerpt | truncate: 60 }} – {% endif %}{{ site.name }}</title>
+        <link rel="stylesheet" href="{{ 'tailwind.css' | asset_url }}">
+        {{ content_for_head }}
+    </head>
+    <body class="flex min-h-dvh flex-col">
+        <a class="fixed top-2 left-2 z-10 rounded-md bg-soft px-4 py-2 text-base font-medium text-strong not-focus:sr-only" href="#content">{{ 'skip' | t }}</a>
+        {% if notice %}<p class="bg-soft px-4 py-2 text-center text-sm">{{ notice }}</p>{% endif %}
+        <header class="border-b border-line">
+            <div class="gallery-column flex flex-wrap items-center gap-x-6 gap-y-1 px-6 py-4 text-base text-quiet lg:px-0">
+                <a class="text-lg font-bold tracking-tight text-strong no-underline hover:text-accent" href="/">{{ site.name }}</a>
+                {% if site.menu.size > 0 %}<nav class="flex flex-wrap gap-x-5 gap-y-1 max-sm:order-last max-sm:basis-full" aria-label="{{ 'menu' | t }}">{% for item in site.menu %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-strong" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}</nav>{% endif %}
+                {% if template != 'password' %}<a class="-my-2.5 -mr-2.5 ml-auto p-2.5 leading-0 text-inherit hover:text-accent aria-[current]:text-strong" href="/search/"{% if template == 'search' %} aria-current="page"{% endif %} title="{{ 'search' | t }}" aria-label="{{ 'search' | t }}"><svg class="size-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/></svg></a>{% endif %}
+            </div>
+        </header>
+        <main id="content" class="flex-1">
+{{ content_for_layout }}
+        </main>
+        <footer class="gallery-column mt-12 flex flex-wrap items-center justify-between gap-x-6 gap-y-3 px-6 pt-6 pb-12 text-sm text-quiet lg:px-0">
+            <p>© {{ site.copyright }}</p>
+            <nav class="flex flex-wrap gap-x-5 gap-y-1" aria-label="{{ 'footer' | t }}">{% for item in site.footer %}<a class="text-inherit no-underline hover:text-accent aria-[current]:text-accent" href="{{ item.url }}"{% if item.is_current %} aria-current="page"{% endif %}>{{ item.title }}</a>{% endfor %}{% if site.feed_url != blank %}<a class="text-inherit no-underline hover:text-accent" href="{{ site.feed_url }}">{{ 'feed' | t }}</a>{% endif %}</nav>
+        </footer>
+    </body>
+</html>

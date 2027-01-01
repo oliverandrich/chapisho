@@ -17,6 +17,7 @@ from tests.entries import make_entry, save_both
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role
+from tests.utils import SHIPPED_THEMES
 
 
 PASSWORD = "fög & sea"
@@ -40,7 +41,7 @@ class ReadingTest(BlogCase):
         return client.post(self.path, {"password": password}, headers={"host": "ada.example"})
 
     def test_the_page_shows_the_form_alone(self):
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=theme)
             with self.subTest(theme):
                 response = self.get(self.path)

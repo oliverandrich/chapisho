@@ -1,0 +1,15 @@
+{%- # SPDX-License-Identifier: MIT -%}
+<div class="gallery-column pt-8 mb-10">
+    <h1 class="px-6 wrap-anywhere lg:px-0">{{ 'photos' | t }}</h1>
+    {% for year in years %}
+        <h2 class="mt-8 mb-3 px-6 text-xl lg:px-0">{{ year.year }}</h2>
+        <ul class="grid list-none grid-cols-3 gap-0.5 pl-0 sm:gap-1">
+            {% for photo in year.photos %}
+                <li><a class="block" href="{{ photo.url }}"><picture>{% if photo.image.srcset != blank %}<source type="image/avif" srcset="{{ photo.image.srcset }}" sizes="(min-width: 640px) 338px, 33vw">{% endif %}<img class="aspect-square w-full object-cover" src="{{ photo.image.src }}" width="{{ photo.image.width }}" height="{{ photo.image.height }}" alt="{% if photo.image.alt != blank %}{{ photo.image.alt }}{% elsif photo.title != blank %}{{ photo.title }}{% else %}{{ 'photo' | t }}{% endif %}" loading="lazy"></picture></a></li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>{{ 'nothing_yet' | t }}</p>
+    {% endfor %}
+</div>
+{% render 'pages', newer_url: newer_url, older_url: older_url %}

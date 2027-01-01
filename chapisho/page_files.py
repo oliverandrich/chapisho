@@ -304,26 +304,27 @@ def address(name: str, *args: object) -> str:
 def list_paths(site: Site, number: int, photos: int, *, has_start_page: bool) -> list[str]:
     """The lists and feeds of a blog with this number of posts and photos in them."""
 
-    def pages(name: str, items: int, per_page: int, *args: str) -> list[str]:
-        numbers = range(1, max(ceil(items / per_page), 1) + 1)
+    def pages(name: str, items: int, size: int, *args: str) -> list[str]:
+        numbers = range(1, max(ceil(items / size), 1) + 1)
         return [addresses.list_url(name, each, *args) for each in numbers]
 
+    per_page = blog.posts_per_page(site)
     posts = Post.objects.filter(site=site).public()
     tags = Tag.objects.filter(posts__in=posts).annotate(number=Count("posts"))
     paths = [
         *(address(name) for name in ("home", "atom", "json", "sitemap", "robots")),
         *(address(f"kind_{form}", kind) for form in ("atom", "json") for kind in Post.Kind.values),
-        *pages("blog" if has_start_page else "home", number, blog.PER_PAGE),
+        *pages("blog" if has_start_page else "home", number, per_page),
         *pages("archive", number, blog.PER_ARCHIVE_PAGE),
         *pages("photos", photos, blog.PER_PHOTOS_PAGE),
     ]
     for slug, tagged in tags.values_list("slug", "number"):
-        paths += pages("tag", tagged, blog.PER_PAGE, slug)
+        paths += pages("tag", tagged, per_page, slug)
         paths += [address("tag_atom", slug), address("tag_json", slug)]
     if site.shows_authors:
         people = User.objects.filter(posts__in=posts).exclude(slug=None).exclude(name="")
         for slug, written in people.values_list("slug").annotate(number=Count("posts")):
-            paths += pages("author", written, blog.PER_PAGE, slug)
+            paths += pages("author", written, per_page, slug)
             paths += [address("author_atom", slug), address("author_json", slug)]
     series = Series.objects.filter(parts__in=posts).distinct()
     paths += [address("series", slug) for slug in series.values_list("slug", flat=True)]

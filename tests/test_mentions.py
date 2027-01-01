@@ -16,6 +16,7 @@ from chapisho.administration import TASK_TITLES
 from chapisho.models import BlockedHost, Domain, HourlyCount, Mention, Page, Post
 from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
+from tests.utils import SHIPPED_THEMES
 
 SOURCE = "https://eve.example/reply/"
 Status = Mention.Status
@@ -446,7 +447,7 @@ class ShownTest(MentionCase):
         self.mention("Bo", "like")
         self.mention("Cy", "like")
         self.mention("Di", "repost")
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 html = self.page(theme)
                 self.assertLess(html.index("First"), html.index("Second"))
@@ -462,7 +463,7 @@ class ShownTest(MentionCase):
 
     def test_the_words_of_a_stranger_stay_text(self):
         self.mention("<b>Eve</b>", text="<script>alert(1)</script>", title="{{ site.name }}")
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 html = self.page(theme)
                 self.assertNotIn("<b>Eve", html)

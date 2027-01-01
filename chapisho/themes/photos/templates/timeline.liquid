@@ -1,0 +1,29 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{% if tag %}
+    <div class="gallery-column px-6 py-8 lg:px-0">
+        <h1 class="wrap-anywhere">{{ tag.name }}</h1>
+        {% if tag.description != blank and newer_url == blank %}<div class="mt-2 max-w-150 space-y-3 text-quiet wrap-anywhere">{{ tag.description }}</div>{% endif %}
+    </div>
+{% elsif author %}
+    {% if newer_url == blank %}
+        {% render 'profile', photo: author.photo, name: author.name, text: author.bio, links: author.links %}
+    {% else %}
+        <div class="gallery-column px-6 py-8 lg:px-0"><h1 class="wrap-anywhere">{{ author.name }}</h1></div>
+    {% endif %}
+{% elsif newer_url == blank %}
+    {% render 'profile', photo: site.icon.src, name: site.name, text: site.description, links: site.social %}
+{% else %}
+    <div class="py-4"></div>
+{% endif %}
+<div class="gallery-column h-feed">
+    <data class="p-name" value="{{ site.name }}{% if tag %} – {{ tag.name }}{% elsif author %} – {{ author.name }}{% endif %}"></data>
+    {% if author %}{% render 'author', name: author.name, photo: author.photo, url: author.url %}{% else %}{% render 'author', name: site.name, photo: site.icon.src %}{% endif %}
+    {% if posts.size > 0 %}
+        <ul class="grid list-none grid-cols-3 gap-0.5 pl-0 sm:gap-1">
+            {% for post in posts %}<li class="min-w-0 h-entry">{% render 'tile', post: post %}{% if post.author %}{% render 'author', name: post.author.name, photo: post.author.photo, url: post.author.url %}{% endif %}</li>{% endfor %}
+        </ul>
+    {% else %}
+        <p class="px-6 lg:px-0">{{ 'nothing_yet' | t }}</p>
+    {% endif %}
+</div>
+{% render 'pages', newer_url: newer_url, older_url: older_url, archive_url: archive_url %}

@@ -1,0 +1,13 @@
+{%- # SPDX-License-Identifier: MIT -%}
+<div class="column mt-4 mb-10">
+    <h1 class="wrap-anywhere">{{ series.name }}</h1>
+    {% if series.description != blank %}<div class="mt-3 mb-8 space-y-3 text-lg/relaxed text-quiet wrap-anywhere sm:text-xl/relaxed">{{ series.description }}</div>{% endif %}
+    <ol class="list-none pl-0 [counter-reset:part]">
+        {% for part in parts %}
+            <li class="grid grid-cols-[--spacing(7)_minmax(0,1fr)_auto] items-baseline gap-x-2 border-t border-line py-2.5 [counter-increment:part] before:text-quiet before:content-[counter(part)_'.']">
+                <a class="font-semibold text-strong no-underline wrap-anywhere hover:text-accent" href="{{ part.url }}">{% if part.title != blank %}{{ part.title }}{% else %}{{ 'untitled' | t }}{% endif %}</a> <time class="text-sm text-quiet" datetime="{{ part.date | date: 'iso' }}">{{ part.date | date: 'short' }}</time>
+                {% if part.lead != blank %}<p class="col-start-2 text-base wrap-anywhere">{{ part.lead }}</p>{% endif %}
+            </li>
+        {% endfor %}
+    </ol>
+</div>

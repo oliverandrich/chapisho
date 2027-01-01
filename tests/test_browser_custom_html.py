@@ -12,12 +12,17 @@ from playwright.sync_api import FrameLocator, Locator, Page, expect
 from chapisho.models import Domain, Membership, Post
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
-from tests.utils import image_file, stored_image
+from tests.utils import SHIPPED_THEMES, image_file, stored_image
 
 HTML = '<div class="cards"><p>Strategy</p></div>'
 CSS = ".cards { padding: 20px; color: rgb(1, 2, 3) }\np { color: rgb(4, 5, 6) }"
 CODE = f"{HTML}\n<style>\n{CSS}\n</style>"
-FAMILIES = {"default": "Mulish, system-ui, sans-serif", "plain": "Georgia, serif"}
+FAMILIES = {
+    "default": "Mulish, system-ui, sans-serif",
+    "microblog": "ui-sans-serif, system-ui, sans-serif",
+    "photos": "ui-sans-serif, system-ui, sans-serif",
+    "plain": "Georgia, serif",
+}
 
 
 class CustomHtmlTest(EditorCase):
@@ -212,7 +217,7 @@ class CustomHtmlTest(EditorCase):
 
     def test_readers_see_the_block_and_its_css_stays_inside(self):
         Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with (
                 self.subTest(theme),
                 self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY),

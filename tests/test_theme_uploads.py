@@ -17,7 +17,7 @@ from zipfile import ZIP_DEFLATED, ZIP_LZMA, ZipFile
 
 from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import override_settings
+from django.test import SimpleTestCase, override_settings
 from django.urls import reverse
 from django_tailwind_cli.config import get_config
 from model_bakery import baker
@@ -270,6 +270,7 @@ class RefusalTest(UploadCase):
             ),
             ("templates/entry.liquid", b"\xff", "templates/entry.liquid"),
             ("theme.json", '{"name": "sea", "settings": 1}', "theme.json"),
+            ("theme.json", '{"name": "sea", "posts_per_page": 99}', "theme.json: &quot;posts_per"),
         ):
             with self.subTest(name=name, source=source):
                 self.assert_refused(self.files() | {name: source}, place)
@@ -704,6 +705,38 @@ class AssetTest(UploadCase):
     def test_a_blog_with_a_password_shows_its_form_in_the_theme(self):
         type(self.site).objects.update(password=make_password("secret"))
         self.assertEqual(self.asset("theme.css").status_code, 200)
+
+
+class ShippedThemesTest(SimpleTestCase):
+    """Each theme holds all of its files, so that a download is complete. Most of them are alike."""
+
+    OWN = {
+        "microblog": {"entry", "layout", "timeline"},
+        "photos": {"entry", "layout", "mentions", "photos", "profile", "tile", "timeline"},
+    }
+
+    def test_a_change_of_a_shared_template_reaches_every_theme(self):
+        default = self.templates("default")
+        for name, own in self.OWN.items():
+            with self.subTest(name):
+                found = self.templates(name)
+                self.assertEqual({each for each in found if found[each] != default.get(each)}, own)
+                self.assertEqual(set(default) - set(found), set())
+
+    def test_a_change_of_a_block_reaches_every_theme(self):
+        def styles(name: str) -> str:
+            return (theme.THEMES / name / "tailwind.css").read_text("utf-8")
+
+        _, marker, blocks = styles("default").partition("/* The blocks of the editor. */")
+        self.assertTrue(marker)
+        for name in self.OWN:
+            with self.subTest(name):
+                # A theme may have rules of its own after them.
+                self.assertTrue(blocks.strip() in styles(name))
+
+    def templates(self, name: str) -> dict[str, str]:
+        folder = theme.THEMES / name / "templates"
+        return {path.stem: path.read_text("utf-8") for path in folder.glob("*.liquid")}
 
 
 class DownloadTest(UploadCase):

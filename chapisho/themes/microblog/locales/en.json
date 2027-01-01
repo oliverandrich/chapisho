@@ -1,0 +1,68 @@
+{
+    "archive": "Archive",
+    "article": "Article",
+    "attachments": {
+        "one": "{count} attachment on {name}",
+        "other": "{count} attachments on {name}"
+    },
+    "author": "Author",
+    "blog": "Blog",
+    "credit": "Photo:",
+    "feed": "Feed",
+    "footer": "Footer",
+    "in_answer_to": "in reply to {name}",
+    "in_reply_to": "In reply to",
+    "liked": "Liked:",
+    "liked_by": "Liked by",
+    "likes": {
+        "one": "{count} like",
+        "other": "{count} likes"
+    },
+    "link": "Link",
+    "menu": "Menu",
+    "minutes": {
+        "one": "{count} minute read",
+        "other": "{count} minute read"
+    },
+    "more_posts": "More posts",
+    "newer": "Newer posts",
+    "next": "Next",
+    "no_results": "Nothing found.",
+    "not_found": "Page not found",
+    "note": "Note",
+    "nothing_yet": "Nothing here yet.",
+    "older": "Older posts",
+    "on": "on {name}",
+    "open": "Open",
+    "password": "Password",
+    "photo": "Photo",
+    "photos": "Photos",
+    "previous": "Back",
+    "protected": "This post needs a password",
+    "protected_blog": "This blog needs a password",
+    "reactions": "Reactions",
+    "reply_on": "Reply on {name}",
+    "reposts": {
+        "one": "{count} share",
+        "other": "{count} shares"
+    },
+    "results": {
+        "one": "{count} result",
+        "other": "{count} results"
+    },
+    "search": "Search",
+    "search_now": "Search",
+    "setting_accent": "Accent colour",
+    "setting_accent_hint": "For links and buttons. The blog makes it darker or lighter where the text would be hard to read.",
+    "shared": "Shared:",
+    "shared_by": "Shared by",
+    "skip": "Skip to content",
+    "social": "Social media",
+    "theme_description": "A narrow column that shows short posts in full.",
+    "theme_name": "Microblog",
+    "to_the_start": "Go to the start page",
+    "too_many_attempts": "Too many attempts. Please try again in an hour.",
+    "too_many_searches": "Too many searches. Please try again in an hour.",
+    "untitled": "Untitled",
+    "wrong_password": "This password is not right."
+}

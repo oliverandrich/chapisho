@@ -1,0 +1,10 @@
+{
+    "posts_per_page": 12,
+    "settings": [
+        {
+            "key": "accent",
+            "type": "color",
+            "default": "#4338ca"
+        }
+    ]
+}

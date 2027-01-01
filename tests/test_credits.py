@@ -22,6 +22,7 @@ from tests.entries import make_entry
 from tests.test_blog import BlogCase
 from tests.test_content import PLAIN, document
 from tests.test_media import showing
+from tests.utils import SHIPPED_THEMES
 
 JANE = replace(PLAIN, credit="Jane <Doe>", credit_url="https://a.example/?a=1&b=2")
 JOHN = replace(PLAIN, credit="John")
@@ -89,7 +90,7 @@ class PageTest(BlogCase):
 
     def test_the_themes_credit_the_cover(self):
         image = self.image(credit="Jane <Doe>", credit_url="https://a.example/?a=1&b=2")
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=name, shows_covers=True)
             for caption, start in (("At six", "At six · "), ("", "")):
                 with self.subTest(theme=name, caption=caption):
@@ -125,7 +126,7 @@ class PageTest(BlogCase):
     def test_a_cover_without_the_word_shows_the_name_alone(self):
         cover = {"image": self.image().pk, "caption": ""}
         post = self.published(draft__cover=cover)
-        for name in ("default", "plain"):
+        for name in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=name, shows_covers=True)
             with self.subTest(name), patch.object(theme.load(name), "texts", {}):
                 self.assertContains(

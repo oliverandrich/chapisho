@@ -37,8 +37,8 @@ Chapisho asks for the name of the blog and then removes it with all posts, pages
 
 ## Look
 
-![The page Look with the start page, two themes and the accent colour of the active one](../assets/shots/settings-look-light.webp#only-light)
-![The page Look with the start page, two themes and the accent colour of the active one](../assets/shots/settings-look-dark.webp#only-dark)
+![The page Look with the start page, four themes and the accent colour of the active one](../assets/shots/settings-look-light.webp#only-light)
+![The page Look with the start page, four themes and the accent colour of the active one](../assets/shots/settings-look-dark.webp#only-dark)
 
 ### Start page
 
@@ -60,10 +60,25 @@ This is a blog in the default theme:
 ![A blog in the default theme](../assets/shots/blog-light.webp#only-light)
 ![A blog in the default theme](../assets/shots/blog-dark.webp#only-dark)
 
+The theme **Microblog** is a narrow column for short posts.
+Notes, photos and links appear in full, and an article with its title and first words:
+
+![A blog in the theme Microblog](../assets/shots/microblog-light.webp#only-light)
+![A blog in the theme Microblog](../assets/shots/microblog-dark.webp#only-dark)
+
+The theme **Photos** starts with a grid of pictures.
+A post without a picture shows its title or first words there.
+The page of a photo has the text and the replies beside the picture:
+
+![A blog in the theme Photos](../assets/shots/photos-theme-light.webp#only-light)
+![A blog in the theme Photos](../assets/shots/photos-theme-dark.webp#only-dark)
+
+The fourth one, **Plain**, has a serif font and blue links.
+
 ### Settings of the theme
 
 A theme can have settings of its own, which appear below the list.
-The default theme has one for its accent colour, which it uses for links, dates and buttons.
+Default, Microblog and Photos have one for their accent colour, such as that of links.
 Where this colour would be hard to read, the blog makes it darker or lighter.
 
 **Preview** beside **Save the settings** shows your choice before you save it.

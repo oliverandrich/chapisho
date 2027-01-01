@@ -13,6 +13,7 @@ from chapisho.models import Domain, Membership, Page, Post, Site, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
+from tests.utils import SHIPPED_THEMES
 
 
 @override_settings(ROOT_URLCONF="chapisho.urls")
@@ -88,7 +89,7 @@ class StartPageTest(BrowserTestCase):
         expect(self.page.locator("#menu-links")).to_contain_text("Blog")
 
         blog = f"http://ada.localhost:{urlsplit(self.url('/')).port}"
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 Site.objects.update(theme=theme)
                 self.page.goto(f"{blog}/start/")

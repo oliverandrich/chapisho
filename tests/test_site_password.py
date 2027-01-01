@@ -26,6 +26,7 @@ from tests.test_announcing import EVE, AnnouncingCase
 from tests.test_blog import BlogCase
 from tests.test_content import document, paragraph
 from tests.test_writing import Role, WritingCase
+from tests.utils import SHIPPED_THEMES
 
 PASSWORD = "fog & sea"
 
@@ -63,7 +64,7 @@ class ReadingTest(LockedCase):
         self.published(Page, draft__title="Imprint", slug="imprint")
         self.post.tags.add(Tag.objects.create(site=self.site, name="Sea", slug="sea"))
         paths = ("/", "/archive/", "/tag/sea/", "/imprint/", "/page/2/", self.path, "/nothing/")
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             Site.objects.filter(pk=self.site.pk).update(theme=theme)
             for path in paths:
                 with self.subTest(theme=theme, path=path):

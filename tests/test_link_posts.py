@@ -14,7 +14,7 @@ from chapisho.outbound import Answer
 from tests.test_blog import BlogCase
 from tests.test_publishing import PublishingCase, Status
 from tests.test_writing import Role, written
-from tests.utils import words_of_link
+from tests.utils import SHIPPED_THEMES, words_of_link
 
 URL = "https://eve.example/walk/"
 
@@ -97,10 +97,12 @@ class ShownLinkTest(BlogCase):
         )
 
     def test_the_title_leads_to_the_other_page(self):
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             self.site.theme = theme
             self.site.save()
-            for path in ("/", f"/{self.post.address}/"):
+            # A tile of the theme Photos leads to the post.
+            paths = ("/", f"/{self.post.address}/")[theme == "photos" :]
+            for path in paths:
                 with self.subTest(theme, path=path):
                     html = self.get(path).content.decode()
                     self.assertEqual(html.count(f'href="{URL}"'), 1)

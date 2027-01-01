@@ -541,6 +541,17 @@ def source_hash(code: str) -> str:
     return f"'sha256-{b64encode(sha256(code.encode()).digest()).decode()}'"
 
 
+def posts_per_page(site: Site) -> int:
+    """How many posts a timeline of the blog shows. A theme may declare a number of its own."""
+
+    try:
+        found = site_themes.load(site, site.theme).posts_per_page
+    except Exception:
+        # render() fails at the same theme, tells the admins and shows the default one.
+        found = None
+    return found or PER_PAGE
+
+
 def list_page(
     posts: EntryQuerySet, per_page: int, number: int | None, name: str, *args: str
 ) -> tuple[list[Post], dict[str, str | None]]:
@@ -608,7 +619,7 @@ def home_data(
 
     posts = Post.objects.filter(site=request.current_site).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
-    found, urls = list_page(posts, PER_PAGE, number, name)
+    found, urls = list_page(posts, posts_per_page(request.current_site), number, name)
     archive_url = list_url("archive", 1) if found else None
     return {
         "posts": public_data(request, found),
@@ -626,7 +637,8 @@ def tag(request: SiteRequest, slug: str, number: int | None = None) -> HttpRespo
     found_tag = get_object_or_404(Tag, site=request.current_site, slug=slug)
     posts = Post.objects.filter(tags=found_tag).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
-    found, urls = list_page(posts, PER_PAGE, number, "tag", slug)
+    per_page = posts_per_page(request.current_site)
+    found, urls = list_page(posts, per_page, number, "tag", slug)
     if not found:
         # Its name may belong to a draft alone.
         raise Http404
@@ -666,7 +678,7 @@ def author(request: SiteRequest, slug: str, number: int | None = None) -> HttpRe
 
     posts = Post.objects.filter(site=site, author=person).public()
     posts = posts.select_related("site", "author").prefetch_related("tags", "author__links")
-    found, urls = list_page(posts, PER_PAGE, number, "author", slug)
+    found, urls = list_page(posts, posts_per_page(site), number, "author", slug)
     data = {
         "author": person_data(site, person, list_url("author", 1, slug)),
         "posts": public_data(request, found),

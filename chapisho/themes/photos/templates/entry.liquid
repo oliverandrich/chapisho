@@ -1,0 +1,45 @@
+{%- # SPDX-License-Identifier: MIT -%}
+{% if entry.kind == 'photo' %}
+<article class="photo-page h-entry">
+    {%- # One block, since a float never starts above the one before it. -%}
+    <header class="space-y-2">
+        {% if entry.title != blank %}<h1 class="text-2xl/tight sm:text-2xl/tight p-name">{{ entry.title }}</h1>{% endif %}
+        <p class="text-sm text-quiet"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time></p>
+        {% if entry.tags.size > 0 %}<p class="flex flex-wrap gap-x-4 text-sm">{% for tag in entry.tags %}<a class="text-quiet no-underline hover:text-accent p-category" href="{{ tag.url }}" rel="tag">{{ tag.name }}</a>{% endfor %}</p>{% endif %}
+        {% if entry.reference %}<p class="text-sm text-quiet">{% render 'reference', page: entry.reference %}</p>{% endif %}
+    </header>
+    <div class="contents e-content">{{ entry.content }}</div>
+    <a class="u-url" href="{{ entry.url }}" hidden></a>
+    {% if entry.author %}{% render 'person', about: entry.author %}{% else %}{% render 'author', name: site.name, photo: site.icon.src %}{% endif %}
+    {% render 'mentions', found: mentions, class: 'mt-2 pt-5 text-base' %}
+</article>
+{% else %}
+<article class="entry {{ entry.kind }} h-entry">
+    {% if entry.kind != 'page' %}
+        <p class="mb-2 text-sm font-semibold text-accent"><time class="dt-published" datetime="{{ entry.date | date: 'iso' }}">{{ entry.date | date }}</time>{% if entry.kind == 'article' %}<span class="font-normal text-quiet before:mx-2 before:content-['·']">{{ 'minutes' | t: count: entry.minutes }}</span>{% endif %}</p>
+    {% endif %}
+    {% if entry.title != blank and entry.kind != 'link' and entry.is_start_page == false %}<h1 class="{% if entry.lead != blank %}mb-4{% else %}mb-8{% endif %} p-name">{{ entry.title }}</h1>{% endif %}
+    {% if entry.lead != blank %}<p class="mb-8 text-lg/relaxed text-quiet sm:text-xl/relaxed p-summary">{{ entry.lead }}</p>{% endif %}
+    {% if entry.cover %}
+        <figure class="cover wide">
+            <picture>
+                {% if entry.cover.srcset != blank %}<source type="image/avif" srcset="{{ entry.cover.srcset }}" sizes="(min-width: 1068px) 1020px, 100vw">{% endif %}
+                <img class="u-featured" src="{{ entry.cover.src }}" width="{{ entry.cover.width }}" height="{{ entry.cover.height }}" alt="{{ entry.cover.alt }}">
+            </picture>
+            {% render 'caption', image: entry.cover %}
+        </figure>
+    {% endif %}
+    {% if entry.kind == 'link' %}
+        {% render 'link', post: entry, level: 1 %}
+    {% else %}
+        {% if entry.reference %}<p class="text-base text-quiet">{% render 'reference', page: entry.reference %}</p>{% endif %}
+        <div class="e-content">{{ entry.content }}</div>
+    {% endif %}
+    {% if entry.tags.size > 0 %}
+        <p class="mt-4 flex flex-wrap gap-2">{% for tag in entry.tags %}<a href="{{ tag.url }}" class="rounded-full border border-line px-3 py-0.5 text-sm text-quiet no-underline hover:border-accent hover:text-accent p-category" rel="tag">{{ tag.name }}</a> {% endfor %}</p>
+    {% endif %}
+    <a class="u-url" href="{{ entry.url }}" hidden></a>
+    {% if entry.author %}{% render 'person', about: entry.author %}{% else %}{% render 'author', name: site.name, photo: site.icon.src %}{% endif %}
+</article>
+{% render 'mentions', found: mentions, class: 'column mt-12 pt-8' %}
+{% endif %}

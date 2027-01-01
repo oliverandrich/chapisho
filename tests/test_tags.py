@@ -11,14 +11,13 @@ from django.utils import timezone
 from django.utils.html import escape
 
 from chapisho import theme as themes
-from chapisho.blog import PER_PAGE
 from chapisho.models import Domain, Image, Membership, Page, Post, Series, Site, Tag
 from tests.entries import make_entry, save_both
 from tests.test_blog import DAY, BlogCase
 from tests.test_content import document, paragraph
 from tests.test_media import showing, single
 from tests.test_writing import WritingCase, written
-from tests.utils import without_classes, words_of_link
+from tests.utils import SHIPPED_THEMES, without_classes, words_of_link
 
 
 class TagPageTest(BlogCase):
@@ -43,11 +42,12 @@ class TagPageTest(BlogCase):
     def test_the_first_page_of_a_tag_shows_its_description(self):
         self.site.description = document(paragraph("Notes from the coast"))
         self.site.save()
-        for n in range(PER_PAGE + 1):
+        # One more than any theme shows on a page.
+        for n in range(13):
             self.tagged("Sea", draft__title=f"Post {n}")
         Tag.objects.update(description=document(paragraph("Waves <& wind>")))
 
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             Site.objects.update(theme=theme)
             with self.subTest(theme):
                 self.assertContains(self.get("/tag/sea/"), "Waves &lt;&amp; wind&gt;</p>")

@@ -16,7 +16,7 @@ from tests.entries import make_entry
 from tests.test_browser_editor import EditorCase
 from tests.test_media import showing
 from tests.test_social_posts import BLUESKY, DID, MASTODON, PARTS, SOCIAL_POST, X
-from tests.utils import image_file, stored_image
+from tests.utils import SHIPPED_THEMES, image_file, stored_image
 
 # Another red makes another image.
 IMAGES = {"ada": 10, "sea": 60, "still": 110, "card": 160}
@@ -229,7 +229,7 @@ class OriginalTest(EditorCase):
         for image in (tall, narrow, small):
             images = [{"image": image.pk, "kind": "image"}]
             places = {}
-            for theme in ("default", "plain"):
+            for theme in SHIPPED_THEMES:
                 Site.objects.update(theme=theme)
                 self.show(images=images)
                 shown = self.page.locator(".social-post .images img")

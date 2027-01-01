@@ -14,6 +14,7 @@ from chapisho.models import Domain, Link, Membership, Post, Site, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_writing import written
+from tests.utils import SHIPPED_THEMES
 
 # Safari reaches links only with the option key, unless somebody changes its settings.
 TAB = "Alt+Tab" if os.environ.get("BROWSER") == "webkit" else "Tab"
@@ -67,7 +68,7 @@ class SkipLinkTest(BrowserTestCase):
                     self.assert_skips()
 
     def test_the_themes(self):
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             with self.subTest(theme):
                 Site.objects.update(theme=theme)
                 port = urlsplit(self.url("/")).port

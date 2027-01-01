@@ -20,6 +20,7 @@ from tests.test_content import document, paragraph
 from tests.test_media import single
 from tests.test_page_files import PageFilesCase
 from tests.test_writing import WritingCase, written
+from tests.utils import SHIPPED_THEMES
 
 Role = Membership.Role
 BLOCK = {"type": "series"}
@@ -211,7 +212,7 @@ class PageTest(SeriesCase):
         self.part("One", date=DAY)
         self.part("Two", date=DAY - timedelta(days=1))
         Series.objects.update(description=document(paragraph("Along the coast")))
-        for theme in ("default", "plain"):
+        for theme in SHIPPED_THEMES:
             Site.objects.update(theme=theme)
             with self.subTest(theme):
                 page = self.get("/series/walks/").content.decode()

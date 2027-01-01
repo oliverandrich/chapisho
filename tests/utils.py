@@ -15,7 +15,7 @@ from django.utils.html import strip_tags
 from environs import Env
 from PIL import Image as Pillow
 
-from chapisho import images
+from chapisho import images, theme
 from chapisho.models import Image, Site, User
 from chapisho.rights import Access, Role
 
@@ -23,6 +23,7 @@ from chapisho.rights import Access, Role
 SETTINGS_MODULE = os.environ["DJANGO_SETTINGS_MODULE"]
 # The name of the project package, such as acme_shop.
 PACKAGE = SETTINGS_MODULE.rpartition(".")[0]
+SHIPPED_THEMES = tuple(theme.names())
 
 
 def without_classes(html: str) -> str:

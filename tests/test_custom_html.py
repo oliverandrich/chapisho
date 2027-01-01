@@ -17,6 +17,7 @@ from chapisho import content, custom_html
 from chapisho.models import Domain, Page, Post, Site
 from tests.test_media import showing
 from tests.test_writing import Role, WritingCase, written
+from tests.utils import SHIPPED_THEMES
 
 HTML = '<div class="cards"><a href="/offer/">Strategy</a></div>'
 CSS = ".cards { display: grid }"
@@ -267,7 +268,7 @@ class BlogTest(WritingCase):
     def test_the_policy_admits_this_css_alone(self):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         for model in (Post, Page):
-            for theme in ("default", "plain"):
+            for theme in SHIPPED_THEMES:
                 with self.subTest(model=model, theme=theme):
                     Site.objects.filter(pk=self.site.pk).update(theme=theme)
                     entry = self.entry(model, draft__content=showing(block()), slug=f"a-{theme}")

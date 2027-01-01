@@ -24,7 +24,7 @@ The first version of Chapisho.
 ### The blog
 
 - Several blogs in one installation, each with its own domain, theme and team
-- [Themes](themes/index.md) with settings, and your own ones as ZIP files
+- Four [themes](guide/look.md#themes), for articles, short posts and photos, and [your own ones](themes/index.md) as ZIP files
 - [Feeds](reference/addresses.md) as Atom and JSON, for the blog, each kind, tag and author
 - A search that finds the forms of a word
 - [Posts behind a link, and passwords](guide/access.md) for a post or a whole blog
