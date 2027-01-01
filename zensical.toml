@@ -42,6 +42,7 @@ nav = [
     "reference/privacy.md",
   ] },
   { "Changelog" = "changelog.md" },
+  { "Roadmap" = "https://github.com/users/oliverandrich/projects/1" },
   { "Built on" = "built-on.md" },
 ]
 
