@@ -14,7 +14,7 @@ from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
 
-from chapisho import content, crossposting, media, page_cache, versions
+from chapisho import content, crossposting, locks, media, page_cache, versions
 from chapisho.details import details_form, lock_site, store_details
 from chapisho.forms import DetailsForm
 from chapisho.lists import selected
@@ -27,6 +27,7 @@ from chapisho.models import (
 from chapisho.references import load_title
 from chapisho.rights import Access
 from chapisho.writing import (
+    refuse_held,
     editable,
     editor_page,
     entries,
@@ -170,6 +171,10 @@ def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> 
     listed = entries(access, model) if action == "trash" else access.trashed(model)
     found = listed.filter(pk__in=selected(request)).select_for_update(of=("self",))
     chosen = [entry for entry in found if access.may_edit(entry)]
+    for entry in [entry for entry in chosen if locks.is_held(entry.draft)]:
+        chosen.remove(entry)
+        text = _("“%(entry)s” is open in an editor, so nothing happened to it.")
+        messages.error(request, text % {"entry": entry.draft})
     back = redirect(list_url(access.site, model, query=request.GET))
     if not chosen:
         return back
@@ -220,7 +225,12 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
     if action not in possible_actions(access, entry):
         raise PermissionDenied
 
+    if locks.is_held(entry.draft, request.POST.get("window", "")):
+        return refuse_held(request, entry)
+
     if action == "trash":
+        # The editor cannot do it any more once the entry is in the trash.
+        locks.release(entry.draft)
         model.objects.filter(pk=pk).trash()
         page_cache.renew_entries([entry])
         messages.success(request, trash_message(1))

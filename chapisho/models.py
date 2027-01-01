@@ -1458,6 +1458,10 @@ class Page(Entry):
         return number_until_free(base, self.is_taken)
 
 
+# Of the name that each open editor has, see Draft.window.
+WINDOW_LENGTH = 32
+
+
 class Draft(Text):
     """The text and the details of a post or page in progress. The editor saves the text by itself.
 
@@ -1471,6 +1475,14 @@ class Draft(Text):
         User, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
     )
     updated_at = models.DateTimeField(auto_now=True)
+    # The open editor that holds the entry, see locks.py. Empty if none does.
+    window = models.CharField(max_length=WINDOW_LENGTH, blank=True, editable=False)
+    held_by = models.ForeignKey(
+        User, on_delete=models.SET_NULL, null=True, editable=False, related_name="+"
+    )
+    held_since = models.DateTimeField(null=True, editable=False)
+    # The last request of that window.
+    seen_at = models.DateTimeField(null=True, editable=False)
 
     # Of the entry, in the models below.
     entry: Any

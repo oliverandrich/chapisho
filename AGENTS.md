@@ -70,6 +70,7 @@ The domain of a site serves its blog, with `blog_urls.py`. Both may be the same 
 
 **Entries.** `Post` and `Page` share the model `Entry`, which holds what readers see.
 `entry.draft` holds what somebody works on, and only `publish()` brings it to the readers.
+Only one window holds a draft, so a view that changes one checks `locks.is_held()` first.
 A page of the blog never reads a draft. A list of the studio needs `with_drafts()`.
 Lists and feeds use `public()`. `reachable()` also includes unlisted posts.
 

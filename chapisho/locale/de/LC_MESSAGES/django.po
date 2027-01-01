@@ -3612,3 +3612,47 @@ msgstr "Entwurf einer Seite"
 #: chapisho/models.py
 msgid "drafts of pages"
 msgstr "Entwürfe von Seiten"
+
+#: chapisho/writing.py
+msgid "Another window has this open, so nothing was changed."
+msgstr "Ein anderes Fenster hat das gerade offen, deshalb wurde nichts geändert."
+
+#: chapisho/writing.py
+msgid "This is open in another window now. Nothing is saved here any more."
+msgstr "Das ist jetzt in einem anderen Fenster offen. Hier wird nichts mehr gespeichert."
+
+#: chapisho/publishing.py
+#, python-format
+msgid "“%(entry)s” is open in an editor, so nothing happened to it."
+msgstr "„%(entry)s“ ist in einem Editor offen und wurde deshalb nicht verändert."
+
+#: chapisho/templates/studio/locked.html
+#, python-format
+msgid "Since %(time)s, you have been editing this in another window."
+msgstr "Du bearbeitest das seit %(time)s in einem anderen Fenster."
+
+#: chapisho/templates/studio/locked.html
+#, python-format
+msgid "Since %(time)s, %(name)s has been editing this."
+msgstr "%(name)s bearbeitet das seit %(time)s."
+
+#: chapisho/templates/studio/locked.html
+#, python-format
+msgid "Since %(time)s, somebody has been editing this."
+msgstr "Das wird seit %(time)s bearbeitet."
+
+#: chapisho/templates/studio/locked.html
+msgid "If you continue here, the other window can no longer save."
+msgstr "Wenn du hier weitermachst, kann das andere Fenster nichts mehr speichern."
+
+#: chapisho/templates/studio/locked.html
+msgid "Continue here"
+msgstr "Hier weiterbearbeiten"
+
+#: chapisho/templates/studio/locked.html
+msgid "This is free now."
+msgstr "Das ist jetzt frei."
+
+#: chapisho/templates/studio/locked.html
+msgid "Edit"
+msgstr "Bearbeiten"

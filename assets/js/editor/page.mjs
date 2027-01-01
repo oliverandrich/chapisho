@@ -8,8 +8,11 @@ import { whenEdited } from "./details.mjs";
 import { el, gettext } from "./dom.mjs";
 import { mountEditor } from "./editor.mjs";
 import { forget } from "./images.mjs";
+import { hold, keep } from "./lock.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
+
+await hold();
 
 const title = document.querySelector("[data-title]");
 const excerpt = document.querySelector("[data-excerpt]");
@@ -21,7 +24,7 @@ const form = document.querySelector("#details-form");
 
 const { password, removes_password: remover } = form.elements;
 // Belong to the request, not to the details.
-const OTHERS = new Set(["csrfmiddlewaretoken", "revision", "action"]);
+const OTHERS = new Set(["csrfmiddlewaretoken", "revision", "window", "action"]);
 /** The named fields of the panel as a query. valueOf() returns null for one that is not sent. */
 function query(valueOf) {
     const found = new URLSearchParams();
@@ -152,6 +155,15 @@ if (data.cover)
         uploadEnded,
     });
 
+/** Another window holds the entry. What stands here can only be copied. */
+function freeze() {
+    for (const field of [title, excerpt]) field.readOnly = true;
+    editor.freeze();
+    const coverPlace = document.querySelector("#cover");
+    if (coverPlace) coverPlace.inert = true;
+    details.inert = true;
+}
+
 saving = startSaving({
     isBusy,
     details: storedDetails,
@@ -179,14 +191,16 @@ saving = startSaving({
     show: (text) => {
         document.querySelector("#save-state").textContent = text;
     },
-    problem: (message, isConflict) => {
+    problem: (message, isConflict, isTaken) => {
         // A save during the upload would otherwise remove the hint at once.
         if (!message && problem.textContent === UPLOADING && isBusy()) return;
 
         if (problem.textContent !== message) problem.textContent = message;
         newer.hidden = !isConflict;
+        if (isTaken) freeze();
     },
 });
+keep(saving);
 
 whenEdited(redrawImages);
 
@@ -304,6 +318,7 @@ async function sendDetails(action) {
         return false;
     }
 
+    form.elements.window.value = data.window;
     form.elements.revision.value = revision ?? form.elements.revision.value;
     // A login in another tab has changed the token.
     form.elements.csrfmiddlewaretoken.value = csrfToken();

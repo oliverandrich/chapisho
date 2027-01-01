@@ -13,7 +13,7 @@ from playwright.sync_api import FilePayload, Locator, Route, expect
 from chapisho import content, embeds, images
 from chapisho.embeds import Found
 from chapisho.models import Image, Membership, Post, Site, User
-from tests.entries import make_entry
+from tests.entries import make_entry, update_draft
 from tests.browser import BrowserTestCase
 from tests.test_content import document
 from tests.test_image_texts import ALT, CREDIT, STATEMENT, packet
@@ -93,6 +93,8 @@ class EditorCase(BrowserTestCase):
 
     def open(self, post: Post) -> None:
         self.page.goto(self.url(f"/studio/sites/ada/posts/{post.pk}/"))
+        # Nothing works before the page holds the entry.
+        expect(self.text).to_have_attribute("contenteditable", "true")
 
     def new_post(self) -> Post:
         post = make_entry(Post, site=self.site, author=self.user)
@@ -1215,10 +1217,13 @@ class SavingTest(EditorCase):
 
     def test_the_older_of_two_tabs_overwrites_nothing(self):
         post = self.new_post()
-        other = self.context.new_page()
-        other.goto(self.page.url)
         self.write("newer")
         self.saved(post)
+        # A tab without the lock, such as one whose computer slept while the other one wrote.
+        other = self.context.new_page()
+        other.route("**/lock/", lambda route: route.abort())
+        other.goto(self.page.url)
+        update_draft(post, window="", revision=post.draft.revision + 1)
 
         other.locator("#text").click()
         other.keyboard.type("older")
@@ -1232,7 +1237,7 @@ class SavingTest(EditorCase):
         post.refresh_from_db()
         self.assertIn("newer", json.dumps(post.draft.content))
         # The text of the older tab stays there to be copied.
-        expect(other.locator("#text")).to_have_text("older")
+        expect(other.locator("#text")).to_contain_text("older")
 
     def test_a_lost_connection_loses_no_text(self):
         post = self.new_post()

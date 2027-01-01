@@ -6,6 +6,7 @@ The views serve both kinds. `model` comes from the URLconf, which names the rout
 
 import json
 import re
+import secrets
 from base64 import b64encode
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass
@@ -17,6 +18,7 @@ from typing import Any, NamedTuple
 from zoneinfo import ZoneInfo
 
 from django.core import signing
+from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -49,12 +51,14 @@ from chapisho import (
     embeds,
     highlighting,
     images,
+    locks,
     outbound,
     sharing,
     versions,
 )
 from chapisho.addresses import entry_path
 from chapisho.blog import link_title, theme_stylesheets
+from chapisho.comparison import lead_to_blog
 from chapisho.descriptions import TOOLBAR_ICONS, TOOLBAR_TEXTS
 from chapisho.details import (
     details_form,
@@ -66,7 +70,18 @@ from chapisho.details import (
 )
 from chapisho.forms import DetailsForm, LinkPostForm
 from chapisho.lists import chosen, filtered, search_words
-from chapisho.models import Domain, Entry, EntryQuerySet, Image, Page, Post, PostDraft, Site, Tag
+from chapisho.models import (
+    WINDOW_LENGTH,
+    Domain,
+    Entry,
+    EntryQuerySet,
+    Image,
+    Page,
+    Post,
+    PostDraft,
+    Site,
+    Tag,
+)
 from chapisho.policy import allow_frames
 from chapisho.references import title_at
 from chapisho.rights import Access, Right, site_view
@@ -445,7 +460,102 @@ def new_link(request: HttpRequest, access: Access) -> HttpResponse:
 # The Back button would otherwise show the text of the first visit, with an outdated revision.
 @never_cache
 def edit(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
-    return editor_page(request, access, editable(access, entries(access, model), pk))
+    entry = editable(access, entries(access, model), pk)
+    draft = entry.draft
+    if locks.is_held(draft) and draft.held_by_id != access.user_id:
+        return locked_page(request, access, entry)
+
+    # Another window of the same account looks like this one until lock.mjs sends its name.
+    return editor_page(request, access, entry)
+
+
+def locked_page(request: HttpRequest, access: Access, entry: Entry) -> HttpResponse:
+    """Who edits the entry, and its text to read."""
+
+    draft = entry.draft
+    state = content.with_cover(draft.content, draft.cover)
+    pictures = images.pictures(access.site, state)
+    html = content.render(state, pictures, on_page=True, in_studio=True)
+    context = {
+        "entry": entry,
+        "draft": draft,
+        "is_post": isinstance(entry, Post),
+        "is_held": locks.is_held(draft),
+        "is_own": draft.held_by_id == access.user_id,
+        "may_take": locks.may_take(access, draft),
+        "name": locks.holder_name(access, draft),
+        "html": lead_to_blog(html, blog_url(access.site, "/")),
+        "back_url": list_url(access.site, type(entry), query=request.GET),
+        "edit_url": entry_url("edit", entry, query=request.GET),
+        "locked_url": entry_url("locked", entry, query=request.GET),
+        "take_url": entry_url("take", entry, query=request.GET),
+    }
+    return site_page(request, access, "studio/locked.html", context)
+
+
+@entry_view
+@never_cache
+def show_locked(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    return locked_page(request, access, editable(access, entries(access, model), pk))
+
+
+def refuse_held(request: HttpRequest, entry: Entry) -> HttpResponse:
+    """The answer to a form that would change an entry which another window holds."""
+
+    messages.error(request, _("Another window has this open, so nothing was changed."))
+    return redirect(entry_url("locked", entry, query=request.GET))
+
+
+def held_elsewhere() -> JsonResponse:
+    message = _("This is open in another window now. Nothing is saved here any more.")
+    return refused(message, HTTPStatus.LOCKED)
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def lock(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    """The request of an open editor, which it repeats, and the one with `leaves` at its end."""
+
+    window, former = request.POST.get("window", ""), request.POST.get("former", "")
+    if not 0 < len(window) <= WINDOW_LENGTH or content.UNSTORABLE.search(window):
+        return HttpResponseBadRequest("The window has no name.")
+
+    entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
+    draft = entry.draft
+    if "leaves" in request.POST:
+        if draft.window == window:
+            locks.release(draft)
+        return HttpResponse(status=HTTPStatus.NO_CONTENT)
+
+    if locks.is_held(draft, window) and draft.window != former:
+        return held_elsewhere()
+    # A save of the same window may be on its way.
+    if draft.window != window and request.POST.get("revision") != str(draft.revision):
+        return outdated()
+
+    locks.hold(draft, access.user_id, window, former)
+    return JsonResponse({})
+
+
+@entry_view
+@require_POST
+@transaction.atomic
+def take(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> HttpResponse:
+    """Goes on here with what another window holds, which can save nothing from then on."""
+
+    entry = editable(access, entries(access, model).select_for_update(of=("self",)), pk)
+    draft = entry.draft
+    if locks.is_held(draft):
+        if not locks.may_take(access, draft):
+            raise PermissionDenied
+        versions.record_before_change(entry, at_once=True)
+
+    # The other window must not get the entry back before the editor has loaded.
+    window = secrets.token_urlsafe(16)
+    locks.hold(draft, access.user_id, window)
+    request.session["window"] = window
+    return redirect(entry_url("edit", entry, query=request.GET))
 
 
 def suggested_tags(access: Access) -> list[str]:
@@ -480,6 +590,9 @@ def editor_page(
         "title": draft.title,
         "content": draft.content,
         "revision": draft.revision,
+        "window": secrets.token_urlsafe(16),
+        # From take(), which holds the entry for this page.
+        "former": request.session.pop("window", ""),
         "excerpt": draft.excerpt,
         "hasExcerpt": entry.has_excerpt,
         "cover": draft.cover if entry.may_have_cover else None,
@@ -506,6 +619,8 @@ def editor_page(
         "urls": {
             "card": entry_url("card", entry),
             "save": entry_url("save", entry),
+            "lock": entry_url("lock", entry),
+            "locked": entry_url("locked", entry, query=request.GET),
             "edit": entry_url("edit", entry),
             "images": reverse("upload_image", args=[access.site.slug]),
             # The number of an image follows.
@@ -701,6 +816,7 @@ class State:
     """What the editor sends.
 
     `excerpt` and `cover` are None if it has no place for them, such as before a deploy.
+    `window` is the name of its page, or nothing before a deploy.
     `shown` are the signed images of its page, and `shown_code` the signed code.
     `details` holds the fields of the panel as a query, or None if nobody changed them.
     """
@@ -710,6 +826,7 @@ class State:
     cover: dict | None
     content: dict
     revision: int
+    window: object
     shown: object
     shown_code: object
     details: str | None
@@ -754,6 +871,7 @@ def read_state(body: bytes) -> State:
         cover,
         state["content"],
         revision,
+        state.get("window", ""),
         state.get("shown"),
         state.get("shownCode"),
         details,
@@ -777,6 +895,11 @@ def answer_with(entry: Entry, access: Access, details: str | None) -> dict[str, 
     return answer
 
 
+def outdated() -> JsonResponse:
+    message = _("Somebody changed this text in another window. Your changes are not saved.")
+    return refused(message, HTTPStatus.CONFLICT)
+
+
 @entry_view
 @require_POST
 @transaction.atomic
@@ -798,6 +921,10 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
     # Its draft is read after the lock. A join would give the state before the wait.
     entry = editable(access, entries(access, model).select_for_update(), pk)
     draft = entry.draft
+    # Nobody may hold it any more, since a window that closes sends its text last.
+    if locks.is_held(draft, str(state.window)):
+        return held_elsewhere()
+
     if state.excerpt is None or not entry.has_excerpt:
         state.excerpt = draft.excerpt
     if state.cover is None or not entry.may_have_cover:
@@ -814,8 +941,7 @@ def save(request: HttpRequest, access: Access, pk: int, model: type[Entry]) -> J
                 return JsonResponse(answer)
 
             transaction.set_rollback(True)
-        message = _("Somebody changed this text in another window. Your changes are not saved.")
-        return refused(message, HTTPStatus.CONFLICT)
+        return outdated()
 
     if not access.may(Right.WRITE_CODE):
         known_code = code_digests(draft.content) | signed_code(entry, state.shown_code)

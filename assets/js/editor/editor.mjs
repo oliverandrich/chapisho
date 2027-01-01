@@ -604,6 +604,12 @@ export function mountEditor(root, { state, kind, onChange }) {
     editor.setRootElement(root);
     return {
         focus: () => editor.focus(),
+        /** Leave the text to be read and copied. */
+        freeze: () => {
+            editor.setEditable(false);
+            root.contentEditable = "false";
+            for (const field of root.querySelectorAll("input, textarea")) field.readOnly = true;
+        },
         state: () => editor.getEditorState().toJSON(),
         redrawImages: () => redrawBlocks(editor),
     };

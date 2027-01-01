@@ -93,8 +93,21 @@ Readers see nothing of it until you [publish or update](publishing.md).
 If the server does not answer, the editor tries again.
 Keep the page open until it shows **Saved**.
 
-When somebody else, or you in another tab, saved a newer text, the editor stops saving.
-It links the newer version, so neither text overwrites the other.
+## One window at a time
+
+Only one window can edit a post or page.
+Another one shows who is editing it and since when, with the text to read.
+It tells you as soon as the text is free.
+
+The text is free once the editor is closed or left.
+If a browser crashes or a laptop sleeps, that takes up to two minutes.
+
+**Continue here** moves the editing to the present window.
+You can always do that with your own windows, and editors and admins also with those of others.
+The state saved last becomes a [version](publishing.md#versions) first.
+The former window saves nothing any more, but its text stays there to be copied.
+
+Meanwhile nobody can publish or delete the text elsewhere, or restore a version of it.
 
 ## The top bar
 

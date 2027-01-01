@@ -69,7 +69,7 @@ export function startSaving({ details, read, show, problem, answered, stored, mi
 
     async function answerOf(state, keepalive) {
         const { shown, shownCode } = data;
-        const sent = { ...JSON.parse(state), revision, shown, shownCode };
+        const sent = { ...JSON.parse(state), revision, window: data.window, shown, shownCode };
         if (sent.details === JSON.parse(saved).details) delete sent.details;
         const body = JSON.stringify(sent);
         const headers = { "Content-Type": "application/json", "X-CSRFToken": csrfToken() };
@@ -91,6 +91,14 @@ export function startSaving({ details, read, show, problem, answered, stored, mi
     function send(options) {
         if (!running) current = attempt(options);
         return current;
+    }
+
+    /** Save nothing any more. `isTaken` if another window holds the entry now. */
+    function stop(message, isTaken) {
+        stopped = true;
+        clearTimeout(timer);
+        show("");
+        problem(message, true, isTaken);
     }
 
     async function attempt({ keepalive = false } = {}) {
@@ -122,10 +130,8 @@ export function startSaving({ details, read, show, problem, answered, stored, mi
                 show(gettext("Saved"));
                 stored();
             }
-        } else if (answer.status === 409) {
-            stopped = true;
-            show("");
-            problem(answer.message, true);
+        } else if (answer.status === 409 || answer.status === 423) {
+            stop(answer.message, answer.status === 423);
         } else if (answer.status === 400 && answer.message) {
             // The next change may repair it, a repetition would not.
             unanswered = null;
@@ -182,5 +188,12 @@ export function startSaving({ details, read, show, problem, answered, stored, mi
     // The part of the page that the server drew may have changed before this script arrived.
     if (isDirty()) plan(PAUSE);
 
-    return { changed: () => plan(PAUSE), flush, leave };
+    return {
+        changed: () => plan(PAUSE),
+        flush,
+        leave,
+        stop,
+        isStopped: () => stopped,
+        revision: () => revision,
+    };
 }

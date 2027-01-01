@@ -20,7 +20,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 from reversion.models import Version
 
-from chapisho import content, images
+from chapisho import content, images, locks
 from chapisho.addresses import find_entry
 from chapisho.comparison import (
     Comparison,
@@ -35,7 +35,7 @@ from chapisho.models import Entry, EntryVersion, Post, User
 from chapisho.rights import Access, Right
 from chapisho.studio import blog_url, site_page
 from chapisho.versions import about, discard, holds, restore, versions
-from chapisho.writing import editable, entries, entry_url, entry_view
+from chapisho.writing import editable, entries, entry_url, entry_view, refuse_held
 
 
 @dataclass
@@ -244,6 +244,9 @@ def restore_version(
     """Puts a version into the draft. Readers see it after publishing."""
 
     entry = locked(access, model, pk)
+    if locks.is_held(entry.draft):
+        return refuse_held(request, entry)
+
     version = get_object_or_404(versions(entry), pk=version_pk)
 
     number = version.field_dict["card_image_id"]
@@ -268,6 +271,9 @@ def discard_changes(
     """Puts what readers see into the draft."""
 
     entry = locked(access, model, pk)
+    if locks.is_held(entry.draft):
+        return refuse_held(request, entry)
+
     if entry.has_changes:
         discard(entry, access.user_id)
         messages.success(request, _("The unpublished changes are discarded."))

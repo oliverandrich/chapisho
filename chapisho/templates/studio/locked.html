@@ -1,0 +1,42 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{{ entry.label }}{% endblock %}
+
+{% block extra_head %}<link rel="stylesheet" href="{% static 'css/diagrams.css' %}">{% endblock %}
+
+{% block page %}
+    {# The polite region tells it once the entry is free. #}
+    <div aria-live="polite">
+        <div id="lock" class="mb-6 flex flex-wrap items-center gap-x-4 gap-y-3 rounded-xl px-4 py-3 text-sm {% if is_held %}bg-red-50 text-red-700 dark:bg-red-950 dark:text-red-300{% else %}border border-zinc-200 dark:border-zinc-800{% endif %}"{% if is_held %} hx-get="{{ locked_url }}" hx-trigger="every 10s" hx-select="#lock" hx-target="this" hx-swap="outerHTML"{% endif %}>
+            {% if is_held %}
+                <p class="min-w-0 flex-1 basis-60">
+                    {% if is_own %}
+                        {% blocktranslate with time=draft.held_since|time:"TIME_FORMAT" %}Since {{ time }}, you have been editing this in another window.{% endblocktranslate %}
+                    {% elif name %}
+                        {% blocktranslate with time=draft.held_since|time:"TIME_FORMAT" %}Since {{ time }}, {{ name }} has been editing this.{% endblocktranslate %}
+                    {% else %}
+                        {% blocktranslate with time=draft.held_since|time:"TIME_FORMAT" %}Since {{ time }}, somebody has been editing this.{% endblocktranslate %}
+                    {% endif %}
+                    {% if may_take %}{% translate "If you continue here, the other window can no longer save." %}{% endif %}
+                </p>
+                {% if may_take %}
+                    {# Not boosted, since the answer is the editor. #}
+                    <form method="post" action="{{ take_url }}" hx-boost="false">
+                        {% csrf_token %}
+                        <button class="button-plain">{% translate "Continue here" %}</button>
+                    </form>
+                {% endif %}
+            {% else %}
+                <p class="min-w-0 flex-1 basis-60">{% translate "This is free now." %}</p>
+                <a href="{{ edit_url }}" hx-boost="false" class="button-main">{% translate "Edit" %}</a>
+            {% endif %}
+        </div>
+    </div>
+    <a href="{{ back_url }}" class="inline-flex items-center gap-1.5 text-sm text-muted hover:text-inherit">
+        {% lucide "arrow-left" size=16 aria_hidden="true" %}
+        {% if is_post %}{% translate "Posts" %}{% else %}{% translate "Pages" %}{% endif %}
+    </a>
+    <h1 class="mt-2 page-title">{{ entry.label }}</h1>
+    {# What an editor wrote never appears in a page of the studio as it is, see in_studio. #}
+    <div hx-boost:inherited="false" class="entry-text mt-6">{{ html }}</div>
+{% endblock page %}

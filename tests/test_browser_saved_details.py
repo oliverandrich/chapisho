@@ -49,11 +49,11 @@ class SavedDetailsTest(EditorCase):
 
     def test_a_visit_changes_nothing(self):
         sent: list[str] = []
-        self.page.on("request", lambda request: sent.append(request.method))
+        self.page.on("request", lambda request: sent.append(request.url))
         self.page.reload()
         expect(self.text).to_have_attribute("contenteditable", "true")
         self.save_now()
-        self.assertNotIn("POST", sent)
+        self.assertEqual([url for url in sent if url.endswith("/save/")], [])
 
     def test_a_refused_field_keeps_its_input_and_tells_why(self):
         make_entry(Page, site=self.site, slug=f"taken-{self.post.code}")
