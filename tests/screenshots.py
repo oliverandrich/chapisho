@@ -21,10 +21,11 @@ from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image as Pillow
-from playwright.sync_api import FloatRect, ViewportSize, expect
+from playwright.sync_api import FloatRect, Locator, ViewportSize, expect
 from playwright.sync_api import Page as BrowserPage
 
 from chapisho import connections, site_icon
+from chapisho.invitations import invite
 from chapisho.models import (
     Domain,
     EntryVersion,
@@ -37,12 +38,14 @@ from chapisho.models import (
     Mention,
     Page,
     Post,
+    ProfileLink,
     Series,
     Site,
     Tag,
     User,
     status_source,
 )
+from chapisho.photo import change_photo
 from chapisho.versions import record
 from tests.browser import BrowserTestCase
 from tests.entries import make_entry, update_draft
@@ -785,6 +788,72 @@ class Screenshots(BrowserTestCase):
             x=area["x"] - 20, y=area["y"], width=area["width"] + 40, height=area["height"] + 16
         )
         self.shoot(page, "mastodon-details", clip)
+
+    def test_team(self):
+        """The team, a profile and an author on the blog, for docs/guide/team.md."""
+
+        people = (
+            ("ida", "Ida Brandt", Membership.Role.EDITOR),
+            ("mateo", "Mateo Ruiz", Membership.Role.AUTHOR),
+            ("noor", "Noor Haddad", Membership.Role.CONTRIBUTOR),
+        )
+        for username, name, role in people:
+            user = User.objects.create(username=username, name=name)
+            Membership.objects.create(user=user, site=self.site, role=role)
+        invite(
+            site=self.site,
+            role=Membership.Role.AUTHOR,
+            invited_by=self.robin,
+            note="Jonas, for the harbour photos",
+        )
+        self.introduce_robin()
+        page = self.studio(ViewportSize(width=1200, height=800))
+
+        page.goto(f"{self.live_server_url}{reverse('team', args=['tide'])}")
+        expect(page.get_by_text("Jonas, for the harbour photos")).to_be_visible()
+        self.shoot(page, "team")
+
+        page.set_viewport_size(ViewportSize(width=1200, height=1800))
+        page.goto(f"{self.live_server_url}{reverse('profile')}")
+        expect(page.get_by_role("heading", name="Verified links on Mastodon")).to_be_visible()
+        page.evaluate(REAL_ADDRESSES)
+        photo = page.get_by_role("region", name="Your photo")
+        about = page.get_by_role("button", name="Save", exact=True)
+        self.shoot(page, "profile", self.between(photo, about))
+        links = page.get_by_role("region", name="Your links")
+        last = page.get_by_role("link", name="Open your profile on Mastodon")
+        self.shoot(page, "profile-mastodon", self.between(links, last))
+
+        blog = self.new_page(viewport=HALF, device_scale_factor=3)
+        blog.goto(self.blog())
+        blog.get_by_role("link", name="The lamp room is open on Sundays").first.click()
+        author = blog.get_by_role("complementary", name="Author")
+        author.evaluate("(aside) => aside.scrollIntoView({ block: 'center' })")
+        self.shoot(blog, "author")
+
+    def introduce_robin(self) -> None:
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
+        User.objects.filter(pk=self.robin.pk).update(
+            slug="robin-vale", bio="Walks the coast and repairs old boats."
+        )
+        links = (("https://social.example/@robin", "mastodon"), ("https://vale.example", "website"))
+        for position, (url, service) in enumerate(links):
+            ProfileLink.objects.create(user=self.robin, url=url, service=service, position=position)
+        with self.pictures[island].file.open() as file:
+            change_photo(self.robin, ContentFile(site_icon.square(file.read())))
+
+    def between(self, first: Locator, last: Locator) -> FloatRect:
+        """The part of a narrow page from one element to another, with some room around it."""
+
+        start, end = first.bounding_box(), last.bounding_box()
+        assert start and end
+        top = start["y"] - 16
+        return FloatRect(
+            x=start["x"] - 32,
+            y=top,
+            width=start["width"] + 64,
+            height=end["y"] + end["height"] + 24 - top,
+        )
 
     def add_waiting_reactions(self, server: str) -> None:
         now = timezone.now()
