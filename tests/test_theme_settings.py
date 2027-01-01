@@ -315,7 +315,7 @@ class ImageTest(SettingsCase):
         image = Image.objects.get()
         details = self.client.get(reverse("edit_image", args=["ada", image.pk]))
         self.assertContains(details, "Settings of the theme")
-        delete = reverse("delete_images", args=["ada"])
+        delete = reverse("trash_images", args=["ada"])
         # Also while the blog shows another theme.
         self.choose("default")
         self.client.post(delete, {"selected": image.pk})
@@ -323,7 +323,7 @@ class ImageTest(SettingsCase):
 
         self.remove()
         self.client.post(delete, {"selected": image.pk})
-        self.assertFalse(Image.objects.exists())
+        self.assertFalse(Image.objects.all().kept().exists())
 
     def test_only_an_image_of_the_blog_is_shown(self):
         foreign = baker.make(Image, site=self.other, file="images/x.jpg", width=4, height=3)

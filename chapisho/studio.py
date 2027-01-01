@@ -501,7 +501,12 @@ def card_settings(request: HttpRequest, access: Access) -> HttpResponse:
         name = cast(UploadedFile, request.FILES["background"]).name or ""
         form.instance.card_background = images.store_clean(access, cleaned, name)
         others.append("card_background")
-    return saved(request, access, "card_settings", form, *others)
+
+    with transaction.atomic():
+        if form.instance.uses_background and form.instance.card_background_id:
+            # It may lie in the trash since the cards had another style.
+            images.lock_for_use(access.site.pk, {form.instance.card_background_id})
+        return saved(request, access, "card_settings", form, *others)
 
 
 @site_view(Right.CHANGE_SITE)

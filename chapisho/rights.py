@@ -9,10 +9,19 @@ from typing import cast
 
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied
-from django.db.models import QuerySet
 from django.http import Http404, HttpRequest, HttpResponse
 
-from chapisho.models import Entry, EntryQuerySet, Image, Membership, Page, Post, Site, User
+from chapisho.models import (
+    Entry,
+    EntryQuerySet,
+    Image,
+    Membership,
+    Page,
+    Post,
+    Site,
+    TrashQuerySet,
+    User,
+)
 
 Role = Membership.Role
 
@@ -105,11 +114,16 @@ class Access:
             return found
         return found.none() if found.model is Page else found.filter(author=self.user_id)
 
-    def images(self) -> QuerySet[Image]:
+    def images(self) -> TrashQuerySet:
         """The images the account may use: every one to editors, to others their own uploads.
 
         Media is served without a sign-in, so an address reveals the image of a draft.
         """
+
+        return self.images_with_trash().kept()
+
+    def images_with_trash(self) -> TrashQuerySet:
+        """The same and those in the trash, for what may bring one back."""
 
         images = Image.objects.filter(site=self.site)
         if self.may(Right.EDIT_OTHERS):

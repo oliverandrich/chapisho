@@ -439,12 +439,23 @@ class CardSettingsTest(LookCase):
         self.assertRedirects(self.save(**fields), CARDS)
         self.assertIsNotNone(self.example(**fields))
 
-        url = reverse("delete_images", args=["ada"])
+        url = reverse("trash_images", args=["ada"])
         self.client.post(url, {"selected": image.pk})
         self.assertTrue(Image.objects.exists())
         self.save()
         self.client.post(url, {"selected": image.pk})
-        self.assertFalse(Image.objects.exists())
+        self.assertFalse(Image.objects.all().kept().exists())
+
+    def test_a_background_comes_back_with_its_style(self):
+        fields = {"card_style": "background"}
+        self.save(background=image_file((1300, 700)), **fields)
+        image = Image.objects.get()
+        self.save()
+        self.client.post(reverse("trash_images", args=["ada"]), {"selected": image.pk})
+        self.assertFalse(Image.objects.all().kept().exists())
+
+        self.assertRedirects(self.save(**fields), CARDS)
+        self.assertEqual(Image.objects.all().kept().get(), image)
 
     def test_an_unusable_background_says_why(self):
         small, broken = image_file((300, 200)), SimpleUploadedFile("a.jpg", b"nothing")

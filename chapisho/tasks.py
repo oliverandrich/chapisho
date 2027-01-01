@@ -16,7 +16,16 @@ from reversion.models import Revision
 
 from chapisho import cards, images, media, page_files, site_themes
 from chapisho.mentions import check_mention
-from chapisho.models import Entry, EntryVersion, HourlyCount, Image, Mention, Page, Post, Site
+from chapisho.models import (
+    EntryVersion,
+    HourlyCount,
+    Image,
+    Mention,
+    Page,
+    Post,
+    Site,
+    Trashable,
+)
 
 logger = structlog.get_logger(__name__)
 
@@ -120,11 +129,14 @@ def prune_unwritten_entries() -> None:
 
 @task
 def empty_trash() -> None:
-    """Delete posts and pages that lay in the trash for Entry.TRASH_DAYS."""
+    """Delete what lay in the trash for Trashable.TRASH_DAYS."""
 
-    limit = timezone.now() - timedelta(days=Entry.TRASH_DAYS)
+    limit = timezone.now() - timedelta(days=Trashable.TRASH_DAYS)
     for model in (Post, Page):
         model.everything.filter(trashed_at__lt=limit).delete()
+
+    for site in Site.objects.filter(images__trashed_at__lt=limit).distinct():
+        media.delete_trashed(site, limit)
 
 
 @task

@@ -56,7 +56,7 @@ Images that belong to a video or a card from another site are not listed.
 
 Folders sort the images; they do not change any address.
 A number shows how often an image is used.
-You can delete an image once nothing uses it.
+You can move an image to the [trash](publishing.md#trash) once nothing uses it.
 Drafts, published versions and entries in the trash count as uses.
 
 A click on an image opens its dialog.

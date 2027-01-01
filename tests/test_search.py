@@ -32,7 +32,7 @@ class SearchCase(WritingCase):
     def found(self, query: str, **more: str) -> list[str]:
         """The titles "Entry <name>" in the order of the list."""
 
-        return re.findall(r'truncate">Entry (\w+)', self.answer(query, **more))
+        return re.findall(r'truncate[^"]*">Entry (\w+)', self.answer(query, **more))
 
 
 class WordTest(SearchCase):

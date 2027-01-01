@@ -212,6 +212,5 @@ class ContributorToReaderTest(BrowserTestCase):
         self.page.get_by_role("navigation").get_by_role("link", name="Media").click()
         expect(self.page.get_by_text("In use: 1")).to_be_visible()
         self.page.get_by_role("checkbox").check()
-        self.page.get_by_role("button", name="Delete", exact=True).click()
-        expect(self.page.get_by_role("button", name="Delete for good")).to_be_disabled()
+        expect(self.page.get_by_role("button", name="Move to the trash")).to_be_disabled()
         self.assertEqual(Image.objects.get().uploaded_by, self.contributor)

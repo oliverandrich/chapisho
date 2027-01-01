@@ -1,8 +1,12 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/_list.html" %}
 
+{% block bar %}
+    {% if has_images %}<p class="mt-4 text-sm text-muted">{% translate "Until an image is deleted for good, its file can still be opened at its address." %}</p>{% endif %}
+{% endblock bar %}
+
 {% block list %}
     {% include "studio/_selection.html" with actions="studio/_trash_actions.html" %}
-    {% include "studio/_entries.html" %}
+    {% include "studio/_trashed.html" %}
 {% endblock list %}
 
-{% block empty %}{% blocktranslate %}The trash is empty. Posts and pages stay here for {{ days }} days, then they are deleted for good.{% endblocktranslate %}{% endblock %}
+{% block empty %}{% blocktranslate %}The trash is empty. Posts, pages and images stay here for {{ days }} days, then they are deleted for good.{% endblocktranslate %}{% endblock %}

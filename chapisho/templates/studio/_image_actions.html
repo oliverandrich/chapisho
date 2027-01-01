@@ -27,5 +27,8 @@
     </div>
 </div>
 
-{% translate "Images in use stay." as effect %}
-{% include "studio/_delete_selected.html" %}
+{# selection.js turns it off while only images in use are selected, since those stay. #}
+<button data-delete title="{% translate 'Images in use stay.' %}" aria-label="{% translate 'Move to the trash' %}" class="button-delete inline-flex items-center gap-2 disabled:cursor-default disabled:opacity-50">
+    {% lucide "trash-2" size=18 aria_hidden="true" %}
+    <span class="max-sm:hidden">{% translate "Move to the trash" %}</span>
+</button>

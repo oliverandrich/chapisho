@@ -90,8 +90,7 @@ class ScrollTest(BrowserTestCase):
 
         rows = self.page.get_by_role("main").get_by_role("listitem")
         rows.nth(8).get_by_role("checkbox").check()
-        self.button("Delete").click()
-        self.assert_stays(self.button("Delete for good (1)"), rows, ROWS - 1)
+        self.assert_stays(self.button("Move to the trash"), rows, ROWS - 1)
 
     def test_the_menus(self):
         for number in range(ROWS):

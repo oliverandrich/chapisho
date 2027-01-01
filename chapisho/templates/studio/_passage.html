@@ -1,0 +1,4 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# Where a search found its words. Every second piece is one of them. #}
+{% if passage %}
+    <p class="mt-1 line-clamp-2 text-sm text-zinc-600 dark:text-zinc-400">… {% for piece in passage %}{% if forloop.counter|divisibleby:2 %}<mark class="rounded-xs bg-accent/15 text-zinc-950 dark:text-white">{{ piece }}</mark>{% else %}{{ piece }}{% endif %}{% endfor %} …</p>
+{% endif %}

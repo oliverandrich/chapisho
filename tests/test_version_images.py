@@ -22,7 +22,7 @@ class VersionImagesTest(VersionCase):
 
     def delete(self, image: Image):
         return self.client.post(
-            "/studio/sites/ada/media/delete/", {"selected": [image.pk]}, follow=True
+            "/studio/sites/ada/media/trash/", {"selected": [image.pk]}, follow=True
         )
 
     def replaced(self, image: Image, **fields):
@@ -41,7 +41,7 @@ class VersionImagesTest(VersionCase):
         image = self.image()
         post = self.replaced(image)
         self.assertContains(self.delete(image), "in use and stays")
-        self.assertTrue(Image.objects.exists())
+        self.assertTrue(Image.objects.all().kept().exists())
 
         # The media page says so, and leads to the entry.
         self.assertContains(self.client.get("/studio/sites/ada/media/?use=used"), "images/x")
@@ -73,11 +73,11 @@ class VersionImagesTest(VersionCase):
         self.save(post, content=written("Without"))
         self.assertEqual(versions(post).count(), 1)
         self.delete(image)
-        self.assertFalse(Image.objects.exists())
+        self.assertFalse(Image.objects.all().kept().exists())
 
     def test_it_may_go_after_the_entry(self):
         self.sign_in(Role.EDITOR)
         image = self.image()
         self.replaced(image).delete()
         self.delete(image)
-        self.assertFalse(Image.objects.exists())
+        self.assertFalse(Image.objects.all().kept().exists())

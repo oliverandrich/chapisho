@@ -185,12 +185,12 @@ class CardChoiceTest(PublishingCase):
         self.act(post, "save", card_image=image.pk)
         self.assertContains(self.client.get(reverse("media", args=["ada"])), "In use")
 
-        delete = reverse("delete_images", args=["ada"])
+        delete = reverse("trash_images", args=["ada"])
         self.client.post(delete, {"selected": image.pk})
         self.assertEqual(self.chosen(post), image)
         self.act(post, "save")
         self.client.post(delete, {"selected": image.pk})
-        self.assertFalse(Image.objects.exists())
+        self.assertFalse(Image.objects.all().kept().exists())
 
     def test_a_lost_file_gives_way_to_a_card(self):
         self.sign_in(Role.EDITOR)

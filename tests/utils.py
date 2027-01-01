@@ -91,7 +91,7 @@ OPEN_TO_CONTRIBUTORS = {
     "media",
     "choose_images",
     "edit_image",
-    "delete_images",
+    "trash_images",
     "move_images",
     "media_view",
     "create_folder",

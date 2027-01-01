@@ -2,26 +2,17 @@
 <form method="post" action="{{ selection_url }}" class="relative z-1 -mr-2 flex flex-none max-sm:ml-auto">
     {% if may_edit %}
         {% csrf_token %}
-        <input type="hidden" name="selected" value="{{ key }}">
+        <input type="hidden" name="selected" value="{{ entry.pk }}">
     {% endif %}
-    {% if entry.trashed_at and may_edit %}
-        <button name="action" value="restore" title="{% translate 'Restore' %}" aria-label="{% blocktranslate with name=label %}Restore {{ name }}{% endblocktranslate %}" class="row-button">{% lucide "undo-2" size=18 aria_hidden="true" %}</button>
-        <button type="button" popovertarget="delete-{{ key }}" title="{% translate 'Delete for good' %}" aria-label="{% blocktranslate with name=label %}Delete {{ name }}{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
-        <div id="delete-{{ key }}" popover class="popup-panel text-sm">
-            <p>{% translate "Nobody can undo this." %}</p>
-            <button name="action" value="delete" class="button-delete mt-3">{% translate "Delete for good" %}</button>
-        </div>
-    {% elif not entry.trashed_at %}
-        {% if public_url %}
-            <a href="{{ public_url }}" hx-boost="false" title="{% translate 'View on the blog' %}" aria-label="{% blocktranslate with name=label %}View {{ name }} on the blog{% endblocktranslate %}" class="row-button">{% lucide "external-link" size=18 aria_hidden="true" %}</a>
-        {% else %}
-            {# An empty place keeps the icons of all rows in columns. #}
-            <span class="row-button invisible"></span>
-        {% endif %}
-        {% if may_edit %}
-            <button name="action" value="trash" title="{% translate 'Move to the trash' %}" aria-label="{% blocktranslate with name=label %}Move {{ name }} to the trash{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
-        {% else %}
-            <span class="row-button invisible"></span>
-        {% endif %}
+    {% if public_url %}
+        <a href="{{ public_url }}" hx-boost="false" title="{% translate 'View on the blog' %}" aria-label="{% blocktranslate with name=label %}View {{ name }} on the blog{% endblocktranslate %}" class="row-button">{% lucide "external-link" size=18 aria_hidden="true" %}</a>
+    {% else %}
+        {# An empty place keeps the icons of all rows in columns. #}
+        <span class="row-button invisible"></span>
+    {% endif %}
+    {% if may_edit %}
+        <button name="action" value="trash" title="{% translate 'Move to the trash' %}" aria-label="{% blocktranslate with name=label %}Move {{ name }} to the trash{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+    {% else %}
+        <span class="row-button invisible"></span>
     {% endif %}
 </form>

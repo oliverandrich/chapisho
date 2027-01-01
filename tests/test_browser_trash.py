@@ -7,7 +7,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Domain, Membership, Mention, Page, Post, PostDraft, Site, User
+from chapisho.models import Domain, Image, Membership, Mention, Page, Post, PostDraft, Site, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import single
@@ -126,25 +126,27 @@ class TrashTest(BrowserTestCase):
         expect(page.get_by_text("2 entries are deleted.")).to_be_visible()
         self.assertEqual([post.draft.title for post in Post.everything.all()], ["Tea"])
 
-    def test_the_trash_holds_posts_and_pages(self):
+    def test_the_trash_holds_posts_pages_and_images(self):
         make_entry(Page, site=self.site, draft__title="About", draft__revision=1)
-        for model in (Post, Page):
+        image = stored_image(self.site, self.editor, image_file())
+        for model in (Post, Page, Image):
             model.objects.all().trash()
 
         page = self.page
         page.goto(self.url("/studio/sites/ada/trash/"))
         rows = page.locator("#found li")
-        expect(rows).to_have_count(4)
+        expect(rows).to_have_count(5)
         page.get_by_role("combobox", name="Kind").select_option("Pages")
         expect(rows).to_have_count(1)
         expect(rows.get_by_text("Page", exact=True)).to_be_visible()
 
         page.get_by_role("link", name="Reset the filters").click()
-        expect(rows).to_have_count(4)
-        self.choose("About", "Sea")
+        expect(rows).to_have_count(5)
+        self.choose("About", "Sea", str(image))
         self.bar.get_by_role("button", name="Restore").click()
-        expect(page.get_by_text("2 entries are back.")).to_be_visible()
+        expect(page.get_by_text("3 entries are back.")).to_be_visible()
         self.assertEqual((Page.objects.count(), Post.objects.count()), (1, 1))
+        self.assertTrue(Image.objects.all().kept().exists())
 
     def test_the_rest_of_the_row_opens_the_editor(self):
         # The link of the title lies above this text.

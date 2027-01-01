@@ -274,9 +274,6 @@ class Row(NamedTuple):
     """An entry in a list."""
 
     entry: Entry
-    # What its box sends. In the trash it names the kind, since a post and a page may have the
-    # same primary key.
-    key: str
     # Of its editor. Empty if the account may not open it.
     url: str
     # On the blog. Empty while readers cannot open it.
@@ -311,8 +308,7 @@ def entry_rows(
         )
         thumbnail = thumbnails.get(entry.pk)
         passage = (passages or {}).get(entry.pk, [])
-        key = f"{entry._meta.model_name}-{entry.pk}" if entry.trashed_at else str(entry.pk)
-        rows.append(Row(entry, key, url, public_url, entry.label, thumbnail, may_edit, passage))
+        rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit, passage))
     return rows
 
 
@@ -801,7 +797,7 @@ def shows_foreign_images(access: Access, added: set[int]) -> bool:
     """Whether the account may not use one of the images. Its address would become visible."""
 
     foreign = Image.objects.filter(site=access.site, pk__in=added)
-    return foreign.exclude(pk__in=access.images().values("pk")).exists()
+    return foreign.exclude(pk__in=access.images_with_trash().values("pk")).exists()
 
 
 def refused(message: str, status: HTTPStatus) -> JsonResponse:

@@ -277,6 +277,10 @@ def store_clean(
             if known := _known(access, image.fingerprint):
                 if known.is_fetched and (known.unused_since or not is_fetched):
                     _claim(known, image)
+                if known.trashed_at:
+                    # An upload brings it back from the trash with its texts.
+                    known.trashed_at = None
+                    known.save(update_fields=["trashed_at"])
                 return _filled(access, known, cleaned.texts)
             image.file.save(str(cleaned.file.name), cleaned.file)
     except BaseException:
@@ -295,7 +299,7 @@ def _known(access: Access, key: str) -> Image | None:
         lock = "SELECT pg_advisory_xact_lock(hashtextextended(%s, %s))"
         cursor.execute(lock, [key, access.site.pk])
     # Somebody else may have uploaded it too. That must not tell anything about a draft.
-    found = access.images().filter(fingerprint=key).order_by("pk")
+    found = access.images_with_trash().filter(fingerprint=key).order_by("pk")
     # Nobody deletes or describes it meanwhile.
     for image in found.select_for_update(of=("self",), no_key=True):
         if image.file.storage.exists(str(image.file.name)):
@@ -337,12 +341,14 @@ def _filled(access: Access, image: Image, texts: dict[str, str]) -> Image:
 def lock_for_use(site_id: int, numbers: set[int]) -> set[int]:
     """Lock images that a text is about to show. Returns the numbers of those that exist.
 
-    media.py waits for this lock before it deletes any, and then finds them in use.
+    media.py waits for this lock before it moves any into the trash, and then finds them in use.
+    An open editor may still hold one that is there already, which then comes back.
     """
 
     found = Image.objects.filter(site=site_id, pk__in=numbers)
     known = set(found.select_for_update(no_key=True).values_list("pk", flat=True))
     found.filter(unused_since__isnull=False).update(unused_since=None)
+    found.trashed().update(trashed_at=None)
     return known
 
 

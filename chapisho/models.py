@@ -720,7 +720,41 @@ def called[T: models.Model](found: models.QuerySet[T], name: str) -> models.Quer
     return found.alias(key=Lower("name")).filter(key=Lower(models.Value(name)))
 
 
-class EntryQuerySet(models.QuerySet):
+class TrashQuerySet(models.QuerySet):
+    def trash(self) -> None:
+        """Take the rows out of sight. Everything about them stays for a restoration."""
+
+        # save() would date the address of a page anew.
+        self.update(trashed_at=timezone.now())
+
+    def trashed(self):
+        return self.filter(trashed_at__isnull=False)
+
+    def kept(self):
+        """Without the trash."""
+
+        return self.filter(trashed_at__isnull=True)
+
+
+class Trashable(models.Model):
+    """What lies in the trash for a while before a task deletes it."""
+
+    TRASH_DAYS = 30
+
+    # In the trash since then. tasks.empty_trash() deletes the row TRASH_DAYS later.
+    trashed_at = models.DateTimeField(null=True, blank=True, editable=False)
+
+    class Meta:
+        abstract = True
+
+    @property
+    def deleted_on(self) -> datetime | None:
+        """When the task deletes it from the trash."""
+
+        return self.trashed_at and self.trashed_at + timedelta(days=self.TRASH_DAYS)
+
+
+class EntryQuerySet(TrashQuerySet):
     def reachable(self):
         """What readers can open now. A published entry with a later date is scheduled."""
 
@@ -738,15 +772,6 @@ class EntryQuerySet(models.QuerySet):
         if stage == Entry.SCHEDULED:
             return self.filter(status=Entry.Status.PUBLISHED, published_at__gt=timezone.now())
         return self.reachable() if stage == Entry.Status.PUBLISHED else self.filter(status=stage)
-
-    def trash(self) -> None:
-        """Take the entries out of sight. Everything about them stays for a restoration."""
-
-        # save() would date the address of a page anew.
-        self.update(trashed_at=timezone.now())
-
-    def trashed(self):
-        return self.filter(trashed_at__isnull=False)
 
     def dated(self):
         """With the `date` that people look for: the publication, its plan or the last change."""
@@ -800,7 +825,7 @@ class KeptEntryManager(EntryManager):
     """Leaves out the trash too, so that nothing shows an entry from there by mistake."""
 
     def get_queryset(self):
-        return super().get_queryset().filter(trashed_at__isnull=True)
+        return super().get_queryset().kept()
 
 
 class Text(models.Model):
@@ -891,7 +916,7 @@ class Text(models.Model):
 TEXT = ("title", "content", "excerpt", "cover")
 
 
-class Entry(Text):
+class Entry(Trashable, Text):
     """What posts and pages share: everything that readers see.
 
     `draft` holds the text and the details in progress. Only publish() copies them.
@@ -903,7 +928,6 @@ class Entry(Text):
         *("slug", "published_at"),
         *("card_image_id", "card_is_drawn", "share_title", "share_description"),
     )
-    TRASH_DAYS = 30
 
     # Every entry has one, see save().
     draft: Draft
@@ -945,9 +969,6 @@ class Entry(Text):
     announced_at = models.DateTimeField(null=True, editable=False)
 
     created_at = models.DateTimeField(auto_now_add=True)
-
-    # In the trash since then. A task deletes the entry TRASH_DAYS later.
-    trashed_at = models.DateTimeField(null=True, blank=True, editable=False)
 
     objects = KeptEntryManager()
     # With the trash.
@@ -1029,12 +1050,6 @@ class Entry(Text):
         """Whether the blog starts with this entry, which only a page can do."""
 
         return False
-
-    @property
-    def deleted_on(self) -> datetime | None:
-        """When the task deletes the entry from the trash."""
-
-        return self.trashed_at and self.trashed_at + timedelta(days=self.TRASH_DAYS)
 
     @property
     def stage(self) -> str:
@@ -2088,7 +2103,7 @@ class Folder(models.Model):
         return self.name
 
 
-class Image(models.Model):
+class Image(Trashable):
     """An uploaded image. images.py admits, stores and shows them."""
 
     CREDIT_LENGTH = 200
@@ -2142,6 +2157,8 @@ class Image(models.Model):
     # Since when nothing shows a fetched image. tasks.prune_fetched_images() deletes it later.
     unused_since = models.DateTimeField(null=True, editable=False)
     created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TrashQuerySet.as_manager()
 
     class Meta:
         ordering = ["-created_at", "-pk"]

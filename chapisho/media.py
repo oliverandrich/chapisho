@@ -8,7 +8,7 @@ A post or page uses the images it shows now, and those that readers saw in an ea
 
 from collections import defaultdict
 from collections.abc import Collection
-from datetime import timedelta
+from datetime import datetime, timedelta
 from typing import Any
 
 from django.contrib import messages
@@ -20,6 +20,7 @@ from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.functional import Promise
+from django.utils.html import format_html
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy, ngettext, pgettext
 from django.views.decorators.http import require_http_methods, require_POST
@@ -189,7 +190,7 @@ def media(request: HttpRequest, access: Access) -> HttpResponse:
         "view": request.session.get(VIEW_KEY, VIEWS[0]),
         "view_url": reverse("media_view", args=[site.slug], query=request.GET),
         "move_url": reverse("move_images", args=[site.slug], query=request.GET),
-        "selection_url": reverse("delete_images", args=[site.slug], query=request.GET),
+        "selection_url": reverse("trash_images", args=[site.slug], query=request.GET),
     }
     return site_page(request, access, "studio/media.html", context)
 
@@ -245,7 +246,7 @@ def prune_fetched(site: Site) -> None:
     fetched = Image.objects.filter(site=site, is_fetched=True)
     # The daily task may begin a little earlier than the day before.
     lapsed = fetched.filter(unused_since__lt=now - timedelta(hours=23))
-    # writing.save() waits for the lock, as for delete_images(). So it comes before the search.
+    # writing.save() waits for the lock, as for trash_images(). So it comes before the search.
     due = set(lapsed.select_for_update().values_list("pk", flat=True))
 
     is_used = in_use(Site.objects.get(pk=site.pk))
@@ -255,23 +256,37 @@ def prune_fetched(site: Site) -> None:
     unused.filter(unused_since=None).update(unused_since=now)
 
 
+@transaction.atomic
+def delete_trashed(site: Site, limit: datetime) -> None:
+    """Delete the images of the site that lie in the trash since before the limit."""
+
+    lapsed = Image.objects.filter(site=site, trashed_at__lt=limit)
+    # A text that is being saved may bring one back. So the lock comes first.
+    due = set(lapsed.select_for_update().values_list("pk", flat=True))
+    lapsed.filter(pk__in=due).exclude(in_use(Site.objects.get(pk=site.pk))).delete()
+
+
 @site_view(Right.WRITE)
 @require_POST
 @transaction.atomic
-def delete_images(request: HttpRequest, access: Access) -> HttpResponse:
-    """Deletes the selected images, except those that somebody has used meanwhile."""
+def trash_images(request: HttpRequest, access: Access) -> HttpResponse:
+    """Moves the selected images into the trash, except those that somebody has used meanwhile."""
 
     # writing.save() locks the images it adds, so no post can add one of these after the check.
-    found = access.images().filter(pk__in=selected(request)).select_for_update(of=("self",))
+    found = uploads(access).filter(pk__in=selected(request)).select_for_update(of=("self",))
     chosen_images = list(found)
     is_used = in_use(Site.objects.get(pk=access.site.pk))
     known = Image.objects.filter(pk__in=[image.pk for image in chosen_images])
     unused = list(known.exclude(is_used).values_list("pk", flat=True))
-    Image.objects.filter(pk__in=unused).delete()
+    Image.objects.filter(pk__in=unused).trash()
 
     if number := len(unused):
-        text = ngettext("%(number)s image is deleted.", "%(number)s images are deleted.", number)
-        messages.success(request, text % {"number": number})
+        text = ngettext(
+            '{number} image is in the <a href="{url}">trash</a>.',
+            '{number} images are in the <a href="{url}">trash</a>.',
+            number,
+        )
+        messages.success(request, format_html(text, number=number, url=trash_url(access.site)))
     if number := len(chosen_images) - len(unused):
         text = ngettext(
             "%(number)s image is in use and stays.",

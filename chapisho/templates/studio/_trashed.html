@@ -1,0 +1,37 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}<ul class="list-box mt-4 sm:grid sm:grid-cols-[1fr_auto]">
+    {% for row in rows %}
+        <li class="grid items-center gap-x-4 gap-y-2 px-4 py-3 sm:col-span-2 sm:grid-cols-subgrid">
+            <div class="flex min-w-0 items-center gap-3">
+                <div class="-mr-3 -ml-3 w-11 flex-none">
+                    {% if row.may_edit %}{% include "studio/_select.html" with value=row.key name=row.label only %}{% endif %}
+                </div>
+                {% include "studio/_thumbnail.html" with entry=row.item is_image=row.item.file thumbnail=row.thumbnail %}
+                <div class="min-w-0 flex-1">
+                    <p class="truncate font-medium">{{ row.label }}</p>
+                    <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
+                        {% if shows_authors and row.person %}<span class="inline-flex min-w-0 max-w-full items-center">{% include "studio/_person.html" with person=row.person only %}</span>{% endif %}
+                        <span>{{ row.kind }}</span>
+                        <span>{% blocktranslate with date=row.item.trashed_at|date:"SHORT_DATE_FORMAT" %}In the trash since {{ date }}{% endblocktranslate %}</span>
+                        <span>{% blocktranslate with date=row.item.deleted_on|date:"SHORT_DATE_FORMAT" %}Gone for good on {{ date }}{% endblocktranslate %}</span>
+                    </p>
+                    {% include "studio/_passage.html" with passage=row.passage only %}
+                </div>
+            </div>
+            <div class="flex items-center justify-between gap-2 max-sm:flex-wrap max-sm:pl-23 sm:justify-end">
+                {% if row.state %}<span class="badge" data-stage="hidden">{% blocktranslate with state=row.state %}Before: {{ state }}{% endblocktranslate %}</span>{% endif %}
+                {% if row.may_edit %}
+                    <form method="post" action="{{ selection_url }}" class="-mr-2 flex flex-none max-sm:ml-auto">
+                        {% csrf_token %}
+                        <input type="hidden" name="selected" value="{{ row.key }}">
+                        <button name="action" value="restore" title="{% translate 'Restore' %}" aria-label="{% blocktranslate with name=row.label %}Restore {{ name }}{% endblocktranslate %}" class="row-button">{% lucide "undo-2" size=18 aria_hidden="true" %}</button>
+                        <button type="button" popovertarget="delete-{{ row.key }}" title="{% translate 'Delete for good' %}" aria-label="{% blocktranslate with name=row.label %}Delete {{ name }}{% endblocktranslate %}" data-removes class="row-button">{% lucide "trash-2" size=18 aria_hidden="true" %}</button>
+                        <div id="delete-{{ row.key }}" popover class="popup-panel text-sm">
+                            <p>{% translate "Nobody can undo this." %}</p>
+                            <button name="action" value="delete" class="button-delete mt-3">{% translate "Delete for good" %}</button>
+                        </div>
+                    </form>
+                {% endif %}
+            </div>
+        </li>
+    {% endfor %}
+</ul>

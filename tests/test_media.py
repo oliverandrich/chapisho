@@ -41,7 +41,7 @@ class MediaTest(WritingCase):
 
     def delete(self, *images: Image, query: str = ""):
         fields = {"selected": [image.pk for image in images]}
-        return self.client.post(reverse("delete_images", args=["ada"]) + query, fields)
+        return self.client.post(reverse("trash_images", args=["ada"]) + query, fields)
 
     def names(self, **query) -> set[str]:
         return {str(row["image"]) for row in self.page(**query).context["rows"]}
@@ -103,7 +103,7 @@ class MediaTest(WritingCase):
                 self.entry(Post, **fields)
                 self.assertEqual(self.names(use="used"), {"a", "b", "c"})
                 self.delete(avatar, photo, preview)
-                self.assertEqual(Image.objects.count(), 3)
+                self.assertEqual(Image.objects.all().kept().count(), 3)
                 Post.everything.all().delete()
 
     def test_several_go_at_once_and_those_in_use_stay(self):
@@ -115,20 +115,20 @@ class MediaTest(WritingCase):
         response = self.delete(kept, foreign, *others, query="?q=x&page=2")
 
         self.assertEqual(response["Location"], reverse("media", args=["ada"]) + "?q=x&page=2")
-        self.assertEqual(set(Image.objects.all()), {kept, foreign})
+        self.assertEqual(set(Image.objects.all().kept()), {kept, foreign})
         response = self.page()
-        self.assertContains(response, "3 images are deleted.")
+        self.assertContains(response, "3 images are in the <a href")
         self.assertContains(response, "1 image is in use and stays.")
 
     def test_a_strange_selection_deletes_nothing(self):
         self.sign_in(Role.EDITOR)
         self.image()
-        url = reverse("delete_images", args=["ada"])
+        url = reverse("trash_images", args=["ada"])
         for value in ("", "x", "-1", "\u0663", "9" * 40, "0"):
             with self.subTest(value=value):
                 self.assertEqual(self.client.post(url, {"selected": value}).status_code, 302)
         self.assertEqual(self.client.get(url).status_code, 405)
-        self.assertEqual(Image.objects.count(), 1)
+        self.assertEqual(Image.objects.all().kept().count(), 1)
 
     def test_everybody_sees_the_images_they_may_use(self):
         author = self.people[Role.AUTHOR]
@@ -163,11 +163,11 @@ class MediaTest(WritingCase):
                 entry = self.entry(model, draft__title="Holiday", **fields)
                 self.assertContains(self.page(), "In use: </span>1")
                 self.assertRedirects(self.delete(image), reverse("media", args=["ada"]))
-                self.assertTrue(Image.objects.filter(pk=image.pk).exists())
+                self.assertTrue(Image.objects.all().kept().filter(pk=image.pk).exists())
                 entry.delete()
 
         self.delete(image)
-        self.assertFalse(Image.objects.filter(pk=image.pk).exists())
+        self.assertFalse(Image.objects.all().kept().filter(pk=image.pk).exists())
 
     def test_only_blocks_that_show_an_image_count(self):
         # Nothing checks the unknown keys of a node, so anybody can save these.
@@ -182,7 +182,7 @@ class MediaTest(WritingCase):
                 self.assertNotContains(response, "In use")
 
         self.delete(image)
-        self.assertFalse(Image.objects.filter(pk=image.pk).exists())
+        self.assertFalse(Image.objects.all().kept().filter(pk=image.pk).exists())
 
     def test_the_editor_learns_that_an_image_is_gone(self):
         # Undo in an open editor brings it back. The text is saved nevertheless.
@@ -206,7 +206,9 @@ class MediaTest(WritingCase):
                 self.sign_in(role)
                 image = self.image(uploaded_by=self.people[owner])
                 self.delete(image)
-                self.assertNotEqual(Image.objects.filter(pk=image.pk).exists(), deletes)
+                self.assertNotEqual(
+                    Image.objects.all().kept().filter(pk=image.pk).exists(), deletes
+                )
 
     def test_every_view_shows_the_number_of_uses(self):
         self.sign_in(Role.EDITOR)
@@ -246,7 +248,7 @@ class MediaTest(WritingCase):
         self.assertContains(response, "In use")
         self.assertNotContains(response, "Secret")
         self.delete(image)
-        self.assertTrue(Image.objects.filter(pk=image.pk).exists())
+        self.assertTrue(Image.objects.all().kept().filter(pk=image.pk).exists())
 
     def test_the_number_of_queries_does_not_grow(self):
         self.sign_in(Role.EDITOR)
@@ -284,7 +286,7 @@ class DeletionDuringSaveTest(TransactionTestCase):
 
         def delete() -> None:
             self.client.force_login(user)
-            self.client.post(reverse("delete_images", args=["ada"]), {"selected": image.pk})
+            self.client.post(reverse("trash_images", args=["ada"]), {"selected": image.pk})
             connection.close()
 
         thread = threading.Thread(target=delete)
@@ -305,7 +307,7 @@ class DeletionDuringSaveTest(TransactionTestCase):
         thread.join(10)
 
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(Image.objects.filter(pk=image.pk).exists())
+        self.assertTrue(Image.objects.all().kept().filter(pk=image.pk).exists())
 
 
 class KindTest(WritingCase):

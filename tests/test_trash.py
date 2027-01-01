@@ -2,16 +2,20 @@
 """Posts and pages in the trash: out of sight, whole again after a restoration, gone in the end."""
 
 from datetime import timedelta
-from typing import cast
+from typing import Any, cast
 from unittest import mock
 
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.urls import reverse
 from django.utils import timezone
+from model_bakery import baker
 
 from chapisho import announcing, tasks
 from chapisho.models import (
     Domain,
     Entry,
+    Folder,
     Image,
     Link,
     Mention,
@@ -25,6 +29,7 @@ from chapisho.models import (
 from tests.test_media import single
 from tests.test_publishing import PublishingCase
 from tests.test_writing import Role, written
+from tests.utils import image_file, stored_image
 
 Status = Entry.Status
 
@@ -36,7 +41,7 @@ class TrashCase(PublishingCase):
     def trash_url(self, query: str = "") -> str:
         return reverse("trash", args=["ada"]) + query
 
-    def change(self, action: str, *entries: Entry, query: str = ""):
+    def change(self, action: str, *entries: Entry | Image, query: str = ""):
         """Trashes entries of one kind in their list, or changes any in the trash."""
 
         if action == "trash":
@@ -59,7 +64,7 @@ class TrashCase(PublishingCase):
 
     def in_trash(self, query: str = "") -> list[str]:
         response = self.client.get(self.trash_url(query))
-        return [row.entry.draft.title for row in response.context["rows"]]
+        return [row.label for row in response.context["rows"]]
 
 
 class TrashTest(TrashCase):
@@ -165,7 +170,7 @@ class TrashTest(TrashCase):
         page = self.trashed(model=Page, draft__title="Page")
         for query in ("", "?kind=page"):
             self.assertCountEqual(self.in_trash(query), ["Own", "Published"])
-        self.assertNotContains(self.client.get(self.trash_url()), '<select name="kind"')
+        self.assertNotContains(self.client.get(self.trash_url()), '<option value="page"')
         self.change("delete", page)
         self.assertTrue(Page.everything.exists())
         self.change("restore", published, other, foreign)
@@ -219,6 +224,110 @@ class TrashTest(TrashCase):
         self.assertEqual(set(Post.everything.all()), {recent, kept})
 
 
+class ImagesInTheTrashTest(TrashCase):
+    def image(self, **fields) -> Image:
+        values: dict[str, Any] = {
+            "site": self.site,
+            "file": "images/x.jpg",
+            "width": 4,
+            "height": 3,
+        }
+        return baker.make(Image, **(values | fields))
+
+    def trash(self, *images: Image) -> None:
+        url = reverse("trash_images", args=["ada"])
+        self.client.post(url, {"selected": [image.pk for image in images]})
+
+    def test_an_image_comes_back_as_it_was(self):
+        self.sign_in(Role.EDITOR)
+        folder = Folder.objects.create(site=self.site, name="Sea")
+        image = self.image(name="Boat", alt="A boat", credit="Eve", folder=folder)
+        before = Image.objects.filter(pk=image.pk).values().get()
+
+        self.trash(image)
+        self.assertEqual(self.in_trash(), ["Boat"])
+        self.assertEqual(self.in_trash("?kind=image&q=eve"), ["Boat"])
+        self.assertEqual(self.in_trash("?kind=post"), [])
+        for name in ("media", "choose_images"):
+            with self.subTest(name):
+                page = self.client.get(reverse(name, args=["ada"]))
+                self.assertEqual(page.context["rows"], [])
+        for name in ("edit_image", "image"):
+            with self.subTest(name):
+                page = self.client.get(reverse(name, args=["ada", image.pk]))
+                self.assertEqual(page.status_code, 404)
+
+        self.assertContains(self.change("restore", image), "1 entry is back.")
+        self.assertEqual(Image.objects.filter(pk=image.pk).values().get(), before)
+
+    def test_entries_and_images_are_changed_together(self):
+        self.sign_in(Role.EDITOR)
+        post = self.trashed()
+        image = self.image(pk=post.pk, trashed_at=timezone.now())
+        self.change("delete", image)
+        self.assertEqual((Post.everything.count(), Image.objects.count()), (1, 0))
+
+        image = self.image(trashed_at=timezone.now())
+        self.assertContains(self.change("delete", image, post), "2 entries are deleted.")
+        self.assertEqual((Post.everything.count(), Image.objects.count()), (0, 0))
+
+    def test_everybody_sees_their_own(self):
+        author = self.people[Role.AUTHOR]
+        now = timezone.now()
+        mine = self.image(name="mine", uploaded_by=author, trashed_at=now)
+        other = self.image(name="other", uploaded_by=self.people[Role.EDITOR], trashed_at=now)
+        foreign = self.image(name="foreign", site=self.other_site, trashed_at=now)
+
+        self.sign_in(Role.AUTHOR)
+        self.assertEqual(self.in_trash(), ["mine"])
+        self.change("delete", other, foreign)
+        self.assertEqual(Image.objects.count(), 3)
+        self.change("restore", mine)
+        self.assertEqual(Image.objects.all().kept().get(), mine)
+
+        self.sign_in(Role.EDITOR)
+        self.assertEqual(self.in_trash(), ["other"])
+
+    def test_an_open_editor_brings_an_image_back(self):
+        # It holds the block for an undo, while somebody tidies the media.
+        author = self.sign_in(Role.AUTHOR)
+        image, post = self.image(uploaded_by=author), self.draft(author)
+        self.trash(image)
+        self.assertEqual(self.save(post, content=single(image)).status_code, 200)
+
+        image.refresh_from_db()
+        self.assertIsNone(image.trashed_at)
+        self.trash(image)
+        self.assertEqual(self.in_trash(), [])
+
+    def test_the_same_upload_brings_an_image_back(self):
+        user = self.sign_in(Role.EDITOR)
+        image = stored_image(self.site, user, image_file())
+        Image.objects.filter(pk=image.pk).update(alt="A boat", trashed_at=timezone.now())
+
+        stored_image(self.site, user, image_file())
+        found = Image.objects.get()
+        self.assertEqual((found.pk, found.alt, found.trashed_at), (image.pk, "A boat", None))
+
+    def test_they_go_after_30_days(self):
+        now = timezone.now()
+        self.image(trashed_at=now - timedelta(days=30, minutes=1))
+        recent, kept = self.image(trashed_at=now), self.image()
+        tasks.empty_trash.call()
+        self.assertEqual(set(Image.objects.all()), {recent, kept})
+
+    def test_the_task_locks_them_before_it_deletes_them(self):
+        # A text that is being saved may bring one back at the same time.
+        self.image(trashed_at=timezone.now() - timedelta(days=31))
+        with CaptureQueriesContext(connection) as queries:
+            tasks.empty_trash.call()
+        found = [query["sql"] for query in queries if "chapisho_image" in query["sql"]]
+        locks = [number for number, sql in enumerate(found) if "FOR UPDATE" in sql]
+        deletes = [number for number, sql in enumerate(found) if sql.startswith("DELETE")]
+        self.assertTrue(locks and deletes)
+        self.assertLess(locks[0], deletes[0])
+
+
 class EverywhereElseTest(TrashCase):
     def test_its_images_count_as_used(self):
         self.sign_in(Role.EDITOR)
@@ -228,8 +337,8 @@ class EverywhereElseTest(TrashCase):
         response = self.client.get(f"/studio/sites/ada/media/{image.pk}/")
         self.assertContains(response, "Beach (trash)")
         self.assertContains(response, f'href="{self.trash_url()}"')
-        self.client.post("/studio/sites/ada/media/delete/", {"selected": [image.pk]})
-        self.assertTrue(Image.objects.exists())
+        self.client.post("/studio/sites/ada/media/trash/", {"selected": [image.pk]})
+        self.assertTrue(Image.objects.all().kept().exists())
 
     def test_its_webmentions_wait_with_it(self):
         self.sign_in(Role.EDITOR)

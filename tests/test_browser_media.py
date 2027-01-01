@@ -40,9 +40,8 @@ class SelectionTest(BrowserTestCase):
     def button(self, name: str) -> Locator:
         return self.page.get_by_role("button", name=name, exact=True)
 
-    def delete(self, count: int) -> None:
-        self.button("Delete").click()
-        self.button(f"Delete for good ({count})").click()
+    def trash(self) -> None:
+        self.bar.get_by_role("button", name="Move to the trash").click()
 
     def test_the_unused_images_go_at_once(self):
         page = self.page
@@ -54,11 +53,13 @@ class SelectionTest(BrowserTestCase):
         self.button("Select all").click()
         expect(self.bar).to_contain_text("4 selected")
         self.box("sea 2").uncheck()
-        self.delete(3)
+        self.trash()
 
-        expect(page.get_by_text("3 images are deleted.")).to_be_visible()
+        expect(page.get_by_text("3 images are in the trash.")).to_be_visible()
         expect(self.bar).to_be_hidden()
-        self.assertEqual(set(Image.objects.values_list("name", flat=True)), {"tea 3", "sea 2"})
+        self.assertEqual(
+            set(Image.objects.all().kept().values_list("name", flat=True)), {"tea 3", "sea 2"}
+        )
         expect(page).to_have_url(self.url("/studio/sites/ada/media/?use=unused"))
 
     def test_the_texts_of_an_image_are_edited_in_a_dialog(self):
@@ -250,20 +251,17 @@ class SelectionTest(BrowserTestCase):
 
     def test_an_image_in_use_is_selected_but_stays(self):
         self.box("tea 3").check()
-        self.button("Delete").click()
-        expect(self.page.get_by_text("Images in use stay.")).to_be_visible()
-        expect(self.button("Delete for good (0)")).to_be_disabled()
-        self.page.keyboard.press("Escape")
+        expect(self.bar.get_by_role("button", name="Move to the trash")).to_be_disabled()
 
         self.box("tea 1").check()
         expect(self.bar).to_contain_text("2 selected")
         # Somebody uses another one meanwhile.
         self.box("tea 5").check()
         self.use("tea 5")
-        self.delete(2)
-        expect(self.page.get_by_text("1 image is deleted.")).to_be_visible()
+        self.trash()
+        expect(self.page.get_by_text("1 image is in the trash.")).to_be_visible()
         expect(self.page.get_by_text("2 images are in use and stay.")).to_be_visible()
-        self.assertEqual(Image.objects.count(), 4)
+        self.assertEqual(Image.objects.all().kept().count(), 4)
 
     def test_the_bar_stays_at_the_top_and_moves_nothing(self):
         page = self.page

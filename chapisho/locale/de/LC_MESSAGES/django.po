@@ -2064,11 +2064,11 @@ msgid "Select %(name)s"
 msgstr "%(name)s auswählen"
 
 #: chapisho/media.py
-#, python-format
-msgid "%(number)s image is deleted."
-msgid_plural "%(number)s images are deleted."
-msgstr[0] "%(number)s Bild ist gelöscht."
-msgstr[1] "%(number)s Bilder sind gelöscht."
+#, python-brace-format
+msgid "{number} image is in the <a href=\"{url}\">trash</a>."
+msgid_plural "{number} images are in the <a href=\"{url}\">trash</a>."
+msgstr[0] "{number} Bild liegt im <a href=\"{url}\">Papierkorb</a>."
+msgstr[1] "{number} Bilder liegen im <a href=\"{url}\">Papierkorb</a>."
 
 #: chapisho/media.py
 #, python-format
@@ -2343,18 +2343,18 @@ msgstr "„%(entry)s“ hat jetzt die Adresse %(address)s. Die alte ist vergeben
 msgid "Trash"
 msgstr "Papierkorb"
 
-#: chapisho/templates/studio/_entries.html
+#: chapisho/trash.py
 msgid "Post"
 msgstr "Beitrag"
 
-#: chapisho/trash.py
-msgid "Posts and pages"
-msgstr "Beiträge und Seiten"
+#: chapisho/templates/studio/trash.html
+msgid "Until an image is deleted for good, its file can still be opened at its address."
+msgstr "Bis ein Bild endgültig gelöscht ist, lässt sich seine Datei noch unter ihrer Adresse öffnen."
 
 #: chapisho/templates/studio/trash.html
 #, python-format
-msgid "The trash is empty. Posts and pages stay here for %(days)s days, then they are deleted for good."
-msgstr "Der Papierkorb ist leer. Beiträge und Seiten bleiben hier %(days)s Tage, dann werden sie endgültig gelöscht."
+msgid "The trash is empty. Posts, pages and images stay here for %(days)s days, then they are deleted for good."
+msgstr "Der Papierkorb ist leer. Beiträge, Seiten und Bilder bleiben hier %(days)s Tage, dann werden sie endgültig gelöscht."
 
 #: chapisho/media.py
 #, python-format

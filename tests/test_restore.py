@@ -153,7 +153,7 @@ class RestoreTest(RestoreCase):
         with CaptureQueriesContext(connection) as queries:
             overwrite(entry, author.pk, fill)
 
-        # media.delete_images() waits for it.
+        # media.trash_images() waits for it.
         locks = [query["sql"] for query in queries if "FOR NO KEY UPDATE" in query["sql"]]
         self.assertTrue(any("chapisho_image" in sql for sql in locks))
 
