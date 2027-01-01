@@ -7,7 +7,9 @@ from xml.etree import ElementTree
 
 from django.utils import timezone
 
-from chapisho.models import Image, Page, Post
+from model_bakery import baker
+
+from chapisho.models import Image, Page, Post, Site, Tag, User
 from tests.entries import make_entry, update_draft
 from tests.test_content import document, node
 from tests.test_blog import DAY, BlogCase
@@ -141,6 +143,47 @@ class FeedTest(FeedCase):
         # The host, the posts and their tags.
         with self.assertNumQueries(3):
             self.get("/feed.xml")
+
+
+class OptionalFieldsTest(FeedCase):
+    """What the specification of JSON Feed leaves to the publisher."""
+
+    def test_the_description_of_the_blog_as_plain_words(self):
+        self.assertNotIn("description", self.json())
+
+        self.site.description = written("Tides & birds")
+        self.site.save()
+        self.published(draft__title="Gulls").set_tags(["Birds", "Boats"])
+        Tag.objects.filter(name="Birds").update(description=written("Only the birds"))
+
+        self.assertEqual(self.json()["description"], "Tides & birds")
+        self.assertEqual(self.json("/feed/articles.json")["description"], "Tides & birds")
+        self.assertEqual(self.json("/tag/birds/feed.json")["description"], "Only the birds")
+        self.assertEqual(self.json("/tag/boats/feed.json")["description"], "Tides & birds")
+
+    def test_the_cover_of_a_post(self):
+        image = Image.objects.create(site=self.site, file="images/x.jpg", width=1600, height=900)
+        post = self.published(draft__title="Gulls")
+        post.draft.cover = {"type": "image", "image": image.pk}
+        post.draft.save()
+        post.publish()
+
+        self.assertNotIn("image", self.json()["items"][0])
+
+        Site.objects.filter(pk=self.site.pk).update(shows_covers=True)
+        self.assertEqual(self.json()["items"][0]["image"], "http://ada.example/media/images/x.jpg")
+
+    def test_the_page_of_the_author(self):
+        author = baker.make(User, name="Ada Lovelace", slug="ada-l", bio="Counts waves")
+        self.published(draft__title="Gulls", author=author)
+        self.assertNotIn("authors", self.json()["items"][0])
+
+        Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
+        self.assertEqual(
+            self.json()["items"][0]["authors"],
+            [{"name": "Ada Lovelace", "url": "http://ada.example/author/ada-l/"}],
+        )
+        self.assertEqual(self.json("/author/ada-l/feed.json")["description"], "Counts waves")
 
 
 class CodeTest(FeedCase):

@@ -19,7 +19,7 @@ from chapisho import content, images
 from chapisho.addresses import FeedChoice, entry_path, feed_url, find_author, list_url
 from chapisho.blog import feed_title
 from chapisho.middleware import SiteRequest, short_redirect
-from chapisho.models import Post, Tag
+from chapisho.models import Post, Tag, User
 from chapisho.theme_data import author_of, localized, series_of
 
 LENGTH = 20
@@ -63,7 +63,10 @@ class Item:
     tags: list[str]
     # Empty if the blog names nobody.
     author: str
+    author_url: str
     avatar: str
+    # The cover, if the blog shows covers.
+    image: str
 
 
 @dataclass(frozen=True)
@@ -71,6 +74,8 @@ class About:
     """The feed itself. Every address is complete, and those of the icon may be empty."""
 
     title: str
+    # Plain words, or nothing.
+    description: str
     language: str
     home: str
     url: str
@@ -130,6 +135,8 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
         published = cast(datetime, post.published_at)
         author = author_of(post)
         has_photo = author is not None and author.photo
+        author_path = list_url("author", 1, author.slug) if author and author.slug else ""
+        cover = pictures.get(post.cover["image"]) if post.cover and post.may_have_cover else None
         # Feed readers load a known post again only if it changed.
         texts = [picture.texts_changed_at for picture in content.shown_images(shown, found)]
         updated = max(filter(None, [published, post.updated_at, *texts]))
@@ -146,7 +153,9 @@ def items(request: SiteRequest, posts: list[Post]) -> list[Item]:
                 updated=updated,
                 tags=[clean(tag.name) for tag in post.tags.all()],
                 author=clean(author.name) if author else "",
+                author_url=request.build_absolute_uri(author_path) if author_path else "",
                 avatar=request.build_absolute_uri(author.photo.url) if has_photo else "",
+                image=cover.src if cover else "",
             )
         )
     return feed
@@ -206,15 +215,14 @@ def json_feed(about: About, found: list[Item]) -> HttpResponse:
             "tags": item.tags,
         }
         if item.author:
-            author = {"name": item.author}
-            if item.avatar:
-                author["avatar"] = item.avatar
-            entry["authors"] = [author]
+            author = {"name": item.author, "url": item.author_url, "avatar": item.avatar}
+            entry["authors"] = [{name: text for name, text in author.items() if text}]
         # A note goes without a title, and most posts without a summary.
         optional = {
             "title": item.title,
             "summary": item.summary,
             "external_url": item.external_url,
+            "image": item.image,
         }
         entries.append(entry | {name: text for name, text in optional.items() if text})
 
@@ -226,6 +234,8 @@ def json_feed(about: About, found: list[Item]) -> HttpResponse:
         "language": about.language,
         "items": entries,
     }
+    if about.description:
+        feed["description"] = about.description
     if about.icon:
         feed |= {"icon": about.icon, "favicon": about.small_icon}
     return JsonResponse(feed, content_type="application/feed+json")
@@ -266,9 +276,14 @@ def feed(
 
     with translation.override(site.language):
         title = clean(feed_title(site, choice))
+    description = site.description_text
+    if isinstance(choice, Tag):
+        description = choice.description_text or description
+    elif isinstance(choice, User):
+        description = choice.bio or description
     urls = [request.build_absolute_uri(path) for path in (home, feed_url(form, choice))]
     icons = ["", ""]
     if site.icon:
         icons = [request.build_absolute_uri(url) for url in (site.icon.url, site.small_icon_url)]
     write = atom if form == "atom" else json_feed
-    return write(About(title, site.language, *urls, *icons), found)
+    return write(About(title, clean(description), site.language, *urls, *icons), found)
