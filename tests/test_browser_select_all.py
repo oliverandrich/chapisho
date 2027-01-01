@@ -1,6 +1,10 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 """Cmd or Ctrl and A in the editor: first the block around the cursor, then the whole text."""
 
+from io import BytesIO
+
+from PIL import Image
+
 from chapisho.models import Post
 from tests.test_browser_editor import EditorCase
 
@@ -57,6 +61,25 @@ class SelectAllTest(EditorCase):
             with self.subTest(block):
                 self.write(block)
                 self.assertEqual(self.select_all(), ["Above"])
+
+    def test_the_colour_stays_in_the_column(self):
+        # Safari would fill the lines up to the edges of the window.
+        self.write("info box", "One", "Two", "Three")
+        box = self.text.locator("aside").bounding_box()
+        assert box
+        for press in ("the block", "the whole text"):
+            with self.subTest(press):
+                self.select_all()
+                picture = Image.open(BytesIO(self.page.screenshot(scale="css"))).convert("RGB")
+                middle = int(box["y"] + box["height"] / 2)
+                beside = picture.crop((0, middle - 20, int(box["x"]) - 2, middle + 20))
+                # The darkest and the lightest value of red, green and blue.
+                self.assertEqual(beside.getextrema(), ((255, 255),) * 3)
+
+        # Playwright adds a style for each picture, which the page blocks. The reports arrive late.
+        self.page.evaluate("new Promise((resolve) => setTimeout(resolve))")
+        self.assertLessEqual(set(self.csp_violations), {"style-src-elem inline"})
+        self.csp_violations.clear()
 
     def test_a_paragraph_selects_the_whole_text(self):
         self.write("info box", "One", "", "Below")

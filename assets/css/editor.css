@@ -56,6 +56,12 @@
       font-size: 1.19rem;
       line-height: 1.7;
     }
+    /* Safari colours selected lines up to the edges of the window, or of a box beside the text. In
+       an element with a transform it colours the words alone, as the other browsers do. */
+    .content,
+    .content > aside {
+      transform: translate(0);
+    }
     .content > * {
       margin: 0 var(--text) 1.15em;
       overflow-wrap: anywhere;
