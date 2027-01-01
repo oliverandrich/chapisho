@@ -26,7 +26,7 @@ X does not tell Chapisho about the images of a post.
 
 A frame loads from the other site, which then learns the IP address of the reader.
 By default, it loads after a click.
-Under **Design**, then **Look**, you can let frames load at once.
+Under **Settings > Design > Look**, you can let frames load at once.
 Your privacy policy should name the sites then.
 
 In the editor, frames always load, so everybody who opens the draft contacts the other site.

@@ -4,7 +4,7 @@ description: Settings of a theme that people change in the studio.
 
 # Settings
 
-A theme can offer settings, which appear below the themes on the page **Look**.
+A theme can offer settings, which appear below the themes under **Settings > Design > Look**.
 Offer one where two blogs with your theme may want something different, such as the colour or a logo.
 
 Declare them in `theme.json`:

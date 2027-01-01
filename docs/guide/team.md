@@ -20,7 +20,7 @@ They create and delete blogs, change domains and manage accounts.
 
 ## Invite somebody
 
-1. Open **Access**, then **Team**, and press **Invite a person**.
+1. Open **Settings > Access > Team**, and press **Invite a person**.
 2. Choose a role and create the invitation.
 3. Send the link to the person.
    Chapisho shows it once, and it works once.
@@ -40,7 +40,7 @@ Your username never appears on a blog.
 
 ## Authors on the blog
 
-**Show the author below each post** is under **Design**, then **Look**.
+**Show the author below each post** is under **Settings > Design > Look**.
 It is off at first.
 With it, each author also has a page at `/author/<address>/` with their posts and a feed.
 You set the address in your profile.

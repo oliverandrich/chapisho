@@ -38,7 +38,7 @@ Such a plugin runs on the server with the rights of Chapisho, so turn the switch
 
 ## Delete a blog
 
-**Delete the site** is in the settings of the site, under **Site administration**, **Blog**, then **General**.
+**Delete the site** is under **Settings > Blog > General**.
 It asks for the name and removes everything in the blog for good.
 
 ## On the command line

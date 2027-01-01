@@ -12,7 +12,7 @@ It shows what people reply on Mastodon, and links from other blogs that send web
 
 ## Connect Mastodon
 
-1. Open **Networks**, then **Mastodon**, and enter your server, such as `mastodon.social`.
+1. Open **Settings > Networks > Mastodon**, and enter your server, such as `mastodon.social`.
 2. Your server asks whether Chapisho may read and write posts.
    Allow it, and it leads you back.
 
@@ -21,7 +21,7 @@ A blog has one account, and each blog can have its own.
 ## Share a post
 
 Once an account is connected, new posts are shared when you publish them.
-**Share on Mastodon** in the details turns this off for one post, and **Share new posts** on the page **Mastodon** for all new ones.
+**Share on Mastodon** in the details turns this off for one post, and **Share new posts** under **Settings > Networks > Mastodon** for all new ones.
 A preview shows the text, and **Change the text** replaces it with your own.
 
 | Kind | What appears on Mastodon |

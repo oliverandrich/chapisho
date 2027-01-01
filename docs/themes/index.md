@@ -18,7 +18,7 @@ The shortest way starts with one of the two themes of Chapisho.
 | Default | Tailwind CSS |
 | Plain | One plain CSS file |
 
-1. Open **Design**, then **Look**, and download the theme.
+1. Open **Settings > Design > Look**, and download the theme.
 2. Unpack the ZIP file and open `theme.json`.
    The theme is called `default-copy` or `plain-copy` there; give it a name of your own.
 3. Change the templates and styles.
@@ -88,7 +88,7 @@ The upload renders every kind of page with sample data.
 If one fails, it names the file and the line, and nothing changes on your blog.
 
 A theme can still fail later, with content that the samples do not have.
-Readers then see that page in the default theme, and **Look** shows the error.
+Readers then see that page in the default theme, and **Settings > Design > Look** shows the error.
 
 ## Where to read on
 

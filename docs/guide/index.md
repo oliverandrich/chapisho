@@ -27,6 +27,9 @@ Its address ends with `/studio/`, such as `https://blog.example.org/studio/`.
 5. **Publish.** Press **Publish** there, and the post is online.
    Later changes stay in the studio until you press **Update**.
 
+Admins find the settings of the blog in the sidebar.
+This guide writes the way to a page as **Settings > Design > Look**: the group **Settings**, the entry **Design** and its page **Look**.
+
 The language of a blog is that of its readers.
 It sets the words of the theme and the rules of the search.
 The studio follows the language of your browser.

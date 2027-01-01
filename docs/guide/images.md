@@ -35,14 +35,14 @@ Press it to add one.
 ![An image in the editor with the label Alt text missing in its lower left corner](../assets/shots/alt-text-missing-dark.webp#only-dark)
 
 By default, a post cannot be published while one is missing.
-Admins can turn this off in the settings, under **Site administration**, **Blog**, then **Writing**.
+Admins can turn this off under **Settings > Blog > Writing**.
 
 Authors and contributors cannot change the alt text or credit of an image while the blog shows it in an entry they may not edit.
 
 ### Cover images
 
 Articles and pages can have a cover above the title.
-Turn covers on under **Design**, then **Look**.
+Turn covers on under **Settings > Design > Look**.
 Turning them off hides the covers and keeps them.
 
 ### The media page

@@ -4,7 +4,7 @@ description: What a blog can do about AI bots, and what each choice sends them.
 
 # AI bots
 
-Each blog chooses under **Access**, then **AI bots**.
+Each blog chooses under **Settings > Access > AI bots**.
 
 | Choice | Pages | `robots.txt` | Markdown |
 | --- | --- | --- | --- |

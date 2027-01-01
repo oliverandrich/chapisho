@@ -53,7 +53,7 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
         ),
         ("", [(Right.EDIT_OTHERS, _("Reactions"), "messages-square", "mentions")]),
         (
-            pgettext("navigation", "Site administration"),
+            pgettext("navigation", "Settings"),
             [
                 (Right.CHANGE_SITE, pgettext("navigation", "Blog"), "settings", "site_settings"),
                 (Right.CHANGE_SITE, _("Design"), "paintbrush", "look_settings"),

@@ -3083,8 +3083,8 @@ msgstr[0] "%(number)s Serie ist gelöscht."
 msgstr[1] "%(number)s Serien sind gelöscht."
 
 msgctxt "navigation"
-msgid "Site administration"
-msgstr "Site-Administration"
+msgid "Settings"
+msgstr "Einstellungen"
 
 msgid "Global administration"
 msgstr "Globale Administration"

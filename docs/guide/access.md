@@ -24,7 +24,7 @@ The form shows neither the title nor a preview, but the address can contain the 
 
 ## A password for the whole blog
 
-It is under **Access**, then **Password**.
+It is under **Settings > Access > Password**.
 Readers see the name of the blog and a field for the password.
 The blog then has no feeds, no previews for shared links and no webmentions.
 Posts that are readable only with the link stay open for those who have it.
@@ -38,7 +38,7 @@ Posts that are readable only with the link stay open for those who have it.
 
 ## AI bots
 
-**AI bots** under **Access** has three choices for each blog:
+**Settings > Access > AI bots** has three choices for each blog:
 
 | Choice | What bots get |
 | --- | --- |
