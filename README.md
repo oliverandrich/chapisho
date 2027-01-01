@@ -1,18 +1,48 @@
-# chapisho
+# Chapisho
 
-Generated from [django-project-starter](https://github.com/oliverandrich/django-project-starter).
-See AGENTS.md for the conventions and `mise run` tasks.
+Chapisho is a blog engine for your own server.
+You write in the browser, and your readers get static pages.
 
-`uvx copier update --trust` pulls later changes of the starter into this project.
-`--trust` lets Copier run `.mise/tasks/license --fix` afterwards; without it, Copier refuses.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/shots/editor-dark.webp">
+  <img src="docs/assets/shots/editor-light.webp" alt="A draft in the editor with the slash menu open and the details beside it">
+</picture>
 
-## Installation and backup
+- Articles, notes, photos and links, each with its own feed
+- Drafts, planned posts and versions that you can compare and restore
+- Several blogs in one installation, each with its own domain, theme and team
+- Mastodon and webmentions: share posts, collect replies and answer them
+- Passkeys in place of passwords, and no tracking
 
-[Install](docs/install/index.md) runs Chapisho on a server.
-[Backup and updates](docs/operate/backup.md) saves and restores it.
+Version 1.0 is not released yet.
+The [changelog](docs/changelog.md) lists what it contains.
+
+## Install
+
+Chapisho runs with Docker Compose on a Linux server.
+[Install](docs/install/index.md) compares the three ways to set it up, and the [guide](docs/guide/index.md) explains the first steps.
+
+## Develop
+
+Chapisho is a Django project.
+You need [mise](https://mise.jdx.dev/) and a running PostgreSQL server.
+
+```sh
+git clone git@github.com:oliverandrich/chapisho.git
+cd chapisho
+mise run bootstrap
+mise run manage claim
+mise run runserver
+```
+
+`claim` prints the link that creates the first account.
+
+[AGENTS.md](AGENTS.md) holds the commands and conventions, for people and coding agents alike.
+Questions and bugs belong into the [issues](https://github.com/oliverandrich/chapisho/issues).
 
 ## License
 
 Copyright (C) 2026 Oliver Andrich and contributors
 
-This project is licensed under the [GNU Affero General Public License v3.0 or later](LICENSE).
+Chapisho is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
+[Built on](docs/built-on.md) names the projects that it uses.
