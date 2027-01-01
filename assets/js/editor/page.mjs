@@ -12,7 +12,8 @@ import { hold, keep } from "./lock.mjs";
 import { formProblem, startSaving } from "./save.mjs";
 import { mountTags } from "./tags.mjs";
 
-await hold();
+// Only writing waits for it, further down.
+const held = hold();
 
 const title = document.querySelector("[data-title]");
 const excerpt = document.querySelector("[data-excerpt]");
@@ -141,6 +142,7 @@ function detailsStored({ errors, ending, series, has_password: hasPassword }, se
     for (const each of form.querySelectorAll("[data-password-set]")) each.hidden = !hasPassword;
 }
 
+await held;
 const editor = mountEditor(document.querySelector("#text"), {
     state: data.content,
     kind: data.kind,

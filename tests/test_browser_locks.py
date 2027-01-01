@@ -7,7 +7,7 @@ from django.conf import settings
 from django.utils import timezone
 from ithibati.testing import sign_in_confirmed
 from model_bakery import baker
-from playwright.sync_api import Page, expect
+from playwright.sync_api import Page, Route, expect
 
 from chapisho.models import Membership, User
 from tests.entries import update_draft
@@ -121,6 +121,23 @@ class LockTest(EditorCase):
         other.clock.run_for(11_000)
         other.get_by_role("link", name="Edit").click()
         self.ready(other)
+
+    def test_only_the_text_waits_for_the_lock(self):
+        held: list[Route] = []
+        self.page.route("**/lock/", held.append)
+        self.page.reload()
+        # The script has replaced the plain field.
+        self.open_details()
+        tags = self.page.get_by_role("combobox", name="Tags")
+        expect(tags).to_be_visible()
+        expect(self.page.locator("#text")).not_to_have_attribute("contenteditable", "true")
+
+        while len(held) < 2:
+            self.page.wait_for_timeout(20)
+        # The first one is that of the page before the reload.
+        for route in held:
+            route.continue_()
+        self.ready(self.page)
 
     def test_writing_goes_on_without_an_answer_about_the_lock(self):
         self.page.route("**/lock/", lambda route: route.abort())
