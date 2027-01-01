@@ -1,5 +1,5 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}{% if is_waiting %}
-    <p class="{% if is_selectable %}mt-4{% else %}mt-2{% endif %} text-sm text-muted">{% translate "Once you approve a reaction, later ones from the same site appear at once. On Mastodon this holds for the person alone." %}</p>
+    <p class="{% if is_selectable %}mt-4{% else %}mt-2{% endif %} text-sm text-muted">{% translate "Once you approve a reaction, later ones from the same site appear immediately. On Mastodon this holds for the person alone." %}</p>
 {% endif %}
 <ul class="list-box {% if is_selectable and not is_waiting %}mt-4{% else %}mt-2{% endif %}">
     {% for mention, entry_url, change_url, block_host, block_count, answer, is_deleted_there in rows %}

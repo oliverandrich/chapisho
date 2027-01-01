@@ -14,7 +14,7 @@ The page lists everybody with an account, their roles and their last sign-in.
 | Action | What happens |
 | --- | --- |
 | Make a superadmin | The person may do everything on every blog |
-| Block | They are signed out at once and cannot sign in. Their posts stay. |
+| Block | They are signed out immediately and cannot sign in. Their posts stay. |
 | Delete | The account is gone. The posts stay without an author. |
 
 You cannot change your own account here, so at least one superadmin always remains.

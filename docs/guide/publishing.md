@@ -17,7 +17,7 @@ Until then, the post carries the badge **Unpublished changes**.
 | --- | --- |
 | Address | Follows the title until you change it. Former addresses of a post lead to the new one. |
 | Tags, Series | See [Tags, series and pages](organising.md) |
-| Publication date | Empty means at once. A later date plans the publication. |
+| Publication date | Empty means immediately. A later date plans the publication. |
 | When shared | Image, headline and description that other sites show with a link |
 | Share on Mastodon | See [Reactions and Mastodon](reactions.md) |
 | Visibility & password | See [Who can read](access.md) |
@@ -53,4 +53,4 @@ Both store the present draft as a version first.
 
 A post in the trash is no longer on the blog.
 It stays there for 30 days, then it is deleted for good.
-**Restore** brings it back as it was, so a published post is online again at once.
+**Restore** brings it back as it was, so a published post is online again immediately.

@@ -36,7 +36,7 @@
                             <form method="post" action="{% url 'change_account' account.pk %}" class="flex flex-col items-start gap-3">
                                 {% csrf_token %}
                                 {% if account.is_active %}
-                                    <p>{% translate "A blocked person is signed out at once and cannot sign in. Their posts stay." %}</p>
+                                    <p>{% translate "A blocked person is signed out immediately and cannot sign in. Their posts stay." %}</p>
                                     <button name="action" value="block" class="button-plain">{% translate "Block the account" %}</button>
                                 {% else %}
                                     <button name="action" value="unblock" class="button-plain">{% translate "Unblock the account" %}</button>

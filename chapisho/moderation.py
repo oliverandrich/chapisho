@@ -209,7 +209,7 @@ def change_mention(request: HttpRequest, access: Access, pk: int) -> HttpRespons
             # A hidden one without an address is empty, since its page no longer links here.
             case "show" if mention.url:
                 same.update(status=Status.SHOWN)
-                message = _("Readers see it now. New reactions from %(host)s appear at once.")
+                message = _("Readers see it now. New reactions from %(host)s appear immediately.")
                 # An approval says nothing about other people there. One of a favourite neither.
                 is_reply = mention.kind == Mention.Kind.REPLY
                 if not is_reply if mention.person else is_shared(mention.host):

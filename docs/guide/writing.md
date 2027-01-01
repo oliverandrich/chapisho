@@ -86,7 +86,7 @@ An address turns into a link by itself.
 ## Saving
 
 Text and details save themselves after a short pause.
-To save at once, press Cmd and `S`, or Ctrl and `S` on Windows and Linux.
+To save immediately, press Cmd and `S`, or Ctrl and `S` on Windows and Linux.
 The top bar shows **Saved** once the server has everything.
 Readers see nothing of it until you [publish or update](publishing.md).
 

@@ -456,7 +456,7 @@ class PersonTest(ReactionCase):
         self.server.reply("eve", "One")
         self.look()
         response = self.change(Mention.objects.get(), "show")
-        self.assertContains(response, f"New reactions from {EVE} appear at once.")
+        self.assertContains(response, f"New reactions from {EVE} appear immediately.")
 
         self.server.reply("eve", "Two")
         self.server.reply("bob", "Three")

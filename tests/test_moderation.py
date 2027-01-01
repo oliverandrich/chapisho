@@ -209,7 +209,7 @@ class ModerationTest(WritingCase):
         self.assertContains(page, "Nothing waits for your approval.")
 
     def test_a_hint_names_what_an_approval_means(self):
-        hint = "later ones from the same site appear at once"
+        hint = "later ones from the same site appear immediately"
         self.mention(status=Status.SHOWN)
         self.mention("Bob")
         for path, count in {
@@ -297,7 +297,7 @@ class ModerationTest(WritingCase):
     def test_the_decisions(self):
         mention = self.mention()
         for action, status, message in (
-            ("show", Status.SHOWN, "New reactions from eve.example appear at once."),
+            ("show", Status.SHOWN, "New reactions from eve.example appear immediately."),
             ("hide", Status.HIDDEN, "Readers do not see it any more."),
             ("show", Status.SHOWN, "Readers see it now."),
         ):

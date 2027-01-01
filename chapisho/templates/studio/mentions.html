@@ -5,4 +5,4 @@
     {% include "studio/_mentions.html" with is_selectable=True %}
 {% endblock list %}
 
-{% block empty %}{% if not is_waiting %}{% translate "Nothing here yet. You find the reactions here that you approved or hid, and those that appeared at once." %}{% elif has_any %}{% translate "Nothing waits for your approval." %}{% else %}{% translate "Here you find links from other sites and replies from Mastodon. The first reaction from a site or person waits for your approval. Later ones appear at once." %}{% endif %}{% endblock %}
+{% block empty %}{% if not is_waiting %}{% translate "Nothing here yet. You find the reactions here that you approved or hid, and those that appeared immediately." %}{% elif has_any %}{% translate "Nothing waits for your approval." %}{% else %}{% translate "Here you find links from other sites and replies from Mastodon. The first reaction from a site or person waits for your approval. Later ones appear immediately." %}{% endif %}{% endblock %}

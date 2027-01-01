@@ -195,7 +195,7 @@ Caddy gets the certificate with the first visit.
 
 <!-- --8<-- [start:know] -->
 - The worker writes the pages within a minute after a change.
-  A post that you withdraw disappears at once.
+  A post that you withdraw disappears immediately.
 - The search, passwords and the studio need Chapisho.
   A request for them waits up to 30 seconds while it restarts.
 - A new blog needs no change in Caddy, which gets the certificate by itself.

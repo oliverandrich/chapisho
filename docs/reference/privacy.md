@@ -18,7 +18,7 @@ These parts load from other servers:
 | --- | --- |
 | Videos from YouTube and PeerTube | After a click |
 | The original of a post from Mastodon, Bluesky or X | After a click |
-| Frames, such as maps, charts and Vimeo | After a click, or at once if the blog is [set so](../guide/embeds.md#frames-wait-for-a-click) |
+| Frames, such as maps, charts and Vimeo | After a click, or immediately if the blog is [set so](../guide/embeds.md#frames-wait-for-a-click) |
 
 The other server then learns the IP address of the reader, and may set cookies.
 

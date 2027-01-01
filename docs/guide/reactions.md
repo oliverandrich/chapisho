@@ -42,9 +42,9 @@ A text over 500 characters is cut, with a link to the blog.
 ## Approve reactions
 
 New reactions are on the page **Reactions**, and the sidebar counts those that wait.
-The first reply of a person waits for your approval; later ones appear at once.
+The first reply of a person waits for your approval; later ones appear immediately.
 For webmentions this holds for the site.
-Likes and shares from Mastodon count at once, as numbers without names.
+Likes and shares from Mastodon count immediately, as numbers without names.
 Private replies never appear.
 
 New replies arrive within five minutes.

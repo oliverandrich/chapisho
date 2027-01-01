@@ -822,7 +822,7 @@ class DetailsForm(forms.Form):
     published_at = PublicationDateField(
         label=_("Publication date"),
         required=False,
-        help_text=_("Empty means at once. A later date plans the publication."),
+        help_text=_("Empty means immediately. A later date plans the publication."),
     )
 
     visibility = forms.ChoiceField(

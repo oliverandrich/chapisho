@@ -35,7 +35,7 @@ By default, it loads after a click.
 ![A frame on the blog before the click: its title, a button that loads it, and a note on what the other site learns](../assets/shots/waiting-frame-light.webp#only-light)
 ![A frame on the blog before the click: its title, a button that loads it, and a note on what the other site learns](../assets/shots/waiting-frame-dark.webp#only-dark)
 
-Under **Settings > Design > Look**, you can let frames load at once.
+Under **Settings > Design > Look**, you can let frames load immediately.
 Your privacy policy should name the sites then.
 
 In the editor, frames always load, so everybody who opens the draft contacts the other site.

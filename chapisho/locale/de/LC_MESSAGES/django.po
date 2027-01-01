@@ -1032,7 +1032,7 @@ msgid "Publication date"
 msgstr "Datum der Veröffentlichung"
 
 #: chapisho/forms.py
-msgid "Empty means at once. A later date plans the publication."
+msgid "Empty means immediately. A later date plans the publication."
 msgstr "Leer: sofort. Ein späteres Datum plant die Veröffentlichung."
 
 #: chapisho/forms.py
@@ -1498,7 +1498,7 @@ msgid "Reactions"
 msgstr "Reaktionen"
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
-msgid "Here you find links from other sites and replies from Mastodon. The first reaction from a site or person waits for your approval. Later ones appear at once."
+msgid "Here you find links from other sites and replies from Mastodon. The first reaction from a site or person waits for your approval. Later ones appear immediately."
 msgstr "Hier findest du Links von anderen Websites und Antworten von Mastodon. Die erste Reaktion einer Website oder Person wartet auf deine Freigabe. Weitere erscheinen sofort."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
@@ -1507,7 +1507,7 @@ msgid "about “%(entry)s”"
 msgstr "zu „%(entry)s“"
 
 #: chapisho/templates/studio/_mentions.html
-msgid "Once you approve a reaction, later ones from the same site appear at once. On Mastodon this holds for the person alone."
+msgid "Once you approve a reaction, later ones from the same site appear immediately. On Mastodon this holds for the person alone."
 msgstr "Gibst du eine Reaktion frei, erscheinen weitere von dieser Website sofort. Bei Mastodon gilt das nur für die Person."
 
 #: chapisho/templates/studio/_mentions.html
@@ -1532,7 +1532,7 @@ msgstr "Löschen. Die andere Website kann sie erneut senden. Soll sie wegbleiben
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
 #, python-format
-msgid "Readers see it now. New reactions from %(host)s appear at once."
+msgid "Readers see it now. New reactions from %(host)s appear immediately."
 msgstr "Leser*innen sehen sie jetzt. Neue Reaktionen von %(host)s erscheinen sofort."
 
 #: chapisho/moderation.py chapisho/templates/studio/mentions.html
@@ -1966,7 +1966,7 @@ msgid "Nothing waits for your approval."
 msgstr "Gerade wartet nichts auf deine Freigabe."
 
 #: chapisho/templates/studio/mentions.html
-msgid "Nothing here yet. You find the reactions here that you approved or hid, and those that appeared at once."
+msgid "Nothing here yet. You find the reactions here that you approved or hid, and those that appeared immediately."
 msgstr "Hier ist noch nichts. Hier findest du die Reaktionen, die du freigegeben oder ausgeblendet hast, und die, die sofort erschienen sind."
 
 #: chapisho/templates/studio/blocked_hosts.html
@@ -3119,7 +3119,7 @@ msgstr "Angemeldet am %(date)s"
 msgid "Never signed in"
 msgstr "Nie angemeldet"
 
-msgid "A blocked person is signed out at once and cannot sign in. Their posts stay."
+msgid "A blocked person is signed out immediately and cannot sign in. Their posts stay."
 msgstr "Eine gesperrte Person wird sofort abgemeldet und kann sich nicht mehr anmelden. Ihre Beiträge bleiben."
 
 msgid "Block the account"
