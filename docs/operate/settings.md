@@ -68,3 +68,10 @@ Chapisho creates it if its user has the right `CREATE` on the database.
 | `TASKS_STALE_AFTER_MINUTES` | `60` | When a task that does not end counts as failed |
 | `LOG_LEVEL` | `INFO` | `WARNING` logs less, `DEBUG` more |
 | `LOG_FORMAT` | `json` | `console` is easier to read |
+
+One process is enough for most blogs, since Caddy serves the finished pages from files.
+Try `2` if the studio is slow while many people work in it.
+Each process needs memory of its own and up to 16 connections to the database.
+
+The server is [Granian](https://github.com/emmett-framework/granian), and its other `GRANIAN_*` variables work too.
+Leave `GRANIAN_HOST` and `GRANIAN_PORT` as they are, because the Compose files rely on them.
