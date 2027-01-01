@@ -33,11 +33,12 @@ def search_words(request: HttpRequest) -> str:
     return request.GET.get("q", "").replace("\0", "").strip()
 
 
-def selected(request: HttpRequest) -> list[int]:
-    """The keys of the rows somebody selected with _select.html."""
+def selected(request: HttpRequest, prefix: str = "") -> list[int]:
+    """The keys of the rows somebody selected with _select.html, of those with the `prefix`."""
 
     values = request.POST.getlist("selected")
-    return [int(value) for value in values if re.fullmatch(r"[0-9]{1,18}", value)]
+    matches = (re.fullmatch(rf"{prefix}([0-9]{{1,18}})", value) for value in values)
+    return [int(match[1]) for match in matches if match]
 
 
 def chosen(request: HttpRequest, name: str, values: Iterable[str]) -> str:

@@ -8,8 +8,7 @@
         {% block actions %}{% endblock %}
     </div>
 
-    {# Only its filter leads to the trash, which may hold every entry. #}
-    {% if rows or is_filtered or kept or new_url %}
+    {% if rows or is_filtered or kept %}
         {% include "studio/_filters.html" %}
     {% endif %}
     <div id="found">

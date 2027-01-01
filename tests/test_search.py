@@ -25,8 +25,8 @@ class SearchCase(WritingCase):
         self.site.refresh_from_db()
         self.sign_in(Role.ADMIN)
 
-    def answer(self, query: str, **more: str) -> str:
-        response = self.client.get(reverse("posts", args=["ada"]), {"q": query, **more})
+    def answer(self, query: str, view: str = "posts", **more: str) -> str:
+        response = self.client.get(reverse(view, args=["ada"]), {"q": query, **more})
         return response.content.decode()
 
     def found(self, query: str, **more: str) -> list[str]:
@@ -107,7 +107,7 @@ class OrderTest(SearchCase):
             entry = self.entry(draft__title=title, draft__excerpt="Im Nebel")
             Post.objects.filter(pk=entry.pk).trash()
 
-        self.assertEqual(self.found("nebel", status="trash"), ["other", "Nebel"])
+        self.assertEqual(self.found("nebel", view="trash"), ["other", "Nebel"])
 
 
 class PassageTest(SearchCase):
@@ -165,7 +165,7 @@ class UpkeepTest(SearchCase):
 
         self.client.post(url, values | {"language": "de"})
         self.assertEqual(self.found("haus"), ["one"])
-        self.assertEqual(self.found("haus", status="trash"), ["two"])
+        self.assertEqual(self.found("haus", view="trash"), ["two"])
         self.assertEqual(PostDraft.objects.get(title="Entry one").updated_at, former)
 
     def test_a_search_can_use_both_indexes(self):

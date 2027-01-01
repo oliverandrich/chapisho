@@ -8,7 +8,6 @@ from unittest import mock
 from django.urls import reverse
 from django.utils import timezone
 
-from tests.entries import update_draft
 from chapisho import announcing, tasks
 from chapisho.models import (
     Domain,
@@ -34,11 +33,20 @@ class TrashCase(PublishingCase):
     def list_url(self, model: type[Entry] = Post, query: str = "") -> str:
         return reverse(f"{model._meta.model_name}s", args=["ada"]) + query
 
+    def trash_url(self, query: str = "") -> str:
+        return reverse("trash", args=["ada"]) + query
+
     def change(self, action: str, *entries: Entry, query: str = ""):
-        model = type(entries[0])
-        url = reverse(f"change_{model._meta.model_name}s", args=["ada"]) + query
-        data = {"action": action, "selected": [entry.pk for entry in entries]}
-        return self.client.post(url, data, follow=True)
+        """Trashes entries of one kind in their list, or changes any in the trash."""
+
+        if action == "trash":
+            url = reverse(f"change_{type(entries[0])._meta.model_name}s", args=["ada"])
+            keys = [str(entry.pk) for entry in entries]
+        else:
+            url = reverse("change_trash", args=["ada"])
+            keys = [f"{entry._meta.model_name}-{entry.pk}" for entry in entries]
+        data = {"action": action, "selected": keys}
+        return self.client.post(url + query, data, follow=True)
 
     def trashed(self, author: User | None = None, **fields) -> Post | Page:
         entry = self.entry(author=author, **fields)
@@ -48,6 +56,10 @@ class TrashCase(PublishingCase):
     def shown(self, query: str = "", model: type[Entry] = Post) -> set[str]:
         response = self.client.get(self.list_url(model, query))
         return {row.entry.draft.title for row in response.context["rows"]}
+
+    def in_trash(self, query: str = "") -> list[str]:
+        response = self.client.get(self.trash_url(query))
+        return [row.entry.draft.title for row in response.context["rows"]]
 
 
 class TrashTest(TrashCase):
@@ -60,17 +72,54 @@ class TrashTest(TrashCase):
                 )
                 response = self.change("trash", first, second, query="?q=o")
                 self.assertRedirects(response, self.list_url(model, "?q=o"))
-                self.assertContains(response, "2 entries are in the trash.")
+                link = rf'2 entries are in the <a href="{self.trash_url()}"[^>]*>trash</a>\.'
+                self.assertRegex(response.text, link)
                 self.assertEqual(self.shown(model=model), {"Three"})
-                self.assertEqual(self.shown("?status=trash", model), {"One", "Two"})
-                self.assertEqual(self.shown("?status=trash&q=two", model), {"Two"})
+                self.assertCountEqual(self.in_trash(), ["One", "Two"])
+                self.assertEqual(self.in_trash("?q=two"), ["Two"])
 
-                response = self.change("restore", first, query="?status=trash")
-                self.assertRedirects(response, self.list_url(model, "?status=trash"))
+                response = self.change("restore", first, query="?q=o")
+                self.assertRedirects(response, self.trash_url("?q=o"))
                 self.assertEqual(self.shown(model=model), {"One", "Three"})
 
                 response = self.change("delete", second)
                 self.assertEqual(model.everything.count(), 2)
+
+    def test_posts_and_pages_lie_there_together(self):
+        self.sign_in(Role.EDITOR)
+        oldest = self.trashed(draft__title="Oldest")
+        latest = self.trashed(draft__title="Latest")
+        # Each table counts for itself, so a post and a page may have the same key.
+        page = self.entry(Page, pk=oldest.pk, draft__title="Page")
+        now = timezone.now()
+        for age, entry in enumerate((latest, page, oldest)):
+            days_ago = now - timedelta(days=age)
+            type(entry).everything.filter(pk=entry.pk).update(trashed_at=days_ago)
+
+        self.assertEqual(self.in_trash(), ["Latest", "Page", "Oldest"])
+        self.assertEqual(self.in_trash("?kind=post"), ["Latest", "Oldest"])
+        self.assertEqual(self.in_trash("?kind=page"), ["Page"])
+        self.assertEqual(self.in_trash("?kind=other"), ["Latest", "Page", "Oldest"])
+
+        self.change("delete", page)
+        self.assertEqual(self.in_trash(), ["Latest", "Oldest"])
+        self.assertContains(self.change("restore", oldest, latest), "2 entries are back.")
+        self.assertContains(self.client.get(self.trash_url()), "The trash is empty.")
+
+    def test_the_pages_of_a_long_trash_keep_the_order(self):
+        self.sign_in(Role.EDITOR)
+        for title in ("One", "Two", "Three"):
+            self.trashed(draft__title=title)
+        with mock.patch("chapisho.trash.PER_PAGE", 2):
+            self.assertEqual(self.in_trash(), ["Three", "Two"])
+            self.assertEqual(self.in_trash("?page=2"), ["One"])
+
+    def test_the_lists_know_no_trash(self):
+        self.sign_in(Role.EDITOR)
+        self.entry(draft__title="Kept")
+        self.trashed(draft__title="Trashed")
+        self.assertEqual(self.shown("?status=trash"), {"Kept"})
+        self.assertNotContains(self.client.get(self.list_url()), 'value="trash">')
 
     def test_the_editor_uses_the_trash(self):
         post = self.published(self.sign_in(Role.AUTHOR))
@@ -91,6 +140,12 @@ class TrashTest(TrashCase):
         self.assertEqual(self.change("explode", post).status_code, 400)
         url = reverse("change_posts", args=["ada"])
         self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertEqual(self.client.post(url, {"action": "delete"}).status_code, 400)
+
+        url = reverse("change_trash", args=["ada"])
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.client.post(url, {"action": "delete", "selected": [str(post.pk), "post-", "x-1"]})
+        self.assertTrue(Post.objects.exists())
 
     def test_nobody_changes_what_they_may_not_edit(self):
         contributor = self.sign_in(Role.CONTRIBUTOR)
@@ -107,7 +162,12 @@ class TrashTest(TrashCase):
 
         # The trash shows and changes the same ones.
         Post.everything.update(trashed_at=timezone.now())
-        self.assertEqual(self.shown("?status=trash"), {"Own", "Published"})
+        page = self.trashed(model=Page, draft__title="Page")
+        for query in ("", "?kind=page"):
+            self.assertCountEqual(self.in_trash(query), ["Own", "Published"])
+        self.assertNotContains(self.client.get(self.trash_url()), '<select name="kind"')
+        self.change("delete", page)
+        self.assertTrue(Page.everything.exists())
         self.change("restore", published, other, foreign)
         self.change("delete", published, other, foreign)
         self.assertEqual(Post.everything.count(), 4)
@@ -150,17 +210,6 @@ class TrashTest(TrashCase):
         old.refresh_from_db()
         self.assertEqual(old.slug, "a" * 98 + "-2")
 
-    def test_the_calendar_covers_the_trash_too(self):
-        # A change of the status brings new rows, but no new calendar.
-        self.sign_in(Role.EDITOR)
-        self.entry()
-        old = self.trashed()
-        update_draft(old, updated_at="2020-05-05T12:00Z")
-        for query in ("", "?status=trash"):
-            with self.subTest(query):
-                years = self.client.get(self.list_url(query=query)).context["calendar"]
-                self.assertEqual(len(years), 2)
-
     def test_the_trash_is_emptied_after_30_days(self):
         old, recent = self.trashed(draft__title="Old"), self.trashed(draft__title="Recent")
         kept = self.draft()
@@ -178,7 +227,7 @@ class EverywhereElseTest(TrashCase):
 
         response = self.client.get(f"/studio/sites/ada/media/{image.pk}/")
         self.assertContains(response, "Beach (trash)")
-        self.assertContains(response, f'href="{self.list_url(query="?status=trash")}"')
+        self.assertContains(response, f'href="{self.trash_url()}"')
         self.client.post("/studio/sites/ada/media/delete/", {"selected": [image.pk]})
         self.assertTrue(Image.objects.exists())
 

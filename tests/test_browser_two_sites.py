@@ -61,7 +61,7 @@ class TwoSitesTest(PasskeyBrowserTestCase):
         )
 
         navigation = self.page.get_by_role("navigation").get_by_role("link")
-        expect(navigation).to_have_text(["Overview", "Posts", "Media"])
+        expect(navigation).to_have_text(["Overview", "Posts", "Media", "Trash"])
         self.page.get_by_role("button", name="Ada").click()
         expect(self.page.locator("#sites").get_by_role("link")).to_have_count(1)
 

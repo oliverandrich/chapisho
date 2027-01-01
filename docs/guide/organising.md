@@ -99,7 +99,7 @@ It also finds other forms of a word and parts of words.
 | `ferry -island` | The first word without the second |
 | `ferry or island` | One of the words |
 
-Filters beside it show a single status, such as drafts or the trash, or a year or month.
+Filters beside it show a single status, such as drafts, or a year or month.
 Posts also have a filter for their kind.
 
 ### On the blog

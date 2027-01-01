@@ -2313,11 +2313,11 @@ msgstr[0] "%(number)s Schlagwort ist gelöscht."
 msgstr[1] "%(number)s Schlagwörter sind gelöscht."
 
 #: chapisho/publishing.py
-#, python-format
-msgid "%(number)s entry is in the trash."
-msgid_plural "%(number)s entries are in the trash."
-msgstr[0] "%(number)s Eintrag liegt im Papierkorb."
-msgstr[1] "%(number)s Einträge liegen im Papierkorb."
+#, python-brace-format
+msgid "{number} entry is in the <a href=\"{url}\">trash</a>."
+msgid_plural "{number} entries are in the <a href=\"{url}\">trash</a>."
+msgstr[0] "{number} Eintrag liegt im <a href=\"{url}\">Papierkorb</a>."
+msgstr[1] "{number} Einträge liegen im <a href=\"{url}\">Papierkorb</a>."
 
 #: chapisho/publishing.py
 #, python-format
@@ -2338,9 +2338,23 @@ msgstr[1] "%(number)s Einträge sind gelöscht."
 msgid "“%(entry)s” has the address %(address)s now. The old one is taken."
 msgstr "„%(entry)s“ hat jetzt die Adresse %(address)s. Die alte ist vergeben."
 
-#: chapisho/writing.py
+#: chapisho/templatetags/studio.py
+#: chapisho/trash.py
 msgid "Trash"
 msgstr "Papierkorb"
+
+#: chapisho/templates/studio/_entries.html
+msgid "Post"
+msgstr "Beitrag"
+
+#: chapisho/trash.py
+msgid "Posts and pages"
+msgstr "Beiträge und Seiten"
+
+#: chapisho/templates/studio/trash.html
+#, python-format
+msgid "The trash is empty. Posts and pages stay here for %(days)s days, then they are deleted for good."
+msgstr "Der Papierkorb ist leer. Beiträge und Seiten bleiben hier %(days)s Tage, dann werden sie endgültig gelöscht."
 
 #: chapisho/media.py
 #, python-format

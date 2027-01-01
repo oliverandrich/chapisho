@@ -1,0 +1,6 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# For the entries selected in _selection.html. #}
+<button name="action" value="restore" aria-label="{% translate 'Restore' %}" class="button-plain inline-flex items-center gap-2">
+    {% lucide "undo-2" size=18 aria_hidden="true" %}
+    <span class="max-sm:hidden">{% translate "Restore" %}</span>
+</button>
+{% include "studio/_delete_selected.html" %}

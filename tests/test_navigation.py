@@ -22,7 +22,7 @@ class NavigationTest(WritingCase):
         self.sign_in(Role.ADMIN)
         expected = [
             ("", ["Overview"]),
-            ("Content", ["Posts", "Pages", "Media", "Tags", "Series"]),
+            ("Content", ["Posts", "Pages", "Media", "Tags", "Series", "Trash"]),
             ("", ["Reactions"]),
             ("Settings", ["Blog", "Design", "Access", "Networks"]),
         ]
@@ -78,4 +78,6 @@ class NavigationTest(WritingCase):
 
     def test_no_group_without_a_page(self):
         self.sign_in(Role.AUTHOR)
-        self.assertEqual(self.groups(), [("", ["Overview"]), ("Content", ["Posts", "Media"])])
+        self.assertEqual(
+            self.groups(), [("", ["Overview"]), ("Content", ["Posts", "Media", "Trash"])]
+        )

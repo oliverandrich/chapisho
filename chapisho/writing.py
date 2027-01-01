@@ -90,8 +90,6 @@ from chapisho.studio import blog_url, site_page
 from chapisho.theme_data import entry_data, series_box
 
 PER_PAGE = 50
-# In the filter for the status, although it is none: a restored entry has the one it had.
-TRASH = "trash"
 
 # The page of the editor holds them all.
 MAX_TAGS = 1000
@@ -254,6 +252,10 @@ def list_url(site: Site, model: type[Entry], query: Mapping[str, Any] | None = N
     return reverse(f"{model._meta.model_name}s", args=[site.slug], query=query)
 
 
+def trash_url(site: Site, query: Mapping[str, Any] | None = None) -> str:
+    return reverse("trash", args=[site.slug], query=query)
+
+
 def list_context(access: Access, model: type[Entry]) -> dict[str, Any]:
     """What `_entries.html` and `_new_entry.html` need besides the rows.
 
@@ -272,6 +274,9 @@ class Row(NamedTuple):
     """An entry in a list."""
 
     entry: Entry
+    # What its box sends. In the trash it names the kind, since a post and a page may have the
+    # same primary key.
+    key: str
     # Of its editor. Empty if the account may not open it.
     url: str
     # On the blog. Empty while readers cannot open it.
@@ -306,7 +311,8 @@ def entry_rows(
         )
         thumbnail = thumbnails.get(entry.pk)
         passage = (passages or {}).get(entry.pk, [])
-        rows.append(Row(entry, url, public_url, entry.label, thumbnail, may_edit, passage))
+        key = f"{entry._meta.model_name}-{entry.pk}" if entry.trashed_at else str(entry.pk)
+        rows.append(Row(entry, key, url, public_url, entry.label, thumbnail, may_edit, passage))
     return rows
 
 
@@ -356,19 +362,13 @@ def calendar_of(
 @entry_view
 @filtered
 def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
-    stages = [*Entry.STAGES, (TRASH, _("Trash"))]
-    status = chosen(request, "status", dict(stages))
-    is_trash = status == TRASH
-    listed = access.trashed(model) if is_trash else entries(access, model).written()
+    status = chosen(request, "status", dict(Entry.STAGES))
+    listed = entries(access, model).written()
 
     query = search_words(request)
     search = Search(query, access.site.language)
-    found = listed.filter(search.condition)
-    if is_trash:
-        found = found.order_by("-trashed_at", "-pk")
-    else:
-        found = found.last_written_first()
-    if status and not is_trash:
+    found = listed.filter(search.condition).last_written_first()
+    if status:
         found = found.at_stage(status)
     kind = chosen(request, "kind", Post.Kind.values) if model is Post else ""
     if kind:
@@ -382,7 +382,7 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
         period = ""
     start = span[0] if span else None
 
-    if search.wanted and not is_trash:
+    if search.wanted:
         found = found.order_by(search.rank.desc(), "-draft__updated_at", "-pk")
     # Counting the entries apart from loading them would search all texts twice.
     page = Paginator(list(found.values_list("pk", flat=True)), PER_PAGE).get_page(
@@ -391,22 +391,19 @@ def listing(request: HttpRequest, access: Access, model: type[Entry]) -> HttpRes
     shown_entries = listed.filter(pk__in=page.object_list)
     shown = shown_entries.with_drafts().select_related("author", "site").in_bulk()
     page.object_list = [shown[pk] for pk in page.object_list if pk in shown]
-    selects = [("status", _("Status"), status, [("", _("Every status")), *stages])]
+    selects = [("status", _("Status"), status, [("", _("Every status")), *Entry.STAGES])]
     if model is Post:
         selects.append(("kind", _("Kind"), kind, [("", _("Every kind")), *Post.Kind.choices]))
-    # The filters stay on the page while the status changes, so the calendar covers the trash too.
-    dated = entries(access, model).written() | access.trashed(model)
     context = list_context(access, model) | {
         "title": _("Posts") if model is Post else _("Pages"),
         "query": query,
         "selects": selects,
         "period": period,
         "chosen": start,
-        "calendar": calendar_of(dated, zone, start),
+        "calendar": calendar_of(listed, zone, start),
         "is_filtered": bool(query or status or kind or period),
         "page": page,
         "rows": entry_rows(request, access, page, search.passages(shown_entries)),
-        "is_trash": is_trash,
         "selection_url": reverse(
             f"change_{model._meta.model_name}s", args=[access.site.slug], query=request.GET
         ),

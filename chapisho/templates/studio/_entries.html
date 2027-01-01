@@ -1,11 +1,11 @@
 {# SPDX-License-Identifier: AGPL-3.0-or-later #}<ul class="list-box {% if selection_url %}mt-4{% else %}mt-2{% endif %} sm:grid sm:grid-cols-[1fr_auto]">
-    {% for entry, url, public_url, label, thumbnail, may_edit, passage in rows %}
+    {% for entry, key, url, public_url, label, thumbnail, may_edit, passage in rows %}
         <li class="relative grid items-center gap-x-4 gap-y-2 px-4 py-3 sm:col-span-2 sm:grid-cols-subgrid has-[a]:hover:bg-zinc-50 dark:has-[a]:hover:bg-zinc-900">
             <div class="flex min-w-0 items-center gap-3">
                 {# The link covers the row, so the controls lie above it. #}
                 {% if selection_url %}
                     <div class="relative z-1 -mr-3 -ml-3 w-11 flex-none">
-                        {% if may_edit %}{% include "studio/_select.html" with value=entry.pk name=label only %}{% endif %}
+                        {% if may_edit %}{% include "studio/_select.html" with value=key name=label only %}{% endif %}
                     </div>
                 {% endif %}
                 {% include "studio/_thumbnail.html" %}
@@ -20,6 +20,7 @@
                     <p class="mt-0.5 flex flex-wrap gap-x-2 text-sm text-zinc-600 *:not-last:after:ml-2 *:not-last:after:content-['·'] dark:text-zinc-400">
                         {% if shows_authors and entry.author %}<span class="inline-flex min-w-0 max-w-full items-center">{% include "studio/_person.html" with person=entry.author only %}</span>{% endif %}
                         {% if entry.trashed_at %}
+                            <span>{% if entry.kind %}{% translate "Post" %}{% else %}{% translate "Page" %}{% endif %}</span>
                             <span>{% blocktranslate with date=entry.trashed_at|date:"SHORT_DATE_FORMAT" %}In the trash since {{ date }}{% endblocktranslate %}</span>
                             <span>{% blocktranslate with date=entry.deleted_on|date:"SHORT_DATE_FORMAT" %}Gone for good on {{ date }}{% endblocktranslate %}</span>
                         {% else %}

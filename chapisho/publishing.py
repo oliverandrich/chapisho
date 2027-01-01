@@ -10,6 +10,7 @@ from django.http import HttpRequest, HttpResponse, HttpResponseBadRequest
 from django.shortcuts import redirect
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.html import format_html
 from django.utils.translation import gettext as _
 from django.utils.translation import ngettext
 from django.views.decorators.http import require_POST
@@ -20,9 +21,11 @@ from chapisho.forms import DetailsForm
 from chapisho.lists import selected
 from chapisho.models import (
     Entry,
+    EntryQuerySet,
     Image,
     Post,
     PostDraft,
+    Site,
 )
 from chapisho.references import load_title
 from chapisho.rights import Access
@@ -33,6 +36,7 @@ from chapisho.writing import (
     entries,
     entry_view,
     list_url,
+    trash_url,
 )
 
 Status = Entry.Status
@@ -150,59 +154,52 @@ def publish(entry: Entry) -> str:
     return _("Published.") if is_first else _("Updated. Readers see the new text.")
 
 
-def trash_message(number: int) -> str:
+def trash_message(site: Site, number: int) -> str:
     text = ngettext(
-        "%(number)s entry is in the trash.", "%(number)s entries are in the trash.", number
+        '{number} entry is in the <a href="{url}">trash</a>.',
+        '{number} entries are in the <a href="{url}">trash</a>.',
+        number,
     )
-    return text % {"number": number}
+    return format_html(text, number=number, url=trash_url(site))
+
+
+def changeable(
+    request: HttpRequest, access: Access, listed: EntryQuerySet, keys: list[int]
+) -> list[Entry]:
+    """The entries with these keys that the account may change now. They stay locked.
+
+    A message names each one that is open in an editor.
+    """
+
+    found = listed.filter(pk__in=keys).select_for_update(of=("self",))
+    free = []
+    for entry in found:
+        if not access.may_edit(entry):
+            continue
+        if locks.is_held(entry.draft):
+            text = _("“%(entry)s” is open in an editor, so nothing happened to it.")
+            messages.error(request, text % {"entry": entry.draft})
+        else:
+            free.append(entry)
+    return free
 
 
 @entry_view
 @require_POST
 @transaction.atomic
 def change_entries(request: HttpRequest, access: Access, model: type[Entry]) -> HttpResponse:
-    """Moves the selected entries into the trash, or changes those that are there."""
+    """Moves the selected entries into the trash."""
 
-    action = request.POST.get("action")
-    if action not in {"trash", "restore", "delete"}:
+    if request.POST.get("action") != "trash":
         return HttpResponseBadRequest("Unknown action.")
 
     lock_site(access)
-    listed = entries(access, model) if action == "trash" else access.trashed(model)
-    found = listed.filter(pk__in=selected(request)).select_for_update(of=("self",))
-    chosen = [entry for entry in found if access.may_edit(entry)]
-    for entry in [entry for entry in chosen if locks.is_held(entry.draft)]:
-        chosen.remove(entry)
-        text = _("“%(entry)s” is open in an editor, so nothing happened to it.")
-        messages.error(request, text % {"entry": entry.draft})
-    back = redirect(list_url(access.site, model, query=request.GET))
-    if not chosen:
-        return back
-
-    same = model.everything.filter(pk__in=[entry.pk for entry in chosen])
-    match action:
-        case "trash":
-            same.trash()
-            page_cache.renew_entries(chosen)
-            message = trash_message(len(chosen))
-        case "restore":
-            for entry in chosen:
-                if entry.restore():
-                    text = _("“%(entry)s” has the address %(address)s now. The old one is taken.")
-                    messages.info(request, text % {"entry": entry, "address": entry.address})
-            text = ngettext(
-                "%(number)s entry is back.", "%(number)s entries are back.", len(chosen)
-            )
-            message = text % {"number": len(chosen)}
-        case _delete:
-            same.delete()
-            text = ngettext(
-                "%(number)s entry is deleted.", "%(number)s entries are deleted.", len(chosen)
-            )
-            message = text % {"number": len(chosen)}
-
-    messages.success(request, message)
-    return back
+    chosen = changeable(request, access, entries(access, model), selected(request))
+    if chosen:
+        model.objects.filter(pk__in=[entry.pk for entry in chosen]).trash()
+        page_cache.renew_entries(chosen)
+        messages.success(request, trash_message(access.site, len(chosen)))
+    return redirect(list_url(access.site, model, query=request.GET))
 
 
 @entry_view
@@ -233,7 +230,7 @@ def change_entry(request: HttpRequest, access: Access, pk: int, model: type[Entr
         locks.release(entry.draft)
         model.objects.filter(pk=pk).trash()
         page_cache.renew_entries([entry])
-        messages.success(request, trash_message(1))
+        messages.success(request, trash_message(access.site, 1))
         return redirect(list_url(access.site, model, query=request.GET))
 
     if request.POST.get("revision") != str(entry.draft.revision):

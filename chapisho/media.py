@@ -31,7 +31,7 @@ from chapisho.lists import chosen, filtered, search_words, selected
 from chapisho.models import Entry, Image, ImageUse, Page, Post, Site, containing_words
 from chapisho.rights import Access, Right, site_view
 from chapisho.studio import site_page
-from chapisho.writing import TRASH, entry_url, list_url
+from chapisho.writing import entry_url, trash_url
 
 PER_PAGE = 48
 # How the page shows the images. The first one is the default.
@@ -152,7 +152,7 @@ def use_link(entry: Entry, *, is_present: bool) -> Use:
 
     # Nobody can open an entry in the trash.
     label = _("%(entry)s (trash)") % {"entry": entry.label}
-    return label, list_url(entry.site, type(entry), query={"status": TRASH})
+    return label, trash_url(entry.site)
 
 
 def uploads(access: Access) -> QuerySet[Image]:

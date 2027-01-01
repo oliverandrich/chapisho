@@ -122,8 +122,8 @@ class LockedEntryTest(LockCase):
     def test_the_trash_frees_the_entry(self):
         self.held(self.author)
         self.act(self.post, "trash", window="other")
-        data = {"action": "restore", "selected": [self.post.pk]}
-        self.client.post(reverse("change_posts", args=["ada"]), data)
+        data = {"action": "restore", "selected": [f"post-{self.post.pk}"]}
+        self.client.post(reverse("change_trash", args=["ada"]), data)
         self.assertEqual(self.holder(), "")
         self.assertEqual(list(Post.objects.all()), [self.post])
 

@@ -30,6 +30,7 @@ from chapisho import (
     tags,
     team,
     theme_uploads,
+    trash,
     writing,
 )
 from chapisho.middleware import STUDIO_PATH
@@ -79,6 +80,8 @@ def entry_urlpatterns(model: type[Entry]) -> list[URLPattern]:
 # Everything about one site. Each of these views gets its address as `site`.
 site_urlpatterns = [
     path("", overview.overview, name="site"),
+    path("trash/", trash.show_trash, name="trash"),
+    path("trash/selected/", trash.change_trash, name="change_trash"),
     path("delete/", studio.delete_site, name="delete_site"),
     path("settings/", studio.site_settings, name="site_settings"),
     path("settings/icon/", studio.change_icon, name="change_icon"),

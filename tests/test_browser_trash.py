@@ -7,7 +7,7 @@ from django.test import override_settings
 from model_bakery import baker
 from playwright.sync_api import Locator, expect
 
-from chapisho.models import Domain, Membership, Mention, Post, PostDraft, Site, User
+from chapisho.models import Domain, Membership, Mention, Page, Post, PostDraft, Site, User
 from tests.entries import make_entry
 from tests.browser import BrowserTestCase
 from tests.test_media import single
@@ -55,15 +55,15 @@ class TrashTest(BrowserTestCase):
         expect(page.get_by_role("heading", name="Tea")).to_have_count(0)
 
         page.goto(self.url("/studio/sites/ada/posts/"))
-        page.get_by_role("combobox", name="Status").select_option("Trash")
+        page.get_by_role("link", name="Trash", exact=True).click()
         expect(page.get_by_text("In the trash since")).to_be_visible()
         # Nobody shall believe that readers still see it.
         expect(page.get_by_text("Before: Published")).to_be_visible()
         self.button("Restore Tea").click()
         expect(page.get_by_text("1 entry is back.")).to_be_visible()
-        expect(page.get_by_text("No entry matches")).to_be_visible()
+        expect(page.get_by_text("The trash is empty.")).to_be_visible()
 
-        page.get_by_role("link", name="Reset the filters").click()
+        page.get_by_role("link", name="Posts", exact=True).click()
         page.get_by_role("link", name="View Tea on the blog").click()
         page.wait_for_url(self.address)
         expect(page.get_by_role("heading", name="Tea")).to_be_visible()
@@ -115,15 +115,36 @@ class TrashTest(BrowserTestCase):
         page.set_viewport_size({"width": 360, "height": 800})
         self.choose("Sea", "Sun")
         self.bar.get_by_role("button", name="Move to the trash").click()
-        expect(page.get_by_text("2 entries are in the trash.")).to_be_visible()
-
-        page.get_by_role("combobox", name="Status").select_option("Trash")
+        # The message leads there.
+        message = page.get_by_text("2 entries are in the trash.")
+        message.get_by_role("link", name="trash").click()
+        expect(page).to_have_url(self.url("/studio/sites/ada/trash/"))
         expect(self.button("Restore Sea")).to_be_visible()
         self.choose("Sea", "Sun")
         self.bar.get_by_role("button", name="Delete", exact=True).click()
         self.button("Delete for good (2)").click()
         expect(page.get_by_text("2 entries are deleted.")).to_be_visible()
         self.assertEqual([post.draft.title for post in Post.everything.all()], ["Tea"])
+
+    def test_the_trash_holds_posts_and_pages(self):
+        make_entry(Page, site=self.site, draft__title="About", draft__revision=1)
+        for model in (Post, Page):
+            model.objects.all().trash()
+
+        page = self.page
+        page.goto(self.url("/studio/sites/ada/trash/"))
+        rows = page.locator("#found li")
+        expect(rows).to_have_count(4)
+        page.get_by_role("combobox", name="Kind").select_option("Pages")
+        expect(rows).to_have_count(1)
+        expect(rows.get_by_text("Page", exact=True)).to_be_visible()
+
+        page.get_by_role("link", name="Reset the filters").click()
+        expect(rows).to_have_count(4)
+        self.choose("About", "Sea")
+        self.bar.get_by_role("button", name="Restore").click()
+        expect(page.get_by_text("2 entries are back.")).to_be_visible()
+        self.assertEqual((Page.objects.count(), Post.objects.count()), (1, 1))
 
     def test_the_rest_of_the_row_opens_the_editor(self):
         # The link of the title lies above this text.

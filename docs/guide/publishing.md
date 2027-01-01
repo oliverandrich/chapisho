@@ -51,6 +51,8 @@ Both store the present draft as a version first.
 
 ## Trash
 
-A post in the trash is no longer on the blog.
-It stays there for 30 days, then it is deleted for good.
+A post or page in the trash is no longer on the blog.
+**Trash** in the sidebar lists them together, and the latest one comes first.
+Editors and admins see all of them there, others see their own posts.
+An entry stays there for 30 days, then it is deleted for good.
 **Restore** brings it back as it was, so a published post is online again immediately.

@@ -241,9 +241,9 @@ class DroppedTest(PageCacheCase):
             lambda: self.change(page, "submit"),
             lambda: stored_image(self.site, author, image_file()),
             lambda: self.studio("change_pages", action="trash", selected=[page.pk]),
-            lambda: self.studio("change_pages", action="restore", selected=[page.pk]),
+            lambda: self.studio("change_trash", action="restore", selected=[f"page-{page.pk}"]),
             lambda: self.change(page, "trash"),
-            lambda: self.studio("change_pages", action="delete", selected=[page.pk]),
+            lambda: self.studio("change_trash", action="delete", selected=[f"page-{page.pk}"]),
             lambda: self.studio("change_posts", action="trash", selected=[draft.pk]),
         ]
         paths = ["/", f"/{self.post.address}/", "/series/trip/"]
@@ -324,10 +324,15 @@ class DroppedTest(PageCacheCase):
         entry.refresh_from_db()
 
     def test_the_trash(self):
-        for action, status in (("trash", 404), ("restore", 200)):
+        pk = self.post.pk
+        steps = [
+            ("change_posts", "trash", pk, 404),
+            ("change_trash", "restore", f"post-{pk}", 200),
+        ]
+        for view, action, key, status in steps:
             with self.subTest(action):
                 self.get("/")
-                self.studio("change_posts", action=action, selected=[self.post.pk])
+                self.studio(view, action=action, selected=[key])
                 self.assertEqual("Hello" in self.get("/").text, status == 200)
                 self.assertEqual(self.get(f"/{self.post.address}/").status_code, status)
 

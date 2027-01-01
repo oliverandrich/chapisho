@@ -71,6 +71,8 @@ OPEN_TO_CONTRIBUTORS = {
     "take_post",
     "change_post",
     "change_posts",
+    "trash",
+    "change_trash",
     "preview_post",
     "versions_post",
     "version_post",
