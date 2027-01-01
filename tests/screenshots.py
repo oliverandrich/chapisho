@@ -649,6 +649,35 @@ class Screenshots(BrowserTestCase):
         clip = FloatRect(x=start["x"] - 32, y=top, width=start["width"] + 64, height=bottom - top)
         self.shoot(page, "waiting-frame", clip)
 
+    def test_organising(self):
+        """A tag, a series and the archive, as docs/guide/organising.md shows them."""
+
+        about = document(paragraph("On foot around the harbour, mostly at low tide."))
+        Tag.objects.filter(site=self.site, name="Walks").update(description=about)
+        series = Series.objects.create(
+            site=self.site,
+            name="Harbour history",
+            slug="history",
+            description=document(paragraph("How a bell on a post became a ferry.")),
+        )
+        titles = ("The bell on the post", "A horse called Anchor", "The first engine")
+        for days, title in zip((33, 30, 26), titles, strict=True):
+            self.write(title, days, paragraph("Long ago."), series=series)
+
+        page = self.studio(ViewportSize(width=1200, height=860))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/series/{series.pk}/")
+        expect(page.get_by_role("heading", name="Posts of the series")).to_be_visible()
+        # The test server has another port each time, which no blog of a reader has.
+        address = page.get_by_role("link", name="/series/history/")
+        address.evaluate("(link) => { link.textContent = 'https://tide.example/series/history/' }")
+        self.shoot(page, "series")
+
+        blog = self.new_page(viewport=DESK, device_scale_factor=2)
+        blog.goto(self.blog("/tag/walks/"))
+        self.shoot(blog, "tag")
+        blog.goto(self.blog("/archive/"))
+        self.shoot(blog, "archive")
+
     def surroundings(self, page: Page) -> FloatRect:
         """The middle block of a text with the lines above and below it."""
 
