@@ -142,6 +142,7 @@ class SavedDetailsTest(EditorCase):
     def test_the_box_of_the_series_follows_the_choice(self):
         Series.objects.create(site=self.site, name="Walks", slug="walks")
         self.page.reload()
+        expect(self.text).to_have_attribute("contenteditable", "true")
         self.text.click()
         self.insert("series")
         box = self.page.locator("[data-block]")

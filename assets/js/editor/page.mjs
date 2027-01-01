@@ -142,6 +142,29 @@ function detailsStored({ errors, ending, series, has_password: hasPassword }, se
     for (const each of form.querySelectorAll("[data-password-set]")) each.hidden = !hasPassword;
 }
 
+// Enter must not publish. The disabled button in editor.html holds back a text field, but
+// Chromium still submits the form from a date field.
+form.addEventListener("keydown", (event) => {
+    if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
+});
+
+let ready;
+const isReady = new Promise((resolve) => (ready = resolve));
+let isSending = false;
+// Before the editor is there, or the browser would send the form itself, without what somebody
+// typed above the text by then.
+form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    // The second click of a double click.
+    if (isSending) return;
+
+    isSending = true;
+    await isReady;
+    isSending = await sendDetails(event.submitter.value);
+    // In a narrow window, the message is on the page behind the panel.
+    if (!isSending && !matchMedia("(min-width: 72rem)").matches) details.hidePopover();
+});
+
 await held;
 const editor = mountEditor(document.querySelector("#text"), {
     state: data.content,
@@ -332,23 +355,6 @@ async function sendDetails(action) {
     return true;
 }
 
-// Enter must not publish. The disabled button in editor.html holds back a text field, but
-// Chromium still submits the form from a date field.
-form.addEventListener("keydown", (event) => {
-    if (event.key === "Enter" && event.target.matches("input")) event.preventDefault();
-});
-
-let isSending = false;
-form.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    // The second click of a double click.
-    if (isSending) return;
-
-    isSending = true;
-    isSending = await sendDetails(event.submitter.value);
-    // In a narrow window, the message is on the page behind the panel.
-    if (!isSending && !matchMedia("(min-width: 72rem)").matches) details.hidePopover();
-});
 // The Back button may show this page again as it was left.
 addEventListener("pageshow", () => {
     isSending = false;
@@ -368,3 +374,5 @@ document.querySelector("#preview")?.addEventListener("click", async (event) => {
     if (tab) tab.location = url;
     else location.assign(url);
 });
+
+ready();

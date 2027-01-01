@@ -199,10 +199,11 @@ class HostileThemeTest(ThemeCase):
             "showing a list": items + loop + "{% capture m %}{{ l }}{% endcapture %}{% endfor %}",
         }.items():
             with self.subTest(name):
-                start = time.perf_counter()
+                # Its own time, since other processes may slow it down.
+                start = time.process_time()
                 with self.assertRaises(LiquidError, msg=name):
                     self.render(source, a=1, b=2)
-                self.assertLess(time.perf_counter() - start, 2)
+                self.assertLess(time.process_time() - start, 2)
 
     def test_a_translation_cannot_grow_without_limit(self):
         texts = {"long": "{a}" * 100_000}
@@ -231,7 +232,7 @@ class HostileThemeTest(ThemeCase):
             )
             for value in (*texts, *lists):
                 with self.subTest(name, value=str(value)[:9]):
-                    start = time.perf_counter()
+                    start = time.process_time()
                     with contextlib.suppress(LiquidError):
                         self.render(source, value=value)
-                    self.assertLess(time.perf_counter() - start, 3)
+                    self.assertLess(time.process_time() - start, 3)

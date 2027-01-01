@@ -7,7 +7,7 @@ from django.conf import settings
 from django.utils import timezone
 from ithibati.testing import sign_in_confirmed
 from model_bakery import baker
-from playwright.sync_api import Page, Route, expect
+from playwright.sync_api import APIResponse, Page, Route, expect
 
 from chapisho.models import Membership, User
 from tests.entries import update_draft
@@ -139,21 +139,39 @@ class LockTest(EditorCase):
             route.continue_()
         self.ready(self.page)
 
-    def test_leaving_before_the_editor_is_ready_frees_the_entry(self):
+    def open_without_an_answer(self) -> tuple[Route, APIResponse]:
+        """The server gives the entry to the window, which does not learn it yet."""
+
         address = self.page.url
         self.page.goto(self.url("/studio/sites/ada/posts/"))
-        answered: list[Route] = []
+        answered: list[tuple[Route, APIResponse]] = []
 
         def keep_the_answer(route: Route) -> None:
-            route.fetch()
-            answered.append(route)
+            answered.append((route, route.fetch()))
 
-        # The server gives the entry to the window, which never learns it.
         self.page.route("**/lock/", keep_the_answer, times=1)
         self.page.goto(address)
         while not answered:
             self.page.wait_for_timeout(20)
         expect(self.page.locator("#text")).not_to_have_attribute("contenteditable", "true")
+        return answered[0]
+
+    def test_a_button_pressed_early_waits_for_the_editor(self):
+        self.type(self.page, "Some words")
+        expect(self.page.locator("#save-state")).to_have_text("Saved")
+        route, response = self.open_without_an_answer()
+        self.page.locator("[data-title]").fill("Typed early")
+        self.open_details()
+        self.page.locator("#details").get_by_role("button", name="Publish").click()
+
+        route.fulfill(response=response)
+        expect(self.page.get_by_text("Published.")).to_be_visible()
+        self.post.refresh_from_db()
+        self.assertEqual(self.post.title, "Typed early")
+
+    def test_leaving_before_the_editor_is_ready_frees_the_entry(self):
+        address = self.page.url
+        self.open_without_an_answer()
 
         # The page of another post takes the name that the first one left in the tab.
         self.new_post()

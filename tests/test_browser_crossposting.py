@@ -34,7 +34,9 @@ class ShareTest(BrowserTestCase):
 
     def write(self) -> None:
         self.page.locator("[data-title]").fill("Fog")
-        self.page.locator("#text").click()
+        text = self.page.locator("#text")
+        expect(text).to_have_attribute("contenteditable", "true")
+        text.click()
         self.page.keyboard.type("It was grey.")
 
     def test_the_preview_follows_the_panel(self):
@@ -70,7 +72,7 @@ class ShareTest(BrowserTestCase):
         expect(self.page.get_by_text("Published.", exact=True)).to_be_visible()
 
         self.page.reload()
-        self.page.get_by_role("button", name="Details").click()
+        self.open_details()
         link = self.page.get_by_role("link", name="Open on Mastodon")
         expect(link).to_have_attribute("href", f"https://{HOST}/@ada/100")
         self.assertIn("It was grey.", self.server.texts[0])
