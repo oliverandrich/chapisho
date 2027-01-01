@@ -18,7 +18,7 @@ dependencies = [
   "django-tailwind-cli>=4.10.1",
   "psycopg[binary,pool]>=3.3.9",
   # runserver and runprodserver on granian.
-  "django-granian-asgi>=0.1.1",
+  "django-granian-asgi>=0.2.0",
   # Hashes and compresses static files in collectstatic; serves them and media in asgi.py.
   "django-static-bundle[esbuild]>=0.1.1",
   "django-tasks-db>=0.13.0",
@@ -28,7 +28,7 @@ dependencies = [
   # Imported directly; the packages above pull them in too.
   "asgiref>=3.14.0",
   "croniter>=8.0.1",
-  "granian>=2.8.10",
+  "granian>=3.0.0",
   "structlog>=26.1.0",
   "django-ithibati>=0.3.0",
   # Encrypts the access to other services, see encryption.py. The passkeys need it anyway.
