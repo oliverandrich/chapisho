@@ -10,7 +10,7 @@ It describes Chapisho with its own themes, and does not replace legal advice.
 ## What a browser loads
 
 Pages, fonts, styles and images come from your server.
-There are no statistics and no advertising.
+There is no tracking and no advertising.
 
 These parts load from other servers:
 
