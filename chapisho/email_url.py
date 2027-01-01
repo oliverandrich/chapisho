@@ -26,6 +26,9 @@ BACKEND_OPTIONS = {
     FILE: {"file_path": "EMAIL_FILE_PATH"},
 }
 
+# In seconds. A page waits for the mail it sends, and Django's default is no limit.
+SMTP_TIMEOUT = 10
+
 ADDRESS_SETTINGS = ("SERVER_EMAIL", "DEFAULT_FROM_EMAIL")
 
 
@@ -51,6 +54,8 @@ def settings(url: str) -> dict[str, Any]:
         # dj-email-url fills in 25 or 587 before it reads ?ssl. Without a port in the URL,
         # Django picks 465, 587 or 25 from use_ssl and use_tls.
         options["port"] = urlparse(url).port
+        if options["timeout"] is None:
+            options["timeout"] = SMTP_TIMEOUT
     if backend == FILE and not options["file_path"]:
         raise ValueError("EMAIL_URL needs a path for the file backend, such as file:////var/mail.")
 

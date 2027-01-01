@@ -39,8 +39,12 @@ class MailersSettingTest(SimpleTestCase):
         self.assertEqual((backend.port, backend.use_ssl), (465, True))
 
     def test_query_arguments_reach_the_backend(self):
-        backend = smtp_backend("smtp://mail.example.com:2525?timeout=10")
-        self.assertEqual((backend.port, backend.timeout), (2525, 10))
+        backend = smtp_backend("smtp://mail.example.com:2525?timeout=30")
+        self.assertEqual((backend.port, backend.timeout), (2525, 30))
+
+    def test_a_silent_server_holds_a_page_for_ten_seconds_at_most(self):
+        backend = smtp_backend("submission://app:secret@mail.example.com")
+        self.assertEqual(backend.timeout, 10)
 
     def test_smtp_without_a_host_uses_localhost(self):
         # Django's EMAIL_HOST defaulted to localhost; MAILERS has no such default.
