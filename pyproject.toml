@@ -46,7 +46,7 @@ dependencies = [
   "pygments>=2.21.1",
   "quickjs-ng>=0.18",
   "lucide>=1.1.4",
-  "html-to-markdown>=4.2,<5",
+  "html-to-markdown>=4.2.1,<5",
   # Cleans the HTML that editors write themselves, see custom_html.py.
   "nh3>=0.3.8",
 ]
