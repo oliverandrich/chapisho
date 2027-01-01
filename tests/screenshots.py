@@ -947,6 +947,12 @@ class Screenshots(BrowserTestCase):
             page.wait_for_load_state("networkidle")
             self.shoot(page, f"settings-{name}")
 
+        # For docs/reference/ai-bots.md, with the choice that only this one offers.
+        Site.objects.filter(pk=self.site.pk).update(ai_bots=Site.AIBots.BLOCK)
+        page.reload()
+        expect(page.get_by_label("Let AI assistants read a page")).to_be_visible()
+        self.shoot(page, "settings-ai-bots-block")
+
         Site.objects.filter(pk=self.site.pk).update(password=make_password("harbour"))
         blog = self.new_page(viewport=HALF, device_scale_factor=3)
         blog.goto(self.blog())

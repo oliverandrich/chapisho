@@ -6,6 +6,9 @@ description: What a blog can do about AI bots, and what each choice sends them.
 
 Each blog chooses under **Settings > Access > AI bots**.
 
+![The page AI bots with Block chosen, and the switch for assistants below it](../assets/shots/settings-ai-bots-block-light.webp#only-light)
+![The page AI bots with Block chosen, and the switch for assistants below it](../assets/shots/settings-ai-bots-block-dark.webp#only-dark)
+
 | Choice | Pages | `robots.txt` | Markdown |
 | --- | --- | --- | --- |
 | Ignore | The same as for readers | Names no AI bot | No |
