@@ -29,6 +29,11 @@ Only admins can change these settings.
 The language is that of your readers.
 The studio follows the language of your browser.
 
+### Delete a blog
+
+Superadmins see **Delete the site** at the end of this page.
+Chapisho asks for the name of the blog and then removes it with all posts, pages and images, for good.
+
 ## Look
 
 ![The page Look with the start page, two themes and the accent colour of the active one](../assets/shots/settings-look-light.webp#only-light)

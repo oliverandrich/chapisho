@@ -18,14 +18,17 @@ from django.conf import settings
 from django.contrib.auth.hashers import make_password
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.tasks import TaskResultStatus
 from django.test import override_settings
 from django.urls import reverse
 from django.utils import timezone
+from django_periodic_tasks.models import ScheduledTask
+from django_tasks_db.models import DBTaskResult
 from PIL import Image as Pillow
 from playwright.sync_api import FloatRect, Locator, ViewportSize, expect
 from playwright.sync_api import Page as BrowserPage
 
-from chapisho import connections, site_icon
+from chapisho import backups, connections, site_icon
 from chapisho.invitations import invite
 from chapisho.models import (
     Domain,
@@ -47,6 +50,8 @@ from chapisho.models import (
     status_source,
 )
 from chapisho.photo import change_photo
+from chapisho.reactions import collect_reactions
+from chapisho.tasks import StaleTaskError
 from chapisho.versions import record
 from tests.browser import BrowserTestCase
 from tests.entries import make_entry, update_draft
@@ -831,6 +836,67 @@ class Screenshots(BrowserTestCase):
         author = blog.get_by_role("complementary", name="Author")
         author.evaluate("(aside) => aside.scrollIntoView({ block: 'center' })")
         self.shoot(blog, "author")
+
+    def test_administration(self):
+        """The pages of superadmins, for docs/operate/administration.md."""
+
+        now = timezone.now()
+        other = self.make_site("Night Trains", "trains")
+        people = (
+            ("ida", "Ida Brandt", {"is_superuser": True}, {self.site: "admin", other: "editor"}),
+            ("mateo", "Mateo Ruiz", {}, {self.site: "author"}),
+            ("noor", "Noor Haddad", {"is_active": False}, {other: "contributor"}),
+            ("sam", "Sam Okafor", {}, {other: "admin"}),
+        )
+        for days, (username, name, fields, roles) in enumerate(people, start=1):
+            last = now - timedelta(days=days, hours=days * 3)
+            user = User.objects.create(username=username, name=name, last_login=last, **fields)
+            for site, role in roles.items():
+                Membership.objects.create(user=user, site=site, role=role)
+        # Before studio() signs them in.
+        self.robin.is_superuser = True
+        self.robin.save(update_fields=["is_superuser"])
+        ScheduledTask.objects.update(last_run_at=now - timedelta(minutes=1))
+        self.add_failures()
+        # High enough for the end of the sidebar, where these pages are.
+        page = self.studio(ViewportSize(width=1200, height=920))
+
+        # The sidebar shows the blog used last.
+        page.goto(f"{self.live_server_url}/studio/sites/tide/")
+        page.goto(f"{self.live_server_url}{reverse('accounts')}")
+        # The last row, so the panel covers no other.
+        page.get_by_role("button", name="Change the account of Sam Okafor").click()
+        expect(page.get_by_role("button", name="Make a superadmin")).to_be_visible()
+        self.shoot(page, "accounts")
+
+        page.goto(f"{self.live_server_url}{reverse('background_tasks')}")
+        page.get_by_role("button", name="Change the times of “Back up the database”").click()
+        expect(page.get_by_role("button", name="Save the times")).to_be_visible()
+        self.shoot(page, "regular-tasks")
+
+        page.set_viewport_size(ViewportSize(width=1200, height=480))
+        page.goto(f"{self.live_server_url}{reverse('task_failures')}")
+        expect(page.get_by_text("No space left on device").first).to_be_visible()
+        self.shoot(page, "failures")
+
+    def add_failures(self) -> None:
+        full = "pg_dump: error: could not write to file: No space left on device"
+        failures = (
+            (backups.write_backup, backups.BackupError, full),
+            (collect_reactions, StaleTaskError, "RUNNING for more than 60 minutes"),
+        )
+        for days, (task, error, reason) in enumerate(failures, start=1):
+            path = f"{error.__module__}.{error.__name__}"
+            DBTaskResult.objects.create(
+                task_path=task.module_path,
+                args_kwargs={"args": [], "kwargs": {}},
+                backend_name="default",
+                status=TaskResultStatus.FAILED,
+                run_after=timezone.now(),
+                finished_at=timezone.now() - timedelta(days=days),
+                exception_class_path=path,
+                traceback=f"{path}: {reason}",
+            )
 
     def introduce_robin(self) -> None:
         Site.objects.filter(pk=self.site.pk).update(shows_authors=True)
