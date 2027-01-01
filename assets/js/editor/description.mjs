@@ -13,6 +13,7 @@ import {
     TRANSFORMERS,
 } from "../../vendor/lexical/lexical.mjs";
 import { registerAutolink } from "./autolink.mjs";
+import { readData } from "./data.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 // Lexical makes only nodes that it knows. Without the extension for headings and quotes, those of
@@ -59,6 +60,7 @@ const mount = (root, field) =>
 /** The browser calls these methods also for an element that htmx puts into the page or takes away. */
 class DescriptionEditor extends HTMLElement {
     connectedCallback() {
+        readData();
         const root = this.querySelector("[role=textbox]");
         const field = this.querySelector("textarea");
         const label = this.closest(".form-field").querySelector("label");

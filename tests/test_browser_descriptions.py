@@ -45,6 +45,28 @@ class DescriptionTest(BrowserTestCase):
         item.refresh_from_db()
         return content.render_description(item.description)
 
+    def test_the_field_works_after_a_quick_change_of_pages(self):
+        held = []
+        self.page.route("**/js/editor/data.mjs", held.append)
+        self.page.goto(self.url("/studio/sites/ada/settings/domains/"))
+        general = self.page.get_by_role("link", name="General", exact=True)
+        with self.page.expect_request("**/js/editor/data.mjs"):
+            general.click()
+
+        # Somebody goes on before the scripts of the field are there.
+        self.page.get_by_role("link", name="Domains", exact=True).click()
+        expect(self.page.get_by_role("heading", name="Domains", exact=True)).to_be_visible()
+        for route in held:
+            route.continue_()
+        self.page.wait_for_load_state("networkidle")
+
+        general.click()
+        expect(self.field).to_be_editable()
+        self.field.fill("Waves")
+        self.page.get_by_role("button", name="Save changes").click()
+        expect(self.page.get_by_role("status")).to_have_text("Saved.")
+        self.assertEqual(self.html(self.site), "<p>Waves</p>")
+
     def test_words_get_bold_and_a_link(self):
         tag = self.open_tag()
         self.page.get_by_text("Description", exact=True).click()
