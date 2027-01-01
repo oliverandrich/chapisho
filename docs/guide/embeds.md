@@ -16,6 +16,11 @@ Of an embed code, Chapisho keeps the address, the height and the title.
 | Vimeo, TikTok, Instagram | The player of that site, in a frame |
 | Any other page | A link card |
 
+This is the card of a post from Mastodon in the editor:
+
+![A post from Mastodon as a card, with the name and picture of its author, its words and its image](../assets/shots/block-social-post-light.webp#only-light)
+![A post from Mastodon as a card, with the name and picture of its author, its words and its image](../assets/shots/block-social-post-dark.webp#only-dark)
+
 Spotify, Datawrapper, maps and many others work with their embed code.
 They become a frame too.
 
@@ -26,6 +31,10 @@ X does not tell Chapisho about the images of a post.
 
 A frame loads from the other site, which then learns the IP address of the reader.
 By default, it loads after a click.
+
+![A frame on the blog before the click: its title, a button that loads it, and a note on what the other site learns](../assets/shots/waiting-frame-light.webp#only-light)
+![A frame on the blog before the click: its title, a button that loads it, and a note on what the other site learns](../assets/shots/waiting-frame-dark.webp#only-dark)
+
 Under **Settings > Design > Look**, you can let frames load at once.
 Your privacy policy should name the sites then.
 
@@ -39,7 +48,6 @@ If the original is edited or deleted, the copy stays.
 If that fails, the old copy stays.
 
 **Remove images** takes the images out of the card of a post.
-Those images belong to somebody else, so check whether you may show them.
 
 Feeds contain a link in place of a frame.
 

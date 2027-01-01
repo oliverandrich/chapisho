@@ -460,6 +460,20 @@ class Screenshots(BrowserTestCase):
                 "title": "The ferry in a north-easter",
                 "image": self.pictures[boats].pk,
             },
+            "social-post": {
+                "type": "social-post",
+                "url": "https://social.example/@ida/1",
+                "provider": "mastodon",
+                "name": "Ida Brandt",
+                "handle": "@ida@social.example",
+                "published": "2026-11-08T17:40:00Z",
+                "parts": [
+                    {"text": "Low water at five, and the whole harbour smells of tea. ", "url": ""},
+                    {"text": "#LowTide", "url": "https://social.example/tags/LowTide"},
+                ],
+                "avatar": self.pictures[buoy].pk,
+                "images": [{"image": self.pictures[mudflat].pk}],
+            },
             "link-card": {
                 "type": "bookmark",
                 "url": "https://tides.example/harbour",
@@ -490,7 +504,7 @@ class Screenshots(BrowserTestCase):
         }
 
     def test_blocks(self):
-        """Each block in the editor with its bar, as docs/guide/blocks.md shows them."""
+        """Each block in the editor with its bar, for docs/guide/blocks.md and embeds.md."""
 
         series = Series.objects.create(site=self.site, name="Harbour history", slug="history")
         for days, title in ((30, "The bell on the post"), (29, "A horse called Anchor")):
@@ -610,6 +624,30 @@ class Screenshots(BrowserTestCase):
         page.locator(".h-entry img").nth(1).click()
         expect(page.locator("dialog.lightbox")).to_be_visible()
         self.shoot(page, "large-view")
+
+    def test_waiting_frame(self):
+        """A frame that no reader has loaded yet, which docs/guide/embeds.md shows."""
+
+        frame = {
+            "type": "embed",
+            "platform": "frame",
+            "url": "https://maps.example/embed/harbour",
+            "title": "The harbour and its three piers",
+            "height": 320,
+        }
+        lines = [paragraph("The lamp still works."), paragraph("It shines until dawn.")]
+        post = self.write("A walk to the lamp", 0, lines[0], frame, lines[1])
+        page = self.new_page(viewport=DESK, device_scale_factor=2)
+        page.goto(self.blog(f"/{post.address}/"))
+        expect(page.locator(".video.frame").get_by_role("button")).to_be_visible()
+
+        first, last = (page.get_by_text(words) for words in ("The lamp still", "It shines until"))
+        first.scroll_into_view_if_needed()
+        start, end = first.bounding_box(), last.bounding_box()
+        assert start and end
+        top, bottom = start["y"] - 16, end["y"] + end["height"] + 16
+        clip = FloatRect(x=start["x"] - 32, y=top, width=start["width"] + 64, height=bottom - top)
+        self.shoot(page, "waiting-frame", clip)
 
     def surroundings(self, page: Page) -> FloatRect:
         """The middle block of a text with the lines above and below it."""
