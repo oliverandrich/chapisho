@@ -32,7 +32,7 @@ from chapisho.models import (
 Reason = EntryVersion.Reason
 
 # While somebody writes. The editor saves after every pause.
-INTERVAL = timedelta(minutes=10)
+INTERVAL = timedelta(minutes=5)
 
 # What a person changes, and what a restoration brings back.
 STATE = [

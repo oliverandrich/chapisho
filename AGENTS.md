@@ -131,7 +131,7 @@ Below 72rem, the panel lies above the text. `page.mjs` and `panel.js` use the sa
 A restored entry is as it was, but a page gets a new address if another one took its own.
 Images of an entry in the trash count as used. After 30 days there, the task `empty_trash` deletes the entry.
 `<package>/versions.py` keeps earlier states of posts and pages through django-reversion.
-Only `record()` there stores one: after a publication, and before a change overwrites a state, at most every ten minutes.
+Only `record()` there stores one: after a publication, and before a change overwrites a state, at most every five minutes.
 `EntryVersion` adds the reason, the names of the tags and the time of recording to reversion's `Revision`.
 The task `prune_versions` deletes versions from writing after 30 days. Published ones stay as long as their entry.
 Never call reversion's `revert()`: it would reset the status, the address and the `revision` that a save checks.

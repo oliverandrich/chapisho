@@ -58,16 +58,20 @@ class WritingVersionTest(VersionCase):
         self.assertEqual(version.revision.date_created, written_at)
         self.assertEqual(about(version).reason, Reason.WRITING)
 
-    def test_ten_minutes_pass_between_two_versions(self):
+    def test_five_minutes_pass_between_two_versions(self):
         post = self.old(self.sign_in(Role.AUTHOR))
         for title in ("One", "Two", "Three"):
             self.save(post, title=title)
             post.refresh_from_db()
         self.assertEqual(self.titles(post), ["Hello"])
 
-        self.age(post, timedelta(minutes=11))
+        self.age(post, timedelta(minutes=4))
         self.save(post, title="Four")
-        self.assertEqual(self.titles(post), ["Three", "Hello"])
+        self.assertEqual(self.titles(post), ["Hello"])
+
+        self.age(post, timedelta(minutes=6))
+        self.save(post, title="Five")
+        self.assertEqual(self.titles(post), ["Four", "Hello"])
 
     def test_the_first_words_of_a_new_entry_are_no_version(self):
         post = self.draft(self.sign_in(Role.AUTHOR))

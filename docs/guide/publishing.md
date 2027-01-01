@@ -38,7 +38,7 @@ Once it is published, the contributor can no longer change it.
 ![Two versions of a post compared, with new words in green and removed ones struck](../assets/shots/versions-light.webp#only-light)
 ![Two versions of a post compared, with new words in green and removed ones struck](../assets/shots/versions-dark.webp#only-dark)
 
-Chapisho stores a version with each publication, and every ten minutes at most while you write.
+Chapisho stores a version with each publication, and every five minutes at most while you write.
 Published versions stay; those from writing are deleted after 30 days.
 
 The page **Versions** compares a version with the one before or with the present state.
