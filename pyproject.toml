@@ -11,12 +11,12 @@ dependencies = [
   # django-click asks only for click>=7.1, and management/base.py needs 8.x for the
   # context attributes its --skip-checks option is registered on.
   "click>=8.5.0",
-  "django[argon2]>=6.1.1",
-  "environs[django]>=15.2.0",
+  "django[argon2]>=6.1.4",
+  "environs[django]>=15.3.1",
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
   "django-tailwind-cli>=4.10.1",
-  "psycopg[binary,pool]>=3.3.9",
+  "psycopg[binary,pool]>=3.3.11",
   # runserver and runprodserver on granian.
   "django-granian-asgi>=0.2.0",
   # Hashes and compresses static files in collectstatic; serves them and media in asgi.py.
@@ -46,7 +46,7 @@ dependencies = [
   "pygments>=2.21.1",
   "quickjs-ng>=0.18",
   "lucide>=1.1.4",
-  "html-to-markdown>=4.2,<5",
+  "html-to-markdown>=4.3,<5",
   # Cleans the HTML that editors write themselves, see custom_html.py.
   "nh3>=0.3.8",
 ]
@@ -61,7 +61,7 @@ dev = [
   "faker>=40.40.0",
   "ipdb>=0.13.13",
   "model-bakery>=1.24.1",
-  "coverage[toml]>=7.16.2",
+  "coverage[toml]>=7.18.1",
   "django-test-plus>=2.6.2",
   "django-rich>=2.2.0",
   "ruff>=0.17.6",
