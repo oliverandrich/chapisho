@@ -94,7 +94,7 @@ class ContributorToReaderTest(BrowserTestCase):
 
         # The caption belongs to the post.
         page.get_by_role("navigation").get_by_role("link", name="Posts").click()
-        page.get_by_role("button", name="New post").click()
+        page.get_by_role("button", name="New article").click()
         text = page.locator("#text")
         expect(text).to_have_attribute("contenteditable", "true")
         page.get_by_label("Title").fill("Our holiday")
@@ -142,7 +142,7 @@ class ContributorToReaderTest(BrowserTestCase):
     def test_the_way_of_a_post_to_its_readers(self):
         # The contributor writes and submits.
         self.open_posts(self.contributor)
-        self.page.get_by_role("button", name="New post").click()
+        self.page.get_by_role("button", name="New article").click()
         text = self.page.locator("#text")
         expect(text).to_have_attribute("contenteditable", "true")
         self.page.get_by_label("Title").fill("Our holiday")

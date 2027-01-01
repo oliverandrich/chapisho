@@ -793,8 +793,8 @@ msgid "Pages"
 msgstr "Seiten"
 
 #: chapisho/templates/studio/entries.html
-msgid "New post"
-msgstr "Neuer Beitrag"
+msgid "New article"
+msgstr "Neuer Artikel"
 
 #: chapisho/templates/studio/entries.html
 msgid "New page"

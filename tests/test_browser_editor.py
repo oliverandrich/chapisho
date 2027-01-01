@@ -183,7 +183,7 @@ class WritingTest(EditorCase):
 
     def test_a_text_saves_itself_and_returns(self):
         self.page.goto(self.url("/studio/sites/ada/posts/"))
-        self.page.get_by_role("button", name="New post").click()
+        self.page.get_by_role("button", name="New article").click()
         expect(self.page.get_by_label("Title", exact=True)).to_be_focused()
         expect(self.text).to_have_attribute("contenteditable", "true")
 
