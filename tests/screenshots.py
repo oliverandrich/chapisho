@@ -25,6 +25,7 @@ from chapisho import site_icon
 from chapisho.models import (
     Domain,
     EntryVersion,
+    Folder,
     Image,
     Link,
     Membership,
@@ -567,6 +568,48 @@ class Screenshots(BrowserTestCase):
             page.keyboard.press("Shift+ArrowRight")
         expect(page.get_by_role("button", name="Bold")).to_be_visible()
         self.shoot(page, "format-bar", self.surroundings(page))
+
+    def test_images(self):
+        """The media page, an image and its large view, as docs/guide/images.md shows them."""
+
+        for name, arts in (("Harbour", (boats, buoy, rope)), ("Town", (huts, kettle))):
+            folder = Folder.objects.create(site=self.site, name=name)
+            pictures = [self.pictures[art].pk for art in arts]
+            Image.objects.filter(pk__in=pictures).update(folder=folder)
+        Image.objects.filter(pk=self.pictures[lighthouse].pk).update(credit="Ida Brandt")
+
+        page = self.studio(DESK)
+        page.goto(f"{self.live_server_url}/studio/sites/tide/media/")
+        self.shoot(page, "media")
+
+        # High enough for all places that use the image.
+        page.set_viewport_size(ViewportSize(width=1200, height=800))
+        page.locator(f"#image-{self.pictures[lighthouse].pk} a").click()
+        expect(page.locator("#image").get_by_label("Description")).to_be_visible()
+        self.shoot(page, "image-dialog")
+
+        Image.objects.filter(pk=self.pictures[huts].pk).update(alt="")
+        block = {"type": "image", "image": self.pictures[huts].pk}
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.robin,
+            draft__title="A walk to the lamp",
+            draft__content=document(
+                paragraph("The lamp still works."), block, paragraph("It shines until dawn.")
+            ),
+        )
+        page.set_viewport_size(ViewportSize(width=1200, height=1400))
+        page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{post.pk}/")
+        expect(page.get_by_role("button", name="Alt text missing")).to_be_visible()
+        self.shoot(page, "alt-text-missing", self.surroundings(page))
+
+        page.set_viewport_size(DESK)
+        page.goto(self.blog())
+        page.get_by_role("link", name="Three from the pier").first.click()
+        page.locator(".h-entry img").nth(1).click()
+        expect(page.locator("dialog.lightbox")).to_be_visible()
+        self.shoot(page, "large-view")
 
     def surroundings(self, page: Page) -> FloatRect:
         """The middle block of a text with the lines above and below it."""
