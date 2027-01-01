@@ -66,7 +66,7 @@ These classes tell what a block is:
 | `social-post` | The card of a post from another network |
 | `diagram` | A diagram |
 | `custom-html` | HTML that somebody wrote |
-| `credit` | The credit in a caption |
+| `credit` | The credit in a caption, with the word of the theme |
 
 These classes tell where a block stands:
 

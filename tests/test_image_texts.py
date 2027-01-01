@@ -105,6 +105,18 @@ class ReadTest(SimpleTestCase):
             with self.subTest(credit=credit, attributes=attributes):
                 self.assertEqual(self.texts(xmp=packet(body, attributes))["credit"], credit)
 
+    def test_a_credit_is_the_name_alone(self):
+        for written, credit in (
+            ("Photo: Jane", "Jane"),
+            ("FOTO : Jane", "Jane"),
+            ("Photography Club: Jane", "Photography Club: Jane"),
+            ("Photo Jane", "Photo Jane"),
+            ("Foto:", ""),
+        ):
+            with self.subTest(written):
+                texts = self.texts(xmp=packet("", f'photoshop:Credit="{written}"'))
+                self.assertEqual(texts.get("credit", ""), credit)
+
     def test_the_link_of_the_credit(self):
         for body, url in (
             (CREDIT + LICENSOR, "https://a.example/l"),

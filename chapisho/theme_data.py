@@ -19,6 +19,7 @@ from chapisho import (
     images,
     passwords,
     site_icon,
+    site_themes,
     social,
     theme,
 )
@@ -185,22 +186,39 @@ def series_box(entry: Entry, *, is_public: bool = True) -> content.SeriesBox | N
     return replace(series, parts=parts) if parts else None
 
 
+def credit_label(site: Site) -> str:
+    """The word of the theme before the name in a credit, or "" if it has none."""
+
+    try:
+        found = site_themes.load(site, site.theme)
+    except Exception:
+        # render() in blog.py shows the default theme then, and logs the error.
+        found = theme.load(theme.DEFAULT)
+    with localized(site):
+        label = found.text("credit")
+    return "" if label == "credit" else label
+
+
 def entry_data(
     entry: Entry,
     pictures: dict[int, content.Picture],
     *,
     is_public: bool = True,
     series: content.SeriesBox | None = None,
+    credit_label: str | None = None,
 ) -> dict[str, Any]:
     """What a theme gets about a post or page: the version of its readers or the draft.
 
     Only the page of a post passes its `series`, since lists leave the box out.
+    `credit_label` comes from credit_label(), once for all entries of a page.
     """
 
     text = entry if is_public else entry.draft
     state, excerpt = text.content, text.excerpt
     with localized(entry.site):
-        html = content.render(state, pictures, on_page=True, series=series)
+        html = content.render(
+            state, pictures, on_page=True, series=series, credit_label=credit_label
+        )
     of_post = text if isinstance(text, Post | PostDraft) else None
     is_unlisted = of_post is not None and of_post.is_unlisted
     # The page of a tag does not show an unlisted post, and may not exist without it.
@@ -300,13 +318,14 @@ def page_data(request: SiteRequest, entry: Entry) -> dict[str, Any]:
     pictures = images.pictures(site, entry.shown_content)
     # An unlisted post stays open on a locked blog, but the titles of the others do not.
     series = None if passwords.is_locked(request, site) else series_box(entry)
-    return entry_data(entry, pictures, series=series)
+    return entry_data(entry, pictures, series=series, credit_label=credit_label(site))
 
 
 def public_data(request: SiteRequest, entries: Sequence[Entry]) -> list[dict[str, Any]]:
     contents = (entry.shown_content for entry in entries)
     pictures = images.pictures(request.current_site, *contents)
-    return [entry_data(entry, pictures) for entry in entries]
+    label = credit_label(request.current_site)
+    return [entry_data(entry, pictures, credit_label=label) for entry in entries]
 
 
 def mention_data(entry: Entry) -> dict[str, Any]:

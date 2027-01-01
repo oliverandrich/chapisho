@@ -84,6 +84,7 @@ from chapisho.search import Search
 from chapisho.theme_data import (
     DESCRIPTION_LENGTH,
     archive_data,
+    credit_label,
     first_images,
     localized,
     mention_data,
@@ -247,7 +248,7 @@ def head(
         accounts = linked_accounts(request, data)
         links += [Markup('<link rel="me" href="{}">').format(url) for url in accounts]
     sources = image_credits(request, data) if is_public else Markup("")
-    scripts = [embed_script(site, data), html_block_script(data), lightbox(data)]
+    scripts = [embed_script(site, data), html_block_script(data), lightbox(site, data)]
     return Markup("").join([metas, *icons, *links, sources, diagram_styles(data), *scripts])
 
 
@@ -335,7 +336,7 @@ def html_block_script(data: dict[str, Any]) -> Markup:
     return script.format(static("js/frames.mjs"), static("js/html_blocks.mjs"))
 
 
-def lightbox(data: dict[str, Any]) -> Markup:
+def lightbox(site: Site, data: dict[str, Any]) -> Markup:
     """What shows the images of a post large, if the page has any."""
 
     pictures = [picture for entry in shown_entries(data) for picture in entry["images"]]
@@ -357,6 +358,7 @@ def lightbox(data: dict[str, Any]) -> Markup:
         "previous": _("Previous image"),
         "next": _("Next image"),
         "close": _("Close"),
+        "credit": credit_label(site),
     }
     attributes = Markup("").join(
         Markup(' data-{}="{}"').format(name, text) for name, text in texts.items()

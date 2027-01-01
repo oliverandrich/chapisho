@@ -2209,6 +2209,10 @@ msgstr "Aus den Medien"
 msgid "Insert"
 msgstr "Einfügen"
 
+#: chapisho/content.py
+msgid "Photo:"
+msgstr "Foto:"
+
 #: chapisho/templates/studio/_picker_images.html
 msgid "Images"
 msgstr "Bilder"

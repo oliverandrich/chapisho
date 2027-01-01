@@ -96,10 +96,10 @@ class LightboxTest(BrowserTestCase):
 
                 self.opener("Waves").click()
                 self.expect_place("2 / 5")
-                self.assertEqual(self.words(), ["Three walks", "Waves <1>", "Ada"])
+                self.assertEqual(self.words(), ["Three walks", "Waves <1>", "Photo: Ada"])
                 self.box.get_by_role("button", name="Next image").click()
                 self.expect_place("3 / 5")
-                self.assertEqual(self.words(), ["Three walks", "Trees", "Bob"])
+                self.assertEqual(self.words(), ["Three walks", "Trees", "Photo: Bob"])
                 link = self.box.get_by_role("link", name="Bob").first
                 expect(link).to_have_attribute("href", "https://bob.example/")
                 # Somebody may press a key again before the strip has moved.
@@ -107,7 +107,7 @@ class LightboxTest(BrowserTestCase):
                 self.page.keyboard.press("ArrowRight")
                 self.expect_place("5 / 5")
                 # The caption stands in place of the description.
-                self.assertEqual(self.words(), ["In the wood", "Bob"])
+                self.assertEqual(self.words(), ["In the wood", "Photo: Bob"])
 
                 self.page.keyboard.press("ArrowRight")
                 self.expect_place("5 / 5")
@@ -192,7 +192,7 @@ class LightboxTest(BrowserTestCase):
         self.page.goto(f"{self.blog}/{post.address}/")
         self.opener("Trees").click()
         self.expect_place("2 / 3")
-        self.assertEqual(self.words(), ["Three walks", "Trees", "Bob"])
+        self.assertEqual(self.words(), ["Three walks", "Trees", "Photo: Bob"])
 
     def test_a_list_keeps_the_posts_apart(self):
         self.published(self.gallery(), kind="photo")

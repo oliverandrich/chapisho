@@ -368,6 +368,7 @@ Images from other sites, `Image.is_fetched`, belong to their blocks. The media p
 An upload of the same image makes it one of the media. The task `prune_fetched_images` deletes those that nothing shows for a day.
 A description and a credit belong to the image, a caption to its use in a post. Contents store no description.
 Readers see the credit after the caption, through `Renderer.caption()` or, for a cover, `caption.liquid` of the theme.
+A credit is a name alone. The word before it is the text `credit` of the theme, from `credit_label()` in `theme_data.py`. Feeds and Markdown write "Photo:".
 `image_credits()` in `blog.py` names the credits for search engines, as schema.org's `ImageObject`.
 `Image.texts_changed_at` dates a post in the feeds anew, so that feed readers load the correction.
 `media.edit_image()` changes both, in one dialog on the media page and in the editor, where `details.mjs` opens it.

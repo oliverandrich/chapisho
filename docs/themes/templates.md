@@ -136,3 +136,7 @@ Each file in `locales` holds texts by a key, such as `en.json`:
 `t` takes the language of the blog.
 If a text is missing there, it takes the English one, and without that it shows the key.
 With `count`, it chooses the right form for the number.
+
+Chapisho reads the text `credit` itself, such as `Photo:`.
+It stands before the name in the captions of `entry.content` and in the large view of an image.
+Without this text, readers see the name alone.

@@ -359,8 +359,10 @@ class Renderer:
         on_page: bool = False,
         in_studio: bool = False,
         series: SeriesBox | None = None,
+        credit_label: str | None = None,
     ):
         self.series = series
+        self.credit_label = _("Photo:") if credit_label is None else credit_label
         self.pictures = pictures
         self.in_studio = in_studio
         self.on_page = on_page
@@ -578,6 +580,8 @@ class Renderer:
             return caption
 
         shown = format_html_join(" · ", "{}", ((name,) for name in names))
+        if self.credit_label:
+            shown = format_html("{} {}", self.credit_label, shown)
         credit = format_html('<small class="credit">{}</small>', shown)
         return format_html("{} · {}", caption, credit) if caption else credit
 
@@ -891,6 +895,7 @@ def render(
     on_page: bool = False,
     in_studio: bool = False,
     series: SeriesBox | None = None,
+    credit_label: str | None = None,
 ) -> SafeString:
     """The HTML of an editor state. Raises ContentError for anything else.
 
@@ -898,12 +903,15 @@ def render(
     drawings of diagrams. Elsewhere, such as in feeds, the text of a diagram stands as code.
     `in_studio` shows the code of a block for HTML instead of its result, which htmx would read.
     `series` fills the box of a post. Lists leave it out, so nothing shows there.
+    `credit_label` is the word of the theme before the name in a credit. Feeds have no theme.
     """
 
     nodes = root_nodes(content)
     if series and series.is_at_end and all(node.get("type") != "series" for node in nodes):
         nodes = [*nodes, {"type": "series"}]
-    renderer = Renderer(pictures, on_page=on_page, in_studio=in_studio, series=series)
+    renderer = Renderer(
+        pictures, on_page=on_page, in_studio=in_studio, series=series, credit_label=credit_label
+    )
     return renderer.render(nodes, renderer.blocks, 0)
 
 

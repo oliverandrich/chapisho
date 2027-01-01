@@ -86,7 +86,7 @@ A post of the kind `link` always has one, and its title leads there.
 | `srcset` | Smaller copies as AVIF. Empty until the server has made them. |
 | `width`, `height` | In pixels |
 | `alt` | The description |
-| `credit`, `credit_url` | The source, and perhaps its address |
+| `credit`, `credit_url` | The name of the source, and perhaps its address. Put your text `credit` in front. |
 | `caption` | The words below a cover. Other images have theirs in `content`. |
 
 ```liquid

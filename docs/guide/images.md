@@ -20,7 +20,8 @@ It removes the metadata, such as the place and the camera.
 | Credit | The image | Everybody, after the caption |
 
 A changed alt text or credit therefore counts in every post with that image.
-The credit stands there as you write it, so write "Photo: Jane Doe" if you want that.
+The credit is the name alone, such as "Jane Doe".
+The theme puts "Photo:" in front of it.
 If the file already holds a description or a credit, Chapisho takes it over.
 
 An image without a description carries the label **Alt text missing** in the editor.

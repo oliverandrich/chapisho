@@ -7,6 +7,7 @@ fields of the same meaning, XMP counts before IPTC, and IPTC before Exif, which 
 on its own.
 """
 
+import re
 from collections.abc import Callable
 from xml.etree import ElementTree
 
@@ -22,6 +23,7 @@ MAX_XMP = 1024 * 1024
 RDF = "{http://www.w3.org/1999/02/22-rdf-syntax-ns#}"
 LANGUAGE = "{http://www.w3.org/XML/1998/namespace}lang"
 DUBLIN_CORE = "{http://purl.org/dc/elements/1.1/}"
+PHOTO = re.compile(r"^(?:photo|foto)\s*:\s*", re.IGNORECASE)
 XMP_CREDIT = "{http://ns.adobe.com/photoshop/1.0/}Credit"
 XMP_ALT = "{http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/}AltTextAccessibility"
 XMP_LINKS = (
@@ -53,7 +55,8 @@ def read_texts(image: ImageFile.ImageFile) -> dict[str, str]:
                 values = [value.strip() for value in source.get(name, [])]
                 # Only creators are several. Other fields repeat one text in several languages.
                 text = ", ".join(filter(None, values if name == "creator" else values[:1]))
-                if line := content.fitting_line(text, length):
+                # The theme puts the word before the name.
+                if line := content.fitting_line(PHOTO.sub("", text), length):
                     return line
         return ""
 

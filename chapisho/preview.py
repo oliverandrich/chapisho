@@ -23,7 +23,7 @@ from chapisho.middleware import BLOG_URLCONF, SiteRequest
 from chapisho.models import Entry, Page, Post, UploadedTheme, User
 from chapisho.rights import Access, Right, find_access, site_view
 from chapisho.studio import blog_url, submitted_theme_form
-from chapisho.theme_data import entry_data, series_box
+from chapisho.theme_data import credit_label, entry_data, series_box
 from chapisho.writing import editable, entries, entry_view
 
 LIFETIME = timedelta(days=7)
@@ -69,7 +69,8 @@ def preview(request: SiteRequest, token: str) -> HttpResponse:
     pictures = images.pictures(site, entry.draft.shown_content)
     # The link opens this text alone, not the titles of the others on a locked blog.
     box = None if passwords.is_locked(request, site) else series_box(entry, is_public=False)
-    data = entry_data(entry, pictures, is_public=False, series=box)
+    label = credit_label(site)
+    data = entry_data(entry, pictures, is_public=False, series=box, credit_label=label)
     with translation.override(site.language):
         notice = _("Preview. Everyone with this link can read the text for a week.")
     return unlisted(blog_page(request, "entry", {"entry": data, "notice": notice}))

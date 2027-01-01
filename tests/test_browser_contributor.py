@@ -118,7 +118,7 @@ class ContributorToReaderTest(BrowserTestCase):
         port = urlsplit(self.live_server_url).port
         page.goto(f"http://ada.localhost:{port}/{Post.objects.get().address}/")
         expect(page.get_by_role("button", name="The sea at noon")).to_be_visible()
-        expect(page.get_by_role("figure")).to_contain_text("At six · Jane Doe")
+        expect(page.get_by_role("figure")).to_contain_text("At six · Photo: Jane Doe")
         link = page.get_by_role("link", name="Jane Doe")
         expect(link).to_have_attribute("href", "https://unsplash.example/@jane")
 

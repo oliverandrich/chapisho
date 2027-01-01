@@ -113,7 +113,7 @@ class EntryTest(MarkdownCase):
             "\n> Two\n",
             "\n---\n\n```python\nif a:\n  b\n```\n",
             "\n```mermaid\ngraph TD\n```\n",
-            f"\n![A \\[cat\\]](http://ada.example{image.file.url})\n\n*Mia · Jane*\n",
+            f"\n![A \\[cat\\]](http://ada.example{image.file.url})\n\n*Mia · Photo: Jane*\n",
             "[YouTube: A film](https://youtu.be/dQw4w9WgXcQ)\n",
             "[Boats](https://sea.example/)  \nSea\n",
         ):

@@ -6,6 +6,7 @@
     },
     "author": "Author",
     "blog": "Blog",
+    "credit": "Photo:",
     "feed": "Feed",
     "in_answer_to": "in reply to {name}",
     "in_reply_to": "In reply to",

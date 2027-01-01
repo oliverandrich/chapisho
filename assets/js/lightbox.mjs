@@ -48,11 +48,13 @@ function linesOf(image, openers) {
     const lines = words.filter(Boolean).map((text) => line("text", text));
 
     const { credit, url } = CREDITS[image.getAttribute("src")];
+    // The word of the theme, which may have none.
+    const label = texts.credit && `${texts.credit} `;
     if (credit && url) {
         const link = Object.assign(document.createElement("a"), { href: url, textContent: credit });
-        lines.push(element("p", "credit", link));
+        lines.push(element("p", "credit", document.createTextNode(label), link));
     } else if (credit) {
-        lines.push(line("credit", credit));
+        lines.push(line("credit", label + credit));
     }
     return lines;
 }
