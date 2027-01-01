@@ -41,6 +41,7 @@ nav = [
     "reference/ai-bots.md",
     "reference/privacy.md",
   ] },
+  { "Changelog" = "changelog.md" },
   { "Built on" = "built-on.md" },
 ]
 
