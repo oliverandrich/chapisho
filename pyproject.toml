@@ -103,6 +103,10 @@ error-on-warning = true
 [tool.coverage.run]
 source = ["chapisho"]
 branch = true
+# Each process of `test --parallel` writes its own file, also when the runner stops it.
+parallel = true
+concurrency = ["multiprocessing", "thread"]
+sigterm = true
 
 [tool.coverage.report]
 show_missing = true

@@ -1,15 +1,11 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import atexit
-import secrets
 import tempfile
 
 from django.conf import settings
 from django.test import runner
 from django.test.utils import override_settings
 from django_rich.test import RichRunner
-from model_bakery import baker
-
-from chapisho.models import User
 
 
 def suite_settings() -> override_settings:
@@ -32,35 +28,11 @@ def suite_settings() -> override_settings:
         SECURE_SSL_REDIRECT=False,
         # Tests write to the database directly, which drops no page.
         PAGE_CACHE_SECONDS=0,
-        BAKER_CUSTOM_CLASS="chapisho.test_runner.Baker",
+        BAKER_CUSTOM_CLASS="tests.baker.Baker",
         # The test client's host is the studio.
         SITE_URL="https://testserver",
         ITHIBATI={**settings.ITHIBATI, "ORIGIN": "https://testserver"},
     )
-
-
-class Baker(baker.Baker):
-    """Gives a new account the identifier USERNAME_FIELD names.
-
-    Both identifier fields are nullable, and model_bakery leaves nullable fields empty.
-    """
-
-    def make(self, *args, **attrs):
-        return super().make(*args, **self._identified(attrs))
-
-    def prepare(self, *args, **attrs):
-        return super().prepare(*args, **self._identified(attrs))
-
-    def _identified(self, attrs: dict) -> dict:
-        if not issubclass(self.model, User):
-            return attrs
-
-        field = self.model.USERNAME_FIELD
-        if field in attrs:
-            return attrs
-
-        name = secrets.token_hex(8)
-        return {field: f"{name}@example.org" if field == "email" else name, **attrs}
 
 
 def _use_suite_settings(*args):
@@ -68,7 +40,8 @@ def _use_suite_settings(*args):
 
 
 class ParallelTestSuite(runner.ParallelTestSuite):
-    # Spawned workers import the settings afresh, so each one repeats the override.
+    # Spawned workers import the settings afresh, so each one repeats the override. They load this
+    # module before django.setup(), so it must not import a model.
     process_setup = _use_suite_settings
 
 

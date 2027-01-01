@@ -71,7 +71,10 @@ run = [
   "mise run messages",
   # The tests of uploaded themes compile their CSS.
   "uv run python manage.py tailwind build",
-  "uv run python -m coverage run manage.py test --exclude-tag browser",
+  "uv run python -m coverage erase",
+  # Four, since a runner of GitHub has four cores.
+  "uv run python -m coverage run manage.py test --exclude-tag browser --parallel 4",
+  "uv run python -m coverage combine --quiet",
   "uv run python -m coverage report",
 ]
 
@@ -81,7 +84,7 @@ description = "Build tailwind.css and run the browser tests in Chromium; `uv run
 run = [
   "mise run messages",
   "uv run python manage.py tailwind build",
-  "uv run python manage.py test --tag browser",
+  "uv run python manage.py test --tag browser --parallel 4",
 ]
 
 [tasks.messages]

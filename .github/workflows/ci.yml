@@ -60,6 +60,39 @@ jobs:
           echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
       - name: Test
         run: mise run test
+      - name: Prune the uv cache
+        run: uv cache prune --ci
+
+  browser:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # A fresh checkout has no .env, and settings.E001 refuses an empty key outside DEBUG.
+      SECRET_KEY: ci-only-not-secret
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/postgres
+    steps:
+      - uses: actions/checkout@v7
+      - uses: jdx/mise-action@v5
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/uv
+          key: uv-${{ hashFiles('uv.lock') }}
+      - name: Install dependencies
+        run: uv sync --frozen --all-extras --python "$(mise which python)"
+      # The pages are also read in German.
+      - name: Install gettext
+        run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
       # uv.lock pins Playwright, which pins its Chromium build.
       - uses: actions/cache@v6
         with:
