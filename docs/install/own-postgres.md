@@ -111,5 +111,9 @@ Then add `:compose-postgres-network.yaml` to the end of `COMPOSE_FILE` in `.env`
 
 ## Backup
 
-The commands for the database in [Backup and updates](../operate/backup.md) are for the container `db`.
-Include the database `chapisho` in the backup of your PostgreSQL server instead.
+The [nightly dump](../operate/backup.md#the-nightly-dump) also works with your own server, up to PostgreSQL 18.
+With a newer one, the task **Back up the database** fails.
+Pause it then, and include the database `chapisho` in the backup of your PostgreSQL server.
+
+The commands under [Restore](../operate/backup.md#restore) are for the container `db`.
+Use `pg_restore` of your own server instead.

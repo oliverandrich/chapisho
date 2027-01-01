@@ -44,6 +44,7 @@ TASK_TITLES = {
     "chapisho.announcing.announce_links": gettext_lazy("Find links to announce to other sites"),
     "chapisho.announcing.send_mention": gettext_lazy("Send a webmention"),
     "chapisho.avatars.fetch_avatar": gettext_lazy("Load the picture of a person"),
+    "chapisho.backups.write_backup": gettext_lazy("Back up the database"),
     "chapisho.crossposting.send_status": gettext_lazy("Share a post on Mastodon"),
     "chapisho.crossposting.share_posts": gettext_lazy("Find posts to share on Mastodon"),
     "chapisho.mentions.check_mention": gettext_lazy("Check a webmention"),
@@ -80,6 +81,9 @@ REPEATED = {
 
 # What a person should know before they choose a slower rhythm.
 TASK_HINTS = {
+    "chapisho.backups.write_backup": gettext_lazy(
+        "Writes a dump beside the images and keeps the last seven. Copy both to another computer."
+    ),
     "chapisho.crossposting.share_posts": gettext_lazy(
         "Shares planned posts on Mastodon. A slower rhythm delays them."
     ),

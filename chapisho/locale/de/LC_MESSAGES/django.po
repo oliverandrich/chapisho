@@ -3223,6 +3223,9 @@ msgstr "„%(title)s“ läuft wieder."
 msgid "“%(title)s” is paused."
 msgstr "„%(title)s“ ist pausiert."
 
+msgid "Back up the database"
+msgstr "Datenbank sichern"
+
 msgid "Find links to announce to other sites"
 msgstr "Neue Links für andere Websites suchen"
 
@@ -3388,6 +3391,13 @@ msgstr "Wöchentlich am %(day)s um %(time)s"
 #, python-format
 msgid "Cron %(cron)s"
 msgstr "Cron %(cron)s"
+
+msgid ""
+"Writes a dump beside the images and keeps the last seven. Copy both to another "
+"computer."
+msgstr ""
+"Schreibt einen Dump neben die Bilder und behält die letzten sieben. Kopiere beides "
+"auf einen anderen Rechner."
 
 msgid "Shares planned posts on Mastodon. A slower rhythm delays them."
 msgstr "Teilt geplante Beiträge auf Mastodon. Läuft die Aufgabe seltener, kommen sie später."

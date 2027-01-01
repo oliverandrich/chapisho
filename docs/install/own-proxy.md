@@ -46,8 +46,9 @@ Chapisho writes into this folder, and Caddy reads the files there:
 | `/srv/chapisho/pages` | The finished pages of the blogs |
 | `/srv/chapisho/media` | The uploaded images |
 | `/srv/chapisho/themes` | The uploaded themes |
+| `/srv/chapisho/backups` | The nightly dumps of the database |
 
-The database is not among them, it stays in a volume of Docker.
+The database itself is not among them, it stays in a volume of Docker.
 
 !!! tip "You can choose another folder"
 

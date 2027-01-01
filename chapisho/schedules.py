@@ -14,10 +14,11 @@ from django.db.models import Q
 from django_periodic_tasks.cron import compute_next_run_at
 from django_periodic_tasks.models import ScheduledTask
 
-from chapisho import announcing, crossposting, reactions, tasks
+from chapisho import announcing, backups, crossposting, reactions, tasks
 
 # Each task and its cron expression, in TIME_ZONE.
 DEFAULT_SCHEDULES = [
+    (backups.write_backup, "30 2 * * *"),
     (tasks.prune_task_results, "0 3 * * *"),
     (tasks.fail_stale_tasks, "*/15 * * * *"),
     (tasks.update_pages, "* * * * *"),

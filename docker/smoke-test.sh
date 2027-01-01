@@ -41,6 +41,19 @@ curl --fail --silent --show-error --output /dev/null \
     http://127.0.0.1:8000/studio/login/
 # The guides create the first account with this command.
 $compose exec -T web chapisho claim | grep --quiet https://app.example.org/
+# The nightly dump must fit the server, and pg_restore must be able to read it.
+$compose exec -T worker python manage.py shell --no-imports --command \
+    "from chapisho.backups import write_backup; write_backup.call()"
+$compose exec -T db createdb --username chapisho restored
+$compose exec -T web sh -c 'cat /data/backups/chapisho-*.dump' |
+    $compose exec -T db pg_restore --username chapisho --dbname restored --no-owner --exit-on-error
+count="SELECT count(*) FROM django_migrations"
+for database in chapisho restored; do
+    $compose exec -T db psql --username chapisho --dbname "$database" --tuples-only --command "$count"
+done | sort --unique | awk 'NF { lines++ } END { exit lines != 1 || $1 == 0 }' || {
+    echo "the restored dump differs from the database" >&2
+    exit 1
+}
 # A hole in the app must not let anybody change its code, the packages or Python.
 # uv leaves an empty .lock behind that everybody may write.
 writable="$($compose exec -T web \

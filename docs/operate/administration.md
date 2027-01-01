@@ -22,7 +22,7 @@ New people join through an [invitation](../guide/team.md#invite-somebody).
 
 ## Background tasks
 
-Chapisho shares posts, collects reactions and tidies up by itself.
+Chapisho shares posts, collects reactions, backs up the database and tidies up by itself.
 **Regular tasks** shows when each task ran last and when it runs next.
 You can run it now, pause it or change its times.
 

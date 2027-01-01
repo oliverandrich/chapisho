@@ -330,6 +330,9 @@ THEMES_ROOT = BASE_DIR / (env.str("THEMES_ROOT", default="") or "uploaded_themes
 # Where page_files.py writes the finished pages of the blogs for Caddy. Empty turns it off.
 PAGES_ROOT = Path(env.str("PAGES_ROOT")) if env.str("PAGES_ROOT", default="") else None
 
+# Where backups.py writes the dumps of the database. Empty turns it off.
+BACKUPS_ROOT = Path(env.str("BACKUPS_ROOT")) if env.str("BACKUPS_ROOT", default="") else None
+
 # django-pictures writes smaller variants of uploaded images, in a task
 # https://github.com/codingjoe/django-pictures#settings
 PICTURES = {

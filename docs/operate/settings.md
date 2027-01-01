@@ -56,6 +56,7 @@ The studio speaks English and German.
 | `PAGE_CACHE_SECONDS` | `60` | How long a finished page is kept. `0` turns it off. |
 | `PAGES_ROOT` | | Where to write the pages as files for Caddy. `compose-complete.yaml` sets it. |
 | `MEDIA_ROOT`, `THEMES_ROOT` | In `/data` | Images and uploaded themes |
+| `BACKUPS_ROOT` | `/data/backups` | The [nightly dumps](backup.md#the-nightly-dump) of the database. Empty turns them off. |
 
 A PostgreSQL server of your own has to allow the extension `pg_trgm`.
 Chapisho creates it if its user has the right `CREATE` on the database.

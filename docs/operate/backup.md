@@ -4,46 +4,73 @@ description: Backing up, restoring and updating Chapisho.
 
 # Backup and updates
 
-Run the commands of this page in the folder `/opt/chapisho`.
+Chapisho writes a copy of the database every night.
+Your part is to copy it to another computer, together with the images and the settings.
 
-## What to back up
+## The nightly dump
+
+At 02:30, Chapisho saves the whole database in one file, a dump.
+The file goes to `/data/backups`, beside the images, and the last seven stay.
+
+**Global administration > Regular tasks** shows when **Back up the database** ran last.
+There you can also run it now or change its times.
+If it fails, the sidebar counts it under **Failures**.
+
+!!! warning
+
+    The dump is on the same server as the database.
+    If the server is lost, both are gone, so copy it to another computer.
+
+## What to copy
 
 | Part | Holds |
 | --- | --- |
-| The database | All texts, accounts and passkeys |
-| The volume `/data` | Images and uploaded themes |
-| `.env` | The settings with `SECRET_KEY`. Without this key, Mastodon needs a new connection. |
-| `compose-complete.yaml` and the files that you loaded with it | The version of Chapisho |
+| The volume `/data` | The dumps, images and uploaded themes |
+| The folder `/opt/chapisho` | `.env` with `SECRET_KEY`, and the Compose files. Without this key, Mastodon needs a new connection. |
+
+Run these two commands on the other computer, with macOS or Linux.
+Replace `you@server` by your login on the server:
 
 ```sh
-docker compose exec -T db \
-  pg_dump -U chapisho -Fc chapisho > chapisho.dump
-docker compose exec -T web \
-  tar -C /data --exclude=./pages -cz . > chapisho-data.tar.gz
+ssh you@server 'cd /opt/chapisho && docker compose exec -T web \
+  tar -C /data --exclude=./pages -cz .' > chapisho-data.tar.gz
+ssh you@server 'tar -C /opt/chapisho -cz .' > chapisho-settings.tar.gz
 ```
 
-`/data/pages` holds finished pages, which the worker writes again.
+`/data/pages` holds finished pages, which Chapisho writes again.
 
-With [your own PostgreSQL](../install/own-postgres.md), back up the database there.
+The files contain secrets, so keep them where nobody else can read them.
 
-The files contain secrets, so keep them where nobody else can read them, and not on the same server.
+These commands copy every image each time.
+With many images, a program such as [restic](https://restic.net) is a better choice, since it copies only what is new.
+On the server, the volume is the folder `/var/lib/docker/volumes/chapisho_app-data/_data`, which only root can read.
+With [your own proxy](../install/own-proxy.md), it is `/srv/chapisho`.
 
 ## Restore
 
-On a new server, put `.env`, the Compose files and the backup into `/opt/chapisho`.
-Then run there:
+On a new server, unpack `chapisho-settings.tar.gz` into `/opt/chapisho` and put `chapisho-data.tar.gz` beside it.
+Then run in this folder:
 
 ```sh
 docker network create caddy
-docker compose up --detach --wait db
-docker compose exec -T db \
-  pg_restore -U chapisho -d chapisho --no-owner < chapisho.dump
 docker compose run --rm -T --no-deps --entrypoint tar web \
   -C /data -xz < chapisho-data.tar.gz
+docker compose up --detach --wait db
+docker compose run --rm -T --no-deps --entrypoint sh web \
+  -c 'cat "$(ls /data/backups/*.dump | tail -n 1)"' |
+  docker compose exec -T db \
+  pg_restore -U chapisho -d chapisho --no-owner
 docker compose up --detach --wait
 ```
 
 Then [start Caddy](../install/recommended.md#4-start-caddy).
+
+This restores the newest dump.
+What somebody wrote after it is missing.
+About an hour later, **Failures** may list **Back up the database** as interrupted.
+The task was still running when it wrote the dump, so you can delete this entry.
+
+To move to another server, run **Back up the database** first and copy the files then.
 
 Keep the domain of the studio.
 Passkeys only work there.
@@ -51,7 +78,8 @@ With another one, everybody has to sign in with a recovery code and create a new
 
 ## Update
 
-Make a backup first, then load the Compose file of the new version and start it:
+Run **Back up the database** first, under **Global administration > Regular tasks**.
+Then load the Compose file of the new version and start it, in the folder `/opt/chapisho`:
 
 ```sh
 curl -fsSLO \
@@ -65,7 +93,7 @@ If you loaded others with it, such as `compose-tailscale.yaml`, load those again
 
 `web` updates the database when it starts.
 The blogs do not answer for that moment, unless Caddy serves them from files, as in the [recommended installation](../install/recommended.md).
-There is no way back to an older version without the backup.
+There is no way back to an older version without the dump.
 
 ## Is it running?
 

@@ -775,6 +775,9 @@ It adds a page at `/` that renders `base.html` and one with a form, so the proje
 The Docker image runs `manage.py runprodserver`, granian over ASGI on port 8000, and migrates on start.
 Before that it runs `check --deploy`, which stops the start on errors but not on warnings.
 The image keeps uploads in the volume `/data`, at `/data/media` through `MEDIA_ROOT` and at `/data/themes` through `THEMES_ROOT`.
+`backups.py` writes a dump of the database to `BACKUPS_ROOT` every night, `/data/backups` in the image, and keeps the last seven.
+Its `pg_dump` comes from the image `postgres:18`, as in `docker/compose-complete.yaml`. Raise both together, and the client in `ci.yml`.
+Caddy can read the whole volume, so no rule may serve more of it than the folders it names.
 Every container, one-off commands included, mounts the same named volume, such as `-v app-data:/data`.
 Without it, each container gets an empty volume of its own.
 `docker/compose-complete.yaml` runs the image with every process the project needs.

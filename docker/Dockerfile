@@ -66,6 +66,15 @@ RUN python manage.py compilemessages
 # Stage 4: Webapp environment
 FROM linux-base AS webapp
 
+# For backups.py. Debian's pg_dump is older than the server of compose-complete.yaml and refuses it.
+# The package from apt.postgresql.org would add Perl and 80 MB. libpq5 brings what both files need.
+RUN apt-get update \
+    && apt-get install --no-install-recommends -y libpq5 \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=postgres:18 /usr/lib/postgresql/18/bin/pg_dump /usr/local/bin/
+COPY --from=postgres:18 /usr/lib/*-linux-gnu/libpq.so.5 /usr/local/lib/
+RUN ldconfig
+
 # Create a non-root user
 RUN useradd -m appuser
 
@@ -78,7 +87,7 @@ COPY --from=builder-base --exclude=uv.lock --exclude=pyproject.toml /app /app
 # Every container of the app mounts the same named volume here, such as -v app-data:/data.
 # Without it, each container gets an anonymous volume of its own.
 # A named volume takes the directory's owner on first use.
-ENV MEDIA_ROOT=/data/media THEMES_ROOT=/data/themes
+ENV MEDIA_ROOT=/data/media THEMES_ROOT=/data/themes BACKUPS_ROOT=/data/backups
 # The app writes here alone. Its code, the packages and Python belong to root.
 RUN mkdir -p /data/media /app/logs && chown -R appuser:appuser /data /app/logs
 VOLUME /data

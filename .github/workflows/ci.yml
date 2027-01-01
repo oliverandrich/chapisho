@@ -51,6 +51,13 @@ jobs:
       # tests/test_translations.py runs makemessages.
       - name: Install gettext
         run: sudo apt-get update && sudo apt-get install --no-install-recommends -y gettext
+      # tests/test_backups.py runs pg_dump, which must not be older than the server.
+      - name: Install the client of PostgreSQL 18
+        run: |
+          sudo apt-get install --no-install-recommends -y postgresql-common
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install --no-install-recommends -y postgresql-client-18
+          echo /usr/lib/postgresql/18/bin >> "$GITHUB_PATH"
       - name: Test
         run: mise run test
       # uv.lock pins Playwright, which pins its Chromium build.
