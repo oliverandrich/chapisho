@@ -37,14 +37,23 @@ ssh you@server 'cd /opt/chapisho && docker compose exec -T web \
 ssh you@server 'tar -C /opt/chapisho -cz .' > chapisho-settings.tar.gz
 ```
 
-`/data/pages` holds finished pages, which Chapisho writes again.
+The first command runs `tar` in the container, since only root can read the volume on the server itself.
+It leaves out `/data/pages`, the finished pages, which Chapisho writes again.
 
 `.env` holds passwords, so keep the copies where only you can read them.
 
-These commands copy every image each time.
-With many images, a program such as [restic](https://restic.net) is a better choice, since it copies only what is new.
-On the server, the volume is the folder `/var/lib/docker/volumes/chapisho_app-data/_data`, which only root can read.
-With [your own proxy](../install/own-proxy.md), it is `/srv/chapisho`.
+### With many images
+
+The commands above copy every image each time.
+A program such as [restic](https://restic.net) copies only what is new.
+It runs on the server, as root, and needs the folders to back up:
+
+| Folder | Holds |
+| --- | --- |
+| `/opt/chapisho` | `.env` and the Compose files |
+| `/var/lib/docker/volumes/chapisho_app-data/_data` | The volume `/data`. With [your own proxy](../install/own-proxy.md), it is `/srv/chapisho` instead. |
+
+Leave out the folder `pages` in the second one.
 
 ## Restore
 
