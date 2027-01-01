@@ -16,7 +16,7 @@ dependencies = [
   # email_url.py imports it directly; environs[django] only pulls it in.
   "dj-email-url>=1.0.6",
   "django-tailwind-cli>=4.10.1",
-  "psycopg[binary,pool]>=3.3.9",
+  "psycopg[binary,pool]>=3.3.11",
   # runserver and runprodserver on granian.
   "django-granian-asgi>=0.2.0",
   # Hashes and compresses static files in collectstatic; serves them and media in asgi.py.
