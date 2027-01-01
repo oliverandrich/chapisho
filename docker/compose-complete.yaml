@@ -33,6 +33,7 @@ x-app: &app
 
 services:
   db:
+    # The Dockerfile and ci.yml name the same version, for pg_dump.
     image: postgres:18
     restart: unless-stopped
     logging: *logging

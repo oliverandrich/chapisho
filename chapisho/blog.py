@@ -113,7 +113,8 @@ FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 
 # No text holds it, since it is escaped.
 CUSTOM_HTML = '<div class="custom-html'
-# All that a blog loads, by head() and by the frames of blocks for HTML.
+# All that a blog loads, by head() and by the frames of blocks for HTML. The policy names each one:
+# with all scripts of the host, a theme could load htmx and send requests to a studio there.
 SCRIPTS = (
     "js/embeds.mjs",
     "js/frames.mjs",

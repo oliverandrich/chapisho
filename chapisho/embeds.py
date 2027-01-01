@@ -100,6 +100,7 @@ class FrameLink(NamedTuple):
 
 
 # The editor gets the patterns, for links that somebody pastes into the text.
+# A new site also belongs to the words of the block "Embed" in assets/js/editor/editor.mjs.
 FRAME_LINKS = [
     FrameLink(
         "Vimeo",
