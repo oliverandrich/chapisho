@@ -16,6 +16,7 @@ These are the ones you meet most, with a thank you to everybody behind them.
 | [Python](https://www.python.org/) | The language of the server | PSF-2.0 |
 | [Granian](https://github.com/emmett-framework/granian) | Serves the application over HTTP | BSD-3-Clause |
 | [Caddy](https://caddyserver.com/) | Recommended in front: fetches the certificates and can serve the finished pages | Apache-2.0 |
+| [caddy-docker-proxy](https://github.com/lucaslorentz/caddy-docker-proxy) | Sets up Caddy from the labels in the Compose file, in the recommended installation | MIT |
 
 ## Writing and the studio
 

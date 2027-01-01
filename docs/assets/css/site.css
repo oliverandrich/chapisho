@@ -850,3 +850,14 @@ dialog.slash::backdrop {
 .md-typeset td:first-child code {
   white-space: nowrap;
 }
+
+/* Each table is as wide as the text. The theme makes them as wide as their contents.
+   One that needs more room makes the box around it scroll. */
+.md-typeset .md-typeset__table {
+  box-sizing: border-box;
+  min-width: 100%;
+}
+.md-typeset table:not([class]) {
+  display: table;
+  width: 100%;
+}

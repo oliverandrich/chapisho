@@ -40,8 +40,8 @@ nav = [
     "reference/addresses.md",
     "reference/ai-bots.md",
     "reference/privacy.md",
-    "reference/built-on.md",
   ] },
+  { "Built on" = "built-on.md" },
 ]
 
 [project.theme]
