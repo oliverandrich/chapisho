@@ -1,4 +1,9 @@
-# Chapisho
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.svg">
+    <img src="docs/assets/wordmark-light.svg" alt="Chapisho" height="56">
+  </picture>
+</h1>
 
 Chapisho is a blog engine for your own server.
 You write in the browser, and your readers get static pages.
