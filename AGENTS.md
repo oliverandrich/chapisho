@@ -702,7 +702,8 @@ Accounts sign in with passkeys only, through django-ithibati, the app `ithibati`
 [Its docs](https://django-ithibati.readthedocs.io/) cover the pages, settings and checks.
 Every password is unusable, and `PasskeyBackend` is the only authentication backend.
 `ITHIBATI["ORIGIN"]` is `SITE_URL`; passkeys are bound to its host.
-`manage.py claim` prints an invitation for the first account, which becomes a superuser.
+The command `chapisho` in the image runs the management commands, through `<package>/__main__.py`. The guides name it in place of `manage.py`.
+`chapisho claim` prints an invitation for the first account, which becomes a superuser.
 Later accounts join through an invitation from a site's team page.
 `<package>/invitations.py` adds a site and a role to ithibati's invitation, as a `SiteInvitation`.
 A new account gets its role in the receiver of `invitation_accepted`; an existing one joins at `/studio/join/`.

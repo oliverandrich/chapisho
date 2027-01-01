@@ -95,7 +95,7 @@ class AccountManager(UserManager):
         # createsuperuser would make an account without a passkey, which never signs in.
         # A CommandError, so the command prints the message instead of a traceback.
         raise CommandError(
-            "Accounts sign in with passkeys. Run `manage.py claim` for the first administrator."
+            "Accounts sign in with passkeys. Run `chapisho claim` for the first administrator."
         )
 
 

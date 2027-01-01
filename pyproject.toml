@@ -51,6 +51,10 @@ dependencies = [
   "nh3>=0.3.8",
 ]
 
+# For operators, as in `docker compose exec web chapisho claim`. Development uses manage.py.
+[project.scripts]
+chapisho = "chapisho.__main__:main"
+
 [dependency-groups]
 dev = [
   "django-stubs>=6.0.2",
