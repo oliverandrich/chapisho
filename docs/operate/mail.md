@@ -25,17 +25,41 @@ EMAIL_URL=submission://user:password@mail.example.org:587
 DEFAULT_FROM_EMAIL=chapisho@example.org
 ```
 
-Your provider tells you the server, the port, the user and the password.
 `DEFAULT_FROM_EMAIL` is the sender, and it has to be an address that your provider lets you send from.
 
-`EMAIL_URL` depends on the port:
+## What `EMAIL_URL` means
 
-| Port | `EMAIL_URL` |
+A mail program asks for the server, the port, the user and the password in separate fields.
+Chapisho takes them in a single line, which looks like a web address:
+
+```text
+submission://user:password@mail.example.org:587
+```
+
+| Part | What it is |
 | --- | --- |
-| 587 | `submission://user:password@mail.example.org:587` |
-| 465 | `submission://user:password@mail.example.org:465?ssl=true` |
+| `submission://` | The way to send mail over an encrypted connection. It is always the same. |
+| `user` | The user name of your mailbox, often your whole email address |
+| `:password` | The password, after a colon. Some providers want an app password here, which you create in your account there. |
+| `@mail.example.org` | The server for outgoing mail, after an `@`. Providers call it "SMTP server". |
+| `:587` | The port, after a colon |
 
-Some characters have a meaning of their own in an address.
+Your provider lists these details in its help pages, mostly under "SMTP" or "Set up a mail program".
+
+### The port
+
+Most providers offer one of these two ports, or both:
+
+| Port | End of the line | Providers call it |
+| --- | --- | --- |
+| 587 | `:587` | STARTTLS |
+| 465 | `:465?ssl=true` | SSL or TLS |
+
+With port 465, `?ssl=true` has to follow, because the connection is encrypted in another way there.
+
+### Special characters
+
+Characters such as `@` and `:` separate the parts of the line.
 If your user or password contains one of them, write its code instead:
 
 | Character | Code |
@@ -48,7 +72,35 @@ If your user or password contains one of them, write its code instead:
 | `%` | `%25` |
 | `$` | `%24` |
 
-The user `me@example.org` becomes `me%40example.org`.
+This is called [percent-encoding](https://en.wikipedia.org/wiki/Percent-encoding), and the article lists more codes.
+
+### An example
+
+Your provider names these details:
+
+| Detail | Value |
+| --- | --- |
+| Server | `smtp.example.org` |
+| Port | 465, SSL |
+| User | `me@example.org` |
+| Password | `blue#boat` |
+
+The `@` in the user becomes `%40`, and the `#` in the password becomes `%23`:
+
+```sh
+EMAIL_URL=submission://me%40example.org:blue%23boat@smtp.example.org:465?ssl=true
+```
+
+### Everything that is possible
+
+Chapisho reads the line with the library dj-email-url.
+Its [documentation](https://github.com/migonzalvar/dj-email-url#supported-backends) lists every form and option.
+It is written for developers, so skip its parts with Python code.
+
+- `smtp://` sends without encryption, such as to a mail server in your own network.
+- `?timeout=30` waits 30 seconds for the mail server instead of 10.
+- `console:`, `file:`, `memory:` and `dummy:` send no mail.
+  Chapisho refuses to start with them if accounts are named by address.
 
 ## Test
 
