@@ -139,6 +139,27 @@ class LockTest(EditorCase):
             route.continue_()
         self.ready(self.page)
 
+    def test_leaving_before_the_editor_is_ready_frees_the_entry(self):
+        address = self.page.url
+        self.page.goto(self.url("/studio/sites/ada/posts/"))
+        answered: list[Route] = []
+
+        def keep_the_answer(route: Route) -> None:
+            route.fetch()
+            answered.append(route)
+
+        # The server gives the entry to the window, which never learns it.
+        self.page.route("**/lock/", keep_the_answer, times=1)
+        self.page.goto(address)
+        while not answered:
+            self.page.wait_for_timeout(20)
+        expect(self.page.locator("#text")).not_to_have_attribute("contenteditable", "true")
+
+        # The page of another post takes the name that the first one left in the tab.
+        self.new_post()
+        self.page.goto(address)
+        self.ready(self.page)
+
     def test_writing_goes_on_without_an_answer_about_the_lock(self):
         self.page.route("**/lock/", lambda route: route.abort())
         update_draft(self.post, window="")

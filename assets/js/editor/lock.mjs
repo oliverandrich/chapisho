@@ -26,13 +26,22 @@ async function ask(fields, options) {
     }
 }
 
+function leave() {
+    sessionStorage.setItem(KEY, data.window);
+    ask({ leaves: "1" }, { keepalive: true });
+}
+
 /** Take the entry before anybody writes. Does not return if another page replaces this one. */
 export async function hold() {
     const former = data.former || (sessionStorage.getItem(KEY) ?? "");
     sessionStorage.removeItem(KEY);
+    // Before the request, since somebody may leave while it is on its way.
+    addEventListener("pagehide", leave);
     const { status } = await ask({ former }, { signal: AbortSignal.timeout(PATIENCE) });
     if (status !== 409 && status !== 423) return;
 
+    // This window holds nothing, and the next page may need the name of the former one.
+    removeEventListener("pagehide", leave);
     if (status === 423) {
         location.replace(data.urls.locked);
     } else {
@@ -58,10 +67,6 @@ export function keep(saving) {
         saving.stop(message, status === 423);
     }, PAUSE);
 
-    addEventListener("pagehide", () => {
-        sessionStorage.setItem(KEY, data.window);
-        ask({ leaves: "1" }, { keepalive: true });
-    });
     // The Back button may show the page as it was left, and by now it may be an older text.
     addEventListener("pageshow", (event) => {
         if (event.persisted) location.reload();
