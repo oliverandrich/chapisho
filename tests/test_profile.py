@@ -97,14 +97,15 @@ class ProfileTest(TestCase):
         Domain.objects.create(site=other, host="bob.example", is_primary=True)
         for each in (site, other):
             baker.make(Membership, user=self.user, site=each, role="author")
-        self.assertNotContains(self.client.get(PROFILE), "ada.example")
+        # The sidebar links to a blog too, but not as text.
+        self.assertNotContains(self.client.get(PROFILE), ">ada.example<")
 
         self.add("@ada@chaos.social")
         response = self.client.get(PROFILE)
         self.assertContains(response, "https://chaos.social/settings/verification")
-        self.assertContains(response, "ada.example")
+        self.assertContains(response, ">ada.example<")
         # This blog names nobody.
-        self.assertNotContains(response, "bob.example")
+        self.assertNotContains(response, ">bob.example<")
 
         # Superadmins see every site, but write for some only.
         User.objects.filter(pk=self.user.pk).update(is_superuser=True)
@@ -113,9 +114,9 @@ class ProfileTest(TestCase):
             Domain.objects.create(site=each, host=f"{slug}.example", is_primary=True)
         make_entry(Post, site=each, author=self.user, slug="fog")
         response = self.client.get(PROFILE)
-        self.assertContains(response, "dora.example")
-        self.assertContains(response, "ada.example", 1)
-        self.assertNotContains(response, "cleo.example")
+        self.assertContains(response, ">dora.example<")
+        self.assertContains(response, ">ada.example<", 1)
+        self.assertNotContains(response, ">cleo.example<")
 
         Site.objects.update(shows_authors=False)
         self.assertNotContains(self.client.get(PROFILE), "settings/verification")

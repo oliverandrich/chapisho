@@ -12,7 +12,7 @@ from django_tasks_db.models import DBTaskResult
 
 from chapisho.models import Mention, Site, User
 from chapisho.rights import Access, Right, find_access
-from chapisho.studio import last_site
+from chapisho.studio import blog_url, last_site
 
 register = template.Library()
 
@@ -151,6 +151,7 @@ def studio_frame(context) -> dict:
     return {
         "path": path,
         "site": access.site if access else None,
+        "blog": blog_url(access.site, "/") if access else None,
         "sites": Site.objects.all().visible_to(user),
         "navigation": groups,
     }

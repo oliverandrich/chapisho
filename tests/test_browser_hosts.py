@@ -45,13 +45,15 @@ class HostsTest(BrowserTestCase):
         page = self.page
         page.goto(f"{origin}/studio/")
         page.wait_for_url(f"{origin}/studio/sites/ada/")
-        page.locator(f'a[href="{origin}/"]').click()
-        page.wait_for_url(f"{origin}/")
+        with self.context.expect_page() as opened:
+            page.locator(f'a[href="{origin}/"]').click()
+        blog = opened.value
+        expect(blog).to_have_url(f"{origin}/")
         # The page of the blog with its own style, and nothing of the studio.
-        expect(page.get_by_role("link", name="Ada's Notes")).to_have_css("font-weight", "800")
-        expect(page.get_by_role("link", name="Posts")).to_have_count(0)
+        expect(blog.get_by_role("link", name="Ada's Notes")).to_have_css("font-weight", "800")
+        expect(blog.get_by_role("link", name="Posts")).to_have_count(0)
+        blog.close()
 
-        page.go_back()
         page.get_by_role("link", name="Posts").click()
         page.wait_for_url(f"{origin}/studio/sites/ada/posts/")
 

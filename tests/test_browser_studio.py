@@ -1,13 +1,14 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 import re
 from datetime import UTC, datetime
+from urllib.parse import urlsplit
 
 from django.test import override_settings
 from django.utils import timezone
 from model_bakery import baker
 from playwright.sync_api import expect
 
-from chapisho.models import Membership, Post, PostDraft, Site, User
+from chapisho.models import Domain, Membership, Post, PostDraft, Site, User
 from tests.entries import make_entry, update_draft
 from tests.browser import BrowserTestCase
 
@@ -33,6 +34,28 @@ class StudioTest(BrowserTestCase):
         expect(self.page.get_by_role("button", name="Bob")).to_be_visible()
         # The menu is closed again on the new page.
         expect(self.page.get_by_role("link", name="Ada")).to_be_hidden()
+
+    def test_each_page_opens_the_blog_in_a_new_tab(self):
+        link = self.page.get_by_role("link", name="Open the blog")
+        self.page.goto(self.url("/studio/sites/bob/"))
+        expect(self.page.get_by_role("button", name="Bob")).to_be_visible()
+        expect(link).to_have_count(0)
+
+        Domain.objects.create(
+            site=Site.objects.get(slug="ada"), host="ada.localhost", is_primary=True
+        )
+        start = self.url("/studio/sites/ada/posts/")
+        self.page.goto(start)
+        with self.context.expect_page() as opened:
+            link.click()
+        self.assertEqual(urlsplit(opened.value.url).hostname, "ada.localhost")
+        opened.value.close()
+        expect(self.page).to_have_url(start)
+
+        self.page.set_viewport_size({"width": 390, "height": 800})
+        expect(link).to_be_hidden()
+        self.page.get_by_role("button", name="Menu").click()
+        expect(link).to_be_visible()
 
     def test_a_narrow_screen_hides_the_navigation_behind_a_button(self):
         self.page.set_viewport_size({"width": 390, "height": 800})

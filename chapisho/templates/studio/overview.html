@@ -5,15 +5,7 @@
 {% block page %}
     <div class="flex flex-wrap items-center justify-between gap-4">
         <h1 class="page-title">{{ site.name }}</h1>
-        <div class="flex flex-wrap items-center gap-2">
-            {% if address %}
-                <a href="{{ address }}" hx-boost="false" class="button-plain inline-flex items-center gap-2">
-                    {% translate "Open the blog" %}
-                    {% lucide "external-link" size=16 aria_hidden="true" %}
-                </a>
-            {% endif %}
-            {% include "studio/_new_entry.html" %}
-        </div>
+        {% include "studio/_new_entry.html" %}
     </div>
     {% if site.password %}
         <p class="mt-3 flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">

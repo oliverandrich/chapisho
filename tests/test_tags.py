@@ -287,7 +287,7 @@ class TagManagementTest(WritingCase):
         Domain.objects.create(site=self.site, host="ada.example", is_primary=True)
         self.sign_in(Membership.Role.EDITOR)
         address = f"/studio/sites/ada/tags/{self.sea.pk}/"
-        self.assertNotContains(self.client.get(address), "ada.example")
+        self.assertNotContains(self.client.get(address), "ada.example/tag/")
 
         self.post.draft.tags.set([self.sea])
         self.post.publish()

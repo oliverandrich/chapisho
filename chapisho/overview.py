@@ -9,7 +9,7 @@ from django.utils.translation import gettext as _
 from chapisho.models import Entry, EntryQuerySet, Mention, Post
 from chapisho.moderation import mention_rows
 from chapisho.rights import Access, Right, site_view
-from chapisho.studio import blog_url, site_page
+from chapisho.studio import site_page
 from chapisho.writing import entry_rows, list_context
 
 Status = Entry.Status
@@ -79,7 +79,6 @@ def overview(request: HttpRequest, access: Access) -> HttpResponse:
         section.rows = [rows[post.pk] for post in section.posts[:PER_SECTION]]
 
     context = list_context(access, Post) | {
-        "address": blog_url(access.site, "/"),
         "sections": [each for each in sections if each.rows or each.mentions],
         # The template calls it only if there is no section.
         "has_posts": access.posts().written().exists,

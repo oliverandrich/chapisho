@@ -64,7 +64,7 @@ class OverviewTest(StudioCase):
         self.client.force_login(baker.make(User, is_superuser=True))
         self.assertContains(self.client.get("/studio/sites/ada/"), 'href="/studio/sites/cleo/"')
 
-    def test_it_links_to_the_blog(self):
+    def test_each_page_links_to_the_blog(self):
         Domain.objects.create(site=self.ada, host="www.ada.example")
         Domain.objects.create(site=self.ada, host="ada.example", is_primary=True)
 
@@ -74,9 +74,10 @@ class OverviewTest(StudioCase):
             ("http://localhost:8000", "http://ada.example:8000/"),
         ):
             host = origin.partition("://")[2]
-            with self.subTest(origin=origin), override_settings(SITE_URL=origin):
-                response = self.client.get("/studio/sites/ada/", headers={"host": host})
-                self.assertContains(response, f'href="{address}"')
+            for page in ("", "posts/", "settings/domains/"):
+                with self.subTest(origin, page=page), override_settings(SITE_URL=origin):
+                    response = self.client.get(f"/studio/sites/ada/{page}", headers={"host": host})
+                    self.assertContains(response, f'<a href="{address}" target="_blank"', count=1)
 
 
 class EverySiteViewTest(StudioCase):
