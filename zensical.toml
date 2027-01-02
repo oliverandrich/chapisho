@@ -30,10 +30,14 @@ nav = [
   ] },
   { "Themes" = [
     { "Overview" = "themes/index.md" },
+    "themes/first-theme.md",
+    "themes/liquid.md",
     "themes/templates.md",
     "themes/data.md",
-    "themes/styles.md",
+    "themes/examples.md",
+    "themes/texts.md",
     "themes/settings.md",
+    "themes/styles.md",
   ] },
   { "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"] },
   { "Reference" = [
@@ -136,10 +140,14 @@ full_output = "llms-full.txt"
 ]
 "Themes" = [
   { "themes/index.md" = "Making a theme of your own, from the download to the upload" },
+  "themes/first-theme.md",
+  "themes/liquid.md",
   "themes/templates.md",
   "themes/data.md",
-  "themes/styles.md",
+  "themes/examples.md",
+  "themes/texts.md",
   "themes/settings.md",
+  "themes/styles.md",
 ]
 "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"]
 "Reference" = ["reference/addresses.md", "reference/ai-bots.md", "reference/privacy.md"]

@@ -131,6 +131,7 @@ A drawing that Chapisho makes from text.
 **Shortcut:** ```` ```mermaid ```` and a space.
 
 Write the text in the language of [Mermaid](https://mermaid.js.org/), and the drawing below follows.
+Pele draws it, and [its documentation](https://pele.run/compatibility#diagram-types) lists the kinds of diagrams and the differences from Mermaid.
 The text is visible only while the block is selected.
 Describe the diagram in the line below the caption, for people who cannot see it.
 

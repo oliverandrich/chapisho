@@ -9,9 +9,12 @@ A theme decides how a blog looks.
 It is a folder with [Liquid](https://shopify.github.io/liquid/) templates, styles and texts, packed as a ZIP file.
 You upload it in the studio, so you need no access to the server.
 
+There are two ways to start: with a copy of an existing theme, or with [an empty folder](first-theme.md).
+
 ## Change an existing theme
 
-The shortest way starts with one of the themes of Chapisho.
+This is the shortest way.
+Chapisho brings four themes:
 
 | Theme | Start page | Written with |
 | --- | --- | --- |
@@ -26,11 +29,33 @@ The shortest way starts with one of the themes of Chapisho.
    Give it a name of your own.
 3. Change the templates and styles.
 4. Pack the folder as a ZIP file and drop it on **Upload a theme**.
-5. Press **Preview** to see your blog in it, then **Use**.
+5. Press **Preview** to see your latest posts in it, then **Use**.
 
 The name consists of small letters, digits and hyphens, such as `my-theme`.
-It identifies the theme: an upload with the same name is a new version of it.
+The names of the four themes above are taken.
+An upload with the same name is a new version of the theme.
 A new version of the theme in use waits until you press **Take over**, and has a preview until then.
+
+## How a theme works
+
+A theme holds templates, and Chapisho holds the content.
+When somebody opens a page, Chapisho collects its data, such as the title and the text of a post.
+The template of the page puts this data into HTML, and the layout puts the frame around it.
+
+This line of a template shows the title of a post:
+
+```htmldjango
+<h1>{{ entry.title }}</h1>
+```
+
+A reader gets this HTML:
+
+```html
+<h1>Low tide</h1>
+```
+
+Chapisho keeps finished pages and makes them anew when their content changes.
+So a page is the same for every reader, and a template cannot tell who reads it.
 
 ## What belongs into the folder
 
@@ -45,34 +70,34 @@ my-theme/
 │   ├── archive.liquid
 │   ├── photos.liquid
 │   ├── series.liquid
-│   ├── search.liquid
+│   ├── search.liquid   optional
 │   ├── password.liquid
 │   └── 404.liquid
-├── locales/            the words of the theme, one file for each language
+├── locales/            optional, the words of the theme in each language
 │   ├── en.json
 │   └── de.json
 └── assets/             styles, fonts and images
     └── theme.css
 ```
 
-All templates in this list are required, except `search.liquid`.
-Without it, the search uses the template of the default theme.
+[Templates](templates.md) explains each of these files.
 You can add more templates and use them with `render`.
 
 `assets` takes CSS, TXT, WOFF and WOFF2, and images as SVG, PNG, JPEG, GIF, WebP, AVIF or ICO.
 Beside the folders, a `LICENSE` and files that end in `.md` or `.txt` are fine.
+The names of files may have letters from A to Z, digits, hyphens, dots and underscores, but no spaces.
 
 The ZIP file may have 10 MB, and its content 30 MB in 300 files.
 
-## The smallest theme.json
+## The file theme.json
+
+The name is all that it needs:
 
 ```json
 {
     "name": "my-theme"
 }
 ```
-
-It can also declare [settings](settings.md) that people change in the studio.
 
 A list of posts shows ten of them on each page.
 `posts_per_page` changes that to a number from 1 to 50, such as 12 for full rows of three:
@@ -84,11 +109,14 @@ A list of posts shows ten of them on each page.
 }
 ```
 
+`settings` declares what people can change in the studio, such as a colour.
+[Settings](settings.md) has the details.
+
 The name and description that the studio shows are in `locales`, as `theme_name` and `theme_description`.
 
 ## What a theme cannot do
 
-- **No JavaScript.** A theme with a script is refused.
+- **No JavaScript.** A ZIP file with a script is refused, and the browser ignores a `<script>` in a template.
   Chapisho adds what videos, large images and other blocks need.
 - **Nothing from other servers.** Fonts, styles and images belong into `assets`.
 - **No `<style>` elements and no `style` attributes.** The browser ignores them on a blog.
@@ -99,7 +127,8 @@ The name and description that the studio shows are in `locales`, as `theme_name`
 ## If something is wrong
 
 The upload renders every kind of page with sample data.
-If one fails, it names the file and the line, and nothing changes on your blog.
+If one fails, nothing changes on your blog, and a message names the file and usually the line.
+If a file in `assets` is missing, it names a page, although the mistake may be in the layout.
 
 A theme can still fail later, with content that the samples do not have.
 Readers then see that page in the default theme, and **Settings > Design > Look** shows the error.
@@ -125,7 +154,11 @@ Default, Microblog, Photos, Plain and the examples on these pages are under the 
 
 ## Where to read on
 
-- [Templates](templates.md): the pages, the layout, tags, filters and translations.
-- [Data](data.md): every value that a template gets.
-- [Styles](styles.md): the HTML of posts, Tailwind CSS, diagrams and the large view.
+- [Your first theme](first-theme.md): a small theme, file by file.
+- [Liquid](liquid.md): the language of the templates, with all tags and filters.
+- [Templates](templates.md): every template, its data and an example.
+- [Data](data.md): the values of a blog, a post, an image and a person.
+- [Examples](examples.md): pieces to copy, such as a grid of pictures.
+- [Texts](texts.md): words in several languages.
 - [Settings](settings.md): colours, choices, switches and images for the studio.
+- [Styles](styles.md): the HTML of posts, Tailwind CSS, diagrams and the large view.

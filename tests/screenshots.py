@@ -28,7 +28,7 @@ from PIL import Image as Pillow
 from playwright.sync_api import FloatRect, Locator, ViewportSize, expect
 from playwright.sync_api import Page as BrowserPage
 
-from chapisho import backups, connections, site_icon
+from chapisho import backups, connections, site_icon, theme_uploads
 from chapisho.invitations import invite
 from chapisho.models import (
     Domain,
@@ -56,6 +56,8 @@ from chapisho.versions import record
 from tests.browser import BrowserTestCase
 from tests.entries import make_entry, update_draft
 from tests.test_content import document, node, paragraph, text
+from tests.test_theme_docs import first_theme
+from tests.test_theme_uploads import zipped
 from tests.utils import stored_image
 
 SHOTS = Path(__file__).resolve().parents[1] / "docs" / "assets" / "shots"
@@ -1064,3 +1066,15 @@ class Screenshots(BrowserTestCase):
         Site.objects.filter(pk=self.site.pk).update(theme="photos")
         page.goto(self.blog())
         self.shoot(page, "photos-theme")
+
+    def test_first_theme(self):
+        """The theme that the guide for authors of themes builds."""
+
+        directory = TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        with override_settings(THEMES_ROOT=Path(directory.name) / "themes"):
+            uploaded = theme_uploads.store(self.site, zipped(first_theme()))
+            Site.objects.filter(pk=self.site.pk).update(theme=uploaded.name)
+            page = self.new_page(viewport=HALF, device_scale_factor=2)
+            page.goto(self.blog())
+            self.shoot(page, "first-theme")

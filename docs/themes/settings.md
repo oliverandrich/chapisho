@@ -14,7 +14,12 @@ Declare them in `theme.json`:
     "name": "my-theme",
     "settings": [
         {"key": "accent", "type": "color", "default": "#0f766e"},
-        {"key": "corners", "type": "choice", "choices": ["round", "square"], "default": "round"},
+        {
+            "key": "corners",
+            "type": "choice",
+            "choices": ["round", "square"],
+            "default": "round"
+        },
         {"key": "dates", "type": "switch", "default": true},
         {"key": "logo", "type": "image"}
     ]
@@ -39,10 +44,11 @@ A text that ends in `_hint` is optional and stands below the field.
 
 Templates get the values as `settings`:
 
-```liquid
+```htmldjango
 <body class="{{ settings.corners }}">
 {% if settings.logo %}
-    <img src="{{ settings.logo.src }}" width="{{ settings.logo.width }}" height="{{ settings.logo.height }}" alt="{{ settings.logo.alt }}">
+    <img src="{{ settings.logo.src }}" width="{{ settings.logo.width }}"
+         height="{{ settings.logo.height }}" alt="{{ settings.logo.alt }}">
 {% endif %}
 {% if settings.dates %}{{ entry.date | date }}{% endif %}
 ```
@@ -56,7 +62,7 @@ A template that you insert with `render` gets them only if you pass them.
 | `color` | A colour | Such as `#0f766e`, six digits in small letters |
 | `choice` | A list | One of `choices` |
 | `switch` | A switch | `true` or `false` |
-| `image` | An image from the media page | An [image](data.md#image), or nothing |
+| `image` | An upload for an image | An [image](data.md#image), or nothing |
 
 An image has no default.
 All other types need one.
