@@ -580,9 +580,89 @@ dialog.slash::backdrop {
   display: none;
 }
 
+/* The trailer, see trailer.js. */
+.home .play {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 10px 30px 10px 10px;
+  border-radius: 99px;
+  font-size: 20px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: #2b1d2e;
+  background: #ffd166;
+  box-shadow: 0 16px 40px -8px rgb(0 0 0 / 0.5);
+  translate: 0 -50%;
+}
+.home .play svg {
+  box-sizing: border-box;
+  width: 56px;
+  height: 56px;
+  padding: 15px 13px 15px 17px;
+  border-radius: 50%;
+  color: #ffd166;
+  fill: currentColor;
+  background: #2b1d2e;
+}
+.home .play:hover {
+  background: #ffdf94;
+}
 @media (max-width: 979px) {
   .home .collage {
     margin-top: 32px;
+  }
+  .home .play {
+    left: 24px;
+  }
+}
+@media (max-width: 359px) {
+  .home .play {
+    left: 0;
+    gap: 12px;
+    padding-right: 20px;
+    font-size: 17px;
+  }
+}
+dialog.trailer {
+  width: min(100vw - 24px, (100dvh - 24px) * 0.8, 640px);
+  max-width: none;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  background: none;
+}
+dialog.trailer::backdrop {
+  background: rgb(0 0 0 / 0.75);
+}
+.trailer video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  border-radius: 14px;
+  background: #c6005c;
+}
+/* Beside the video, or above it on a phone, since it would cover a button that the video shows. */
+.trailer button {
+  position: absolute;
+  top: 0;
+  right: -52px;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  font-size: 24px;
+  line-height: 40px;
+  color: #fff;
+  background: rgb(24 24 27 / 0.7);
+  cursor: pointer;
+}
+@media (orientation: portrait) {
+  .trailer button {
+    top: -52px;
+    right: 0;
   }
 }
 

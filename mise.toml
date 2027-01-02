@@ -121,6 +121,13 @@ run = [
   "uv run python manage.py test tests.screenshots",
 ]
 
+[tasks.trailer]
+description = "Record the trailer of the product site from a demo blog, which needs ffmpeg"
+run = [
+  "uv run python manage.py tailwind build",
+  "uv run python manage.py test tests.trailer.Trailer.test_trailer",
+]
+
 [tasks.push]
 description = "Push commits and tags to remote"
 run = "git push && git push --tags"
