@@ -64,7 +64,9 @@ https:// {
         reverse_proxy 127.0.0.1:8000
     }
     handle @for_bots {
-        file_server
+        file_server {
+            precompressed br
+        }
         header {
             Cache-Control no-cache
             Content-Type "text/markdown; charset=utf-8"
@@ -75,7 +77,9 @@ https:// {
         rewrite * {file_match.relative}
     }
     handle @page {
-        file_server
+        file_server {
+            precompressed br
+        }
         header {
             Cache-Control no-cache
             Content-Security-Policy "frame-ancestors 'none'"
@@ -88,7 +92,9 @@ https:// {
         rewrite * {file_match.relative}
     }
     handle @markdown {
-        file_server
+        file_server {
+            precompressed br
+        }
         header {
             Cache-Control no-cache
             Content-Type "text/markdown; charset=utf-8"
@@ -104,14 +110,18 @@ https:// {
         @xml {
             path *.xml
         }
-        file_server
+        file_server {
+            precompressed br
+        }
         header @json Content-Type application/feed+json
         header @xml Content-Type "application/atom+xml; charset=utf-8"
         header Cache-Control no-cache
         header X-Content-Type-Options nosniff
     }
     handle @text {
-        file_server
+        file_server {
+            precompressed br
+        }
         header {
             Cache-Control no-cache
             X-Content-Type-Options nosniff

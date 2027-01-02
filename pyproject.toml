@@ -27,6 +27,8 @@ dependencies = [
   "django-structlog>=11.0.0",
   # Imported directly; the packages above pull them in too.
   "asgiref>=3.14.0",
+  # Compresses the files of the blogs, see page_files.py.
+  "brotli>=1.2.1",
   "croniter>=8.0.1",
   "granian>=3.0.0",
   "structlog>=26.1.0",

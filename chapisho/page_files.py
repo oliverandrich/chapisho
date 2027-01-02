@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import cast
 from uuid import uuid4
 
+import brotli
 import structlog
 from django.conf import settings
 from django.core.cache import cache
@@ -49,6 +50,10 @@ from chapisho.models import Domain, Page, Post, Series, Site, Tag, User
 from chapisho.page_cache import OF_ENTRY, release
 
 logger = structlog.get_logger(__name__)
+
+# Caddy sends this copy to a browser that reads Brotli. Each page is compressed once, so it gets the
+# highest level, which takes too long for a server that compresses during each request.
+COMPRESSED = ".br"
 
 # No host starts with a dot.
 VERSIONS = ".versions"
@@ -218,11 +223,11 @@ def withdraw(site_pk: int) -> None:
     # The lists, the feeds and the other parts of its series may name it too.
     for path, state in files.items():
         if wanted.get(path) != state or resolve(path, BLOG_URLCONF).url_name not in OF_ENTRY:
-            (version / file_name(path)).unlink(missing_ok=True)
+            delete(version / file_name(path))
         if path not in wanted and (card := manifest["cards"].get(path)):
             # It shows the title.
             (version / file_name(card)).unlink(missing_ok=True)
-    (version / "index.md").unlink(missing_ok=True)
+    delete(version / "index.md")
 
 
 @contextmanager
@@ -344,7 +349,7 @@ def build(site: Site, new: Path, wanted: dict[str, str], former: Path | None, kn
         if former and known["wanted"].get(path) == page_key:
             # It is missing if nobody but Django may answer.
             with suppress(FileNotFoundError):
-                os.link(former / file_name(path), file)
+                link(former / file_name(path), file)
             if card := known["cards"].get(path):
                 cards[path] = card
         else:
@@ -354,7 +359,7 @@ def build(site: Site, new: Path, wanted: dict[str, str], former: Path | None, kn
                 logger.error("page_file_failed", site=site.slug, path=path)
                 continue
             if is_for_everybody(response):
-                file.write_bytes(content := body(response))
+                write(file, content := body(response))
                 if match := CARD.search(content):
                     cards[path] = match[1].decode()
         done[path] = page_key
@@ -363,7 +368,7 @@ def build(site: Site, new: Path, wanted: dict[str, str], former: Path | None, kn
     if start:
         # Caddy answers the address of the start with it too. Most blogs have no Markdown.
         with suppress(FileNotFoundError):
-            os.link(new / file_name(address("entry_markdown", start.address)), new / "index.md")
+            link(new / file_name(address("entry_markdown", start.address)), new / "index.md")
 
     if former:
         for name in map(file_name, set(cards.values())):
@@ -374,6 +379,25 @@ def build(site: Site, new: Path, wanted: dict[str, str], former: Path | None, kn
 
     mark(site, new)
     (new / MANIFEST).write_text(json.dumps({"wanted": done, "cards": cards}))
+
+
+def copy_of(file: Path) -> Path:
+    return file.with_name(file.name + COMPRESSED)
+
+
+def write(file: Path, content: bytes) -> None:
+    file.write_bytes(content)
+    copy_of(file).write_bytes(brotli.compress(content))
+
+
+def link(file: Path, new: Path) -> None:
+    os.link(file, new)
+    os.link(copy_of(file), copy_of(new))
+
+
+def delete(file: Path) -> None:
+    for each in (file, copy_of(file)):
+        each.unlink(missing_ok=True)
 
 
 def draw_cards(site: Site, version: Path) -> bool:

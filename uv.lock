@@ -250,6 +250,7 @@ source = { editable = "." }
 dependencies = [
     { name = "asgiref" },
     { name = "babel" },
+    { name = "brotli" },
     { name = "click" },
     { name = "croniter" },
     { name = "cryptography" },
@@ -307,6 +308,7 @@ docs = [
 requires-dist = [
     { name = "asgiref", specifier = ">=3.14.0" },
     { name = "babel", specifier = ">=2.18" },
+    { name = "brotli", specifier = ">=1.2.1" },
     { name = "click", specifier = ">=8.5.0" },
     { name = "croniter", specifier = ">=8.0.1" },
     { name = "cryptography", specifier = ">=51" },

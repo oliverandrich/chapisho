@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 from typing import Any
 from unittest import mock
 
+import brotli
 from django.conf import settings
 from django.core.management import call_command
 from django.db import transaction
@@ -233,9 +234,12 @@ class PageFilesCase(PageCacheCase):
 
     def names(self) -> set[str]:
         folder = self.root / HOST
-        return {str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()} - {
-            page_files.MANIFEST
-        }
+        found = {str(path.relative_to(folder)) for path in folder.rglob("*") if path.is_file()}
+        names = {name for name in found if not name.endswith(".br")} - {page_files.MANIFEST}
+        # No copy is missing, and none stays behind without its page.
+        texts = {name for name in names if not name.endswith((".jpg", page_files.REFUSES_BOTS))}
+        self.assertEqual(found - names - {page_files.MANIFEST}, {f"{name}.br" for name in texts})
+        return names
 
     def text(self, name: str) -> str:
         return (self.root / HOST / name).read_text()
@@ -298,6 +302,13 @@ class WrittenTest(PageFilesCase):
         self.published(draft__title="Rain", slug="rain", author=ada)
         self.update()
         self.assertIn("https://a.example/@ada", self.text("index.html"))
+
+    def test_the_compressed_copy_holds_the_same(self):
+        self.update()
+        for name in ("index.html", "feed.xml", f"{self.post.address}/index.html"):
+            copy = (self.root / HOST / f"{name}.br").read_bytes()
+            self.assertEqual(brotli.decompress(copy).decode(), self.text(name))
+            self.assertLess(len(copy), len(self.text(name)))
 
     def test_the_file_holds_the_page_and_its_policy(self):
         self.update()

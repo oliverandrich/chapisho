@@ -158,7 +158,7 @@ services:
       caddy_1.1_handle.header.Link: '"<https://{host}{http.request.orig_uri.path}>; rel=\"canonical\""'
       caddy_1.1_handle.header.Vary: '"Accept, User-Agent"'
       caddy_1.1_handle.header.X-Content-Type-Options: nosniff
-      caddy_1.1_handle.file_server: ""
+      caddy_1.1_handle.file_server.precompressed: br
       caddy_1.2_handle: "@page"
       caddy_1.2_handle.rewrite: "* {file_match.relative}"
       caddy_1.2_handle.header.Cache-Control: no-cache
@@ -169,14 +169,14 @@ services:
       caddy_1.2_handle.header.Vary: '"Accept, User-Agent"'
       caddy_1.2_handle.header.X-Content-Type-Options: nosniff
       caddy_1.2_handle.header.X-Frame-Options: DENY
-      caddy_1.2_handle.file_server: ""
+      caddy_1.2_handle.file_server.precompressed: br
       caddy_1.3_handle: "@markdown"
       caddy_1.3_handle.rewrite: "* {file_match.relative}"
       caddy_1.3_handle.header.Cache-Control: no-cache
       caddy_1.3_handle.header.Content-Type: '"text/markdown; charset=utf-8"'
       caddy_1.3_handle.header.Link: '"<https://{host}/{re.markdown.1}/>; rel=\"canonical\""'
       caddy_1.3_handle.header.X-Content-Type-Options: nosniff
-      caddy_1.3_handle.file_server: ""
+      caddy_1.3_handle.file_server.precompressed: br
       caddy_1.4_handle: "@feed"
       caddy_1.4_handle.@json.path: "*.json"
       caddy_1.4_handle.@xml.path: "*.xml"
@@ -184,11 +184,11 @@ services:
       caddy_1.4_handle.header_1: "@json Content-Type application/feed+json"
       caddy_1.4_handle.header_2: '@xml Content-Type "application/atom+xml; charset=utf-8"'
       caddy_1.4_handle.header_3: X-Content-Type-Options nosniff
-      caddy_1.4_handle.file_server: ""
+      caddy_1.4_handle.file_server.precompressed: br
       caddy_1.5_handle: "@text"
       caddy_1.5_handle.header.Cache-Control: no-cache
       caddy_1.5_handle.header.X-Content-Type-Options: nosniff
-      caddy_1.5_handle.file_server: ""
+      caddy_1.5_handle.file_server.precompressed: br
       # The name of the image changes with its content.
       caddy_1.8_handle: "@card"
       caddy_1.8_handle.header.Cache-Control: '"public, max-age=31536000, immutable"'
