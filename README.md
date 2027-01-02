@@ -20,12 +20,12 @@ You write in the browser, and your readers get static pages.
 - Passkeys in place of passwords, and no tracking
 
 Version 1.0 is not released yet.
-The [changelog](docs/changelog.md) lists what it contains.
+The [changelog](https://chapisho.org/changelog/) lists what it contains.
 
 ## Install
 
 Chapisho runs with Docker Compose on a Linux server.
-[Install](docs/install/index.md) compares the three ways to set it up, and the [guide](docs/guide/index.md) explains the first steps.
+[Install](https://chapisho.org/install/) compares the three ways to set it up, and the [guide](https://chapisho.org/guide/) explains the first steps.
 
 ## Develop
 
@@ -52,4 +52,4 @@ Copyright (C) 2026 Oliver Andrich and contributors
 Chapisho is free software under the [GNU Affero General Public License v3.0 or later](LICENSE).
 The themes in `chapisho/themes` are under the MIT license, and so are the examples for authors of themes.
 A theme that you write for Chapisho may stand under any license.
-[Built on](docs/built-on.md) names the projects that it uses.
+[Built on](https://chapisho.org/built-on/) names the projects that it uses.
