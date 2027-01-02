@@ -103,8 +103,8 @@ Chapisho looks for these, also in a theme for one language:
 | `wrong_password`, `too_many_attempts` | The values of `problem` there |
 | `too_many_searches` | The value of `problem` on the page [search](templates.md#search) |
 
-Without `theme_name`, the studio shows the key itself.
-The same holds for the description and the settings.
+Without `theme_name`, the studio shows the name from `theme.json`, and without `theme_description` no description.
+A setting without a name appears with its key, such as `setting_accent`.
 
 `protected` and the keys below it reach your template as values.
 It can show them with `t`, or write words of its own for each one.

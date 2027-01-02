@@ -423,9 +423,7 @@ class Theme:
         return f":root {{ {' '.join(colors)} }}" if colors else ""
 
     def hint(self, setting: Setting) -> str:
-        key = f"{setting.label_key}_hint"
-        text = self.text(key)
-        return "" if text == key else text
+        return self.text_or(f"{setting.label_key}_hint", "")
 
     def asset_url(self, _context: FilterContext, file: object) -> str:
         if not self.address:
@@ -460,6 +458,10 @@ class Theme:
             check_size(len(text) + text.count(mark) * len(value))
             text = text.replace(mark, value)
         return text
+
+    def text_or(self, key: str, default: str) -> str:
+        text = self.text(key)
+        return default if text == key else text
 
     def has_template(self, name: str) -> bool:
         return (self.folder / "templates" / f"{name}.liquid").is_file()
@@ -515,7 +517,9 @@ def describe(name: str, load: Callable[[str], Theme] = load) -> dict[str, str]:
 
     try:
         found = load(name)
-        title, description = (found.text(f"theme_{key}") for key in ("name", "description"))
+        # A theme for one language may hold its words in the templates, and so no texts.
+        title = found.text_or("theme_name", name)
+        description = found.text_or("theme_description", "")
     except Exception:
         # The files of a theme may come from anybody. The choice of another one still works.
         logger.exception("The theme %s cannot be read.", name)

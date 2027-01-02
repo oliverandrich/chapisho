@@ -101,6 +101,17 @@ class UploadTest(UploadCase):
         url = reverse("choose_theme", args=["bob", "sea"])
         self.assertEqual(self.client.post(url).status_code, 404)
 
+    def test_a_theme_without_texts_shows_its_name(self):
+        files = self.files(name="salty-sea")
+        self.upload({name: each for name, each in files.items() if not name.startswith("locales/")})
+
+        response = self.client.get(SETTINGS)
+        self.assertContains(response, 'aria-label="Use salty-sea"')
+        self.assertNotContains(response, ">theme_name")
+        self.assertNotContains(response, "theme_description")
+        # Not once more as the name beside the title.
+        self.assertContains(response, ">salty-sea<", count=1)
+
     def test_a_folder_around_the_files_does_not_matter(self):
         files = {f"sea-1.0/{name}": data for name, data in self.files(mark="one").items()}
         noise = {"__MACOSX/sea-1.0/._theme.json": "x", "sea-1.0/.DS_Store": "x"}

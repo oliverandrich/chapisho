@@ -33,8 +33,8 @@
                 <li class="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
                     <div class="min-w-0 basis-full wrap-anywhere sm:flex-1 sm:basis-0">
                         {# Two themes may have the same title, such as one made from the other. #}
-                        <p class="font-medium">{{ theme.title }}{% if theme.is_uploaded %} <span class="text-sm font-normal text-muted">{{ theme.name }}</span>{% endif %}</p>
-                        <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>
+                        <p class="font-medium">{{ theme.title }}{% if theme.is_uploaded and theme.title != theme.name %} <span class="text-sm font-normal text-muted">{{ theme.name }}</span>{% endif %}</p>
+                        {% if theme.description %}<p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>{% endif %}
                         {% if theme.has_scripts %}<p class="text-sm text-zinc-600 dark:text-zinc-400">{% translate "Contains JavaScript" %}</p>{% endif %}
                     </div>
                     {% if theme.name == site.theme %}
