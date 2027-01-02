@@ -1653,6 +1653,14 @@ msgstr "Art"
 msgid "The other site learns about your post."
 msgstr "Die andere Website erfährt von deinem Beitrag."
 
+#: chapisho/connections.py
+msgid "Appears on Mastodon as a reply to this post."
+msgstr "Erscheint auf Mastodon als Antwort auf diesen Beitrag."
+
+#: chapisho/connections.py
+msgid "Turn on “Share on Mastodon”, and your post appears there as a reply."
+msgstr "Schalte „Auf Mastodon teilen“ ein, damit dein Beitrag dort als Antwort erscheint."
+
 #: chapisho/feeds.py
 #, python-brace-format
 msgctxt "feed"

@@ -82,6 +82,8 @@ A text over 500 characters is cut, with a link to the blog.
 
 You can also answer somebody else's post on Mastodon with a post of your blog.
 Enter its address in the details under **Reaction to another site**, and yours appears there as a reply.
+This needs **Share on Mastodon**, and the kind **Reply**.
+A post that is on Mastodon already does not become a reply later.
 
 ### Which posts are shared
 

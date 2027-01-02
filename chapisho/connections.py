@@ -4,7 +4,7 @@
 from typing import Any
 
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.crypto import constant_time_compare
@@ -14,7 +14,7 @@ from django.views.decorators.http import require_GET, require_POST, require_safe
 from django_htmx.http import HttpResponseClientRedirect
 
 from chapisho.addresses import entry_path
-from chapisho.forms import MastodonDefaultForm, MastodonForm
+from chapisho.forms import DetailsForm, MastodonDefaultForm, MastodonForm
 from chapisho.mastodon import (
     SESSION_KEY,
     MastodonError,
@@ -24,7 +24,7 @@ from chapisho.mastodon import (
     revoke,
     verification_url,
 )
-from chapisho.models import MastodonAccount, MastodonStatus
+from chapisho.models import MastodonAccount, MastodonStatus, Post
 from chapisho.rights import Access, Right, site_view
 from chapisho.status_text import MAX_CHARACTERS, compose, weight
 from chapisho.studio import blog_url, site_page
@@ -161,6 +161,14 @@ def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpRespo
 
     # The field may hold anything while somebody types.
     slug = slugify(request.GET.get("slug", "")) or post.draft.slug
+    reference = DetailsForm.base_fields["reference"]
+    if "reference" in request.GET:
+        try:
+            address = reference.clean(request.GET["reference"])
+        except ValidationError:
+            address = ""
+        post.draft.reference = address
+    post.draft.reference_kind = request.GET.get("reference_kind", post.draft.reference_kind)
     status = compose(
         post,
         url=blog_url(access.site, entry_path(post, post.draft.address_with(slug))) or "",
@@ -172,5 +180,18 @@ def mastodon_preview(request: HttpRequest, access: Access, pk: int) -> HttpRespo
         "status": status,
         "weight": weight(status.text),
         "limit": MAX_CHARACTERS,
+        "hint": reference_hint(request, post) if status.answers else reference.help_text,
     }
     return render(request, "studio/_status_preview.html", context)
+
+
+def reference_hint(request: HttpRequest, post: Post) -> str:
+    """What happens on Mastodon with a post that answers a status there."""
+
+    is_there = MastodonStatus.objects.filter(post=post).exclude(status_id="").exists()
+    # Mastodon cannot make a reply of a status later, and never gets an unlisted post.
+    if is_there or request.GET.get("visibility") == "unlisted":
+        return ""
+    if "shares_on_mastodon" in request.GET:
+        return _("Appears on Mastodon as a reply to this post.")
+    return _("Turn on “Share on Mastodon”, and your post appears there as a reply.")

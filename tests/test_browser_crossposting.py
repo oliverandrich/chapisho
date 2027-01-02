@@ -65,6 +65,29 @@ class ShareTest(BrowserTestCase):
         visibility.select_option("public")
         expect(part).to_be_visible()
 
+    def test_the_hint_follows_the_address_and_the_switch(self):
+        self.write()
+        self.page.get_by_role("button", name="Details").click()
+        self.page.get_by_text("Reaction to another site").click()
+        address = self.page.get_by_label("Address of the page")
+        hint = self.page.locator("#id_reference_helptext")
+        expect(hint).to_have_text("The other site learns about your post.")
+
+        address.fill("https://web.other.example/@eve/123")
+        self.page.get_by_label("Kind").select_option("reply")
+        expect(hint).to_have_text("Appears on Mastodon as a reply to this post.")
+        shown = self.page.locator("#mastodon [data-preview]")
+        expect(shown).to_contain_text("@eve@web.other.example Fog")
+        expect(shown).not_to_contain_text("Appears")
+
+        switch = self.page.get_by_label("Share on Mastodon")
+        switch.uncheck()
+        expect(hint).to_contain_text("Turn on “Share on Mastodon”")
+        switch.check()
+        address.fill("https://other.example/fog")
+        address.blur()
+        expect(hint).to_have_text("The other site learns about your post.")
+
     def test_publish_and_find_the_status(self):
         self.write()
         self.page.get_by_role("button", name="Details").click()

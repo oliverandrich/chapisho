@@ -658,6 +658,35 @@ class FormTest(SharingCase):
         self.sign_in(Role.CONTRIBUTOR)
         self.assertEqual(self.client.get(url).status_code, 403)
 
+    def test_the_hint_below_the_address_of_an_answer(self):
+        post: Any = self.draft(kind="note")
+        url = reverse("mastodon_preview", args=["ada", post.pk])
+
+        def hint(address: str = "https://web.other.example/@eve/123", **fields: str) -> str:
+            sent = {"reference": address, "reference_kind": "reply", "visibility": "public"}
+            page = self.client.get(url, sent | fields).content.decode()
+            found = re.search(r'<div id="id_reference_helptext">(.*?)</div>', page, re.DOTALL)
+            return found[1].strip() if found else "missing"
+
+        on = {"shares_on_mastodon": "on"}
+        usual = "The other site learns about your post."
+        self.assertEqual(hint(**on), "Appears on Mastodon as a reply to this post.")
+        self.assertIn("Turn on “Share on Mastodon”", hint())
+        self.assertEqual(hint("https://other.example/fog", **on), usual)
+        self.assertEqual(hint(reference_kind="like", **on), usual)
+        # Mastodon never gets the post, or has it already and cannot make a reply of it.
+        self.assertEqual(hint(visibility="unlisted", **on), "")
+        self.act(post, "publish", **on)
+        self.assertEqual(hint(), "")
+
+    def test_the_preview_names_whom_an_unsaved_address_answers(self):
+        post = self.draft(kind="note")
+        url = reverse("mastodon_preview", args=["ada", post.pk])
+        fields = {"reference": "https://web.other.example/@eve/123", "reference_kind": "reply"}
+        self.assertContains(self.client.get(url, fields), "@eve@web.other.example Hello")
+        fields["reference"] = "no address"
+        self.assertNotContains(self.client.get(url, fields), "@eve")
+
     def test_the_setting(self):
         self.sign_in(Role.ADMIN)
         page = reverse("mastodon_settings", args=["ada"])
