@@ -72,7 +72,15 @@ class TrashTest(BrowserTestCase):
         post = Post.objects.get(draft__title="Sea")
         post.set_tags(["Sea", "Sun", "Tea"])
         for title in ("Sea", "Sun", "Tea"):
-            baker.make(Mention, site=self.site, post=post, author_name=title, status="waiting")
+            baker.make(
+                Mention,
+                site=self.site,
+                post=post,
+                author_name=title,
+                # The search reads it too, and random letters can contain a title.
+                host="blog.example",
+                status="waiting",
+            )
 
         page = self.page
         for name in ("posts", "tags", "mentions"):

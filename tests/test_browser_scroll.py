@@ -159,6 +159,8 @@ class ScrollTest(BrowserTestCase):
         self.button("Remove Link 0").click()
         expect(rows).to_have_count(1)
         expect(rows).to_contain_text("Link 1")
+        # Before the new page has its scripts, the browser would send the form itself.
+        self.page.wait_for_load_state()
 
         self.page.context.clear_cookies(name=settings.SESSION_COOKIE_NAME)
         self.button("Remove Link 1").click()

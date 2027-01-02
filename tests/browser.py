@@ -172,6 +172,16 @@ class BrowserTestCase(StaticLiveServerTestCase):
             self.assertLess(time.monotonic(), end, f"This never held: {condition}")
             page.wait_for_timeout(50)
 
+    def wait_for_script(self, name: str) -> None:
+        """Wait for a script of a page that htmx has swapped in, which has no load event.
+
+        A press before it arrives does nothing.
+        """
+
+        self.wait_until(
+            f"performance.getEntriesByType('resource').some((e) => e.name.endsWith('/{name}'))"
+        )
+
     def open_details(self) -> None:
         """Open the panel of the editor, unless it is still open after a form or a reload."""
 

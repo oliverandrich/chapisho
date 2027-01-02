@@ -181,6 +181,7 @@ class SearchTest(BrowserTestCase):
         page.get_by_role("navigation").get_by_role("link", name="Posts").click()
         opener = page.get_by_role("button", name="Period")
         expect(opener).to_contain_text("Any time")
+        self.wait_for_script("period.mjs")
 
         opener.focus()
         page.keyboard.press("Enter")

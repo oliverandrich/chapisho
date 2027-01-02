@@ -209,6 +209,8 @@ class SiteLookTest(BrowserTestCase):
         expect(status).to_have_text("The theme is uploaded.")
         expect(self.page.get_by_role("alert")).to_have_count(0)
         self.page.get_by_role("button", name="Use Default").click()
+        # Only a theme that is not in use has it. The blog must not open before the answer.
+        expect(self.page.get_by_role("button", name="Delete Default")).to_have_count(0)
         with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
             other = self.context.new_page()
             other.goto(f"{self.blog}/")

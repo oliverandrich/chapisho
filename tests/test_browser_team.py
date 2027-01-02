@@ -60,6 +60,13 @@ class InvitationTest(PasskeyBrowserTestCase):
 
         self.assert_author_of_ada(User.objects.get(username="joan"))
 
+    def join_with_this_account(self) -> None:
+        button = self.page.get_by_role("button", name="Join with this account")
+        expect(button).to_be_visible()
+        # By then join.mjs has filled in the token.
+        self.page.wait_for_load_state()
+        button.click()
+
     def test_an_existing_account_signs_in_and_joins(self):
         link = self.invitation_link()
         user = baker.make(User)
@@ -69,7 +76,7 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.goto(link)
         page.get_by_role("link", name="I already have an account").click()
         # Autofill offers the passkey, and the authenticator confirms it at once.
-        page.get_by_role("button", name="Join with this account").click()
+        self.join_with_this_account()
         page.wait_for_url(self.url("/studio/sites/ada/"))
 
         expect(page.get_by_role("status")).to_have_text("Welcome to Ada.")
@@ -97,7 +104,8 @@ class InvitationTest(PasskeyBrowserTestCase):
         page.get_by_role("button", name="Use another account").click()
         self.holds_passkey_of(user)
         page.get_by_role("link", name="I already have an account").click()
-        page.get_by_role("button", name="Join with this account").click()
+        # Autofill offers the passkey, and the authenticator confirms it at once.
+        self.join_with_this_account()
         page.wait_for_url(self.url("/studio/sites/ada/"))
 
         self.assert_author_of_ada(user)

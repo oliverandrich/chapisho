@@ -211,6 +211,7 @@ class ContributorToReaderTest(BrowserTestCase):
         expect(self.page.locator(f"main a[href*='/posts/{post.pk}/']")).to_have_count(0)
         self.page.get_by_role("navigation").get_by_role("link", name="Media").click()
         expect(self.page.get_by_text("In use: 1")).to_be_visible()
+        self.wait_for_script("selection.js")
         self.page.get_by_role("checkbox").check()
         expect(self.page.get_by_role("button", name="Move to the trash")).to_be_disabled()
         self.assertEqual(Image.objects.get().uploaded_by, self.contributor)
