@@ -10,7 +10,7 @@
 
 {# Each section with its icon and the words that find it in the slash menu. #}
 {% set sections = [
-  ("why", "Why not WordPress?", "circle-help", "wordpress ghost alternative plugins compare switch import"),
+  ("why", "Why not WordPress or Ghost?", "circle-help", "wordpress ghost alternative plugins compare switch import"),
   ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
   ("static", "Static pages", "file-check", "static site generator files fast wordpress hugo jekyll caddy"),
   ("write", "Drafts and versions", "history", "writing editor rewrite compare update"),
@@ -31,6 +31,17 @@
   ("messages-square", "Mastodon and webmentions", "Share posts on Mastodon and reply to the answers from Chapisho. Mentions on other blogs appear below your post too."),
   ("key-round", "Private posts and blogs", "Share a post only with people who have the link, or protect your whole blog with a password."),
   ("zap", "Fast pages", "Caddy can serve your blog from files rendered in advance, so it stays online even while Chapisho restarts."),
+] %}
+
+{# Checked against the documentation of WordPress and Ghost 6 in January 2027. #}
+{% set marks = {"yes": "check", "partly": "plug", "no": "minus"} %}
+{% set comparison = [
+  ("Secure", "Sign-in with a passkey", [("yes", "Always"), ("partly", "Plugin"), ("no", "Password and code by email")]),
+  ("Multisite", "Several blogs in one installation", [("yes", "Yes"), ("yes", "Yes, with Multisite"), ("no", "No")]),
+  ("Replies from Mastodon below a post", "", [("yes", "Yes"), ("partly", "Plugin"), ("no", "Only in the admin area")]),
+  ("Comments without another account", "", [("no", "No"), ("yes", "Yes"), ("no", "Only for members")]),
+  ("Newsletters and paid memberships", "", [("no", "No"), ("partly", "Plugin"), ("yes", "Yes")]),
+  ("Shop, forum and much more", "", [("no", "No"), ("partly", "Plugin"), ("no", "Integrations")]),
 ] %}
 
 {% block htmltitle %}
@@ -54,29 +65,36 @@
         </p>
         <p class="entry"><b>chapisho</b>, <i>noun, Swahili</i>: a publication.</p>
       </div>
-      <nav class="slash" aria-label="On this page">
-        <p class="line" data-hint>On this page</p>
-        {% for id, title, icon, words in sections %}
-          <a href="#{{ id }}" data-words="{{ words }}">{% include ".icons/lucide/" ~ icon ~ ".svg" %}{{ title }}</a>
-        {% endfor %}
-      </nav>
-    </div>
-    <div class="wrap">
-      {{ shot("editor", "A draft in Chapisho's editor with the slash menu open and the details beside it", class="big") }}
+      <div class="collage">
+        {{ shot("editor", "A draft in Chapisho's editor with the slash menu open and the details beside it") }}
+        {{ shot("photos-theme", "A blog with photo posts, as a grid of pictures") }}
+        {{ shot("phone-post", "An article of the blog on a phone", 780, 1688) }}
+      </div>
     </div>
   </section>
 
   <section id="why">
     <div class="wrap">
       <div class="text">
-        <h2>Why not just use WordPress?</h2>
+        <h2>Why not WordPress or Ghost?</h2>
         <p>WordPress can become almost any website, with the right plugins. Chapisho is only for blogs, and it brings what a blog needs: feeds, versions, Mastodon and webmentions.</p>
       </div>
-      <dl class="facts">
-        <div><dt>Fast</dt><dd>Caddy can serve your pages as finished files, already compressed. You need no plugin for a cache.</dd></div>
-        <div><dt>Secure</dt><dd>There are no plugins to keep up to date. There are no passwords to guess either, because you sign in with a passkey.</dd></div>
-        <div><dt>Multisite</dt><dd>One installation runs all your blogs. Each has its own domain, theme and team.</dd></div>
-      </dl>
+      {# Browsers drop the meaning of a table whose rows are a grid, as on a phone, so it is repeated. #}
+      <table class="matrix" role="table">
+        <thead role="rowgroup">
+          <tr role="row"><td role="cell"></td>{% for name in ["Chapisho", "WordPress", "Ghost"] %}<th role="columnheader" scope="col">{{ name }}</th>{% endfor %}</tr>
+        </thead>
+        <tbody role="rowgroup">
+          {% for title, detail, cells in comparison %}
+            <tr role="row">
+              <th role="rowheader" scope="row">{{ title }}{% if detail %} <small>{{ detail }}</small>{% endif %}</th>
+              {% for mark, words in cells %}
+                <td role="cell" class="{{ mark }}">{% include ".icons/lucide/" ~ marks[mark] ~ ".svg" %}<span>{{ words }}</span></td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
       <div class="text">
         <p><strong>Coming from Ghost?</strong> Chapisho runs several blogs in one installation, and it <a href="{{ 'guide/import/'|url }}">imports your posts, pages and images</a>. If you live from newsletters and paid memberships, stay with Ghost.</p>
         <p><strong>Do you need a shop, a forum or a certain plugin?</strong> Then WordPress is the better choice.</p>
@@ -88,10 +106,24 @@
     <div class="wrap split">
       <div class="text">
         <h2>One installation. All your blogs.</h2>
-        <p>Your own blog, the one of your choir, and the one you write with friends: each has its own domain, language, theme and team. You only have to manage a single deployment.</p>
+        <p>Your personal blog, the news of your company and your photos: each has its own domain, language, theme and team. You only have to manage a single deployment.</p>
         <p>With a single account, you can fulfil different roles in each blog. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins manage the blog and invite the others.</p>
       </div>
-      {{ shot("blogs", "Three blogs in the menu of the studio, above the posts of one of them") }}
+      <div class="switcher">
+        {{ shot("blogs", "The menu of the studio with three blogs: Low Tide, Robin Vale and Vale Boatyard", 512, 576) }}
+      </div>
+    </div>
+    <div class="wrap blogs">
+      {% for name, kind, domain, title in [
+        ("robin", "Personal", "robinvale.example", "Robin Vale, a personal blog with short notes and articles"),
+        ("yard", "Company", "boatyard.example", "Vale Boatyard, the blog of a company with a picture of a wooden boat"),
+        ("tide", "Photos", "lowtide.example", "Low Tide, a blog with a grid of photos"),
+      ] %}
+        <figure>
+          {{ shot("blog-" ~ name, title, 960, 1120) }}
+          <figcaption><b>{{ kind }}</b> {{ domain }}</figcaption>
+        </figure>
+      {% endfor %}
     </div>
     <ul class="wrap features">
       {% for icon, title, text in abilities %}
@@ -214,6 +246,12 @@ docker compose exec web chapisho claim</code></pre>
     </div>
   </section>
 
+  {# slash-menu.js makes the menu of these links. #}
+  <nav class="slash" aria-label="On this page" hidden>
+    {% for id, title, icon, words in sections %}
+      <a href="#{{ id }}" data-words="{{ words }}">{% include ".icons/lucide/" ~ icon ~ ".svg" %}{{ title }}</a>
+    {% endfor %}
+  </nav>
   <button type="button" class="slash-button" hidden><kbd>/</kbd> Jump to</button>
 </div>
 {% endblock container %}

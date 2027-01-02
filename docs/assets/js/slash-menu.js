@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
 // The landing page's table of contents as the slash menu of Chapisho's editor.
 // "/" opens it anywhere on that page, and typing narrows the list.
-// Without this script the contents are plain links.
+// Without this script there is no menu, and the page reads from top to bottom.
 
 function mount(home, signal) {
-  const contents = home.querySelector("nav.slash");
   const button = home.querySelector(".slash-button");
-  const list = [...contents.querySelectorAll("a")];
+  const list = [...home.querySelectorAll("nav.slash a")];
 
   const box = document.createElement("dialog");
   box.className = "slash";
@@ -88,19 +87,8 @@ function mount(home, signal) {
     { signal, capture: true },
   );
 
-  // A phone has no such key at hand, only the button.
-  if (matchMedia("(hover: hover)").matches) {
-    contents.querySelector("[data-hint]").textContent = "Press / anywhere on this page";
-  }
-  // The button would cover the contents, and they do the same.
-  const seen = new IntersectionObserver(([entry]) => {
-    button.hidden = entry.isIntersecting;
-  });
-  seen.observe(contents);
-  signal.addEventListener("abort", () => {
-    seen.disconnect();
-    box.remove();
-  });
+  button.hidden = false;
+  signal.addEventListener("abort", () => box.remove());
 }
 
 let mounted = new AbortController();

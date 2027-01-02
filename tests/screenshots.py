@@ -67,6 +67,8 @@ WIDE = ViewportSize(width=1440, height=900)
 HALF = ViewportSize(width=960, height=600)
 DESK = ViewportSize(width=1200, height=750)
 PHONE = ViewportSize(width=390, height=844)
+# Three of these stand side by side.
+CARD = ViewportSize(width=480, height=560)
 
 # Pictures below the fold load lazily and stay incomplete. page.wait_for_function() would need
 # eval(), which the policy of a blog refuses.
@@ -200,6 +202,46 @@ def rope(w: int, h: int) -> str:
     return f'<rect width="{w}" height="{h}" fill="#2a7f8e"/>{rings}'
 
 
+def hull(w: int, h: int) -> str:
+    ribs = "".join(
+        f'<path d="M{w * x} {h * 0.5}Q{w * (x + 0.01)} {h * 0.66} {w * (x + 0.03)} {h * 0.75}"'
+        f' fill="none" stroke="#a8652f" stroke-width="{h * 0.012}"/>'
+        for x in (0.3, 0.38, 0.46, 0.54, 0.62)
+    )
+    return f"""<rect width="{w}" height="{h}" fill="#dbe7e4"/>
+      <path d="M0 {h * 0.24}L{w * 0.5} {h * 0.04}L{w} {h * 0.24}V0H0Z" fill="#1f5f66"/>
+      <path d="M{w * 0.08} {h * 0.2}V{h * 0.86}M{w * 0.92} {h * 0.2}V{h * 0.86}" stroke="#1f5f66"
+        stroke-width="{w * 0.02}"/>
+      <path d="M0 {h * 0.84}H{w}V{h}H0Z" fill="#b9a58a"/>
+      <path d="M{w * 0.14} {h * 0.42}Q{w * 0.5} {h * 0.54} {w * 0.86} {h * 0.4}
+        Q{w * 0.8} {h * 0.76} {w * 0.66} {h * 0.76}H{w * 0.3}Q{w * 0.2} {h * 0.7} {w * 0.14}
+        {h * 0.42}Z" fill="#d08a4a"/>{ribs}
+      <path d="M{w * 0.34} {h * 0.76}L{w * 0.3} {h * 0.86}H{w * 0.38}ZM{w * 0.62} {h * 0.76}
+        L{w * 0.58} {h * 0.86}H{w * 0.66}Z" fill="#5a4632"/>"""
+
+
+def anchor(w: int, h: int) -> str:
+    x = w / 2
+    return f"""<rect width="{w}" height="{h}" fill="#0f766e"/>
+      <g fill="none" stroke="#fff" stroke-width="{h * 0.06}" stroke-linecap="round">
+      <circle cx="{x}" cy="{h * 0.24}" r="{h * 0.07}"/><path d="M{x} {h * 0.31}V{h * 0.8}
+        M{x - h * 0.13} {h * 0.42}H{x + h * 0.13}M{x - h * 0.27} {h * 0.58}
+        Q{x - h * 0.22} {h * 0.8} {x} {h * 0.8}T{x + h * 0.27} {h * 0.58}"/></g>"""
+
+
+def portrait(w: int, h: int) -> str:
+    x = w / 2
+    return f"""<rect width="{w}" height="{h}" fill="#ffd166"/>
+      <path d="M{x - h * 0.36} {h}Q{x - h * 0.34} {h * 0.7} {x} {h * 0.7}T{x + h * 0.36} {h}Z"
+        fill="#23395b"/>
+      <path d="M{x - h * 0.07} {h * 0.56}H{x + h * 0.07}V{h * 0.72}Q{x} {h * 0.8}
+        {x - h * 0.07} {h * 0.72}Z" fill="#d99a6c"/>
+      <circle cx="{x}" cy="{h * 0.42}" r="{h * 0.18}" fill="#e8b083"/>
+      <path d="M{x - h * 0.2} {h * 0.4}Q{x - h * 0.2} {h * 0.18} {x} {h * 0.18}
+        T{x + h * 0.2} {h * 0.4}Z" fill="#c6005c"/>
+      <circle cx="{x}" cy="{h * 0.17}" r="{h * 0.035}" fill="#fff7ea"/>"""
+
+
 ALTS = {
     lighthouse: "A lighthouse with a red band at dusk, its beam over the sea",
     mudflat: "Mudflats at low tide with pools and three posts",
@@ -231,17 +273,24 @@ class Screenshots(BrowserTestCase):
         self.write_posts()
 
         self.set_icon(self.site, lighthouse)
-        for name, art in (("Second Breakfast", kettle), ("Harbour Choir", buoy)):
-            site = Site.objects.create(name=name, slug=name.split()[0].lower())
-            Membership.objects.create(user=self.robin, site=site, role=Membership.Role.EDITOR)
-            self.set_icon(site, art)
+        self.diary = self.make_site(
+            "Robin Vale", "robin", "I repair boats, walk a lot and write some of it down."
+        )
+        self.set_icon(self.diary, portrait)
+        self.yard = self.make_site("Vale Boatyard", "yard", "Wooden boats, built and repaired.")
+        self.set_icon(self.yard, anchor)
 
     def set_icon(self, site: Site, art: Any) -> None:
-        with self.pictures[art].file.open() as file:
+        picture = self.pictures.get(art) or self.draw(art, site)
+        with picture.file.open() as file:
             site_icon.change(site, ContentFile(site_icon.square(file.read())))
 
-    def make_site(self, name: str, slug: str) -> Site:
-        words = "Walks, boats and weather from a small harbour town."
+    def make_site(
+        self,
+        name: str,
+        slug: str,
+        words: str = "Walks, boats and weather from a small harbour town.",
+    ) -> Site:
         site = Site.objects.create(
             name=name, slug=slug, shows_covers=True, description=document(paragraph(words))
         )
@@ -252,7 +301,7 @@ class Screenshots(BrowserTestCase):
             Link.objects.create(site=site, place="menu", position=position, title=title, url=url)
         return site
 
-    def draw(self, art: Any) -> Image:
+    def draw(self, art: Any, site: Site | None = None) -> Image:
         w, h = 1600, 1000
         self.canvas.set_viewport_size(ViewportSize(width=w, height=h))
         self.canvas.set_content(
@@ -261,8 +310,8 @@ class Screenshots(BrowserTestCase):
         )
         upload = SimpleUploadedFile(f"{art.__name__}.png", self.canvas.screenshot())
 
-        image = stored_image(self.site, self.robin, upload)
-        Image.objects.filter(pk=image.pk).update(alt=ALTS[art])
+        image = stored_image(site or self.site, self.robin, upload)
+        Image.objects.filter(pk=image.pk).update(alt=ALTS.get(art, ""))
         return image
 
     def write_posts(self) -> None:
@@ -348,15 +397,16 @@ class Screenshots(BrowserTestCase):
         *blocks: dict[str, Any],
         kind: str = Post.Kind.ARTICLE,
         tags: tuple[str, ...] = (),
+        site: Site | None = None,
         **details: Any,
     ) -> Post:
+        site = site or self.site
         found = [
-            Tag.objects.get_or_create(site=self.site, name=name, slug=name.lower())[0]
-            for name in tags
+            Tag.objects.get_or_create(site=site, name=name, slug=name.lower())[0] for name in tags
         ]
         post = make_entry(
             Post,
-            site=self.site,
+            site=site,
             author=self.robin,
             kind=kind,
             published_at=timezone.now() - timedelta(days=days),
@@ -370,6 +420,54 @@ class Screenshots(BrowserTestCase):
         post.publish()
         update_draft(post, updated_at=post.published_at)
         return post
+
+    def fill_blogs(self) -> None:
+        """A personal blog, one of a company and one with photos, each with its own look."""
+
+        self.write(
+            "",
+            0,
+            paragraph("Coffee on the pier, and the first swallow of the year above it."),
+            kind=Post.Kind.NOTE,
+            site=self.diary,
+        )
+        self.write(
+            "Why I still write letters",
+            2,
+            paragraph("My aunt has no phone. She has a drawer full of stamps, and opinions."),
+            site=self.diary,
+        )
+        self.write(
+            "",
+            3,
+            paragraph("Who else counts the steps of every lighthouse? 199 today."),
+            kind=Post.Kind.NOTE,
+            site=self.diary,
+        )
+        Site.objects.filter(pk=self.diary.pk).update(theme="microblog")
+
+        hull_image = self.draw(hull, self.yard)
+        self.write(
+            "The Marlene is back in the water",
+            1,
+            {"type": "image", "image": hull_image.pk},
+            paragraph("Eleven weeks, 64 new planks and one very patient owner."),
+            kind=Post.Kind.PHOTO,
+            site=self.yard,
+            tags=("Repairs",),
+        )
+        self.write(
+            "Open workshop on 14 March",
+            6,
+            paragraph("We show how a plank is bent. Coffee is free, and children are welcome."),
+            site=self.yard,
+            tags=("Dates",),
+        )
+        accent = {"default": {"accent": "#0f766e"}}
+        Site.objects.filter(pk=self.yard.pk).update(theme_settings=accent)
+
+        Post.objects.filter(site=self.site).exclude(kind=Post.Kind.PHOTO).delete()
+        Site.objects.filter(pk=self.site.pk).update(theme="photos")
 
     def rewrite_lamp(self) -> None:
         """A second draft of the published post, for the comparison."""
@@ -450,9 +548,9 @@ class Screenshots(BrowserTestCase):
             image = Pillow.open(io.BytesIO(page.screenshot(animations="disabled", clip=clip)))
             image.convert("RGB").save(SHOTS / f"{name}-{scheme}.webp", quality=86, method=6)
 
-    def blog(self, path: str = "/") -> str:
+    def blog(self, path: str = "/", slug: str = "tide") -> str:
         port = urlsplit(self.live_server_url).port
-        return f"http://tide.localhost:{port}{path}"
+        return f"http://{slug}.localhost:{port}{path}"
 
     def studio(self, viewport: ViewportSize) -> BrowserPage:
         page = self.new_page(viewport=viewport, device_scale_factor=2)
@@ -1027,10 +1125,6 @@ class Screenshots(BrowserTestCase):
         self.shoot(page, "kinds", FloatRect(x=area["x"], y=48, width=area["width"], height=300))
         page.keyboard.press("Escape")
 
-        page.locator("#site-switcher").click()
-        expect(page.locator("#sites")).to_be_visible()
-        self.shoot(page, "blogs")
-
         self.rewrite_lamp()
         page.goto(f"{self.live_server_url}/studio/sites/tide/posts/{self.lamp.pk}/versions/")
         page.get_by_role("navigation", name="All versions").get_by_role("link").first.click()
@@ -1045,6 +1139,21 @@ class Screenshots(BrowserTestCase):
         page.keyboard.type("/")
         expect(page.get_by_role("listbox", name="Insert a block")).to_be_visible()
         self.shoot(page, "editor")
+
+    def test_blogs(self):
+        """Three blogs of one installation, and the menu of the studio that lists them."""
+
+        self.fill_blogs()
+        reader = self.new_page(viewport=CARD, device_scale_factor=2)
+        for slug in ("robin", "yard", "tide"):
+            reader.goto(self.blog(slug=slug))
+            self.shoot(reader, f"blog-{slug}")
+
+        page = self.studio(ViewportSize(width=1200, height=750))
+        page.goto(f"{self.live_server_url}/studio/sites/yard/")
+        page.locator("#site-switcher").click()
+        expect(page.locator("#sites")).to_be_visible()
+        self.shoot(page, "blogs", FloatRect(x=0, y=0, width=256, height=288))
 
     def test_blog(self):
         self.add_reactions()
