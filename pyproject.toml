@@ -73,6 +73,8 @@ dev = [
   # The browser tests; `uv run python -m playwright install chromium` fetches the browser.
   "playwright>=1.65.2",
   "mf2py>=2.0.2",
+  # Without it, `test --parallel` cannot show the traceback of a failed test.
+  "tblib>=3.2.2",
 ]
 # The product site; `mise run build-docs` builds it from docs/.
 docs = [
