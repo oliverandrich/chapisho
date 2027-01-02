@@ -182,5 +182,5 @@ class ImageTest(SimpleTestCase):
         labels = (settings.BASE_DIR / "docker/compose-complete.yaml").read_text()
         whole = re.findall(r'^ +caddy_1\.(\S+): "?(?:\* )?/chapisho"?$', labels, re.MULTILINE)
 
-        self.assertEqual(whole, ["@media.file.root", "6_handle.root"])
+        self.assertEqual(whole, ["@media.file.root", "7_handle.root"])
         self.assertIn("caddy_1.@media.path: /media/*\n", labels)

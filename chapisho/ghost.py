@@ -8,27 +8,18 @@ The export names images by their addresses. importing.py loads them, and each li
 
 import json
 import re
-import zlib
 from collections.abc import Callable, Iterator
 from html import unescape
-from typing import Any, Protocol
+from typing import Any
 from urllib.parse import urljoin
-from zipfile import BadZipFile, ZipFile
 
-from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import UploadedFile
-from django.db import models
-from django.utils.translation import gettext as _
-from django.utils.translation import gettext_lazy
-
-from chapisho import content, custom_html, fragments, markdown_text
+from chapisho import content, fragments, markdown_text, old_blogs
 from chapisho.content import read
 from chapisho.fragments import Node, element, link, paragraph, text
+from chapisho.old_blogs import Files, Problem
 
 # Stands for the address of the blog in each link to itself.
 PLACE = "__GHOST_URL__"
-MAX_BYTES = 200 * 1024 * 1024
-MAX_ENTRIES = 5000
 # Where Ghost keeps uploads. A part like "size/w600/" names a smaller copy of an image.
 FILES = re.compile(r"/content/(?:images|media|files)/")
 COPY = re.compile(r"/content/images/size/[^/]+(?:/format/[^/]+)?/")
@@ -44,84 +35,12 @@ SIZES = {"wide": "wide", "full": "full"}
 DROPPED = {"email", "email-cta", "signup", "paywall", "zwnj"}
 
 
-class Problem(models.TextChoices):
-    """What a person should look at after the import. Each one may come with some words."""
+def read_entries(files: list[bytes]) -> list[dict[str, Any]]:
+    """The entries of the export, oldest first. Raises ValueError or another error of UNREADABLE."""
 
-    IMAGE = "image", gettext_lazy("An image could not be loaded")
-    FILE = "file", gettext_lazy("The link still leads to a file on the old blog")
-    EMBED = "embed", gettext_lazy("The link could not be embedded")
-    LEFT_OUT = "left_out", gettext_lazy("A block was left out")
-    CODE = "code", gettext_lazy("Code from the settings of the post was left out")
-    MEMBERS = "members", gettext_lazy("Only members could read it, so it is a draft")
-    FORMAT = (
-        "format",
-        gettext_lazy("Its text has an old format. Open and save it in Ghost, then import it again"),
-    )
-    FAILED = "failed", gettext_lazy("It could not be imported")
-
-
-class Files(Protocol):
-    """What loads the files of the old blog and the pages of others."""
-
-    def image(self, address: str, alt: str) -> int:
-        """The number of the stored image, or 0."""
-        ...
-
-    def address(self, image: int) -> str: ...
-
-    def preview(self, address: str) -> int:
-        """The same for the image of a card, which comes from any site."""
-        ...
-
-    def embed(self, url: str) -> Node | None:
-        """The block for a video or a post of a known site, or None."""
-        ...
-
-
-def read_export(upload: UploadedFile) -> list[dict[str, Any]]:
-    """The entries in the file, oldest first. Raises ValidationError for any other file."""
-
-    try:
-        found = json.loads(_export_of(upload))
-        # The export of the API has no "db" around it.
-        data = found["db"][0]["data"] if "db" in found else found["data"]
-        entries = [_storable(entry) for entry in _entries(data)]
-    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
-        raise ValidationError(_("This is no export of Ghost.")) from error
-    if len(entries) > MAX_ENTRIES:
-        raise ValidationError(_("The export has too many posts."))
-    return entries
-
-
-def _export_of(upload: UploadedFile) -> bytes:
-    """The JSON itself, or the one in the ZIP file with all data."""
-
-    upload.seek(0)
-    if not upload.read(4).startswith(b"PK"):
-        upload.seek(0)
-        return upload.read()
-
-    try:
-        with ZipFile(upload) as archive:
-            names = [name for name in archive.namelist() if name.endswith(".json")]
-            name = min(names, key=lambda each: (not each.endswith("export.json"), each.count("/")))
-            with archive.open(name) as file:
-                data = file.read(MAX_BYTES + 1)
-    except (BadZipFile, NotImplementedError, RuntimeError, OSError, EOFError, zlib.error) as error:
-        raise ValueError("The archive is damaged.") from error
-    if len(data) > MAX_BYTES:
-        raise ValidationError(_("The export is too large."))
-    return data
-
-
-def _storable(value: Any) -> Any:
-    """The same without the characters that the database refuses."""
-
-    if isinstance(value, str):
-        return content.UNSTORABLE.sub("", value)
-    if isinstance(value, dict):
-        return {name: _storable(each) for name, each in value.items()}
-    return [_storable(each) for each in value] if isinstance(value, list) else value
+    found = json.loads(files[0])
+    # The export of the API has no "db" around it.
+    return list(_entries(found["db"][0]["data"] if "db" in found else found["data"]))
 
 
 def _entries(data: dict[str, Any]) -> Iterator[dict[str, Any]]:
@@ -143,12 +62,20 @@ def _entries(data: dict[str, Any]) -> Iterator[dict[str, Any]]:
         more = meta.get(post["id"], {})
         named = [tags[number] for number in tags_of.get(post["id"], []) if number in tags]
         code = (post.get("codeinjection_head"), post.get("codeinjection_foot"))
+        lexical, html = post.get("lexical") or "", post.get("html") or ""
+        is_public = post.get("status") == "published"
+        for_members = is_public and (post.get("visibility") or "public") != "public"
+        is_old = html.strip() and not lexical
         yield {
+            # Nothing but a line of the report comes of an entry with these.
+            "refusal": [Problem.FORMAT.value, ""] if is_old else [],
             "is_page": post.get("type") == "page",
             "title": post.get("title") or "",
             "slug": post["slug"],
-            "is_public": post.get("status") == "published",
-            "for_members": (post.get("visibility") or "public") != "public",
+            "key": post["slug"],
+            "paths": [],
+            "is_public": is_public,
+            "hidden": Problem.MEMBERS.value if for_members else "",
             "published_at": post.get("published_at"),
             "updated_at": post.get("updated_at"),
             "excerpt": post.get("custom_excerpt") or "",
@@ -169,21 +96,20 @@ def _entries(data: dict[str, Any]) -> Iterator[dict[str, Any]]:
             "share_title": more.get("og_title") or more.get("meta_title") or "",
             "share_description": more.get("og_description") or more.get("meta_description") or "",
             "has_code": any((each or "").strip() for each in code),
-            "lexical": post.get("lexical") or "",
+            "text": lexical,
             # Holds what became of the blocks with Markdown.
-            "html": post.get("html") or "",
+            "html": html,
         }
 
 
-class Translator:
-    """Turns one text of Ghost into the editor's. `problems` names what a person should check."""
+class Translator(old_blogs.Translator):
+    """Turns the JSON of one text."""
 
-    def __init__(self, base: str, files: Files, html: str = "") -> None:
-        # The address of the old blog.
-        self.base = base.rstrip("/")
-        self.files = files
-        self.markdown = iter(CARD_IN_HTML.findall(html))
-        self.problems: list[tuple[str, str]] = []
+    image_in_code = IMAGE_IN_CODE
+
+    def __init__(self, base: str, files: Files, data: dict[str, Any]) -> None:
+        super().__init__(base, files, data)
+        self.markdown = iter(CARD_IN_HTML.findall(data["html"]))
         self.blocks: dict[str, Callable[[Node], Iterator[Node]]] = {
             "paragraph": self.paragraph,
             "heading": self.heading,
@@ -212,13 +138,8 @@ class Translator:
             "file": lambda node: self.file(node, "fileTitle"),
         }
 
-    def problem(self, kind: Problem, words: str = "") -> None:
-        self.problems.append((kind.value, words[:300]))
-
-    def translate(self, lexical: str) -> dict[str, Any]:
-        """The content of the editor. Raises ValueError for what is no text of Ghost."""
-
-        nodes = content.root_nodes(json.loads(lexical))
+    def translate(self, source: str) -> dict[str, Any]:
+        nodes = content.root_nodes(json.loads(source))
         found = [block for node in nodes for block in self.block(node)]
         return {"root": element("root", found)}
 
@@ -235,23 +156,11 @@ class Translator:
         return url.removeprefix(PLACE) or "/" if url.startswith(PLACE) else url
 
     def source(self, url: str) -> str:
-        """The complete address of a file on the old blog, and of an image the largest copy."""
-
         return urljoin(f"{self.base}/", COPY.sub("/content/images/", url.replace(PLACE, self.base)))
 
     def own_html(self, html: str) -> str:
-        """HTML inside of a block, with the addresses of links as above."""
-
+        html = html.replace(f'href="{self.base}/', f'href="{PLACE}/')
         return ADDRESS.sub(lambda match: self.target(match[0]), html)
-
-    def load(self, url: str, alt: str) -> int:
-        if not url:
-            return 0
-        address = self.source(url)
-        number = self.files.image(address, alt)
-        if not number:
-            self.problem(Problem.IMAGE, address)
-        return number
 
     # Lines.
 
@@ -340,24 +249,14 @@ class Translator:
             "site": about.get("publisher") or "",
             "image": self.files.preview(self.source(picture)) if picture else 0,
         }
-        yield from self.below(node)
-
-    def below(self, node: Node) -> Iterator[Node]:
-        """The caption of a block that has none here."""
-
-        if caption := self.caption(node):
-            yield paragraph(text(caption, fragments.FORMATS["em"]))
+        yield from self.below(self.caption(node))
 
     def code(self, node: Node) -> Iterator[Node]:
         source = node.get("code")
         yield fragments.code(
             content.code_text(node) if source is None else source, node.get("language") or ""
         )
-        yield from self.below(node)
-
-    def box(self, blocks: list[Node]) -> Iterator[Node]:
-        if blocks:
-            yield element("infobox", blocks, position="regular")
+        yield from self.below(self.caption(node))
 
     def callout(self, node: Node) -> Iterator[Node]:
         blocks = self.fragment(node.get("calloutText") or "", is_inside=True)
@@ -370,54 +269,19 @@ class Translator:
         yield from self.title(node.get("heading") or "", "h3")
         yield from self.fragment(node.get("content") or "")
 
-    def title(self, html: str, tag: str) -> Iterator[Node]:
-        if words := fragments.words(html):
-            yield fragments.heading(tag, [text(words)])
-
     def embed(self, node: Node) -> Iterator[Node]:
-        url, html = node.get("url") or "", node.get("html") or ""
-        title = (node.get("metadata") or {}).get("title") or ""
-        frame = FRAME_SOURCE.search(html)
-        source = unescape(frame[1]) if frame else ""
-        if found := self.files.embed(url):
-            yield found
-        elif source and content.find_video(source, content.FRAME.key):
-            height = FRAME_HEIGHT.search(html)
-            yield {
-                **{"type": "embed", "version": 1, "url": source, "image": 0, "size": "regular"},
-                **{"platform": content.FRAME.key, "title": title},
-                **{"height": int(height[1]) if height else 0, "narrowHeight": 0},
-            }
-        elif url:
-            self.problem(Problem.EMBED, url)
-            words = {"title": title, "description": "", "site": "", "image": 0}
-            yield {"type": "bookmark", "version": 1, "url": url, **words}
-        yield from self.below(node)
+        title, html = (node.get("metadata") or {}).get("title") or "", node.get("html") or ""
+        frame, height = FRAME_SOURCE.search(html), FRAME_HEIGHT.search(html)
+        yield from self.embedded(
+            node.get("url") or "",
+            title,
+            frame=unescape(frame[1]) if frame else "",
+            height=int(height[1]) if height else 0,
+        )
+        yield from self.below(self.caption(node))
 
     def html(self, node: Node) -> Iterator[Node]:
-        source, numbers = node.get("html") or "", []
-        if fragments.is_table(source):
-            yield from self.fragment(source)
-            return
-
-        def stored(match: re.Match[str]) -> str:
-            address = self.source(match[0])
-            if not address.startswith(f"{self.base}/"):
-                return match[0]
-            number = self.load(address, "")
-            numbers.append(number)
-            return self.files.address(number) if number else address
-
-        source = IMAGE_IN_CODE.sub(stored, source.replace(PLACE, self.base))
-        source = self.own_html(source.replace(f'href="{self.base}/', f'href="{PLACE}/'))
-        if not source.strip():
-            return
-        if len(source) > custom_html.MAX_LENGTH:
-            self.problem(Problem.LEFT_OUT, "html")
-            return
-        images = [{"image": number} for number in dict.fromkeys(numbers) if number]
-        shown = {"html": source, "images": images, "size": "regular"}
-        yield {"type": "html", "version": 1, **shown, "height": 0, "narrowHeight": 0}
+        yield from self.custom((node.get("html") or "").replace(PLACE, self.base))
 
     def markdown_card(self, node: Node) -> Iterator[Node]:
         """The HTML that Ghost made of it, which reads Markdown a little differently."""
@@ -454,10 +318,5 @@ class Translator:
         yield from self.box([*words, *button])
 
     def file(self, node: Node, name: str) -> Iterator[Node]:
-        """A link, since the blog stores no files but images."""
-
-        address = self.source(node.get("src") or "")
-        words = fragments.words(node.get(name) or "") or address.rpartition("/")[2]
-        self.problem(Problem.FILE, address)
-        yield paragraph(link(address, [text(words)]))
-        yield from self.below(node)
+        yield self.file_link(node.get("src") or "", fragments.words(node.get(name) or ""))
+        yield from self.below(self.caption(node))

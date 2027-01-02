@@ -5,10 +5,11 @@ import re
 from typing import Any
 
 from django.db.models import Q
-from django.http import Http404
+from django.http import Http404, QueryDict
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 
+from chapisho import content
 from chapisho.cards import Card
 from chapisho.middleware import BLOG_URLCONF
 from chapisho.models import (
@@ -27,6 +28,12 @@ from chapisho.models import (
 POST_ADDRESS = re.compile(
     rf"(?:.*-)?([a-z0-9]{{{CODE_LENGTH}}}|[a-z0-9]{{{SECRET_LENGTH}}})", re.IGNORECASE
 )
+
+OLD_TAG = re.compile(r"(?:category/(?:[^/]+/)*|tag/)(?!feed$)([\w-]+)(/feed)?", re.ASCII)
+# Where Ghost and WordPress have their feed. Readers of an imported blog still ask there.
+OLD_FEEDS = {"rss", "feed", "feed/atom", "feed/rss", "feed/rss2"}
+# What the query of a WordPress blog calls the number of a post or a page.
+OLD_NUMBERS = ("p", "page_id")
 
 # Every post, those of one kind, of one tag or of one person.
 type FeedChoice = Post.Kind | Tag | User | None
@@ -138,10 +145,39 @@ def find_imported(site: Site, path: str) -> Entry | None:
     """The public post or page that had this path on the blog it was imported from."""
 
     for model in (Post, Page):
-        found = model.objects.filter(site=site, old_addresses__path=path).public()
+        found = model.objects.filter(site=site, old_addresses__site=site, old_addresses__path=path)
+        found = found.public()
         if entry := found.select_related("site").first():
             return entry
     return None
+
+
+def find_moved(site: Site, path: str) -> str | None:
+    """Where a page of the old blog stands now, whose address is none of this one."""
+
+    path = path.strip("/")
+    if content.UNSTORABLE.search(path):
+        return None
+    if entry := find_imported(site, path):
+        return entry_path(entry)
+    if path in OLD_FEEDS:
+        return feed_url("atom")
+
+    # Categories became tags. One may stand below another.
+    if match := OLD_TAG.fullmatch(path):
+        slug, is_feed = match.groups()
+        tag = Tag.objects.filter(site=site, slug=slug).first()
+        if tag and Post.objects.filter(tags=tag).public().exists():
+            return feed_url("atom", tag) if is_feed else list_url("tag", 1, slug)
+    return None
+
+
+def find_numbered(site: Site, query: QueryDict) -> Entry | None:
+    """The entry that WordPress knows by its number, as in /?p=123."""
+
+    found = str(next((query[name] for name in OLD_NUMBERS if name in query), ""))
+    is_number = found.isascii() and found.isdecimal()
+    return find_imported(site, f"?p={found}") if is_number else None
 
 
 def is_withdrawn(site: Site, address: str) -> bool:

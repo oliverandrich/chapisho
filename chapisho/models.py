@@ -1633,7 +1633,8 @@ class OldAddress(models.Model):
     """
 
     site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="old_addresses")
-    # Without the slashes around it.
+    # Without the slashes around it. For WordPress also "?p=" with a number, and the name that
+    # an entry has in all blogs, which a second import looks for.
     path = models.CharField(max_length=500)
     post = models.ForeignKey(
         Post, on_delete=models.CASCADE, null=True, related_name="old_addresses"
@@ -1690,10 +1691,10 @@ class ImportedEntry(models.Model):
 
     blog_import = models.ForeignKey(BlogImport, on_delete=models.CASCADE, related_name="entries")
     title = models.TextField(blank=True)
-    # As ghost.py read it. Empty once nothing waits for it.
+    # As ghost.py or wordpress.py read it. Empty once nothing waits for it.
     data = models.JSONField(default=dict)
     state = models.CharField(max_length=10, choices=State.choices, default=State.WAITING)
-    # Pairs of a ghost.Problem and the words for it.
+    # Pairs of an old_blogs.Problem and the words for it.
     problems = models.JSONField(default=list)
     post = models.ForeignKey(Post, on_delete=models.SET_NULL, null=True, related_name="+")
     page = models.ForeignKey(Page, on_delete=models.SET_NULL, null=True, related_name="+")

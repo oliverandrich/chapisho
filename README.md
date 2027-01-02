@@ -19,7 +19,7 @@ You write in the browser, and your readers get static pages.
 - Drafts, planned posts and versions that you can compare and restore
 - Several blogs in one installation, each with its own domain, theme and team
 - Mastodon and webmentions: share posts, collect replies and answer them
-- Themes with Liquid and Tailwind, and an import from Ghost
+- Themes with Liquid and Tailwind, and an import from Ghost and WordPress
 - Finished pages that Caddy serves without Chapisho, see [how fast that is](https://chapisho.org/reference/speed/)
 - Passkeys in place of passwords, and no tracking
 

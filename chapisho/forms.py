@@ -723,7 +723,7 @@ class PageURLField(forms.URLField):
 
 
 class ImportForm(forms.Form):
-    """The export of a Ghost blog. The blog itself has to answer, since the images are there."""
+    """The export of an old blog. The blog itself has to answer, since the images are there."""
 
     address = PageURLField(
         label=_("Address of the old blog"),
@@ -733,11 +733,11 @@ class ImportForm(forms.Form):
     )
     export = forms.FileField(
         label=_("Export"),
-        widget=forms.FileInput(attrs={"accept": ".json,.zip,application/json,application/zip"}),
-        validators=[FileExtensionValidator(["json", "zip"])],
+        widget=forms.FileInput(attrs={"accept": ".json,.xml,.zip"}),
+        validators=[FileExtensionValidator(["json", "xml", "zip"])],
         help_text=_(
-            "In Ghost, you get it under Settings > Advanced > Import/Export."
-            " The JSON file and the ZIP file both work."
+            "In Ghost, you get it under Settings > Advanced > Import/Export,"
+            " and in WordPress under Tools > Export with the choice “All content”."
         ),
     )
 

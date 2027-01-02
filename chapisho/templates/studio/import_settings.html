@@ -4,7 +4,7 @@
 
 {% block page %}
     <h1 class="page-title">{% translate "Import" context "navigation" %}</h1>
-    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Brings the posts, pages, tags and images of a Ghost blog into this one. What is here already stays as it is." %}</p>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Brings the posts, pages, tags and images of a blog from Ghost or WordPress into this one. What is here already stays as it is." %}</p>
 
     {# Asks again only while something waits. The form is away meanwhile, so nothing typed gets lost. #}
     <div id="import"{% if waiting %} hx-get="{% url 'import_settings' site.slug %}" hx-trigger="every 2s" hx-select="#import" hx-target="this" hx-swap="outerHTML"{% endif %}>
@@ -39,7 +39,7 @@
 
         {% if not waiting %}
             <section class="mt-10 max-w-xl" aria-labelledby="import-heading">
-                <h2 id="import-heading" class="text-lg font-semibold">{% translate "Import from Ghost" %}</h2>
+                <h2 id="import-heading" class="text-lg font-semibold">{% translate "Import a blog" %}</h2>
             <form method="post" enctype="multipart/form-data" class="mt-4 flex flex-col gap-5" novalidate>
                 {% csrf_token %}
                 {% for error in form.non_field_errors %}<p role="alert" class="error-message">{{ error }}</p>{% endfor %}

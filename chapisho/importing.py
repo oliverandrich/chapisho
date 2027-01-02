@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""The import of a Ghost blog into a site. The worker brings each post in with a task of its own.
+"""The import of a blog from Ghost or WordPress into a site.
+
+The worker brings each post in with a task of its own.
 
 An entry arrives with its images or is reported, and its old address leads to the new one.
 A second import leaves everything alone that is there, whatever somebody changed about it.
@@ -15,7 +17,7 @@ from urllib.parse import unquote, urlsplit
 
 import structlog
 from django.core.exceptions import ValidationError
-from django.core.files.uploadedfile import SimpleUploadedFile
+from django.core.files.uploadedfile import SimpleUploadedFile, UploadedFile
 from django.db import DatabaseError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import redirect
@@ -27,10 +29,21 @@ from django.utils.text import slugify
 from django.utils.translation import gettext as _
 from django_tasks_db.models import DBTaskResult
 
-from chapisho import bookmarks, content, embeds, fragments, images, outbound, social_posts, versions
+from chapisho import (
+    bookmarks,
+    content,
+    embeds,
+    fragments,
+    ghost,
+    images,
+    old_blogs,
+    outbound,
+    social_posts,
+    versions,
+    wordpress,
+)
 from chapisho.fragments import Node
 from chapisho.forms import ImportForm
-from chapisho.ghost import Problem, Translator, read_export
 from chapisho.models import (
     SLUG_LENGTH,
     BlogImport,
@@ -48,21 +61,24 @@ from chapisho.models import (
     clean_name,
     number_until_free,
 )
+from chapisho.old_blogs import Problem
 from chapisho.rights import Access, Right, Role, site_view
 from chapisho.studio import settings_page
 
 logger = structlog.get_logger(__name__)
 
 State = ImportedEntry.State
+# Each module has read_entries() and a Translator.
+PROGRAMS = {"ghost": ghost, "wordpress": wordpress}
 
 # For one image, which may come from a small server.
 IMAGE_SECONDS = 30
-# What an export with other values than those of Ghost leads to.
+# What an export with other values than those of the program leads to.
 UNREADABLE = (ValueError, TypeError, KeyError, AttributeError, RecursionError, ValidationError)
 
 
 class Loader:
-    """The ghost.Files of one entry. What it loads belongs to the person who imports."""
+    """The old_blogs.Files of one entry. What it loads belongs to the person who imports."""
 
     def __init__(self, access: Access) -> None:
         self.access = access
@@ -100,7 +116,7 @@ class Loader:
         return bookmarks.store_image(self.access, "", data)["image"]
 
     def embed(self, url: str) -> Node | None:
-        # Any other page would become a card, which ghost.py makes without a visit.
+        # Any other page would become a card, which old_blogs.py makes without a visit.
         is_framed = any(each.pattern.fullmatch(url) for each in embeds.FRAME_LINKS)
         if not (is_framed or content.find_video(url) or content.find_post(url)):
             return None
@@ -155,13 +171,14 @@ def bring_in(item: ImportedEntry) -> None:
     if known := known_entry(site, data):
         name_entry(item, known)
         return finish(item, State.KNOWN, [])
-    if data["html"].strip() and not data["lexical"]:
-        return finish(item, State.SKIPPED, [(Problem.FORMAT.value, "")])
+    if data["refusal"]:
+        return finish(item, State.SKIPPED, [data["refusal"]])
 
     # The slow part, before anything is locked.
     access = Access(site, item.blog_import.user_id, Role.ADMIN)
-    translator = Translator(item.blog_import.address, Loader(access), data["html"])
-    state = translator.translate(data["lexical"]) if data["lexical"] else {}
+    program = PROGRAMS[data["program"]]
+    translator = program.Translator(item.blog_import.address, Loader(access), data)
+    state = translator.translate(data["text"]) if data["text"].strip() else {}
     # Raises ContentError for what the blog could not show.
     content.render(state, {})
     cover = data["cover"]
@@ -170,8 +187,8 @@ def bring_in(item: ImportedEntry) -> None:
     shown = {"image": number, "caption": caption} if number else {}
     if data["has_code"]:
         translator.problem(Problem.CODE)
-    if data["for_members"] and data["is_public"]:
-        translator.problem(Problem.MEMBERS)
+    if data["hidden"]:
+        translator.problem(Problem(data["hidden"]))
 
     with transaction.atomic():
         # Two tasks for the same address wait for each other here.
@@ -190,7 +207,9 @@ def known_entry(site: Site, data: dict[str, Any]) -> Entry | None:
     """What an earlier import made of it, even if it lies in the trash."""
 
     model = Page if data["is_page"] else Post
-    return model.everything.filter(site=site, old_addresses__path=data["slug"]).first()
+    return model.everything.filter(
+        site=site, old_addresses__site=site, old_addresses__path=data["key"]
+    ).first()
 
 
 def name_entry(item: ImportedEntry, entry: Entry) -> None:
@@ -225,10 +244,17 @@ def store(item: ImportedEntry, state: dict[str, Any], cover: dict[str, Any]) -> 
     draft.save()
 
     published = read_date(data["published_at"])
-    if data["is_public"] and not data["for_members"] and published:
+    if data["is_public"] and not data["hidden"] and published:
         publish(entry, published, read_date(data["updated_at"]))
     kind = "post" if isinstance(entry, Post) else "page"
-    OldAddress.objects.create(site=site, path=data["slug"], **{kind: entry})
+    OldAddress.objects.bulk_create(
+        [
+            OldAddress(site=site, path=path, **{kind: entry})
+            for path in dict.fromkeys([data["key"], *data["paths"]])
+        ],
+        # Two old blogs in one site may have used the same address. The first one keeps it.
+        ignore_conflicts=True,
+    )
     return entry
 
 
@@ -266,6 +292,24 @@ def tag_name(site: Site, tag: dict[str, str]) -> str:
         free = number_until_free(slug, lambda each: tags.filter(slug=each).exists())
         Tag.objects.create(site=site, name=name, slug=free)
     return name
+
+
+def read_export(upload: UploadedFile) -> list[dict[str, Any]]:
+    """The entries in the file, oldest first. Raises ValidationError for any other file."""
+
+    try:
+        files = old_blogs.unpack(upload)
+        is_xml = files[0].lstrip(b"\xef\xbb\xbf \t\r\n").startswith(b"<")
+        name = "wordpress" if is_xml else "ghost"
+        entries = [
+            old_blogs.storable(entry) | {"program": name}
+            for entry in PROGRAMS[name].read_entries(files)
+        ]
+    except (ValueError, KeyError, IndexError, TypeError, AttributeError, RecursionError) as error:
+        raise ValidationError(_("This is no export of Ghost or WordPress.")) from error
+    if len(entries) > old_blogs.MAX_ENTRIES:
+        raise ValidationError(_("The export has too many posts."))
+    return entries
 
 
 @site_view(Right.CHANGE_SITE)

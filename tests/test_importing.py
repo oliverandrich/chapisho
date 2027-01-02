@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-"""A Ghost blog moves into a site: its entries, its images and its old addresses."""
+"""A blog from Ghost or WordPress moves into a site: entries, images and old addresses."""
 
 from copy import deepcopy
 from datetime import UTC, datetime
@@ -31,6 +31,8 @@ from chapisho.outbound import Answer
 from tests.test_bookmarks import headers
 from tests.test_ghost import DATA, OLD, block, exported, lexical, words
 from tests.test_site_look import LookCase
+from tests.test_wordpress import UPLOADS, item
+from tests.test_wordpress import exported as wordpress_export
 from tests.utils import image_file
 
 State = ImportedEntry.State
@@ -288,4 +290,56 @@ class FormTest(ImportCase):
     def test_another_file(self):
         file = SimpleUploadedFile("export.json", b"{}")
         response = self.post("import_settings", address=f"{OLD}/", export=file)
-        self.assertContains(response, "This is no export of Ghost.")
+        self.assertContains(response, "This is no export of Ghost or WordPress.")
+
+
+class WordPressTest(ImportCase):
+    def setUp(self):
+        super().setUp()
+        self.answers[f"{UPLOADS}/a.jpg"] = (200, image_file().read())
+
+    def upload_items(self, *items: str):
+        with self.captureOnCommitCallbacks(execute=True):
+            file = SimpleUploadedFile("export.xml", wordpress_export(*items))
+            response = self.post("import_settings", address=f"{OLD}/", export=file)
+        self.assertRedirects(response, self.url)
+
+    def test_a_post(self):
+        text = f'a\n\n[caption id="x"]<img src="{UPLOADS}/a.jpg">Boat[/caption]'
+        self.upload_items(item(text=text, terms=[("category", "boats", "Boats")]))
+
+        post = Post.objects.get()
+        self.assertEqual(post.published_at, datetime(2025, 3, 4, 5, 6, 7, tzinfo=UTC))
+        self.assertEqual(post.updated_at, datetime(2025, 4, 1, tzinfo=UTC))
+        self.assertEqual(Tag.objects.values_list("name", "slug").get(), ("Boats", "boats"))
+        page = self.get(f"/{post.address}/")
+        self.assertContains(page, Image.objects.get().file.url)
+        self.assertContains(page, "<figcaption>Boat</figcaption>")
+        for path in ("/2025/03/04/going-sovereign/", "/?p=7"):
+            with self.subTest(path=path):
+                self.assertRedirects(self.get(path), f"/{post.address}/", 301)
+        self.assertRedirects(self.get("/category/boats/"), "/tag/boats/", 301)
+
+    def test_a_draft_that_was_published_later_is_known(self):
+        self.upload_items(item(status="draft", name="", link=f"{OLD}/?p=7"))
+        self.upload_items(item())
+        self.assertEqual(ImportedEntry.objects.get().state, State.KNOWN)
+        self.assertEqual(Post.objects.get().status, Post.Status.DRAFT)
+
+    def test_two_blogs_with_the_same_numbers(self):
+        self.upload_items(item())
+        other = item(title="Other").replace(OLD, "https://other.example")
+        self.upload_items(other)
+        self.assertEqual(Post.objects.count(), 2)
+        first = Post.objects.get(title="Going sovereign")
+        self.assertRedirects(self.get("/?p=7"), f"/{first.address}/", 301)
+
+    def test_what_nobody_should_read(self):
+        self.upload_items(item(status="private"), item(id=8, password="x", type="page"))
+        for entry in (Post.objects.get(), Page.objects.get()):
+            self.assertEqual(entry.status, Post.Status.DRAFT)
+        self.assertIn("It was private or had a password", self.page())
+
+    def test_entries_of_a_plugin(self):
+        self.upload_items(item(), item(id=8, type="product"))
+        self.assertIn("Entries of a plugin were not imported: 1", self.page())

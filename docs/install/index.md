@@ -26,6 +26,5 @@ If you already run a server, you can [use that one](own-postgres.md).
 
 ## Not included yet
 
-- There is no import from WordPress. One from [Ghost](../guide/import.md) exists.
 - Posts can be shared on Mastodon, but not yet on Bluesky.
 - Readers can follow a blog through its feeds, but not by email.

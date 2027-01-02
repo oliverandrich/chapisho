@@ -10,9 +10,10 @@ from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import SimpleTestCase
 
-from chapisho import content, ghost
+from chapisho import content, ghost, importing
 from chapisho.fragments import Node
-from chapisho.ghost import PLACE, Problem
+from chapisho.ghost import PLACE
+from chapisho.old_blogs import Problem
 
 OLD = "https://old.example"
 
@@ -58,7 +59,7 @@ class TranslatorCase(SimpleTestCase):
         self.files = FakeFiles()
 
     def translate(self, *blocks: Node, html: str = "") -> list[Node]:
-        translator = ghost.Translator(f"{OLD}/", self.files, html)
+        translator = ghost.Translator(f"{OLD}/", self.files, {"html": html})
         state = translator.translate(lexical(*blocks))
         self.problems = translator.problems
         # Nothing may come out that the blog cannot show.
@@ -329,18 +330,18 @@ def exported(data: dict[str, Any] = DATA) -> bytes:
 
 class ExportTest(SimpleTestCase):
     def read(self, data: bytes) -> list[dict[str, Any]]:
-        return ghost.read_export(SimpleUploadedFile("export", data))
+        return importing.read_export(SimpleUploadedFile("export", data))
 
     def test_entries(self):
         old, new = self.read(exported())
         self.assertEqual((old["slug"], new["slug"]), ("old", "new"))
         self.assertEqual((old["is_page"], old["is_public"]), (True, True))
         self.assertEqual((new["is_page"], new["is_public"]), (False, False))
-        self.assertEqual((old["for_members"], old["has_code"]), (True, True))
+        self.assertEqual((old["hidden"], old["has_code"]), (Problem.MEMBERS, True))
         self.assertEqual(old["tags"], [{"name": "Sea", "slug": "sea"}])
         self.assertEqual(old["mails"], ["ada@old.example"])
         self.assertEqual((old["cover"]["alt"], old["share_title"]), ("A boat", "Old boats"))
-        self.assertEqual(new["lexical"], "{}")
+        self.assertEqual(new["text"], "{}")
 
     def test_an_archive(self):
         buffer = io.BytesIO()

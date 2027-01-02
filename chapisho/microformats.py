@@ -118,6 +118,11 @@ class Element:
             if isinstance(child, Element):
                 waiting.append(iter(child.children))
 
+    def descendants(self) -> list[Element]:
+        """The elements inside, as a list that stays the same while somebody changes them."""
+
+        return [each for each in self.walk() if isinstance(each, Element)]
+
 
 class Reader(HTMLParser):
     """Builds the elements of a page. Its work grows with the page alone, not with its nesting."""

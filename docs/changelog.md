@@ -38,6 +38,7 @@ The first version of Chapisho.
 
 ### Running it
 
+- An [import](import/index.md) from Ghost and WordPress, with images and old addresses
 - [Docker Compose files](install/index.md) for a server with Caddy, for your own proxy and for Tailscale
 - Accounts with passkeys, [roles and invitations](guide/team.md)
 - Finished pages as files, which Caddy serves without the application

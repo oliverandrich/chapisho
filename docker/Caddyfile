@@ -37,6 +37,9 @@ https:// {
         method GET HEAD
         path /media/*
     }
+    @old_number {
+        expression "path('/') && (query({'p': '*'}) || query({'page_id': '*'}))"
+    }
     @page {
         file {path}index.html
         method GET HEAD
@@ -61,6 +64,9 @@ https:// {
         path /studio/* /preview/* /static/* /media/* /theme/* /card/*
     }
     handle @refused {
+        reverse_proxy 127.0.0.1:8000
+    }
+    handle @old_number {
         reverse_proxy 127.0.0.1:8000
     }
     handle @for_bots {

@@ -67,6 +67,9 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
 def home(request: SiteRequest) -> HttpResponse:
     """The start of the blog. A page that stands there has a Markdown version too."""
 
+    if found := addresses.find_numbered(request.current_site, request.GET):
+        return short_redirect(addresses.entry_path(found))
+
     return negotiated(
         request, lambda: addresses.start_page(request.current_site), lambda: blog.home(request)
     )

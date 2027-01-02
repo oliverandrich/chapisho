@@ -30,8 +30,8 @@ nav = [
     "guide/reactions.md",
     "guide/team.md",
     "guide/access.md",
-    "guide/import.md",
   ] },
+  { "Import" = [{ "Overview" = "import/index.md" }, "import/ghost.md", "import/wordpress.md"] },
   { "Themes" = [
     { "Overview" = "themes/index.md" },
     "themes/first-theme.md",
@@ -143,7 +143,11 @@ full_output = "llms-full.txt"
   "guide/reactions.md",
   "guide/team.md",
   "guide/access.md",
-  "guide/import.md",
+]
+"Import" = [
+  { "import/index.md" = "How to move a blog to Chapisho" },
+  "import/ghost.md",
+  "import/wordpress.md",
 ]
 "Themes" = [
   { "themes/index.md" = "Making a theme of your own, from the download to the upload" },

@@ -102,7 +102,11 @@ def read(html: str, *, is_inside: bool = False) -> list[Node]:
 def words(html: str) -> str:
     """The HTML of a caption or a title as one plain line."""
 
-    return content.one_line("".join(run.words or " " for run in runs(*tree(html).children)))
+    return words_of(*tree(html).children)
+
+
+def words_of(*children: Element | str) -> str:
+    return content.one_line("".join(run.words or " " for run in runs(*children)))
 
 
 def tree(html: str) -> Element:
@@ -283,13 +287,15 @@ def odd_tables(html: str) -> bool:
 def is_table(html: str) -> bool:
     """Whether the HTML is one simple table and nothing else."""
 
+    found = only_element(html)
+    return found is not None and found.name == "table" and is_simple(found)
+
+
+def only_element(html: str) -> Element | None:
+    """The element that the HTML consists of, or None if there is anything beside it."""
+
     parts = [each for each in tree(html).children if isinstance(each, Element) or each.strip()]
-    return (
-        len(parts) == 1
-        and isinstance(parts[0], Element)
-        and parts[0].name == "table"
-        and is_simple(parts[0])
-    )
+    return parts[0] if len(parts) == 1 and isinstance(parts[0], Element) else None
 
 
 def language(pre: Element) -> str:

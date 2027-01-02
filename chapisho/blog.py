@@ -49,6 +49,7 @@ from chapisho.addresses import (
     feed_url,
     find_author,
     find_entry,
+    find_moved,
     is_withdrawn,
     list_url,
     start_page,
@@ -109,8 +110,6 @@ PER_SEARCH_PAGE = 20
 # From one address, against programs that search without an end.
 SEARCHES_PER_HOUR = 60
 SEARCH_LENGTH = 200
-# Where Ghost has its feed. Readers of an imported blog still ask there.
-OLD_FEED = "rss"
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 
 # No text holds it, since it is escaped.
@@ -882,8 +881,6 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     if found is None:
         if is_withdrawn(request.current_site, address):
             return blog_page(request, "404", {}, status=410)
-        if address == OLD_FEED:
-            return short_redirect(feed_url("atom"))
         raise Http404
 
     if found.address != address or found.is_start_page:
@@ -1060,4 +1057,6 @@ def not_found(request: HttpRequest, exception: Exception) -> HttpResponse:
         # The middleware sees no request that fits no route.
         status = HTTPStatus.NOT_FOUND
         return password_page(request, request.current_site, status=status, action="/")
+    if moved := find_moved(request.current_site, request.path):
+        return short_redirect(moved)
     return blog_page(request, "404", {}, status=404)

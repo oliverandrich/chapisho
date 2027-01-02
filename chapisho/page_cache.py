@@ -82,6 +82,9 @@ class PageCacheMiddleware(ConditionalGetMiddleware):
             return None
         if getattr(request, "is_for_file", False):
             return None
+        # The one query that leads to another page.
+        if request.path == "/" and addresses.find_numbered(site, request.GET):
+            return None
         # AIBotMiddleware and SitePasswordMiddleware answer these.
         if site.password or bots.is_refused(request, site):
             return None
