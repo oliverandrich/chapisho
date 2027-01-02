@@ -49,6 +49,7 @@ nav = [
     "reference/addresses.md",
     "reference/ai-bots.md",
     "reference/privacy.md",
+    "reference/speed.md",
   ] },
   { "Changelog" = "changelog.md" },
   { "Roadmap" = "https://github.com/users/oliverandrich/projects/1" },
@@ -157,4 +158,4 @@ full_output = "llms-full.txt"
   "themes/javascript.md",
 ]
 "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"]
-"Reference" = ["reference/addresses.md", "reference/ai-bots.md", "reference/privacy.md"]
+"Reference" = ["reference/addresses.md", "reference/ai-bots.md", "reference/privacy.md", "reference/speed.md"]

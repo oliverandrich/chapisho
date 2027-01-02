@@ -10,6 +10,7 @@
 
 {# Each section with its icon and the words that find it in the slash menu. #}
 {% set sections = [
+  ("speed", "How fast it is", "gauge", "speed performance benchmark requests minute wordpress ghost cache"),
   ("why", "Why not WordPress or Ghost?", "circle-help", "wordpress ghost alternative plugins compare switch import"),
   ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
   ("static", "Static pages", "file-check", "static site generator files fast wordpress hugo jekyll caddy"),
@@ -31,6 +32,15 @@
   ("messages-square", "Mastodon and webmentions", "Share posts on Mastodon and reply to the answers from Chapisho. Mentions on other blogs appear below your post too."),
   ("key-round", "Private posts and blogs", "Share a post only with people who have the link, or protect your whole blog with a password."),
   ("zap", "Fast pages", "Caddy can serve your blog from files rendered in advance, so it stays online even while Chapisho restarts."),
+] %}
+
+{# Pages per minute, from docs/reference/speed.md. #}
+{% set speeds = [
+  ("Chapisho", "", 700000, "700,000"),
+  ("WordPress", "cache plugin, expert mode", 317000, "317,000"),
+  ("WordPress", "cache plugin, simple mode", 76000, "76,000"),
+  ("Ghost", "", 7900, "7,900"),
+  ("WordPress", "as installed", 3800, "3,800"),
 ] %}
 
 {# Checked against the documentation of WordPress and Ghost 6 in January 2027. #}
@@ -71,6 +81,24 @@
         {{ shot("phone-post", "An article of the blog on a phone", 780, 1688) }}
         <a class="play" href="{{ 'assets/trailer.mp4'|url }}">{% include ".icons/lucide/play.svg" %}See it in 36 seconds</a>
       </div>
+    </div>
+  </section>
+
+  <section id="speed">
+    <div class="wrap">
+      <div class="text">
+        <h2>How fast it is</h2>
+        <p>Caddy serves your pages as finished files, already compressed. This is how many pages per minute each system served on the same computer.</p>
+      </div>
+      <dl class="bars">
+        {% for name, detail, value, shown in speeds %}
+          <div{% if loop.first %} class="own"{% endif %}>
+            <dt>{{ name }}{% if detail %} <small>{{ detail }}</small>{% endif %}</dt>
+            <dd><i style="--share: {{ value / speeds[0][2] }}"></i>{{ shown }}</dd>
+          </div>
+        {% endfor %}
+      </dl>
+      <p class="source">Each system served the same short post on four CPU threads. <a href="{{ 'reference/speed/'|url }}">How we measured</a></p>
     </div>
   </section>
 

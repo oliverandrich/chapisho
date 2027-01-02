@@ -8,6 +8,7 @@ docker/Dockerfile
 .venv
 justfile
 tests
+benchmarks
 # The product site.
 docs
 site

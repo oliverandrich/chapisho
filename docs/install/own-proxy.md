@@ -168,10 +168,10 @@ Caddy asks Chapisho whether it knows a domain, and only then requests a certific
 !!! warning "Fast, but not as fast as with Caddy"
 
     Without Caddy, Chapisho answers every request itself, from a cache of finished pages.
-    On our test computer, that was about 1,000 pages per second.
-    Caddy served about 15,000 per second from files on the same computer.
+    On our test computer, that was about 27,000 pages per minute.
+    Caddy served about 700,000 per minute from files on [the same computer](../reference/speed.md).
 
-    1,000 pages per second are still more than most blogs will ever need.
+    27,000 pages per minute are still more than most blogs will ever need.
     The bigger difference is a restart: The blogs do not answer until Chapisho is back.
 
 Let your proxy pass the requests on to `127.0.0.1:8000`.
