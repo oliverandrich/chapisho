@@ -6,7 +6,7 @@
     <h1 class="page-title">{% translate "Themes" %}</h1>
     <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "What holds for the uploaded themes of all blogs." %}</p>
     <div class="mt-8 max-w-xl">
-        {% url 'theme_plugins' as url %}
-        {% include "studio/_switch.html" with field=form.allows_theme_plugins %}
+        {% url 'theme_code' as url %}
+        {% include "studio/_switch.html" with field=form.allows_theme_code %}
     </div>
 {% endblock page %}

@@ -2701,8 +2701,8 @@ msgid "This server cannot compile Tailwind CSS, since its CLI is missing."
 msgstr "Dieser Server kann Tailwind CSS nicht kompilieren, weil die CLI fehlt."
 
 #, python-format
-msgid "A theme may hold no JavaScript, but there is %(name)s."
-msgstr "Ein Theme darf kein JavaScript enthalten, hier liegt aber %(name)s."
+msgid "JavaScript belongs into the folder assets and ends in .js or .mjs, unlike %(name)s."
+msgstr "JavaScript gehört in den Ordner assets und endet auf .js oder .mjs, anders als %(name)s."
 
 msgid "The file theme.json needs a \"name\" of small letters, digits and hyphens, such as \"my-theme\"."
 msgstr "Die Datei theme.json braucht einen \"name\" aus kleinen Buchstaben, Ziffern und Bindestrichen, etwa \"mein-theme\"."
@@ -3492,11 +3492,18 @@ msgstr "Themes"
 msgid "What holds for the uploaded themes of all blogs."
 msgstr "Was für die hochgeladenen Themes aller Blogs gilt."
 
-msgid "Themes may bring plugins for Tailwind"
-msgstr "Themes dürfen eigene Plugins für Tailwind mitbringen"
+msgid "Themes may bring code"
+msgstr "Themes dürfen Code mitbringen"
 
-msgid "A plugin is a program that runs on this server during the upload. It can read and change everything that Chapisho can: all blogs, the accounts and the keys. Only superadmins can upload such a theme. Choose only those whose code you trust."
-msgstr "Ein Plugin ist ein Programm, das beim Hochladen auf diesem Server läuft. Es kann alles lesen und ändern, was Chapisho kann: alle Blogs, die Konten und die Schlüssel. Nur Superadmins können ein solches Theme hochladen. Nimm nur solche, deren Code du vertraust."
+msgid "Contains JavaScript"
+msgstr "Enthält JavaScript"
+
+msgid "JavaScript runs in the browser of everybody who visits the blog. If the blog shares its domain with the studio, it can do there what the person who is signed in may do. A plugin for Tailwind runs on this server during the upload, and can read and change everything. Only superadmins can upload such a theme. Choose only those whose code you trust."
+msgstr "JavaScript läuft im Browser aller, die das Blog besuchen. Teilt sich das Blog die Domain mit dem Studio, kann es dort alles tun, was die angemeldete Person darf. Ein Plugin für Tailwind läuft beim Hochladen auf diesem Server und kann alles lesen und ändern. Nur Superadmins können ein solches Theme hochladen. Nimm nur solche, deren Code du vertraust."
+
+#, python-format
+msgid "The file %(name)s is JavaScript. Only superadmins may upload such a theme, once the global administration allows it."
+msgstr "Die Datei %(name)s ist JavaScript. Nur Superadmins dürfen ein solches Theme hochladen, sobald die globale Administration es erlaubt."
 
 #, python-format
 msgid "The file %(name)s is a program that would run on the server. Only superadmins may upload such a theme, once the global administration allows it."

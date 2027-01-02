@@ -74,10 +74,14 @@ Once there is room again, run the task under **Regular tasks**.
 
 ## Themes
 
-A theme can bring Tailwind plugins of its own, which [Styles](../themes/styles.md#with-tailwind-css) explains.
-Such a plugin is a program that runs on your server while somebody uploads the theme.
-It can read and change everything that Chapisho can, so Chapisho refuses these themes at first.
+A theme can bring code of two kinds:
 
-The switch on this page allows them, for uploads by superadmins only.
+- [JavaScript](../themes/javascript.md) runs in the browsers of the readers.
+  If the blog has the same domain as the studio, a script can do there what the person who is signed in can do.
+- [Tailwind plugins](../themes/styles.md#with-tailwind-css) run on your server while somebody uploads the theme.
+  A plugin can read and change everything that Chapisho can.
+
+Chapisho refuses these themes at first.
+The switch **Themes may bring code** allows them, for uploads by superadmins only.
 Turn it on only for a theme whose code you trust.
 All other themes work without it.

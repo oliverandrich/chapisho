@@ -76,7 +76,7 @@ my-theme/
 ├── locales/            optional, the words of the theme in each language
 │   ├── en.json
 │   └── de.json
-└── assets/             styles, fonts and images
+└── assets/             styles, fonts, images and scripts
     └── theme.css
 ```
 
@@ -84,6 +84,7 @@ my-theme/
 You can add more templates and use them with `render`.
 
 `assets` takes CSS, TXT, WOFF and WOFF2, and images as SVG, PNG, JPEG, GIF, WebP, AVIF or ICO.
+Superadmins can add [scripts](javascript.md) as JS or MJS.
 Beside the folders, a `LICENSE` and files that end in `.md` or `.txt` are fine.
 The names of files may have letters from A to Z, digits, hyphens, dots and underscores, but no spaces.
 
@@ -116,9 +117,9 @@ The name and description that the studio shows are in `locales`, as `theme_name`
 
 ## What a theme cannot do
 
-- **No JavaScript.** A ZIP file with a script is refused, and the browser ignores a `<script>` in a template.
-  Chapisho adds what videos, large images and other blocks need.
-- **Nothing from other servers.** Fonts, styles and images belong into `assets`.
+- **Nothing from other servers.** Fonts, styles, images and scripts belong into `assets`.
+- **No code in the HTML.** The browser ignores a `<script>` with code in it, and attributes such as `onclick`.
+  [JavaScript](javascript.md) explains what works, and who can upload it.
 - **No `<style>` elements and no `style` attributes.** The browser ignores them on a blog.
   Put the rules into a CSS file.
 - **No endless pages.** Each page has a budget of steps for loops and filters.
@@ -162,3 +163,4 @@ Default, Microblog, Photos, Plain and the examples on these pages are under the 
 - [Texts](texts.md): words in several languages.
 - [Settings](settings.md): colours, choices, switches and images for the studio.
 - [Styles](styles.md): the HTML of posts, Tailwind CSS, diagrams and the large view.
+- [JavaScript](javascript.md): scripts of your own, with a switch for light and dark.

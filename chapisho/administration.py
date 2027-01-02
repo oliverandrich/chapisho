@@ -330,13 +330,13 @@ def delete_failures(request: HttpRequest) -> HttpResponse:
     return redirect("task_failures")
 
 
-@administration_view("theme_plugins")
-def theme_plugins(request: HttpRequest) -> HttpResponse:
+@administration_view("theme_code")
+def theme_code(request: HttpRequest) -> HttpResponse:
     present = Installation.present()
 
     if request.method == "POST":
         InstallationForm(request.POST, instance=present).save()
-        return redirect("theme_plugins")
+        return redirect("theme_code")
 
     context = {"form": InstallationForm(instance=present)}
-    return render(request, "studio/theme_plugins.html", context)
+    return render(request, "studio/theme_code.html", context)

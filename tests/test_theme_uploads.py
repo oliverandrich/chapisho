@@ -191,6 +191,94 @@ class UploadTest(UploadCase):
                     self.assertTrue(source.startswith("http://ada.example/static/js/"), source)
 
 
+class ScriptTest(UploadCase):
+    """JavaScript in a theme can act in the studio for whoever is signed in."""
+
+    LINK = '<script type="module" src="{{ \'js/sea.mjs\' | asset_url }}"></script>'
+
+    def setUp(self):
+        super().setUp()
+        Installation.objects.update_or_create(pk=1, defaults={"allows_theme_code": True})
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+
+    def with_script(self, mark: str = "") -> dict[str, bytes | str]:
+        files = self.files(mark=mark)
+        files["templates/timeline.liquid"] = f"<b>{mark}</b>{self.LINK}"
+        return files | {"assets/js/sea.mjs": "import './wave.js';", "assets/js/wave.js": ""}
+
+    def scripts(self, path: str = "/") -> set[str]:
+        """The sources that the policy of a page admits, without the scripts of Chapisho."""
+
+        with self.settings(SECURE_CSP=settings.CONTENT_SECURITY_POLICY):
+            policy = self.get(path)["Content-Security-Policy"]
+        [sources] = re.findall(r"script-src ([^;]*)", policy)
+        return {each for each in sources.split() if "/static/js/" not in each}
+
+    def test_a_page_admits_the_scripts_of_its_theme_alone(self):
+        self.assertRedirects(self.upload(self.with_script()), SETTINGS)
+        self.choose("sea")
+
+        version = UploadedTheme.objects.get().version
+        self.assertContains(self.get(), f'src="/theme/{version}/js/sea.mjs"')
+        for path in ("/", "/archive/", "/nothing/"):
+            with self.subTest(path=path):
+                self.assertEqual(self.scripts(path), {f"http://ada.example/theme/{version}/"})
+
+        for name in ("sea.mjs", "wave.js"):
+            response = self.get(f"/theme/{version}/js/{name}")
+            self.assertEqual(response["Content-Type"], "text/javascript; charset=utf-8")
+
+    def test_a_folder_with_the_name_of_a_script_is_none(self):
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=False)
+        styles = {"tailwind.css": '@import "tailwindcss";'}
+        self.assertRedirects(
+            self.upload(self.files() | styles | {"assets/x.js/a.txt": ""}), SETTINGS
+        )
+
+        self.choose("sea")
+        self.assertEqual(self.scripts(), set())
+        self.assertNotContains(self.client.get(SETTINGS), "Contains JavaScript")
+
+    def test_a_theme_that_fails_loads_none(self):
+        self.upload(self.with_script())
+        self.choose("sea")
+        version = UploadedTheme.objects.get().version
+        (self.root / version / "templates/timeline.liquid").write_text("{{ 1 | divided_by: 0 }}")
+
+        self.assertEqual(self.scripts(), set())
+
+    def test_nobody_else_and_not_without_the_switch(self):
+        text = "Only superadmins may upload such a theme"
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=False)
+        self.assert_refused(self.with_script(), text)
+
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+        Installation.objects.update(allows_theme_code=False)
+        self.assert_refused(self.with_script(), text)
+        Installation.objects.all().delete()
+        self.assert_refused(self.with_script(), text)
+
+    def test_a_script_in_another_place(self):
+        for name in ("sea.js", "templates/sea.js", "assets/sea.ts", "assets/sea.cjs"):
+            with self.subTest(name):
+                self.assert_refused(self.files() | {name: ""}, "belongs into the folder assets")
+
+    def test_the_studio_names_themes_with_scripts(self):
+        text = "Contains JavaScript"
+        self.upload(self.files())
+        self.choose("sea")
+        self.assertNotContains(self.client.get(SETTINGS), text)
+
+        # Once for the version that waits, before anybody takes it over.
+        self.upload(self.with_script())
+        self.assertContains(self.client.get(SETTINGS), text, count=1)
+        self.act("take_over_theme")
+        self.assertContains(self.client.get(SETTINGS), text, count=1)
+
+        self.upload(self.with_script(mark="two"))
+        self.assertContains(self.client.get(SETTINGS), text, count=2)
+
+
 class RefusalTest(UploadCase):
     def test_what_is_no_theme(self):
         self.assert_refused(SimpleUploadedFile("theme.zip", b"no zip"), "no ZIP file")
@@ -448,6 +536,15 @@ class TailwindTest(TailwindCase):
         with self.settings(TAILWIND_CLI_VERSION="4.0.1"):
             self.assert_refused(self.with_styles(self.START), "CLI is missing")
 
+    def test_the_classes_in_a_script_get_their_rules(self):
+        Installation.objects.update_or_create(pk=1, defaults={"allows_theme_code": True})
+        User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
+        files = self.with_styles(self.START)
+        files["assets/js/sea.js"] = 'document.body.classList.add("pt-[17px]")'
+
+        self.assertRedirects(self.upload(files), SETTINGS)
+        self.assertIn("padding-top:17px", self.styles())
+
     def test_the_download_holds_the_source_alone(self):
         self.upload(self.with_styles(self.START))
         response = self.client.get(reverse("download_theme", args=["ada", "sea"]))
@@ -469,7 +566,7 @@ class PluginTest(TailwindCase):
         User.objects.filter(pk=self.admin.pk).update(is_superuser=True)
 
     def allow(self, *, allows: bool = True) -> None:
-        Installation.objects.update_or_create(pk=1, defaults={"allows_theme_plugins": allows})
+        Installation.objects.update_or_create(pk=1, defaults={"allows_theme_code": allows})
 
     def with_plugin(self, code: str = CODE, rule: str = RULE, name: str = "wave.js"):
         files = self.with_styles(self.START + rule)
@@ -516,7 +613,6 @@ class PluginTest(TailwindCase):
         for name in ("wave.ts", "deep/wave.js", "wave.json"):
             with self.subTest(name):
                 self.assert_refused(self.with_plugin(name=name), name)
-        self.assert_refused(self.files() | {"assets/wave.js": self.CODE}, "no JavaScript")
 
     def test_errors(self):
         for code, text in (

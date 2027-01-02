@@ -45,16 +45,16 @@ class AdministrationCase(TestCase):
 
 
 class ThemesTest(AdministrationCase):
-    def test_the_switch_for_plugins(self):
-        self.assertFalse(Installation.present().allows_theme_plugins)
+    def test_the_switch_for_code(self):
+        self.assertFalse(Installation.present().allows_theme_code)
         self.assertNotContains(self.client.get(THEMES), " checked")
 
-        self.assertRedirects(self.client.post(THEMES, {"allows_theme_plugins": "on"}), THEMES)
-        self.assertTrue(Installation.present().allows_theme_plugins)
+        self.assertRedirects(self.client.post(THEMES, {"allows_theme_code": "on"}), THEMES)
+        self.assertTrue(Installation.present().allows_theme_code)
         self.assertContains(self.client.get(THEMES), " checked")
 
         self.client.post(THEMES)
-        self.assertFalse(Installation.present().allows_theme_plugins)
+        self.assertFalse(Installation.present().allows_theme_code)
         self.assertEqual(Installation.objects.count(), 1)
 
 

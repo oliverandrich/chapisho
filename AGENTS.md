@@ -80,7 +80,8 @@ Signals drop outdated pages. `update()` and `bulk_update()` send none, so call `
 Change mentions inside `dropping_pages()` or `dropping_entries()`.
 Never change a text, its images or a field that the search reads with `update()`, since `Entry.save()` also stores their use and the search index.
 
-**Themes.** A theme may come from anybody. It gets plain values from `theme_data.py`, never a model, and brings no JavaScript.
+**Themes.** A theme may come from anybody. It gets plain values from `theme_data.py`, never a model.
+Only superadmins may upload one with JavaScript or a plugin for Tailwind, since a script can act in a studio on the same host.
 The page of a post shows nothing about other posts, since their changes do not renew it. The box of a series is the exception.
 
 **Strangers.** Requests to addresses from strangers go through `outbound.request()`.

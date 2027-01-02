@@ -199,7 +199,7 @@ class VerificationForm(forms.ModelForm):
 class InstallationForm(forms.ModelForm):
     class Meta:
         model = Installation
-        fields = ("allows_theme_plugins",)
+        fields = ("allows_theme_code",)
 
 
 class FramesForm(forms.ModelForm):

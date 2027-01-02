@@ -38,6 +38,7 @@ nav = [
     "themes/texts.md",
     "themes/settings.md",
     "themes/styles.md",
+    "themes/javascript.md",
   ] },
   { "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"] },
   { "Reference" = [
@@ -148,6 +149,7 @@ full_output = "llms-full.txt"
   "themes/texts.md",
   "themes/settings.md",
   "themes/styles.md",
+  "themes/javascript.md",
 ]
 "Operate" = ["operate/settings.md", "operate/mail.md", "operate/backup.md", "operate/administration.md"]
 "Reference" = ["reference/addresses.md", "reference/ai-bots.md", "reference/privacy.md"]

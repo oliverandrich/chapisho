@@ -22,8 +22,7 @@ from chapisho import theme
 from chapisho.models import Site, UploadedTheme
 
 VERSION = re.compile(r"[0-9a-f]{32}")
-# The assets of a theme. Scripts are missing on purpose, since a blog may share its host with the
-# studio. docker/compose-complete.yaml sends the same headers.
+# The assets of a theme. docker/compose-complete.yaml sends the same headers.
 TYPES = {
     ".avif": "image/avif",
     ".css": "text/css; charset=utf-8",
@@ -31,6 +30,8 @@ TYPES = {
     ".ico": "image/x-icon",
     ".jpeg": "image/jpeg",
     ".jpg": "image/jpeg",
+    ".js": "text/javascript; charset=utf-8",
+    ".mjs": "text/javascript; charset=utf-8",
     ".png": "image/png",
     ".svg": "image/svg+xml",
     ".txt": "text/plain; charset=utf-8",

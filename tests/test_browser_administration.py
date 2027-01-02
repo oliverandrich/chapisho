@@ -59,19 +59,19 @@ class AdministrationTest(PasskeyBrowserTestCase):
         page.get_by_role("button", name="Run “Empty the trash” now").click()
         expect(page.get_by_text("starts in a moment")).to_be_visible()
 
-    def test_a_superadmin_admits_plugins_of_themes(self):
+    def test_a_superadmin_admits_code_in_themes(self):
         page = self.page
         self.sign_in(self.boss)
         page.goto(self.url("/studio/administration/accounts/"))
         page.get_by_role("link", name="Themes").click()
 
-        switch = page.get_by_role("checkbox", name="Themes may bring plugins")
+        switch = page.get_by_role("checkbox", name="Themes may bring code")
         for is_on in (True, False):
             with page.expect_response(lambda found: found.request.method == "POST"):
                 switch.set_checked(is_on)
             page.reload()
             expect(switch).to_be_checked(checked=is_on)
-            self.assertEqual(Installation.present().allows_theme_plugins, is_on)
+            self.assertEqual(Installation.present().allows_theme_code, is_on)
 
     def test_a_superadmin_reads_and_deletes_failures(self):
         for error in ("ValueError: sea", "KeyError: 'fog'"):

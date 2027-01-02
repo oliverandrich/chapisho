@@ -1870,13 +1870,15 @@ def avatar_path(avatar: Avatar, name: str) -> str:
 class Installation(models.Model):
     """The settings for all sites together, in one row."""
 
-    allows_theme_plugins = models.BooleanField(
-        _("Themes may bring plugins for Tailwind"),
+    allows_theme_code = models.BooleanField(
+        _("Themes may bring code"),
         default=False,
         help_text=_(
-            "A plugin is a program that runs on this server during the upload. It can read and"
-            " change everything that Chapisho can: all blogs, the accounts and the keys. Only"
-            " superadmins can upload such a theme. Choose only those whose code you trust."
+            "JavaScript runs in the browser of everybody who visits the blog. If the blog shares"
+            " its domain with the studio, it can do there what the person who is signed in may do."
+            " A plugin for Tailwind runs on this server during the upload, and can read and change"
+            " everything. Only superadmins can upload such a theme. Choose only those whose code"
+            " you trust."
         ),
     )
 

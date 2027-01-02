@@ -19,6 +19,8 @@ from django.core.exceptions import ValidationError
 from django.utils.translation import gettext as _
 from django_tailwind_cli.config import get_config
 
+from chapisho import theme
+
 # In the folder of theme.json, and what it becomes.
 SOURCE = "tailwind.css"
 RESULT = "assets/tailwind.css"
@@ -102,6 +104,11 @@ def compile_styles(folder: Path) -> None:
         shutil.copytree(folder / "templates", copy / "templates")
         if plugins.exists():
             shutil.copytree(plugins, copy / PLUGINS)
+        # A script may add classes too. Nothing runs here, since the CLI only searches the text.
+        for path in theme.scripts_of(folder):
+            place = copy / path.relative_to(folder)
+            place.parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(path, place)
         (copy / SOURCE).write_text(css, "utf-8")
         run(copy)
         result = copy / "result.css"

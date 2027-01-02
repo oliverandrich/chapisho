@@ -290,7 +290,14 @@ def themes_of(site: Site) -> list[dict[str, str | bool]]:
         *(theme.describe(name) | {"is_uploaded": False} for name in theme.names()),
         *(
             theme.describe(each.name, partial(site_themes.load, site))
-            | {"is_uploaded": True, "waiting": each.waiting}
+            | {
+                "is_uploaded": True,
+                "has_scripts": bool(theme.scripts_of(site_themes.folder_of(each.version))),
+                "waiting": each.waiting,
+                "has_waiting_scripts": bool(
+                    each.waiting and theme.scripts_of(site_themes.folder_of(each.waiting))
+                ),
+            }
             for each in uploads
         ),
     ]

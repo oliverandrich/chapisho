@@ -45,7 +45,7 @@ A theme can use the plugins `@tailwindcss/typography`, `@tailwindcss/forms` and 
 ??? note "Plugins of your own"
 
     A plugin is JavaScript that runs on the server.
-    Only superadmins can upload a theme with one, while **Themes** in the global administration allows it.
+    Only superadmins can upload a theme with one, while **Themes may bring code** is on in the global administration.
     Put the file into the folder `plugins` and load it with `@plugin "./plugins/name.js";`.
     It cannot load packages from npm.
 
@@ -257,6 +257,7 @@ body { background: var(--background); color: var(--text); }
 
 `light-dark()` takes the first colour for a light system and the second for a dark one.
 With Tailwind CSS, the variant `dark:` does the same.
+A button that lets readers choose needs [a script](javascript.md#a-switch-for-light-and-dark).
 
 ## Code
 

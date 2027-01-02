@@ -50,6 +50,8 @@ COLOR = re.compile(r"#[0-9a-f]{6}")
 TONES = ("light", "dark")
 # It lists the settings of a theme, which may have none.
 DECLARATION = "theme.json"
+# What a browser runs. Only superadmins may upload it, which theme_uploads.py checks.
+SCRIPTS = (".js", ".mjs")
 # A timeline holds the whole text of each post.
 MAX_POSTS_PER_PAGE = 50
 
@@ -351,11 +353,19 @@ def read_settings(path: Path) -> tuple[Setting, ...]:
     return tuple(settings_)
 
 
+def scripts_of(folder: Path) -> list[Path]:
+    """The JavaScript of the theme in `folder`. The name of a folder may look like a script too."""
+
+    files = (path for path in (folder / "assets").rglob("*") if path.is_file())
+    return [path for path in files if path.suffix.lower() in SCRIPTS]
+
+
 class Theme:
     def __init__(self, folder: Path, address: str = ""):
         self.folder = folder
         # Where the assets are. Those of Chapisho are static files.
         self.address = address
+        self.has_scripts = bool(scripts_of(folder))
         self.settings = read_settings(folder / DECLARATION)
         self.posts_per_page = read_posts_per_page(folder / DECLARATION)
         self.texts: dict[str, dict[str, str | dict[str, str]]] = {

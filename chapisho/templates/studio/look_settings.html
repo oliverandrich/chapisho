@@ -35,6 +35,7 @@
                         {# Two themes may have the same title, such as one made from the other. #}
                         <p class="font-medium">{{ theme.title }}{% if theme.is_uploaded %} <span class="text-sm font-normal text-muted">{{ theme.name }}</span>{% endif %}</p>
                         <p class="text-sm text-zinc-600 dark:text-zinc-400">{{ theme.description }}</p>
+                        {% if theme.has_scripts %}<p class="text-sm text-zinc-600 dark:text-zinc-400">{% translate "Contains JavaScript" %}</p>{% endif %}
                     </div>
                     {% if theme.name == site.theme %}
                         <span class="rounded-full bg-zinc-200 px-2.5 py-0.5 text-xs font-medium dark:bg-zinc-800">{% translate "In use" %}</span>
@@ -65,7 +66,7 @@
                     {% if theme.waiting %}
                         <form method="post" action="{% url 'take_over_theme' site.slug theme.name %}" class="flex basis-full flex-wrap items-center gap-x-4 gap-y-1 border-t border-zinc-200 pt-2 dark:border-zinc-800">
                             {% csrf_token %}
-                            <p class="basis-full text-sm sm:flex-1 sm:basis-0">{% translate "A new version waits. Readers do not see it yet." %}</p>
+                            <p class="basis-full text-sm sm:flex-1 sm:basis-0">{% translate "A new version waits. Readers do not see it yet." %}{% if theme.has_waiting_scripts %} <span class="block text-zinc-600 dark:text-zinc-400">{% translate "Contains JavaScript" %}</span>{% endif %}</p>
                             {% if has_domain %}<a href="{% url 'preview_waiting_theme' site.slug theme.name %}" target="_blank" class="button-link">{% translate "Preview" %}</a>{% endif %}
                             <button class="button-link">{% translate "Take over" %}</button>
                             <button formaction="{% url 'discard_theme' site.slug theme.name %}" class="button-link">{% translate "Discard" %}</button>

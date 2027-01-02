@@ -65,20 +65,15 @@ PICTURE = {
 type Files = dict[str, bytes]
 
 
-def store(site: Site, upload: UploadedFile, *, with_plugins: bool = False) -> UploadedTheme:
+def store(site: Site, upload: UploadedFile, *, with_code: bool = False) -> UploadedTheme:
     """The theme in the ZIP file. Raises ValidationError for one that does not work.
 
     A version of the theme that the blog uses now waits until somebody takes it over.
     """
 
     files = read_zip(upload)
-    plugins = [name for name in files if name.startswith(f"{theme_styles.PLUGINS}/")]
-    if plugins and not with_plugins:
-        text = _(
-            "The file %(name)s is a program that would run on the server. Only superadmins may"
-            " upload such a theme, once the global administration allows it."
-        )
-        raise ValidationError(text % {"name": plugins[0]})
+    if not with_code:
+        refuse_code(files)
 
     name = read_name(files)
     version = version_of(site, files)
@@ -99,6 +94,29 @@ def store(site: Site, upload: UploadedFile, *, with_plugins: bool = False) -> Up
                 found.save()
                 forget_images(present, name)
     return found
+
+
+def refuse_code(files: Files) -> None:
+    """Only superadmins may bring code.
+
+    A script could act in the studio for whoever is signed in, if the blog shares its domain.
+    With it, the admin of one blog could get at all the others.
+    """
+
+    for name in files:
+        if name.startswith(f"{theme_styles.PLUGINS}/"):
+            text = _(
+                "The file %(name)s is a program that would run on the server. Only superadmins may"
+                " upload such a theme, once the global administration allows it."
+            )
+        elif PurePosixPath(name).suffix.lower() in theme.SCRIPTS:
+            text = _(
+                "The file %(name)s is JavaScript. Only superadmins may upload such a theme, once"
+                " the global administration allows it."
+            )
+        else:
+            continue
+        raise ValidationError(text % {"name": name})
 
 
 def forget_images(site: Site, name: str) -> None:
@@ -211,7 +229,8 @@ def check_file(name: str) -> None:
             is_known = False
     if suffix in SCRIPTS and not is_known:
         raise ValidationError(
-            _("A theme may hold no JavaScript, but there is %(name)s.") % {"name": name}
+            _("JavaScript belongs into the folder assets and ends in .js or .mjs, unlike %(name)s.")
+            % {"name": name}
         )
     if not is_known or not all(PART.fullmatch(part) for part in parts):
         raise not_allowed(name)
@@ -466,8 +485,8 @@ def upload_theme(request: HttpRequest, access: Access) -> HttpResponse:
     form = UploadThemeForm(request.POST, request.FILES)
     if form.is_valid():
         try:
-            may_run = access.is_superadmin and Installation.present().allows_theme_plugins
-            found = store(access.site, form.cleaned_data["theme_file"], with_plugins=may_run)
+            may_run = access.is_superadmin and Installation.present().allows_theme_code
+            found = store(access.site, form.cleaned_data["theme_file"], with_code=may_run)
         except ValidationError as error:
             form.add_error("theme_file", error)
         else:

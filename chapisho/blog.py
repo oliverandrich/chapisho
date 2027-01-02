@@ -390,7 +390,7 @@ def copy_button(data: dict[str, Any]) -> Markup:
 
 def themed(
     site: Site, name: str, template: str, data: dict[str, Any], *, is_locked: bool = False
-) -> str:
+) -> tuple[str, theme.Theme]:
     found = site_themes.load(site, name)
     stored = site.theme_settings.get(name)
     values = found.values(stored)
@@ -402,11 +402,16 @@ def themed(
     if style := found.style(stored):
         # After the stylesheets of the theme, or it could not replace their values.
         data["content_for_head"] += Markup("{}{}</style>").format(THEME_STYLE, Markup(style))
-    return found.render(template, data)
+    return found.render(template, data), found
 
 
-def render(site: Site, template: str, data: dict[str, Any], *, is_locked: bool = False) -> str:
-    """The page in the theme of the site, or in the default theme if that one fails."""
+def render(
+    site: Site, template: str, data: dict[str, Any], *, is_locked: bool = False
+) -> tuple[str, theme.Theme]:
+    """The page in the theme of the site, or in the default theme if that one fails.
+
+    The second value is the theme that it has now.
+    """
 
     try:
         return themed(site, site.theme, template, data, is_locked=is_locked)
@@ -451,12 +456,13 @@ def blog_page(
             # Other sites cannot load the image.
             card = None
         data["content_for_head"] = head(request, template, data, feeds, card)
-        html = with_stylesheets(render(site, template, data, is_locked=is_locked))
+        html, shown_theme = render(site, template, data, is_locked=is_locked)
+        html = with_stylesheets(html)
 
     response = HttpResponse(html, status=status)
     # LocaleMiddleware would name the language that the browser asks for.
     response["Content-Language"] = site.language
-    return with_sources(request, response, html, data)
+    return with_sources(request, response, html, data, shown_theme)
 
 
 def menu_path(request: SiteRequest, template: str, data: dict[str, Any]) -> str:
@@ -498,16 +504,21 @@ def theme_stylesheets(site: Site) -> str:
 
     with localized(site):
         data = {"site": site_data(site), "content_for_head": Markup("")}
-        return stylesheets(render(site, "404", data))
+        html, _theme = render(site, "404", data)
+    return stylesheets(html)
 
 
 def with_sources(
-    request: SiteRequest, response: HttpResponse, html: str, data: dict[str, Any]
+    request: SiteRequest,
+    response: HttpResponse,
+    html: str,
+    data: dict[str, Any],
+    shown_theme: theme.Theme,
 ) -> HttpResponse:
     """Allow what the page needs, and nothing else.
 
-    These are the colors of the theme, the frames of servers, such as for PeerTube, and the CSS
-    and scripts of blocks for HTML.
+    These are the colors and the scripts of the theme, the frames of servers, such as for PeerTube,
+    and the CSS and scripts of blocks for HTML.
     """
 
     shown = [each["content"] for each in shown_entries(data)]
@@ -529,9 +540,12 @@ def with_sources(
         # A hash does not work for attributes. They reach no more than the element they are on.
         additions["style-src-attr"] = [CSP.UNSAFE_INLINE]
 
-    # Not every script of this host, since a theme may come from anybody. With htmx, it could send
-    # requests to a studio on the same host in the name of a reader who is signed in.
+    # Not every script of this host, since a theme without code may come from anybody. With htmx, it
+    # could send requests to a studio on the same host in the name of a reader who is signed in.
     scripts = [request.build_absolute_uri(static(name)) for name in SCRIPTS]
+    if shown_theme.address and shown_theme.has_scripts:
+        # The folder, since a script may import others. Only a superadmin can upload such a theme.
+        scripts.append(request.build_absolute_uri(shown_theme.address))
     return extend(request, response, additions, {"script-src": scripts})
 
 
