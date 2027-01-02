@@ -79,7 +79,7 @@ body,
 /* Links as in the app: ink with a pink underline. */
 .md-content .md-typeset a:not(.headerlink, .md-button, .md-content__button),
 .home p a:not(.button),
-.home li a,
+.home :is(li, dd) a,
 .home figcaption a {
   color: var(--ink);
   text-decoration: underline;
@@ -89,7 +89,7 @@ body,
 }
 .md-content .md-typeset a:not(.headerlink, .md-button, .md-content__button):hover,
 .home p a:not(.button):hover,
-.home li a:hover,
+.home :is(li, dd) a:hover,
 .home figcaption a:hover {
   color: var(--signal-strong);
 }
@@ -171,8 +171,9 @@ body:has(.home) .md-main__inner {
   letter-spacing: -0.03em;
   text-wrap: balance;
 }
+/* Each of its three lines fits into one. */
 .home h1 {
-  font-size: clamp(44px, 6.6vw, 84px);
+  font-size: min(10.8vw, 64px);
   font-weight: 700;
   line-height: 1.02;
   letter-spacing: -0.04em;
@@ -307,14 +308,69 @@ body:has(.home) .md-main__inner {
   padding: 20px 0;
   border-bottom: 1px solid var(--line);
 }
-.home .matrix small {
-  display: block;
-  font-size: 15px;
-  font-weight: 400;
-  color: var(--muted);
-}
 .home .matrix + .text {
   margin-top: 32px;
+}
+
+/* The reasons for Chapisho, see tabs.js. */
+.home .tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px clamp(20px, 4vw, 48px);
+  margin-bottom: clamp(28px, 3vw, 40px);
+  border-bottom: 1px solid var(--line);
+}
+.home .tabs[hidden] {
+  display: none;
+}
+.home .tabs button {
+  margin-bottom: -1px;
+  padding: 0 0 14px;
+  border-bottom: 4px solid transparent;
+  font-size: clamp(18px, 2.4vw, 28px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: var(--muted);
+  cursor: pointer;
+}
+.home .tabs button:hover {
+  color: var(--ink);
+}
+.home .tabs [aria-selected="true"] {
+  border-color: var(--signal);
+  color: var(--ink);
+}
+/* The tabs already name the reasons, and each of them should fit on a screen. */
+.home .reasons h2 {
+  font-size: clamp(28px, 3vw, 36px);
+}
+.home .reasons .text {
+  max-width: none;
+}
+.home .reasons .text p {
+  max-width: 600px;
+}
+.home .reasons :is(.blogs, .matrix, .facts) {
+  margin-top: 32px;
+}
+@media (min-width: 980px) {
+  .home .reasons .text {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 48px;
+  }
+  .home .reasons h2 {
+    grid-column: 1 / -1;
+  }
+}
+/* A link to a reason leaves the tabs above it visible. */
+.home .reasons > [id] {
+  scroll-margin-top: 180px;
+}
+/* They stand below each other only without the script. */
+.home .tabs[hidden] ~ div + div {
+  margin-top: 96px;
 }
 
 /* The speed of each system. Only the own bar has the strong color. */
@@ -457,6 +513,9 @@ body:has(.home) .md-main__inner {
   }
 }
 @media (min-width: 980px) {
+  .home h1 {
+    font-size: min(5.2vw, 66px);
+  }
   .home .hero-grid {
     grid-template-columns: 6fr 7fr;
     align-items: center;
@@ -722,10 +781,6 @@ dialog.trailer::backdrop {
 .home .blogs b {
   margin-right: 8px;
   color: var(--ink);
-}
-.home .switcher {
-  justify-self: center;
-  width: min(320px, 100%);
 }
 @media (min-width: 720px) {
   .home .blogs {

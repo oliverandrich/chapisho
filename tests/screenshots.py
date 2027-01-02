@@ -1141,19 +1141,13 @@ class Screenshots(BrowserTestCase):
         self.shoot(page, "editor")
 
     def test_blogs(self):
-        """Three blogs of one installation, and the menu of the studio that lists them."""
+        """Three blogs of one installation."""
 
         self.fill_blogs()
         reader = self.new_page(viewport=CARD, device_scale_factor=2)
         for slug in ("robin", "yard", "tide"):
             reader.goto(self.blog(slug=slug))
             self.shoot(reader, f"blog-{slug}")
-
-        page = self.studio(ViewportSize(width=1200, height=750))
-        page.goto(f"{self.live_server_url}/studio/sites/yard/")
-        page.locator("#site-switcher").click()
-        expect(page.locator("#sites")).to_be_visible()
-        self.shoot(page, "blogs", FloatRect(x=0, y=0, width=256, height=288))
 
     def test_blog(self):
         self.add_reactions()

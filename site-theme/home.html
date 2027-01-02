@@ -10,15 +10,17 @@
 
 {# Each section with its icon and the words that find it in the slash menu. #}
 {% set sections = [
-  ("speed", "How fast it is", "gauge", "speed performance benchmark requests minute wordpress ghost cache"),
+  ("speed", "How fast?", "gauge", "speed performance benchmark requests minute wordpress ghost cache"),
+  ("secure", "How secure?", "shield-check", "security passkeys password tailscale tailnet sign-in static files"),
+  ("blogs", "All your blogs", "layers", "blogs sites domains multisite team roles authors"),
   ("why", "Why not WordPress or Ghost?", "circle-help", "wordpress ghost alternative plugins compare switch import"),
-  ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
+  ("features", "What it does", "layout-grid", "features editor search series themes"),
   ("static", "Static pages", "file-check", "static site generator files fast wordpress hugo jekyll caddy"),
   ("write", "Drafts and versions", "history", "writing editor rewrite compare update"),
   ("kinds", "Articles, notes, photos, links", "shapes", "post kinds phone"),
   ("themes", "Themes", "paintbrush", "design look tailwind liquid"),
   ("replies", "Replies", "messages-square", "mastodon webmentions fediverse reactions"),
-  ("privacy", "Privacy and security", "lock", "cookies tracking passkeys embeds ai bots"),
+  ("privacy", "Privacy", "lock", "cookies tracking embeds ai bots"),
   ("run", "Run it on your own server", "server", "install docker postgresql caddy"),
 ] %}
 
@@ -46,12 +48,12 @@
 {# Checked against the documentation of WordPress and Ghost 6 in January 2027. #}
 {% set marks = {"yes": "check", "partly": "plug", "no": "minus"} %}
 {% set comparison = [
-  ("Secure", "Sign-in with a passkey", [("yes", "Always"), ("partly", "Plugin"), ("no", "Password and code by email")]),
-  ("Multisite", "Several blogs in one installation", [("yes", "Yes"), ("yes", "Yes, with Multisite"), ("no", "No")]),
-  ("Replies from Mastodon below a post", "", [("yes", "Yes"), ("partly", "Plugin"), ("no", "Only in the admin area")]),
-  ("Comments without another account", "", [("no", "No"), ("yes", "Yes"), ("no", "Only for members")]),
-  ("Newsletters and paid memberships", "", [("no", "No"), ("partly", "Plugin"), ("yes", "Yes")]),
-  ("Shop, forum and much more", "", [("no", "No"), ("partly", "Plugin"), ("no", "Integrations")]),
+  ("Sign-in with a passkey", [("yes", "Always"), ("partly", "Plugin"), ("no", "Password and code by email")]),
+  ("Several blogs in one installation", [("yes", "Yes"), ("yes", "Yes, with Multisite"), ("no", "No")]),
+  ("Replies from Mastodon below a post", [("yes", "Yes"), ("partly", "Plugin"), ("no", "Only in the admin area")]),
+  ("Comments without another account", [("no", "No"), ("yes", "Yes"), ("no", "Only for members")]),
+  ("Newsletters and paid memberships", [("no", "No"), ("partly", "Plugin"), ("yes", "Yes")]),
+  ("Shop, forum and much more", [("no", "No"), ("partly", "Plugin"), ("no", "Integrations")]),
 ] %}
 
 {% block htmltitle %}
@@ -67,8 +69,8 @@
     <div class="inks" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap hero-grid">
       <div>
-        <h1>A blog engine.<br>Fast, secure, <span class="end">multisite<span class="dot" aria-hidden="true"></span></span></h1>
-        <p class="lead">Write in the browser and run all your blogs from one installation on your own server.</p>
+        <h1>A blog engine.<br>Faster. Secure.<br>For all your <span class="end">blogs<span class="dot" aria-hidden="true"></span></span></h1>
+        <p class="lead">Write in the browser, on your own server. One installation is enough.</p>
         <p class="actions">
           <a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a>
           <a class="button" href="{{ 'guide/'|url }}">Read the guide</a>
@@ -84,75 +86,91 @@
     </div>
   </section>
 
-  <section id="speed">
-    <div class="wrap">
-      <div class="text">
-        <h2>How fast it is</h2>
-        <p>Caddy serves your pages as finished files, already compressed. This is how many pages per minute each system served on the same computer.</p>
-      </div>
-      <dl class="bars">
-        {% for name, detail, value, shown in speeds %}
-          <div{% if loop.first %} class="own"{% endif %}>
-            <dt>{{ name }}{% if detail %} <small>{{ detail }}</small>{% endif %}</dt>
-            <dd><i style="--share: {{ value / speeds[0][2] }}"></i>{{ shown }}</dd>
-          </div>
+  <section>
+    <div class="wrap reasons">
+      {# tabs.js shows one of them at a time, in the words of the headline. #}
+      <div class="tabs" role="tablist" aria-label="Why Chapisho" hidden>
+        {% for id, title in [("speed", "Faster"), ("secure", "Secure"), ("blogs", "All your blogs"), ("why", "Why not WordPress?")] %}
+          <button type="button" role="tab" id="tab-{{ id }}" aria-controls="{{ id }}">{{ title }}</button>
         {% endfor %}
-      </dl>
-      <p class="source">Each system served the same short post on four CPU threads. <a href="{{ 'reference/speed/'|url }}">How we measured</a></p>
-    </div>
-  </section>
-
-  <section id="why">
-    <div class="wrap">
-      <div class="text">
-        <h2>Why not WordPress or Ghost?</h2>
-        <p>WordPress can become almost any website, with the right plugins. Chapisho is only for blogs, and it brings what a blog needs: feeds, versions, Mastodon and webmentions.</p>
       </div>
-      {# Browsers drop the meaning of a table whose rows are a grid, as on a phone, so it is repeated. #}
-      <table class="matrix" role="table">
-        <thead role="rowgroup">
-          <tr role="row"><td role="cell"></td>{% for name in ["Chapisho", "WordPress", "Ghost"] %}<th role="columnheader" scope="col">{{ name }}</th>{% endfor %}</tr>
-        </thead>
-        <tbody role="rowgroup">
-          {% for title, detail, cells in comparison %}
-            <tr role="row">
-              <th role="rowheader" scope="row">{{ title }}{% if detail %} <small>{{ detail }}</small>{% endif %}</th>
-              {% for mark, words in cells %}
-                <td role="cell" class="{{ mark }}">{% include ".icons/lucide/" ~ marks[mark] ~ ".svg" %}<span>{{ words }}</span></td>
-              {% endfor %}
-            </tr>
+      <div id="speed">
+        <div class="text">
+          <h2>How fast?</h2>
+          <p>Caddy serves your pages as finished files, already compressed. This is how many pages per minute each system served on the same computer.</p>
+        </div>
+        <dl class="bars">
+          {% for name, detail, value, shown in speeds %}
+            <div{% if loop.first %} class="own"{% endif %}>
+              <dt>{{ name }}{% if detail %} <small>{{ detail }}</small>{% endif %}</dt>
+              <dd><i style="--share: {{ value / speeds[0][2] }}"></i>{{ shown }}</dd>
+            </div>
           {% endfor %}
-        </tbody>
-      </table>
-      <div class="text">
-        <p><strong>Coming from Ghost?</strong> Chapisho runs several blogs in one installation, and it <a href="{{ 'guide/import/'|url }}">imports your posts, pages and images</a>. If you live from newsletters and paid memberships, stay with Ghost.</p>
-        <p><strong>Do you need a shop, a forum or a certain plugin?</strong> Then WordPress is the better choice.</p>
+        </dl>
+        <p class="source">Each system served the same short post on four CPU threads. <a href="{{ 'reference/speed/'|url }}">How we measured</a></p>
+      </div>
+      <div id="secure">
+        <div class="text">
+          <h2>How secure?</h2>
+          <p>Attackers look for passwords, for public admin pages and for code that runs on every request.</p>
+        </div>
+        <dl class="facts">
+          <div><dt>No passwords to steal</dt><dd>You and your team sign in with passkeys. They only work on the address of your own installation, so a fake sign-in page gets nothing.</dd></div>
+          <div><dt>A private admin area</dt><dd>You write and change settings in the studio. You can put it on your Tailscale network, so that only your devices reach it. Everybody can still read your blogs. <a href="{{ 'install/tailscale/'|url }}">How to set it up</a></dd></div>
+          <div><dt>Files instead of code</dt><dd>Caddy serves most pages as finished files. Chapisho itself only answers what needs it, such as the search.</dd></div>
+        </dl>
+      </div>
+      <div id="blogs">
+        <div class="text">
+          <h2>One installation. All your blogs.</h2>
+          <p>Your personal blog, the news of your company and your photos: each has its own domain, language, theme and team. You only have to manage a single deployment.</p>
+          <p>With a single account, you can fulfil different roles in each blog. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins manage the blog and invite the others.</p>
+        </div>
+        <div class="blogs">
+          {% for name, kind, domain, title in [
+            ("robin", "Personal", "robinvale.example", "Robin Vale, a personal blog with short notes and articles"),
+            ("yard", "Company", "boatyard.example", "Vale Boatyard, the blog of a company with a picture of a wooden boat"),
+            ("tide", "Photos", "lowtide.example", "Low Tide, a blog with a grid of photos"),
+          ] %}
+            <figure>
+              {{ shot("blog-" ~ name, title, 960, 1120) }}
+              <figcaption><b>{{ kind }}</b> {{ domain }}</figcaption>
+            </figure>
+          {% endfor %}
+        </div>
+      </div>
+      <div id="why">
+        <div class="text">
+          <h2>Why not WordPress or Ghost?</h2>
+          <p>WordPress can become almost any website, with the right plugins. Chapisho is only for blogs, and it brings what a blog needs: feeds, versions, Mastodon and webmentions.</p>
+        </div>
+        {# Browsers drop the meaning of a table whose rows are a grid, as on a phone, so it is repeated. #}
+        <table class="matrix" role="table">
+          <thead role="rowgroup">
+            <tr role="row"><td role="cell"></td>{% for name in ["Chapisho", "WordPress", "Ghost"] %}<th role="columnheader" scope="col">{{ name }}</th>{% endfor %}</tr>
+          </thead>
+          <tbody role="rowgroup">
+            {% for title, cells in comparison %}
+              <tr role="row">
+                <th role="rowheader" scope="row">{{ title }}</th>
+                {% for mark, words in cells %}
+                  <td role="cell" class="{{ mark }}">{% include ".icons/lucide/" ~ marks[mark] ~ ".svg" %}<span>{{ words }}</span></td>
+                {% endfor %}
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+        <div class="text">
+          <p><strong>Coming from Ghost?</strong> Chapisho runs several blogs in one installation, and it <a href="{{ 'guide/import/'|url }}">imports your posts, pages and images</a>. If you live from newsletters and paid memberships, stay with Ghost.</p>
+          <p><strong>Do you need a shop, a forum or a certain plugin?</strong> Then WordPress is the better choice.</p>
+        </div>
       </div>
     </div>
   </section>
 
   <section id="features">
-    <div class="wrap split">
-      <div class="text">
-        <h2>One installation. All your blogs.</h2>
-        <p>Your personal blog, the news of your company and your photos: each has its own domain, language, theme and team. You only have to manage a single deployment.</p>
-        <p>With a single account, you can fulfil different roles in each blog. Contributors submit drafts, authors publish their own posts, editors look after everything, and admins manage the blog and invite the others.</p>
-      </div>
-      <div class="switcher">
-        {{ shot("blogs", "The menu of the studio with three blogs: Low Tide, Robin Vale and Vale Boatyard", 512, 576) }}
-      </div>
-    </div>
-    <div class="wrap blogs">
-      {% for name, kind, domain, title in [
-        ("robin", "Personal", "robinvale.example", "Robin Vale, a personal blog with short notes and articles"),
-        ("yard", "Company", "boatyard.example", "Vale Boatyard, the blog of a company with a picture of a wooden boat"),
-        ("tide", "Photos", "lowtide.example", "Low Tide, a blog with a grid of photos"),
-      ] %}
-        <figure>
-          {{ shot("blog-" ~ name, title, 960, 1120) }}
-          <figcaption><b>{{ kind }}</b> {{ domain }}</figcaption>
-        </figure>
-      {% endfor %}
+    <div class="wrap">
+      <h2>What it does</h2>
     </div>
     <ul class="wrap features">
       {% for icon, title, text in abilities %}
@@ -243,7 +261,7 @@
   <section id="privacy">
     <div class="wrap">
       <div class="text">
-        <h2>Privacy and security</h2>
+        <h2>Privacy</h2>
         <p>Your blog sets no cookies for tracking and loads nothing from other servers until a reader asks for it. This is true for the themes that come with Chapisho.</p>
       </div>
       <dl class="facts">
@@ -251,7 +269,6 @@
         <div><dt>Videos</dt><dd>YouTube and PeerTube videos show a preview image from your server. The player loads after a click.</dd></div>
         <div><dt>Other embeds</dt><dd>Maps and charts also wait for a click, unless you turn that off.</dd></div>
         <div><dt>Posts from Mastodon, Bluesky and X</dt><dd>They appear as cards with text and images stored on your server.</dd></div>
-        <div><dt>Sign-in</dt><dd>You and your team sign in with passkeys, so there are no passwords to steal.</dd></div>
         <div><dt>AI bots</dt><dd>You decide for each blog whether to ignore them, block them or offer them Markdown.</dd></div>
       </dl>
     </div>
