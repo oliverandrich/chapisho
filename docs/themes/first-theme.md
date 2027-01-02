@@ -309,6 +309,8 @@ input, button { padding: 0.4rem 0.75rem; font: inherit; }
 figure { margin: 1.5rem 0; }
 pre { overflow-x: auto; padding: 0.75rem; border: 1px solid; }
 .infobox, .series { margin: 1.5rem 0; padding: 0 1rem; border: 1px solid; }
+.table { overflow-x: auto; }
+.table :is(th, td) { padding: 0.4rem 0.75rem; border-bottom: 1px solid; }
 .video iframe { width: 100%; height: auto; aspect-ratio: 16 / 9; border: 0; }
 ```
 

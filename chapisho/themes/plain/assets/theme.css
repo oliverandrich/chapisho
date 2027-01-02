@@ -63,6 +63,10 @@ blockquote > :last-child { margin-bottom: 0; }
 .quote > blockquote { margin: 0; border: 0; padding: 0; }
 .quote > figcaption { margin-top: 0.5rem; }
 .quote > figcaption::before { content: "— "; }
+.table { overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; font-size: 0.9rem; overflow-wrap: normal; }
+.table :is(th, td) { border-bottom: 1px solid; padding: 0.4rem 0.75rem; vertical-align: top; }
+.table th:not([align]) { text-align: left; }
 .infobox { margin-block: 1.5rem; border: 1px solid; padding: 0 1rem; }
 .infobox h3 { margin-bottom: 0.3rem; font-size: 1.12em; }
 .infobox h3 + * { margin-top: 0; }
@@ -71,10 +75,10 @@ blockquote > :last-child { margin-bottom: 0; }
 .series p a, .series [aria-current] { font-weight: bold; }
 .parts p { margin: 0; }
 @media (min-width: 40rem) {
-  :is(.infobox, .series).left { float: left; width: 15rem; margin: 0.4rem 1.5rem 1rem 0; }
-  :is(.infobox, .series).right { float: right; width: 15rem; margin: 0.4rem 0 1rem 1.5rem; }
+  :is(.infobox, .series, .table).left { float: left; width: 15rem; margin: 0.4rem 1.5rem 1rem 0; }
+  :is(.infobox, .series, .table).right { float: right; width: 15rem; margin: 0.4rem 0 1rem 1.5rem; }
   /* As wide as the space beside the box, so that their markers and lines stand there too. */
-  :is(.infobox, .series).left ~ :is(ul, ol, blockquote, .quote) { display: flow-root; }
+  :is(.infobox, .series, .table).left ~ :is(ul, ol, blockquote, .quote) { display: flow-root; }
 }
 /* No flow-root, which would keep the margins of the first and last block inside. */
 .e-content::after { display: block; clear: both; content: ""; }

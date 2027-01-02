@@ -50,6 +50,47 @@ class FragmentTest(SimpleTestCase):
             with self.subTest(html=html):
                 self.check(html, expected)
 
+    def test_a_table(self):
+        html = (
+            '<table><thead><tr><th scope="col"></th><th scope="col" align="right">B</th></tr>'
+            '</thead><tbody><tr><th scope="row">a</th><td align="right"><em>1</em><br>2</td></tr>'
+            "</tbody></table>"
+        )
+        self.check(html, f'<figure class="table">{html}</figure>')
+        # Markdown writes the alignment as a style.
+        self.check(
+            '<table>\n<tr>\n<th>A</th></tr><tr><td style="text-align: right;">1</td></tr>'
+            "\n</table>",
+            '<figure class="table"><table><thead><tr><th scope="col">A</th></tr></thead>'
+            '<tbody><tr><td align="right">1</td></tr></tbody></table></figure>',
+        )
+
+    def test_the_first_row_after_the_columns_is_the_header(self):
+        self.check(
+            '<table><colgroup><col><col width="9"></colgroup><tr><th>A</th><th>B</th></tr></table>',
+            '<figure class="table"><table><thead><tr><th scope="col">A</th>'
+            '<th scope="col">B</th></tr></thead></table></figure>',
+        )
+
+    def test_a_table_that_the_editor_has_no_block_for(self):
+        for inside in (
+            '<td colspan="2">a</td>',
+            '<td rowspan="2">a</td>',
+            '<td><img src="/a.jpg">a</td>',
+            "<td>a<ul><li>b</li></ul></td>",
+        ):
+            with self.subTest(inside=inside):
+                html = f"<table><tr>{inside}</tr></table>"
+                self.assertFalse(fragments.is_table(html))
+                # Its words stay.
+                self.assertIn("a", fragments.read(html)[0]["children"][0]["text"])
+
+    def test_no_table_inside_of_a_quote(self):
+        self.check(
+            "<blockquote><table><tr><td>a</td><td>b</td></tr></table></blockquote>",
+            "<blockquote><p>a</p><p>b</p></blockquote>",
+        )
+
     def test_words(self):
         self.assertEqual(
             fragments.words('Photo by <a href="https://a.example">Ada</a> &amp;<br>Bob'),

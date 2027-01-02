@@ -4,6 +4,7 @@ import {
     $getSelection,
     $isParagraphNode,
     $isRangeSelection,
+    $isTableNode,
     COMMAND_PRIORITY_CRITICAL,
     KEY_ARROW_DOWN_COMMAND,
     KEY_ARROW_UP_COMMAND,
@@ -28,11 +29,17 @@ function $placeOf(line) {
     const container = $containerAround(line);
     if (!container) return "text";
     if ($isInfobox(container)) return "box";
+    if ($isTableNode(container)) return "cell";
     return $isQuoteSource(container.getLastChild()) ? "sourced quote" : "quote";
 }
 
+// The look of the menu with two columns, and the pixels that it needs beside the start of the line.
+const COLUMNS = ["columns-2", "gap-1", "w-130"];
+const COLUMNS_WIDTH = 540;
+
 /** The slash menu and the plus button that opens it. Each item names its `places`,
- * which are "text", "box", "quote" and "sourced quote". Without them it is for the text. */
+ * which are "text", "box", "quote" and "sourced quote". Without them it is for the text.
+ * The cell of a table takes no blocks. */
 export function registerMenu(editor, shell, items) {
     const list = el("div", {
         className: "popup absolute z-10 w-68 overflow-y-auto rounded-xl p-1",
@@ -138,7 +145,13 @@ export function registerMenu(editor, shell, items) {
             shellBox = shell.getBoundingClientRect();
         // Without the limit from the last time, to measure the full height.
         list.style.maxHeight = "";
-        const { isAbove, room } = roomFor(list.offsetHeight, box);
+        list.classList.remove(...COLUMNS);
+        let { isAbove, room } = roomFor(list.offsetHeight, box);
+        // In the middle of a low window, all blocks fit only side by side.
+        if (room < list.offsetHeight && innerWidth - box.left > COLUMNS_WIDTH) {
+            list.classList.add(...COLUMNS);
+            ({ isAbove, room } = roomFor(list.offsetHeight, box));
+        }
         list.style.maxHeight = `${Math.max(room, 120)}px`;
         const top = isAbove ? box.top - list.offsetHeight - 8 : box.bottom + 8;
         list.style.left = `${box.left - shellBox.left}px`;
@@ -183,7 +196,7 @@ export function registerMenu(editor, shell, items) {
         if (line?.key !== lineKey || !line?.text.startsWith("/")) dismissed = null;
         lineKey = line?.key ?? null;
 
-        plus.hidden = !line || line.text !== "" || !editor.isEditable();
+        plus.hidden = !line || line.text !== "" || line.place === "cell" || !editor.isEditable();
         if (!plus.hidden) placePlus(element);
 
         const query = line?.text.match(/^\/([^\s/]*(?: [^\s/]+)?)$/)?.[1];

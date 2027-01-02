@@ -12,7 +12,7 @@ import unicodedata
 from collections.abc import Callable, Iterator, Mapping, Sequence
 from dataclasses import dataclass, replace
 from datetime import datetime
-from itertools import groupby
+from itertools import groupby, takewhile
 from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
@@ -51,6 +51,11 @@ SIZES = {
 
 # The classes of a box. A theme lets the text flow around one at a side.
 POSITIONS = {"regular", "left", "right"}
+
+# The classes of a table, which may also be as wide as an image.
+PLACES = POSITIONS | {"wide"}
+# Bits of Lexical for a cell in the row or in the column with the headers.
+HEADER_ROW, HEADER_COLUMN = 1, 2
 
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 AVATAR_SIZES = "44px"
@@ -259,6 +264,14 @@ def read_position(node: dict) -> str:
     return position
 
 
+def own_state(node: dict, name: str) -> str:
+    """What the editor adds to a node of Lexical, which has no field for it."""
+
+    state = node.get("$")
+    value = state.get(name) if isinstance(state, dict) else None
+    return value if isinstance(value, str) else ""
+
+
 def sized(name: str, size: str) -> str:
     """The classes of a figure or a box. The regular size or position has none of its own."""
 
@@ -390,6 +403,7 @@ class Renderer:
             "social-post": self.social_post,
             "infobox": self.infobox,
             "series": self.series_box,
+            "table": self.table,
         }
         self.inlines: dict[str, Callable[[dict, int], SafeString]] = {
             "text": self.text,
@@ -502,9 +516,7 @@ class Renderer:
 
     def code(self, node: dict, depth: int) -> SafeString:
         code = code_text(node)
-        # Lexical keeps what the editor adds to its own nodes under this name.
-        state = node.get("$")
-        is_wide = isinstance(state, dict) and state.get("size") == "wide"
+        is_wide = own_state(node, "size") == "wide"
         classes = mark_safe(' class="wide"' if is_wide else "")
 
         language = node.get("language")
@@ -538,6 +550,43 @@ class Renderer:
         if tag == "ol" and start != 1:
             return format_html('<ol start="{}">{}</ol>', str(start), html)
         return element(tag, html)
+
+    def table(self, node: dict, depth: int) -> SafeString:
+        rows = self.parts(node, "tablerow")
+        place = own_state(node, "place")
+        # Only the first rows can stand in the head.
+        head = list(takewhile(is_header_row, rows))
+        html = join(
+            element(tag, join(self.table_row(row, depth) for row in group))
+            for tag, group in (("thead", head), ("tbody", rows[len(head) :]))
+            if group
+        )
+        if not strip_tags(html).strip():
+            return mark_safe("")
+        return self.figure(
+            sized("table", place if place in PLACES else "regular"), element("table", html), ""
+        )
+
+    def table_row(self, row: dict, depth: int) -> SafeString:
+        return element("tr", join(self.cell(cell, depth) for cell in self.parts(row, "tablecell")))
+
+    def cell(self, node: dict, depth: int) -> SafeString:
+        header, align = read(node, "headerState", int, 0), own_state(node, "align")
+        attributes = mark_safe("")
+        if header:
+            scope = "col" if header & HEADER_ROW else "row"
+            attributes = format_html(' scope="{}"', scope)
+        if align in {"center", "right"}:
+            # Works in feed readers too, which drop classes, and in themes without a rule for it.
+            attributes += format_html(' align="{}"', align)
+        tag = mark_safe("th" if header else "td")
+        return format_html("<{}{}>{}</{}>", tag, attributes, self.inline(node, depth), tag)
+
+    def parts(self, node: dict, kind: str) -> list[dict]:
+        found = children(node)
+        if any(child.get("type") != kind for child in found):
+            raise ContentError(f"Unexpected node in a {node.get('type')}.")
+        return found
 
     def picture(
         self, node: dict, sizes: str, *, is_described: bool = True, name: str = "image"
@@ -838,6 +887,10 @@ def folded(summary: str, content: SafeString) -> SafeString:
     return format_html("<details><summary>{}</summary>{}</details>", summary, content)
 
 
+def is_header_row(row: dict) -> bool:
+    return all(read(cell, "headerState", int, 0) & HEADER_ROW for cell in children(row))
+
+
 def gallery_items(node: dict) -> list[dict]:
     items = read(node, "images", list, [])
     if not all(isinstance(item, dict) for item in items):
@@ -952,7 +1005,7 @@ def rendered_blocks(content: Any, pictures: Mapping[int, Picture]) -> Iterator[R
         elif kind == "series":
             # The studio shows no position either.
             key += read_position(node)
-        is_text = kind == "infobox" or (kind in renderer.text_blocks and kind != "code")
+        is_text = kind in {"infobox", "table"} or (kind in renderer.text_blocks and kind != "code")
         yield RenderedBlock(html, is_text, key, bool(lost))
 
 
@@ -1120,10 +1173,10 @@ UNSPACED = re.compile("[\u3040-\u30ff\u3400-\u9fff]")
 DIAGRAM = re.compile(r"""<figure class="diagram[^>]*>.*?</figure>""", re.DOTALL)
 CAPTION = re.compile(r"<figcaption>.*?</figcaption>", re.DOTALL)
 SERIES = re.compile(r"""<(nav|p) class="series(?: left| right)?".*?</\1>""", re.DOTALL)
-# A heading, a video, whose text is its title, a card for another page, the post of somebody else,
-# or a box beside the text.
+# A heading, a table, a video, whose text is its title, a card for another page, the post of
+# somebody else, or a box beside the text.
 NO_SENTENCE = re.compile(
-    r"""<(h[2-6])>.*?</\1>|<figure class="(?:video|bookmark|social-post)[^>]*>.*?</figure>"""
+    r"""<(h[2-6])>.*?</\1>|<figure class="(?:table|video|bookmark|social-post)[^>]*>.*?</figure>"""
     r"""|<aside .*?</aside>""",
     re.DOTALL,
 )

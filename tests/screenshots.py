@@ -55,6 +55,7 @@ from chapisho.tasks import StaleTaskError
 from chapisho.versions import record
 from tests.browser import BrowserTestCase
 from tests.entries import make_entry, update_draft
+from tests.test_table import ROW, cell, table
 from tests.test_content import document, node, paragraph, text
 from tests.test_theme_docs import first_theme
 from tests.test_theme_uploads import zipped
@@ -481,10 +482,9 @@ class Screenshots(BrowserTestCase):
             "flowchart LR\n    A[Bell] --> B{Fog?}\n    B -->|No| C[Ferry]\n    B -->|Yes| D[Tea]"
         )
         html = (
-            "<style>\n  th, td { padding: 4px 24px 4px 0; text-align: left }\n</style>\n"
-            "<table>\n  <tr><th>Tide</th><th>Time</th></tr>\n"
-            "  <tr><td>High</td><td>06:12</td></tr>\n"
-            "  <tr><td>Low</td><td>12:25</td></tr>\n</table>"
+            "<style>\n  progress { width: 100%; accent-color: teal }\n</style>\n"
+            "<p>Money for the new bell: 340 of 500 euros</p>\n"
+            '<progress value="340" max="500"></progress>'
         )
         return {
             "image": {
@@ -539,6 +539,15 @@ class Screenshots(BrowserTestCase):
             "list": points("ul", "A torch", "Good shoes", "Something warm to drink"),
             "numbered-list": points(
                 "ol", "Ring the bell twice.", "Wait on the left.", "Pay on the boat."
+            ),
+            "table": table(
+                [
+                    cell("Tide", header=ROW),
+                    cell("Time", header=ROW),
+                    cell("Metres", header=ROW, align="right"),
+                ],
+                [cell("High"), cell("06:12"), cell("3.4", align="right")],
+                [cell("Low"), cell("12:25"), cell("0.6", align="right")],
             ),
             "code": node("code", *lines, language="python"),
             "diagram": {"type": "diagram", "code": mermaid, "caption": "How the ferry decides"},

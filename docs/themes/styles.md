@@ -63,6 +63,7 @@ A class tells what a block is:
 | `quote` | A quote with a source, a `figure` around the `blockquote` |
 | `infobox` | An info box |
 | `series` | The box with the parts of a series |
+| `table` | A table, in a `figure` |
 | `bookmark` | A link card |
 | `video` | A video or the frame of another site |
 | `social-post` | The card of a post from another network |
@@ -76,7 +77,7 @@ A second class tells where a block stands:
 | --- | --- |
 | `wide` | Wider than the text |
 | `full` | As wide as the window |
-| `left`, `right` | An info box or the box of a series beside the text |
+| `left`, `right` | An info box, a table or the box of a series beside the text |
 
 For a box beside the text, use `float`.
 It has no effect inside a grid, so do not make the element around the content one.
@@ -156,18 +157,46 @@ A box beside the text needs some room, so move it there only on a wide screen:
 
 ```css
 @media (min-width: 40rem) {
-  :is(.infobox, .series).left {
+  :is(.infobox, .series, .table).left {
     float: left;
     width: 15rem;
     margin: 0.4rem 1.5rem 1rem 0;
   }
-  :is(.infobox, .series).right {
+  :is(.infobox, .series, .table).right {
     float: right;
     width: 15rem;
     margin: 0.4rem 0 1rem 1.5rem;
   }
 }
 ```
+
+### Tables
+
+```html
+<figure class="table wide">
+    <table>
+        <thead>
+            <tr><th scope="col">Tide</th><th scope="col" align="right">Metres</th></tr>
+        </thead>
+        <tbody>
+            <tr><th scope="row">High</th><td align="right">3.4</td></tr>
+        </tbody>
+    </table>
+</figure>
+```
+
+Without a header row, there is no `thead`.
+The attribute `align` stands at each cell of a column that is centred or at the right.
+A rule with `text-align` for `td` or `th` overrides it, so limit such a rule to `th:not([align])`.
+
+```css
+.table { overflow-x: auto; }
+.table table { width: 100%; border-collapse: collapse; overflow-wrap: normal; }
+.table :is(th, td) { padding: 0.4rem 0.75rem; border-bottom: 1px solid; }
+.table th:not([align]) { text-align: left; }
+```
+
+With `overflow-x`, a wide table scrolls on a phone, and the page does not.
 
 ### Link cards
 

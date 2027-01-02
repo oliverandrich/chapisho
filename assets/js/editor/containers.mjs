@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// The blocks that hold others: the box beside the text, and quotes. Lexical edits their lines.
+// The blocks that hold others: the box beside the text, quotes and tables. Lexical edits their lines.
 import {
     $applyNodeReplacement,
     $createParagraphNode,
@@ -10,6 +10,7 @@ import {
     $isParagraphNode,
     $isQuoteNode,
     $isRangeSelection,
+    $isTableNode,
     $isTextNode,
     COMMAND_PRIORITY_LOW,
     DELETE_CHARACTER_COMMAND,
@@ -140,10 +141,14 @@ export const $infobox = () => $applyNodeReplacement(new InfoboxNode());
 
 export const $isInfobox = (node) => node instanceof InfoboxNode;
 
-export const $isContainer = (node) => $isInfobox(node) || $isQuoteNode(node);
+export const $isContainer = (node) =>
+    $isInfobox(node) || $isQuoteNode(node) || $isTableNode(node);
 
-/** The box or quote around a node, or nothing. */
+/** The box, quote or table around a node, or nothing. */
 export const $containerAround = (node) => node.getParents().find($isContainer);
+
+/** Whether the node is in a cell, which holds lines but no blocks. */
+export const $isInTable = (node) => $isTableNode($containerAround(node));
 
 /** The selected text nodes. After "Select all", anchor and focus are at the root, not in a line. */
 export const $selectedTexts = (selection) => selection.getNodes().filter($isTextNode);

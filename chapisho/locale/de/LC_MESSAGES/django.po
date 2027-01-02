@@ -645,6 +645,58 @@ msgid "Gallery"
 msgstr "Galerie"
 
 #: chapisho/writing.py
+msgid "Align left"
+msgstr "Linksbündig"
+
+#: chapisho/writing.py
+msgid "Align right"
+msgstr "Rechtsbündig"
+
+#: chapisho/writing.py
+msgid "Center"
+msgstr "Zentriert"
+
+#: chapisho/writing.py
+msgid "Delete column"
+msgstr "Spalte löschen"
+
+#: chapisho/writing.py
+msgid "Delete row"
+msgstr "Zeile löschen"
+
+#: chapisho/writing.py
+msgid "Header column"
+msgstr "Kopfspalte"
+
+#: chapisho/writing.py
+msgid "Header row"
+msgstr "Kopfzeile"
+
+#: chapisho/writing.py
+msgid "Insert column left"
+msgstr "Spalte links einfügen"
+
+#: chapisho/writing.py
+msgid "Insert column right"
+msgstr "Spalte rechts einfügen"
+
+#: chapisho/writing.py
+msgid "Insert row above"
+msgstr "Zeile darüber einfügen"
+
+#: chapisho/writing.py
+msgid "Insert row below"
+msgstr "Zeile darunter einfügen"
+
+#: chapisho/writing.py
+msgid "Rows and columns"
+msgstr "Zeilen und Spalten"
+
+#: chapisho/writing.py
+msgid "Table"
+msgstr "Tabelle"
+
+#: chapisho/writing.py
 msgid "Embed"
 msgstr "Einbetten"
 

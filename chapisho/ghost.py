@@ -274,8 +274,8 @@ class Translator:
                 found += self.line(child)
         return found
 
-    def fragment(self, html: str) -> list[Node]:
-        return fragments.read(self.own_html(html))
+    def fragment(self, html: str, *, is_inside: bool = False) -> list[Node]:
+        return fragments.read(self.own_html(html), is_inside=is_inside)
 
     def caption(self, node: Node) -> str:
         return fragments.words(node.get("caption") or "")
@@ -356,11 +356,12 @@ class Translator:
         yield from self.below(node)
 
     def box(self, blocks: list[Node]) -> Iterator[Node]:
-        if blocks := fragments.without_rules(blocks):
+        if blocks:
             yield element("infobox", blocks, position="regular")
 
     def callout(self, node: Node) -> Iterator[Node]:
-        blocks, emoji = self.fragment(node.get("calloutText") or ""), node.get("calloutEmoji")
+        blocks = self.fragment(node.get("calloutText") or "", is_inside=True)
+        emoji = node.get("calloutEmoji")
         if emoji and blocks and blocks[0]["type"] == "paragraph":
             blocks[0]["children"].insert(0, text(f"{emoji} "))
         yield from self.box(blocks)
@@ -395,6 +396,9 @@ class Translator:
 
     def html(self, node: Node) -> Iterator[Node]:
         source, numbers = node.get("html") or "", []
+        if fragments.is_table(source):
+            yield from self.fragment(source)
+            return
 
         def stored(match: re.Match[str]) -> str:
             address = self.source(match[0])
@@ -421,7 +425,7 @@ class Translator:
         html = next(self.markdown, None)
         if html is None:
             self.problem(Problem.LEFT_OUT, "markdown")
-        elif "<img" in html or "<table" in html or "<iframe" in html:
+        elif "<img" in html or "<iframe" in html or fragments.odd_tables(html):
             yield from self.html({"html": html})
         else:
             yield from self.fragment(html)
@@ -446,7 +450,8 @@ class Translator:
     def call_to_action(self, node: Node) -> Iterator[Node]:
         yield from self.image({"src": node.get("imageUrl")})
         button = self.button(node, "buttonText", "buttonUrl") if node.get("showButton") else ()
-        yield from self.box([*self.fragment(node.get("textValue") or ""), *button])
+        words = self.fragment(node.get("textValue") or "", is_inside=True)
+        yield from self.box([*words, *button])
 
     def file(self, node: Node, name: str) -> Iterator[Node]:
         """A link, since the blog stores no files but images."""

@@ -17,6 +17,7 @@ import {
     $isRangeSelection,
     $setSelection,
     buildEditorFromExtensions,
+    configExtension,
     CLICK_COMMAND,
     CodeExtension,
     COMMAND_PRIORITY_HIGH,
@@ -40,6 +41,8 @@ import {
     registerMarkdownShortcuts,
     SKIP_DOM_SELECTION_TAG,
     RichTextExtension,
+    TableExtension,
+    TableNode,
     TRANSFORMERS,
 } from "../../vendor/lexical/lexical.mjs";
 import {
@@ -72,6 +75,7 @@ import { data } from "./data.mjs";
 import { gettext } from "./dom.mjs";
 import {
     $containerAround,
+    $isInTable,
     $infobox,
     $isContainer,
     $isQuoteSource,
@@ -86,6 +90,7 @@ import { registerLanguages } from "./language.mjs";
 import { registerMenu } from "./menu.mjs";
 import { PlainTextPaste } from "./paste.mjs";
 import { registerSelectAll } from "./select_all.mjs";
+import { $placeTable, registerTable } from "./table.mjs";
 import { registerToolbar } from "./toolbar.mjs";
 
 const BLOCKS = [
@@ -208,6 +213,15 @@ export function mountEditor(root, { state, kind, onChange }) {
                     "relative h-8 cursor-pointer rounded-lg border-0 after:absolute after:inset-x-0 " +
                     "after:top-1/2 after:border-t after:border-zinc-200 dark:after:border-zinc-700 " +
                     "[&.selected]:outline-2 [&.selected]:outline-accent",
+                // A full grid, unlike on the blog, so that empty cells are visible. A wide table scrolls.
+                tableScrollableWrapper: "overflow-x-auto",
+                table: "w-full border-collapse text-[0.9em]/relaxed",
+                tableCell:
+                    "min-w-16 border border-zinc-300 px-3 py-2 text-left align-top font-normal break-normal " +
+                    "data-[align=center]:text-center data-[align=right]:text-right dark:border-zinc-600",
+                tableCellHeader: "bg-zinc-100 font-semibold dark:bg-zinc-800",
+                tableCellSelected: "bg-accent/15!",
+                tableSelection: "selection:bg-transparent",
                 text: {
                     bold: "font-bold",
                     italic: "italic",
@@ -230,6 +244,10 @@ export function mountEditor(root, { state, kind, onChange }) {
                 CodeExtension,
                 HorizontalRuleExtension,
                 LinkExtension,
+                configExtension(TableExtension, {
+                    hasCellBackgroundColor: false,
+                    hasCellMerge: false,
+                }),
                 PlainTextPaste,
             ],
         }),
@@ -326,6 +344,12 @@ export function mountEditor(root, { state, kind, onChange }) {
             icon: "user",
             places: ["quote"],
             run: (at) => $become(at, $quoteSource()),
+        },
+        {
+            label: gettext("Table"),
+            words: ["table", "grid"],
+            icon: "table",
+            run: $placeTable,
         },
         {
             label: gettext("Code"),
@@ -442,13 +466,14 @@ export function mountEditor(root, { state, kind, onChange }) {
     registerToolbar(editor, shell, { $toCard: (line, url) => $place(line, $bookmark(url)) });
     registerAutolink(editor);
     registerContainers(editor);
+    registerTable(editor);
     registerSelectAll(editor);
-    // The bar sets the width of the code, and the other button stands in its corner.
+    // The bar sets the width of the code and changes a table. The other button stands in its corner.
     registerBlockBar(editor, shell);
     registerLanguages(editor, shell);
     registerHighlighting(editor);
     // A pasted page may hold them inside of a quote, a list or code, where no reader could see them.
-    for (const kind of [HorizontalRuleNode, ...BLOCKS]) {
+    for (const kind of [HorizontalRuleNode, TableNode, ...BLOCKS]) {
         editor.registerNodeTransform(kind, (node) => {
             const top = node.getTopLevelElement();
             if (top && !top.is(node)) top.insertAfter(node);
@@ -468,12 +493,17 @@ export function mountEditor(root, { state, kind, onChange }) {
         export: () => null,
         replace: $startDiagram,
     };
-    // Many people type a dash before a name. In the source of a quote it starts no list.
+    // Many people type a dash before a name. In the source of a quote it starts no list, and a cell
+    // holds neither lists nor other blocks.
     const shortcuts = [divider, diagram, ...TRANSFORMERS].map(({ replace, ...rest }) =>
         replace
             ? {
                   ...rest,
-                  replace: (line, ...others) => !$isQuoteSource(line) && replace(line, ...others),
+                  replace(line, ...others) {
+                      if ($isQuoteSource(line)) return false;
+                      if (rest.type !== "text-match" && $isInTable(line)) return false;
+                      return replace(line, ...others);
+                  },
               }
             : rest,
     );
@@ -486,6 +516,7 @@ export function mountEditor(root, { state, kind, onChange }) {
 
             const line = selection.anchor.getNode().getTopLevelElement();
             if (!$isParagraphNode(line) || line.getTextContent() !== "```mermaid") return false;
+            if ($isInTable(line)) return false;
 
             event?.preventDefault();
             $startDiagram(line);

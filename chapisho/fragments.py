@@ -16,6 +16,7 @@ type Node = dict[str, Any]
 
 FORMATS = {name: bit for bit, name in content.FORMATS.items()}
 FORMATS |= {"b": 1, "i": 2, "del": 4, "strike": 4}
+ALIGNMENT = re.compile(r"text-align:\s*(\w+)", re.IGNORECASE)
 # No-break spaces stay.
 BLANKS = re.compile(r"[ \t\r\n\f]+")
 
@@ -47,13 +48,7 @@ def heading(tag: str, children: Iterable[Node]) -> Node:
 
 
 def quote(blocks: Iterable[Node]) -> Node:
-    return element("quote-container", without_rules(blocks))
-
-
-def without_rules(blocks: Iterable[Node]) -> list[Node]:
-    """What a quote or a box may hold of these."""
-
-    return [block for block in blocks if block["type"] != "horizontalrule"]
+    return element("quote-container", blocks)
 
 
 def link(url: str, children: Iterable[Node]) -> Node:
@@ -98,10 +93,10 @@ class Run(NamedTuple):
     url: str
 
 
-def read(html: str) -> list[Node]:
-    """The blocks of an HTML fragment."""
+def read(html: str, *, is_inside: bool = False) -> list[Node]:
+    """The blocks of an HTML fragment. Inside of a box, there are fewer kinds."""
 
-    return list(blocks(tree(html)))
+    return list(blocks(tree(html), is_inside=is_inside))
 
 
 def words(html: str) -> str:
@@ -117,40 +112,135 @@ def tree(html: str) -> Element:
     return reader.page
 
 
-def blocks(parent: Element) -> Iterator[Node]:
+def blocks(parent: Element, *, is_inside: bool = False) -> Iterator[Node]:
+    """The blocks of an element. `is_inside` leaves out what no quote, list or box may hold."""
+
     for is_line, group in groupby(parent.children, is_inline):
         if is_line:
             if line := nodes_of(tidy(runs(*group))):
                 yield paragraph(*line)
             continue
         for child in group:
-            yield from block(child)  # ty: ignore[invalid-argument-type]
+            yield from block(child, is_inside=is_inside)  # ty: ignore[invalid-argument-type]
 
 
 def is_inline(child: Element | str) -> bool:
     return isinstance(child, str) or child.name in INLINE or child.name == "br"
 
 
-def block(found: Element) -> Iterator[Node]:
+def block(found: Element, *, is_inside: bool) -> Iterator[Node]:
     if found.name in UNREAD:
         return
     if found.name == "hr":
-        yield rule()
+        if not is_inside:
+            yield rule()
+    elif found.name == "table" and not is_inside and (made := table(found)):
+        yield made
     elif found.name == "pre":
         yield code("".join(each for each in found.walk() if isinstance(each, str)), language(found))
     elif found.name in content.HEADINGS:
         if line := nodes_of(tidy(runs(*found.children))):
             yield heading(found.name, line)
     elif found.name in {"ul", "ol"}:
-        items = [list(blocks(each)) for each in found.children if isinstance(each, Element)]
+        items = [list(blocks(each, is_inside=True)) for each in elements(found)]
         start = found.attributes.get("start", "")
         if any(items):
             yield listing(found.name, items, int(start) if start.isdecimal() else 1)
     elif found.name == "blockquote":
-        if inner := without_rules(blocks(found)):
+        if inner := list(blocks(found, is_inside=True)):
             yield quote(inner)
     else:
-        yield from blocks(found)
+        yield from blocks(found, is_inside=is_inside)
+
+
+def table(found: Element) -> Node | None:
+    """A table of simple cells, or None for one that the editor could not show as it is."""
+
+    if not is_simple(found):
+        return None
+
+    rows = [(is_head, cells) for is_head, cells in rows_of(found) if cells]
+    # A header column may begin below the header row.
+    has_column = any(cells[0].name == "th" for _is_head, cells in rows[1:])
+    return element(
+        "table",
+        (
+            element(
+                "tablerow",
+                (
+                    table_cell(
+                        cell,
+                        is_top=is_head or number == 0,
+                        is_first=has_column and position == 0,
+                    )
+                    for position, cell in enumerate(cells)
+                ),
+            )
+            for number, (is_head, cells) in enumerate(rows)
+        ),
+    )
+
+
+def elements(parent: Element) -> list[Element]:
+    return [each for each in parent.children if isinstance(each, Element)]
+
+
+def rows_of(found: Element) -> Iterator[tuple[bool, list[Element]]]:
+    """The cells of each row, and whether the row is in the head."""
+
+    for part in elements(found):
+        # A colgroup holds no cells.
+        if part.name != "colgroup":
+            for row in [part] if part.name == "tr" else elements(part):
+                yield part.name == "thead", elements(row)
+
+
+def is_simple(found: Element) -> bool:
+    """Whether the table has nothing but cells with words."""
+
+    parts = {part.name for part in elements(found)}
+    cells = [cell for _is_head, row in rows_of(found) for cell in row]
+    return (
+        bool(cells)
+        and parts <= {"colgroup", "thead", "tbody", "tfoot", "tr"}
+        and all(cell.name in {"td", "th"} and is_simple_cell(cell) for cell in cells)
+    )
+
+
+def is_simple_cell(cell: Element) -> bool:
+    spans = {cell.attributes.get(name, "1") for name in ("colspan", "rowspan")}
+    inside = {each.name for each in cell.walk() if isinstance(each, Element)}
+    return spans == {"1"} and inside <= (INLINE - {"img"}) | {"br", "p", "div"}
+
+
+def table_cell(cell: Element, *, is_top: bool, is_first: bool) -> Node:
+    header = 0
+    if cell.name == "th":
+        header = content.HEADER_ROW * is_top + content.HEADER_COLUMN * is_first
+        header = header or content.HEADER_ROW
+    align = ALIGNMENT.search(cell.attributes.get("style", ""))
+    name = align[1].lower() if align else cell.attributes.get("align", "")
+    own = {"$": {"align": name}} if name in {"center", "right"} else {}
+    return element("tablecell", list(blocks(cell)) or [paragraph()], headerState=header, **own)
+
+
+def odd_tables(html: str) -> bool:
+    """Whether the HTML has a table that is more than its cells."""
+
+    found = [each for each in tree(html).walk() if isinstance(each, Element)]
+    return any(not is_simple(each) for each in found if each.name == "table")
+
+
+def is_table(html: str) -> bool:
+    """Whether the HTML is one simple table and nothing else."""
+
+    parts = [each for each in tree(html).children if isinstance(each, Element) or each.strip()]
+    return (
+        len(parts) == 1
+        and isinstance(parts[0], Element)
+        and parts[0].name == "table"
+        and is_simple(parts[0])
+    )
 
 
 def language(pre: Element) -> str:

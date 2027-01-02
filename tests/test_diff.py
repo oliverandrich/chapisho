@@ -54,6 +54,14 @@ class WordsTest(SimpleTestCase):
             '<p>One <a href="https://x.example/"><ins>new link</ins></a> <ins>here</ins> two</p>',
         )
 
+    def test_the_cells_of_a_table(self):
+        self.check(
+            "<table><tr><td>a</td><td>b c</td></tr></table>",
+            "<table><tr><td>a</td><td>b d</td></tr><tr><td>e</td></tr></table>",
+            "<table><tr><td>a</td><td>b <del>c</del> <ins>d</ins></td></tr>"
+            "<tr><td><ins>e</ins></td></tr></table>",
+        )
+
     def test_characters_with_a_meaning_in_html_stay_whole(self):
         self.check(
             "<p>a &lt;b&gt; &amp; c</p>",

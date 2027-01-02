@@ -238,6 +238,24 @@
     @apply text-left before:content-['—_'];
   }
 
+  /* A wide one scrolls on a phone, so its words may not break within. */
+  .table {
+    @apply overflow-x-auto;
+  }
+  .table > table {
+    @apply w-full border-collapse text-base/relaxed tabular-nums wrap-normal;
+  }
+  .table :is(th, td) {
+    @apply border-b border-line px-3 py-2 align-top first:pl-0 last:pr-0;
+  }
+  .table th {
+    @apply font-semibold text-strong;
+  }
+  /* A rule for the others would override the attribute. */
+  .table th:not([align]) {
+    @apply text-left;
+  }
+
   .infobox, .series {
     @apply rounded-xl border border-line bg-soft px-5 py-4 text-base/relaxed;
   }

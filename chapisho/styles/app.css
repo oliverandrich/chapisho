@@ -301,6 +301,21 @@
   & .infobox > :first-child {
     @apply mt-0;
   }
+  & .table {
+    @apply overflow-x-auto;
+  }
+  & .table > table {
+    @apply w-full border-collapse text-sm wrap-normal;
+  }
+  & .table :is(th, td) {
+    @apply border-b border-zinc-200 px-3 py-2 align-top dark:border-zinc-700;
+  }
+  & .table th {
+    @apply font-semibold;
+  }
+  & .table th:not([align]) {
+    @apply text-left;
+  }
   & pre {
     @apply overflow-x-auto rounded-lg bg-zinc-100 p-4 text-sm dark:bg-zinc-900;
   }

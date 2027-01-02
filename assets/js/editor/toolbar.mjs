@@ -10,6 +10,7 @@ import {
     $isParagraphNode,
     $isQuoteNode,
     $isRangeSelection,
+    $isTableNode,
     $isTextNode,
     $setBlocksType,
     COMMAND_PRIORITY_NORMAL,
@@ -223,10 +224,12 @@ export function registerToolbar(editor, shell, { $toCard } = {}) {
     function showBlocks({ block, container, page }) {
         for (const name of ["h2", "h3", "quote"])
             blocks[name].setAttribute("aria-pressed", block === name);
-        // The headings of a box have one size, and a quote holds none.
+        // The headings of a box have one size. A quote and a table hold none.
         blocks.h2.hidden = Boolean(container);
-        blocks[BOX_HEADING].hidden = $isQuoteNode(container);
-        blocks.quote.hidden = $isInfobox(container);
+        blocks[BOX_HEADING].hidden = $isQuoteNode(container) || $isTableNode(container);
+        blocks.quote.hidden = $isInfobox(container) || $isTableNode(container);
+        // A group without a button would leave its line.
+        blocks.quote.parentElement.hidden = $isTableNode(container);
         blocks.card.hidden = !page;
     }
 

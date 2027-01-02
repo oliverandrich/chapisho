@@ -172,6 +172,30 @@ class TextTest(TranslatorCase):
         self.assertEqual(self.translate(*cards[:1]), [])
         self.assertEqual(self.problems, [(Problem.LEFT_OUT, "markdown")])
 
+    def test_tables(self):
+        simple = (
+            "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>"
+        )
+        merged = '<table><tr><td colspan="2">1</td></tr></table>'
+        card = "<!--kg-card-begin: markdown-->{}<!--kg-card-end: markdown-->"
+        for source, kinds in (
+            (simple, ["table"]),
+            (f"\n{simple}\n", ["table"]),
+            (merged, ["html"]),
+            # The rest may belong to the table, such as its CSS.
+            (f"<style>td {{ color: red }}</style>{simple}", ["html"]),
+        ):
+            with self.subTest(source=source):
+                found = self.translate(block("html", html=source))
+                self.assertEqual([each["type"] for each in found], kinds)
+        for source, kinds in (
+            (f"<p>a</p>{simple}", ["paragraph", "table"]),
+            (f"<p>a</p>{merged}", ["html"]),
+        ):
+            with self.subTest(markdown=source):
+                found = self.translate(block("markdown"), html=card.format(source))
+                self.assertEqual([each["type"] for each in found], kinds)
+
     def test_an_unknown_block_is_reported(self):
         self.assertEqual(self.translate(block("hologram")), [])
         self.assertEqual(self.problems, [(Problem.LEFT_OUT, "hologram")])

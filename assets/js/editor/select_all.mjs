@@ -1,17 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-or-later
-// "Select all" in a block takes the text of that block first. Pressed again, it takes the whole
+// "Select all" in a block takes the text of that block or cell first. Pressed again, it takes the whole
 // text, as Lexical does everywhere.
 import {
     $getSelection,
     $isCodeNode,
     $isRangeSelection,
+    $isTableCellNode,
     COMMAND_PRIORITY_LOW,
     SELECT_ALL_COMMAND,
 } from "../../vendor/lexical/lexical.mjs";
 import { $isContainer } from "./containers.mjs";
 
 const $blockAround = (node) =>
-    [node, ...node.getParents()].find((each) => $isCodeNode(each) || $isContainer(each));
+    [node, ...node.getParents()].find(
+        (each) => $isCodeNode(each) || $isTableCellNode(each) || $isContainer(each),
+    );
 
 export const registerSelectAll = (editor) =>
     editor.registerCommand(

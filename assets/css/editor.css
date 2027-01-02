@@ -93,7 +93,7 @@
     .content > :is(ul, ol) {
       display: flow-root;
     }
-    .content > :is(h2, h3, h4, h5, h6, figure, code, hr, aside) {
+    .content > :is(h2, h3, h4, h5, h6, figure, code, hr, aside, div:has(> table)) {
       clear: both;
     }
     /* Lexical adds it where no line of text is, such as before an image at the top. */

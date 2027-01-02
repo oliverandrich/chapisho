@@ -50,6 +50,7 @@ Go on typing to filter the list, such as `/quote`, and press Enter.
 | [Numbered list](blocks.md#numbered-list) | Steps | `1.` |
 | [Code](blocks.md#code) | Code, coloured by its language | ```` ``` ```` |
 | [Diagram](blocks.md#diagram) | A drawing made from text | ```` ```mermaid ```` |
+| [Table](blocks.md#table) | Rows and columns | |
 | [HTML](blocks.md#html) | Code of your own, for editors and admins | |
 | [Series](blocks.md#series) | The box with the parts of a series | |
 | [Divider](blocks.md#divider) | A line | `---` |
@@ -58,8 +59,8 @@ For a shortcut, type it at the start of a line, followed by a space.
 
 A click on a block opens a bar above it.
 There you move the block, change its width or delete it.
-Images, videos, frames and diagrams can be wider than the text.
-An info box and the box of a series can also stand at the left or right of the text.
+Images, videos, frames, diagrams and tables can be wider than the text.
+An info box, a table and the box of a series can also stand at the left or right of the text.
 
 To name the source of a quote, type `/source` in its last line.
 
@@ -130,7 +131,9 @@ Meanwhile nobody can publish or delete the text elsewhere, or restore a version 
 | Cmd or Ctrl and `K` | Add a link to the selected words |
 | Cmd or Ctrl and `Z` | Undo |
 | Cmd or Ctrl, Shift and `Z` | Redo |
-| Cmd or Ctrl and `A` | Select everything in a code block, an info box or a quote. Press it again for the whole text |
+| Cmd or Ctrl and `A` | Select everything in a code block, an info box, a quote or the cell of a table. Press it again for the whole text |
+| Tab | Go to the next cell of a table |
+| Alt and F10 | Go to the bar of a code block, an info box or a table |
 
 Everything else has Markdown instead of a key:
 

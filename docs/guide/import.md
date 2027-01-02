@@ -51,7 +51,8 @@ Feed readers may show the latest posts once more, since they have new addresses.
 | --- | --- |
 | Text, heading, list, quote, divider | The same |
 | Image, gallery, bookmark, code, HTML | The same [block](blocks.md) |
-| Markdown | Text, or a block for HTML if it contains a table or an image |
+| Markdown | Text and tables, or a block for HTML if it contains an image |
+| HTML with a table alone | A [table](blocks.md#table). One with merged cells or images stays HTML |
 | Callout | Infobox |
 | Toggle | A heading with the text below it |
 | YouTube, Vimeo, posts from Mastodon and others | The same [embed](embeds.md) |

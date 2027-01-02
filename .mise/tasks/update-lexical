@@ -32,9 +32,10 @@ REGISTRY = "https://registry.npmjs.org"
 # What assets/js/editor/ imports. esbuild leaves out everything these names do not reach.
 EXPORTS = {
     "lexical": """
-        $applyNodeReplacement $hasUpdateTag $createNodeSelection $createParagraphNode $getNearestNodeFromDOMNode
-        $getNodeByKey $getRoot $getSelection $insertNodes $isNodeSelection $isParagraphNode
-        $getState $isRangeSelection $isTextNode $setSelection $setState CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
+        $applyNodeReplacement $hasUpdateTag $createNodeSelection $createParagraphNode $createTextNode
+        $getNearestNodeFromDOMNode $getNodeByKey $getRoot $getSelection $insertNodes $isDecoratorNode
+        $isNodeSelection $isParagraphNode
+        $getState $isRangeSelection $isTextNode $parseSerializedNode $setSelection $setState CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
         COMMAND_PRIORITY_HIGH COMMAND_PRIORITY_LOW COMMAND_PRIORITY_NORMAL DecoratorNode
         DELETE_CHARACTER_COMMAND ElementNode
         FORMAT_TEXT_COMMAND HISTORIC_TAG HISTORY_MERGE_TAG HISTORY_PUSH_TAG
@@ -48,7 +49,7 @@ EXPORTS = {
     "@lexical/code-core": "$createCodeNode $isCodeNode CodeExtension",
     "@lexical/extension": """
         $createHorizontalRuleNode ClickAfterLastBlockExtension HorizontalRuleExtension
-        HorizontalRuleNode buildEditorFromExtensions defineExtension
+        HorizontalRuleNode buildEditorFromExtensions configExtension defineExtension
     """,
     "@lexical/history": "HistoryExtension",
     "@lexical/link": "$createLinkNode $isLinkNode LinkExtension TOGGLE_LINK_COMMAND",
@@ -59,6 +60,12 @@ EXPORTS = {
         QuoteContainerNode QuoteContainerReplacementExtension registerRichText RichTextExtension
     """,
     "@lexical/selection": "$setBlocksType",
+    "@lexical/table": """
+        $createTableNodeWithDimensions $deleteTableColumnAtSelection
+        $deleteTableRowAtSelection $findCellNode $findTableNode $insertTableColumnAtSelection
+        $insertTableRowAtSelection $isTableCellNode $isTableNode $isTableSelection
+        TableCellHeaderStates TableCellNode TableExtension TableNode
+    """,
 }
 
 

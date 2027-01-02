@@ -12,7 +12,7 @@ Most blocks have a bar, which opens with a click on the block:
 | Icon | What it does |
 | --- | --- |
 | :lucide-square: :lucide-rectangle-horizontal: :lucide-move-horizontal: | As wide as the text, wider, or as wide as the window |
-| :lucide-panel-left: :lucide-panel-right: | Puts an info box or the box of a series at the left or right of the text |
+| :lucide-panel-left: :lucide-panel-right: | Puts an info box, a table or the box of a series at the left or right of the text |
 | :lucide-arrow-up: :lucide-arrow-down: | Moves the block |
 | :lucide-trash-2: | Deletes the block |
 
@@ -135,12 +135,39 @@ Pele draws it, and [its documentation](https://pele.run/compatibility#diagram-ty
 The text is visible only while the block is selected.
 Describe the diagram in the line below the caption, for people who cannot see it.
 
+## Table
+
+Rows and columns, with words, links and code in the cells.
+
+![A table with the times of the tides and the bar above it](../assets/shots/block-table-light.webp#only-light)
+![A table with the times of the tides and the bar above it](../assets/shots/block-table-dark.webp#only-dark)
+
+A new table has three rows and three columns.
+Tab goes to the next cell, and Shift and Tab go back.
+Enter starts a new line in the cell.
+The editor shows a full grid. On the blog, the theme decides how the lines look.
+
+The bar has more buttons for a table:
+
+| Icon | What it does |
+| --- | --- |
+| :lucide-text-align-start: :lucide-text-align-center: :lucide-text-align-end: | Aligns the column with the cursor, such as numbers to the right |
+| :lucide-ellipsis: | Inserts or deletes rows and columns, and turns the header row and the header column on or off |
+
+A small table fits at the left or right of the text.
+One with many columns has more room if it is wide.
+On a phone, a table that is too wide scrolls to the side.
+
+A table that you copy from a web page or a spreadsheet becomes this block.
+Merged cells come apart, and images move below the table.
+For a table with merged cells, use [HTML](#html).
+
 ## HTML
 
 HTML of your own, for what no other block can do.
 
-![The HTML of a small table with its preview below](../assets/shots/block-html-light.webp#only-light)
-![The HTML of a small table with its preview below](../assets/shots/block-html-dark.webp#only-dark)
+![HTML with a progress bar and its preview below](../assets/shots/block-html-light.webp#only-light)
+![HTML with a progress bar and its preview below](../assets/shots/block-html-dark.webp#only-dark)
 
 Only editors and admins can add or change this block.
 It may hold CSS and JavaScript too.
