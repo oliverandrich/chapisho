@@ -10,6 +10,7 @@
 
 {# Each section with its icon and the words that find it in the slash menu. #}
 {% set sections = [
+  ("why", "Why not WordPress?", "circle-help", "wordpress ghost alternative plugins compare switch import"),
   ("features", "What it does", "layout-grid", "features blogs sites domains team roles authors search series"),
   ("static", "Static pages", "file-check", "static site generator files fast wordpress hugo jekyll caddy"),
   ("write", "Drafts and versions", "history", "writing editor rewrite compare update"),
@@ -45,16 +46,13 @@
     <div class="inks" aria-hidden="true"><i></i><i></i><i></i></div>
     <div class="wrap hero-grid">
       <div>
-        <h1>chapisho<span class="dot" aria-hidden="true"></span></h1>
-        <p class="entry">cha·pi·sho, <i>noun, Swahili</i>, plural <i>machapisho</i></p>
-        <ol class="senses">
-          <li>A publication.</li>
-          <li>A blog engine for your own server. You write in the browser, your readers get static pages.</li>
-        </ol>
+        <h1>A blog engine.<br>Fast, secure, <span class="end">multisite<span class="dot" aria-hidden="true"></span></span></h1>
+        <p class="lead">Write in the browser and run all your blogs from one installation on your own server.</p>
         <p class="actions">
           <a class="button primary" href="{{ 'install/'|url }}">Install Chapisho</a>
           <a class="button" href="{{ 'guide/'|url }}">Read the guide</a>
         </p>
+        <p class="entry"><b>chapisho</b>, <i>noun, Swahili</i>: a publication.</p>
       </div>
       <nav class="slash" aria-label="On this page">
         <p class="line" data-hint>On this page</p>
@@ -65,6 +63,24 @@
     </div>
     <div class="wrap">
       {{ shot("editor", "A draft in Chapisho's editor with the slash menu open and the details beside it", class="big") }}
+    </div>
+  </section>
+
+  <section id="why">
+    <div class="wrap">
+      <div class="text">
+        <h2>Why not just use WordPress?</h2>
+        <p>WordPress can become almost any website, with the right plugins. Chapisho is only for blogs, and it brings what a blog needs: feeds, versions, Mastodon and webmentions.</p>
+      </div>
+      <dl class="facts">
+        <div><dt>Fast</dt><dd>Caddy can serve your pages as finished files, already compressed. You need no plugin for a cache.</dd></div>
+        <div><dt>Secure</dt><dd>There are no plugins to keep up to date. There are no passwords to guess either, because you sign in with a passkey.</dd></div>
+        <div><dt>Multisite</dt><dd>One installation runs all your blogs. Each has its own domain, theme and team.</dd></div>
+      </dl>
+      <div class="text">
+        <p><strong>Coming from Ghost?</strong> Chapisho runs several blogs in one installation, and it <a href="{{ 'guide/import/'|url }}">imports your posts, pages and images</a>. If you live from newsletters and paid memberships, stay with Ghost.</p>
+        <p><strong>Do you need a shop, a forum or a certain plugin?</strong> Then WordPress is the better choice.</p>
+      </div>
     </div>
   </section>
 

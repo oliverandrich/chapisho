@@ -172,10 +172,10 @@ body:has(.home) .md-main__inner {
   text-wrap: balance;
 }
 .home h1 {
-  font-size: clamp(50px, 9.4vw, 124px);
+  font-size: clamp(44px, 6.6vw, 84px);
   font-weight: 700;
-  line-height: 0.98;
-  letter-spacing: -0.045em;
+  line-height: 1.02;
+  letter-spacing: -0.04em;
 }
 .home h2 {
   font-size: clamp(32px, 4.4vw, 52px);
@@ -200,9 +200,13 @@ body:has(.home) .md-main__inner {
 }
 .home .lead {
   max-width: 620px;
-  margin-top: 32px;
-  font-size: clamp(18px, 1.7vw, 21px);
-  color: var(--muted);
+  margin-top: 28px;
+  font-size: clamp(20px, 2.2vw, 27px);
+  line-height: 1.4;
+}
+/* The dot stays with the last word. */
+.home h1 .end {
+  white-space: nowrap;
 }
 .home h1 .dot {
   margin-left: 0.17em;
@@ -303,6 +307,9 @@ body:has(.home) .md-main__inner {
   padding: 20px 0;
   border-bottom: 1px solid var(--line);
 }
+.home .facts + .text {
+  margin-top: 32px;
+}
 .home dt {
   font-weight: 600;
 }
@@ -383,33 +390,13 @@ body:has(.home) .md-main__inner {
   }
 }
 
-/* The name as an entry of a dictionary, in place of a claim. */
+/* What the name means, as an entry of a dictionary. */
 .home .entry {
-  margin-top: 28px;
-  font-size: clamp(18px, 1.9vw, 23px);
+  margin-top: 32px;
+  font-size: 17px;
   color: var(--muted);
 }
 .home .entry i {
-  color: var(--signal-strong);
-}
-.home .senses {
-  max-width: 640px;
-  margin: 14px 0 0;
-  padding: 0;
-  list-style: none;
-  counter-reset: sense;
-  font-size: clamp(19px, 2vw, 24px);
-  line-height: 1.45;
-}
-.home .senses li {
-  display: grid;
-  grid-template-columns: 1.6em 1fr;
-  margin-top: 10px;
-  counter-increment: sense;
-}
-.home .senses li::before {
-  content: counter(sense);
-  font-weight: 600;
   color: var(--signal-strong);
 }
 
@@ -622,7 +609,7 @@ dialog.slash::backdrop {
   border-color: #0c1330;
 }
 
-/* On its own color the wordmark is white throughout. */
+/* On its own color the dot is white. */
 .home .hero h1 .dot {
   --signal: #fff;
 }
