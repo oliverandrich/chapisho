@@ -238,10 +238,9 @@ class PasteTest(TableCase):
         self.assertEqual(
             self.table.evaluate("(node) => node.querySelectorAll('[style]').length"), 0
         )
-        # WebKit also reports the styles of the clipboard, which Lexical parses apart from the page.
-        if self.browser.browser_type.name == "webkit":
-            self.assertEqual(set(self.csp_violations), {"style-src-attr inline"})
-            self.csp_violations.clear()
+        # WebKit reports the styles of the clipboard, though paste.mjs reads them.
+        self.assertLessEqual(set(self.csp_violations), {"style-src-attr inline"})
+        self.csp_violations.clear()
 
     def test_what_a_cell_may_not_hold(self):
         html = self.pasted(

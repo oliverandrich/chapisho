@@ -62,7 +62,12 @@ class BrowserTestCase(StaticLiveServerTestCase):
         super().setUpClass()
 
         # The live server is the studio; HostMiddleware refuses any host it does not know.
-        studio = override_settings(SITE_URL=cls.live_server_url)
+        # DEBUG in .env would only report violations, and a page could rely on what it forbids.
+        studio = override_settings(
+            SITE_URL=cls.live_server_url,
+            SECURE_CSP=settings.CONTENT_SECURITY_POLICY,
+            SECURE_CSP_REPORT_ONLY={},
+        )
         studio.enable()
         cls.addClassCleanup(studio.disable)
 

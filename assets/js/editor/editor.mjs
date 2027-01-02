@@ -89,7 +89,7 @@ import { registerHighlighting } from "./highlight.mjs";
 import { registerLanguages } from "./language.mjs";
 import { askForMarkdown } from "./markdown.mjs";
 import { registerMenu } from "./menu.mjs";
-import { PlainTextPaste } from "./paste.mjs";
+import { Paste } from "./paste.mjs";
 import { registerSelectAll } from "./select_all.mjs";
 import { $placeTable, registerTable } from "./table.mjs";
 import { registerToolbar } from "./toolbar.mjs";
@@ -249,7 +249,7 @@ export function mountEditor(root, { state, kind, onChange }) {
                     hasCellBackgroundColor: false,
                     hasCellMerge: false,
                 }),
-                PlainTextPaste,
+                Paste,
             ],
         }),
     );

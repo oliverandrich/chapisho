@@ -341,6 +341,31 @@ class WritingTest(EditorCase):
                 self.page.keyboard.press("Escape")
                 self.page.keyboard.press("Backspace")
 
+    def test_a_pasted_page_keeps_the_formats_of_its_styles(self):
+        # As Google Docs and Word write them.
+        post = self.new_post()
+        self.text.click()
+        html = (
+            '<p style="text-align: center">a <span style="font-weight: 700">b</span>'
+            ' <i style="color: red">c</i></p>'
+        )
+        self.paste("a b c", html)
+        self.assertEqual(self.saved(post), "<p>a <strong>b</strong> <em>c</em></p>")
+        # The blog shows neither a colour nor the alignment of a paragraph.
+        self.assertEqual(self.text.locator("[style*=color], [style*=align]").count(), 0)
+        # WebKit reports the styles of the clipboard, though paste.mjs reads them.
+        self.assertLessEqual(set(self.csp_violations), {"style-src-attr inline"})
+        self.csp_violations.clear()
+
+    def test_a_page_that_cannot_be_read_is_pasted_as_text(self):
+        post = self.new_post()
+        self.text.click()
+        self.page.evaluate(
+            "() => { DOMParser.prototype.parseFromString = () => { throw new Error('Odd') } }"
+        )
+        self.paste("a b", "<p>a <b>b</b></p>")
+        self.assertEqual(self.saved(post), "<p>a b</p>")
+
     def test_the_block_menu_fits_into_a_low_window(self):
         self.page.set_viewport_size({"width": 900, "height": 560})
         self.new_post()

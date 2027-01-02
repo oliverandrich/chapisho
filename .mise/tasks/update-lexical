@@ -32,7 +32,7 @@ REGISTRY = "https://registry.npmjs.org"
 # What assets/js/editor/ imports. esbuild leaves out everything these names do not reach.
 EXPORTS = {
     "lexical": """
-        $applyNodeReplacement $hasUpdateTag $createNodeSelection $createParagraphNode $createTextNode
+        $applyNodeReplacement $hasUpdateTag $createNodeSelection $createParagraphNode $createTextNode $getEditor
         $getNearestNodeFromDOMNode $getNodeByKey $getRoot $getSelection $insertNodes $isDecoratorNode
         $isNodeSelection $isParagraphNode
         $getState $isRangeSelection $isTextNode $parseSerializedNode $setSelection $setState CLICK_COMMAND COMMAND_PRIORITY_CRITICAL
@@ -45,13 +45,14 @@ EXPORTS = {
         SKIP_DOM_SELECTION_TAG arrayValue createState enumValue mergeRegister nodeSchema numberValue
         objectValue stringValue withField
     """,
-    "@lexical/clipboard": "ClipboardImportExtension",
+    "@lexical/clipboard": "$insertGeneratedNodes ClipboardImportExtension",
     "@lexical/code-core": "$createCodeNode $isCodeNode CodeExtension",
     "@lexical/extension": """
         $createHorizontalRuleNode ClickAfterLastBlockExtension HorizontalRuleExtension
         HorizontalRuleNode buildEditorFromExtensions configExtension defineExtension
     """,
     "@lexical/history": "HistoryExtension",
+    "@lexical/html": "$generateNodesFromDOM",
     "@lexical/link": "$createLinkNode $isLinkNode LinkExtension TOGGLE_LINK_COMMAND",
     "@lexical/list": "$isListItemNode $isListNode INSERT_ORDERED_LIST_COMMAND INSERT_UNORDERED_LIST_COMMAND ListExtension",
     "@lexical/markdown": "TRANSFORMERS registerMarkdownShortcuts",
