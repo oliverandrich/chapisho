@@ -82,6 +82,7 @@ OPEN_TO_CONTRIBUTORS = {
     "card_post",
     "upload_image",
     "load_embed",
+    "read_markdown",
     "load_bookmark",
     "draw_diagram",
     "highlight_code",

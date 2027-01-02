@@ -173,6 +173,7 @@ site_urlpatterns = [
         "team/invitations/<int:pk>/withdraw/", team.withdraw_invitation, name="withdraw_invitation"
     ),
     path("posts/new/link/", writing.new_link, name="new_link"),
+    path("markdown/", writing.read_markdown, name="read_markdown"),
     path("embeds/", embeds.load_embed, name="load_embed"),
     path("bookmarks/", bookmarks.load_bookmark, name="load_bookmark"),
     path("diagrams/", writing.draw_diagram, name="draw_diagram"),

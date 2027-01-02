@@ -87,6 +87,7 @@ import {
 } from "./containers.mjs";
 import { registerHighlighting } from "./highlight.mjs";
 import { registerLanguages } from "./language.mjs";
+import { askForMarkdown } from "./markdown.mjs";
 import { registerMenu } from "./menu.mjs";
 import { PlainTextPaste } from "./paste.mjs";
 import { registerSelectAll } from "./select_all.mjs";
@@ -365,6 +366,12 @@ export function mountEditor(root, { state, kind, onChange }) {
             hint: "```mermaid",
             run: (at) => $place(at, $diagram()),
             after: inBlock("textarea"),
+        },
+        {
+            label: "Markdown",
+            words: ["markdown", "md", "import"],
+            icon: "file-down",
+            after: (line) => askForMarkdown(editor, line),
         },
         // The server refuses the block from others.
         ...(data.mayCode

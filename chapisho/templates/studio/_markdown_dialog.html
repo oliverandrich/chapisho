@@ -1,0 +1,17 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{# markdown.mjs opens it. A text stays in it until it was inserted. #}
+<dialog id="markdown" aria-labelledby="markdown-heading" class="m-auto max-h-dvh w-full max-w-none flex-col bg-white text-sm text-zinc-900 backdrop:bg-zinc-950/50 open:flex sm:w-[min(100%-3rem,48rem)] sm:rounded-2xl dark:bg-zinc-900 dark:text-zinc-100">
+    <header class="flex items-center gap-3 px-4 pt-4 sm:px-6">
+        <h2 id="markdown-heading" class="text-lg font-semibold">Markdown</h2>
+        <button type="button" data-close aria-label="{% translate 'Close' %}" class="tool-button -mr-2 ml-auto cursor-pointer">{% lucide "x" size=20 aria_hidden="true" %}</button>
+    </header>
+    <form class="flex min-h-0 flex-col">
+        <div class="form-field mx-4 mt-3 sm:mx-6">
+            <textarea aria-label="{% translate 'Text' %}" aria-describedby="markdown-help" rows="12" required spellcheck="false" class="max-h-[60dvh] resize-none font-mono field-sizing-content min-h-60"></textarea>
+        </div>
+        <p id="markdown-help" class="mx-4 mt-2 text-muted sm:mx-6">{% translate "The text becomes normal blocks, which you edit like all others." %}</p>
+        <p data-problem role="alert" class="error-message mx-4 mt-3 empty:hidden sm:mx-6"></p>
+        <footer class="flex justify-end px-4 py-4 sm:px-6">
+            <button class="button-main">{% translate "Insert" %}</button>
+        </footer>
+    </form>
+</dialog>

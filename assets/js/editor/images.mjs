@@ -113,6 +113,14 @@ export async function checkCode(code) {
     return { problems: [failure], isLost: true };
 }
 
+/** Let the server turn Markdown into blocks, as the editor stores them. */
+export async function readMarkdown(text) {
+    const failure = gettext("The server does not answer. Please try again in a moment.");
+    const { isOk, answer } = await ask(data.urls.markdown, "text", text, failure);
+    if (!isOk || !answer.blocks) throw new Error(answer.message ?? failure);
+    return answer.blocks;
+}
+
 /** Send a value. The message of an error is for people. */
 async function ask(address, name, value, failure) {
     const body = new FormData();

@@ -37,6 +37,7 @@ These are the ones you meet most, with a thank you to everybody behind them.
 | [Pygments](https://pygments.org/) | Colours the code | BSD-2-Clause |
 | [Pele](https://pele.run) and [QuickJS](https://github.com/quickjs-ng/quickjs) | Draw the diagrams from Mermaid text | MIT |
 | [nh3](https://github.com/messense/nh3) and [Ammonia](https://github.com/rust-ammonia/ammonia) | Clean HTML | MIT |
+| [markdown-it-py](https://github.com/executablebooks/markdown-it-py) | Reads Markdown that you insert | MIT |
 | [html-to-markdown](https://github.com/xberg-io/html-to-markdown) | Writes the Markdown versions | MIT |
 | [django-reversion](https://github.com/etianen/django-reversion) | Keeps the versions of posts and pages | BSD-3-Clause |
 | [Mulish](https://github.com/googlefonts/mulish) | The font of the default theme | OFL-1.1 |

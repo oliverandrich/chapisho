@@ -51,6 +51,7 @@ Go on typing to filter the list, such as `/quote`, and press Enter.
 | [Code](blocks.md#code) | Code, coloured by its language | ```` ``` ```` |
 | [Diagram](blocks.md#diagram) | A drawing made from text | ```` ```mermaid ```` |
 | [Table](blocks.md#table) | Rows and columns | |
+| [Markdown](blocks.md#markdown) | Turns a text in Markdown into blocks | |
 | [HTML](blocks.md#html) | Code of your own, for editors and admins | |
 | [Series](blocks.md#series) | The box with the parts of a series | |
 | [Divider](blocks.md#divider) | A line | `---` |

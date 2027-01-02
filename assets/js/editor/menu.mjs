@@ -96,6 +96,7 @@ export function registerMenu(editor, shell, items) {
 
     function choose(index) {
         const item = found[index];
+        let key;
         close();
         editor.update(
             () => {
@@ -104,9 +105,10 @@ export function registerMenu(editor, shell, items) {
 
                 line.clear();
                 line.select();
-                item.run(line);
+                item.run?.(line);
+                key = line.getKey();
             },
-            { onUpdate: () => item.after?.() },
+            { onUpdate: () => item.after?.(key) },
         );
     }
 

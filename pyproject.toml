@@ -47,6 +47,8 @@ dependencies = [
   "quickjs-ng>=0.18",
   "lucide>=1.1.4",
   "html-to-markdown>=4.3,<5",
+  # Reads the Markdown that somebody pastes, see markdown_text.py.
+  "markdown-it-py>=4.4,<5",
   # Cleans the HTML that editors write themselves, see custom_html.py.
   "nh3>=0.3.8",
 ]

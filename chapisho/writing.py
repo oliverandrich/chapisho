@@ -49,6 +49,7 @@ from chapisho import (
     custom_html,
     diagrams,
     embeds,
+    markdown_text,
     highlighting,
     images,
     locks,
@@ -206,6 +207,7 @@ EDITOR_ICONS = [
     "chevron-down",
     "code-xml",
     "ellipsis",
+    "file-down",
     "heading",
     "heading-2",
     "heading-3",
@@ -641,6 +643,7 @@ def editor_page(
             "bookmarks": reverse("load_bookmark", args=[access.site.slug]),
             "diagrams": reverse("draw_diagram", args=[access.site.slug]),
             "highlights": reverse("highlight_code", args=[access.site.slug]),
+            "markdown": reverse("read_markdown", args=[access.site.slug]),
             "code": reverse("check_code", args=[access.site.slug]),
             "codeFrame": reverse("code_frame", args=[access.site.slug]),
         },
@@ -732,6 +735,20 @@ def highlight_code(request: HttpRequest, access: Access) -> JsonResponse:
     code = request.POST.get("code", "").replace("\r\n", "\n")
     parts = highlighting.find_parts(code, request.POST.get("language", ""))
     return JsonResponse({"parts": parts or []})
+
+
+@site_view(Right.WRITE)
+@require_POST
+def read_markdown(request: HttpRequest, access: Access) -> JsonResponse:
+    """The blocks for a text in Markdown."""
+
+    text = request.POST.get("text", "").replace("\r\n", "\n")
+    if len(text) > markdown_text.MAX_LENGTH:
+        return JsonResponse({"message": _("This text is too long.")}, status=400)
+    try:
+        return JsonResponse({"blocks": markdown_text.blocks(text)})
+    except content.ContentError:
+        return JsonResponse({"message": _("This text is nested too deeply.")}, status=400)
 
 
 @site_view(Right.WRITE)

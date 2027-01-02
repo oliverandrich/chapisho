@@ -21,7 +21,7 @@ from django.db import models
 from django.utils.translation import gettext as _
 from django.utils.translation import gettext_lazy
 
-from chapisho import content, custom_html, fragments
+from chapisho import content, custom_html, fragments, markdown_text
 from chapisho.content import read
 from chapisho.fragments import Node, element, link, paragraph, text
 
@@ -420,12 +420,12 @@ class Translator:
         yield {"type": "html", "version": 1, **shown, "height": 0, "narrowHeight": 0}
 
     def markdown_card(self, node: Node) -> Iterator[Node]:
-        """The HTML that Ghost made of it, since nothing here reads Markdown."""
+        """The HTML that Ghost made of it, which reads Markdown a little differently."""
 
         html = next(self.markdown, None)
         if html is None:
-            self.problem(Problem.LEFT_OUT, "markdown")
-        elif "<img" in html or "<iframe" in html or fragments.odd_tables(html):
+            html = markdown_text.to_html(node.get("markdown") or "")
+        if "<img" in html or "<iframe" in html or fragments.odd_tables(html):
             yield from self.html({"html": html})
         else:
             yield from self.fragment(html)

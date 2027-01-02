@@ -696,6 +696,18 @@ msgstr "Zeilen und Spalten"
 msgid "Table"
 msgstr "Tabelle"
 
+#: chapisho/templates/studio/_markdown_dialog.html
+msgid "The text becomes normal blocks, which you edit like all others."
+msgstr "Aus dem Text werden normale Blöcke, die du wie alle anderen bearbeitest."
+
+#: chapisho/writing.py
+msgid "This text is too long."
+msgstr "Dieser Text ist zu lang."
+
+#: chapisho/writing.py
+msgid "This text is nested too deeply."
+msgstr "Dieser Text ist zu tief verschachtelt."
+
 #: chapisho/writing.py
 msgid "Embed"
 msgstr "Einbetten"

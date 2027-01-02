@@ -169,8 +169,24 @@ class TextTest(TranslatorCase):
         self.translate(*cards, html=html)
         self.assertEqual(self.html, "<p>One</p><h2>Two</h2>")
 
-        self.assertEqual(self.translate(*cards[:1]), [])
-        self.assertEqual(self.problems, [(Problem.LEFT_OUT, "markdown")])
+        self.translate(*cards)
+        self.assertEqual(self.html, "<p>One</p><h2>Two</h2>")
+
+    def test_markdown_without_its_html(self):
+        source = f"[home]({PLACE}/about/) and [a file]({PLACE}/content/files/a.pdf)"
+        linked = self.translate(block("markdown", markdown=source))
+        expected = self.translate(
+            block("markdown"),
+            html="<!--kg-card-begin: markdown-->"
+            f'<p><a href="{PLACE}/about/">home</a> and '
+            f'<a href="{PLACE}/content/files/a.pdf">a file</a></p>'
+            "<!--kg-card-end: markdown-->",
+        )
+        self.assertEqual(linked, expected)
+
+        [image] = self.translate(block("markdown", markdown=f"![p]({PLACE}/content/images/x.png)"))
+        self.assertEqual(image["type"], "html")
+        self.assertEqual(len(image["images"]), 1)
 
     def test_tables(self):
         simple = (

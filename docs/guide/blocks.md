@@ -162,6 +162,23 @@ A table that you copy from a web page or a spreadsheet becomes this block.
 Merged cells come apart, and images move below the table.
 For a table with merged cells, use [HTML](#html).
 
+## Markdown
+
+`/markdown` opens a window for a text in Markdown.
+**Insert** turns it into the blocks of this page, at the place of the cursor.
+
+| Markdown | What it becomes |
+| --- | --- |
+| Headings, paragraphs, lists, quotes, dividers | The same |
+| Code between ```` ``` ```` | Code, with its language |
+| Code with the language `mermaid` | A diagram |
+| Tables | Tables, with the alignment of the columns |
+| Images | Links to the image, since Chapisho loads none from there |
+| HTML | Its text, with bold, italic and links |
+
+The Markdown itself is not kept.
+You edit the blocks like all others.
+
 ## HTML
 
 HTML of your own, for what no other block can do.
