@@ -8,7 +8,7 @@ site_description = "A self-hosted blog engine for articles, notes, photos and li
 site_author = "Oliver Andrich"
 copyright = "2026, Oliver Andrich and contributors. Free software under the AGPL-3.0-or-later."
 repo_url = "https://github.com/oliverandrich/chapisho"
-repo_name = "GitHub"
+repo_name = "oliverandrich/chapisho"
 edit_uri = "edit/main/docs/"
 extra_css = ["assets/css/site.css"]
 extra_javascript = [{ path = "assets/js/slash-menu.js", type = "module" }]
