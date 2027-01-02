@@ -129,7 +129,6 @@ The name and description that the studio shows are in `locales`, as `theme_name`
 
 The upload renders every kind of page with sample data.
 If one fails, nothing changes on your blog, and a message names the file and usually the line.
-If a file in `assets` is missing, it names a page, although the mistake may be in the layout.
 
 A theme can still fail later, with content that the samples do not have.
 Readers then see that page in the default theme, and **Settings > Design > Look** shows the error.

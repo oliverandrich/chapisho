@@ -205,6 +205,7 @@ Texts that Chapisho made as HTML keep their tags:
 There is no filter that turns other texts into HTML.
 
 Do not shorten HTML with `truncate`, since it could cut a tag in half.
+`strip_html` takes out the tags first, as in `{{ tag.description | strip_html | truncate: 80 }}`.
 For the first words of a post, use `excerpt`, which is plain text already.
 
 ## Blank lines and comments

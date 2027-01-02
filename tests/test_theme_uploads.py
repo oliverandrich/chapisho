@@ -343,6 +343,14 @@ class RefusalTest(UploadCase):
                 self.assert_refused(self.files() | {"theme.json": declaration}, "theme.json")
         self.assert_refused(self.files("default"), "belongs to a theme of Chapisho")
 
+    def test_a_missing_asset_names_the_place_that_asks_for_it(self):
+        layout = (theme.THEMES / "plain/templates/layout.liquid").read_text()
+        files = self.files()
+        files["templates/layout.liquid"] = f"{layout}\n{{{{ 'gone.css' | asset_url }}}}"
+        line = len(files["templates/layout.liquid"].splitlines())
+        text = f"templates/layout.liquid, line {line}: The file assets/gone.css is missing."
+        self.assert_refused(files, text)
+
     def test_an_error_names_the_file_and_the_line(self):
         for name, source, place in (
             ("templates/timeline.liquid", "a\n{% nonsense %}", "templates/timeline.liquid, line 2"),

@@ -53,6 +53,21 @@ class RenderTest(ThemeCase):
         self.write("layout", "<main>{{ content_for_layout }}</main>{{ name }}")
         self.assertEqual(self.render("<p>{{ name }}</p>", name="Ada"), "<main><p>Ada</p></main>Ada")
 
+    def test_the_words_of_html_are_escaped_once(self):
+        for html, words in (
+            ("<p>Salt &amp; wind</p><p>Low tide</p>", "Salt &amp; wind Low tide"),
+            ("One<br>two <em>three</em>.", "One two three."),
+            # Such a text must not become an element.
+            ("<p>The tag &lt;script&gt;</p>", "The tag &lt;script&gt;"),
+            ("<style>@media (width < 40rem) { a { color: teal } }</style><p>Sea</p>", "Sea"),
+            ("<p>Sea</p><script>if (a < b) run()</script><p>Salt</p>", "Sea Salt"),
+        ):
+            with self.subTest(html=html):
+                self.assertEqual(self.render("{{ html | strip_html }}", html=Markup(html)), words)
+
+        # Somebody wrote this text so, and it is no HTML.
+        self.assertEqual(self.render("{{ t | strip_html }}", t="&amp; <b>x</b>"), "&amp;amp; x")
+
     def test_text_is_escaped_and_html_is_not(self):
         html = self.render("{{ text }}{{ html }}", text="<b>", html=Markup("<i>x</i>"))
         self.assertEqual(html, "&lt;b&gt;<i>x</i>")

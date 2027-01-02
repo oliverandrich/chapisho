@@ -5,6 +5,7 @@ A theme may come from anybody. Its templates see the data of a page and nothing 
 Every page has a budget of steps, so no template keeps the server busy or fills its memory.
 """
 
+import html
 import json
 import logging
 import re
@@ -36,10 +37,12 @@ from liquid import (
     Token,
 )
 from liquid.drops import Range
-from liquid.exceptions import ResourceLimitError
+from liquid.exceptions import LiquidError, LiquidFilterError, ResourceLimitError
 from liquid.tags import ForTag
 from liquid.tokens import TOKEN_EOI
 from markupsafe import Markup
+
+from chapisho import content
 
 THEMES = settings.BASE_DIR / "chapisho/themes"
 # It also takes over for a theme that fails.
@@ -50,6 +53,10 @@ COLOR = re.compile(r"#[0-9a-f]{6}")
 TONES = ("light", "dark")
 # It lists the settings of a theme, which may have none.
 DECLARATION = "theme.json"
+TAG = re.compile(r"<[^<>]*>")
+# The code in a block for HTML, which is no text. Without an end, it takes the whole rest, so that
+# many of them need no quadratic time.
+CODE = re.compile(r"<(style|script)\b[^<>]*>(?:[^<]++|<(?!/\1))*+", re.IGNORECASE)
 # What a browser runs. Only superadmins may upload it, which theme_uploads.py checks.
 SCRIPTS = (".js", ".mjs")
 # A timeline holds the whole text of each post.
@@ -193,7 +200,16 @@ def paid(name: str, function: Callable[..., object]) -> Callable[..., object]:
 
         limit = max(MAX_RESULT, size(value))
         check_size(predicted_size(name, value, args), limit)
-        result = function(context, value, *args, **kwargs)
+        try:
+            result = function(context, value, *args, **kwargs)
+        except LiquidError:
+            raise
+        except Exception as error:
+            # With its place, which may be in the layout or in a part of the page.
+            template = context.context.template
+            raise LiquidFilterError(
+                str(error), token=context.span, source=template.source, name=template.name
+            ) from error
         check_size(size(result), limit)
 
         spend(price(result))
@@ -233,9 +249,17 @@ class PaidEnvironment(Environment):
 
 
 def strip_html(_context: FilterContext, value: object) -> str:
-    """The text without tags. Liquid's own filter takes quadratic time for many brackets."""
+    """The text without tags. Liquid's own filter takes quadratic time for many brackets.
 
-    return re.sub(r"<[^<>]*>", "", str(value))
+    That of HTML comes without its entities too, since the output escapes the result.
+    """
+
+    if not isinstance(value, Markup):
+        return TAG.sub("", str(value))
+
+    # Otherwise the last word of a paragraph and the first one of the next would be one.
+    text = content.BLOCK_END.sub(" ", CODE.sub("", str(value)))
+    return html.unescape(TAG.sub("", text)).strip()
 
 
 def plural_form(language: str, count: int) -> str:
