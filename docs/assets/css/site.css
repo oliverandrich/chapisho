@@ -312,20 +312,8 @@ body:has(.home) .md-main__inner {
   margin-top: 32px;
 }
 
-/* The reasons for Chapisho, see tabs.js. */
-.home .tabs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px clamp(20px, 4vw, 48px);
-  margin-bottom: clamp(28px, 3vw, 40px);
-  border-bottom: 1px solid var(--line);
-}
-.home .tabs[hidden] {
-  display: none;
-}
-.home .tabs button {
-  margin-bottom: -1px;
-  padding: 0 0 14px;
+/* The reasons for Chapisho. Each is a <details>, and the browser keeps only one of them open. */
+.home .reasons summary {
   border-bottom: 4px solid transparent;
   font-size: clamp(18px, 2.4vw, 28px);
   font-weight: 700;
@@ -334,12 +322,46 @@ body:has(.home) .md-main__inner {
   color: var(--muted);
   cursor: pointer;
 }
-.home .tabs button:hover {
+.home .reasons summary:hover,
+.home .reasons [open] summary {
   color: var(--ink);
 }
-.home .tabs [aria-selected="true"] {
-  border-color: var(--signal);
-  color: var(--ink);
+.home .reasons [open] > div {
+  padding-block: 28px 48px;
+}
+/* As tabs: the titles in a row, and below them the open one. Older browsers show a list. */
+@supports selector(::details-content) {
+  .home .reasons {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: clamp(20px, 4vw, 48px);
+  }
+  .home .reasons details {
+    display: contents;
+  }
+  .home .reasons summary {
+    margin-bottom: -1px;
+    padding: 12px 0 14px;
+    list-style: none;
+  }
+  .home .reasons summary::-webkit-details-marker {
+    display: none;
+  }
+  /* A second click would close it and leave nothing. */
+  .home .reasons [open] summary {
+    border-color: var(--signal);
+    pointer-events: none;
+  }
+  .home .reasons ::details-content {
+    order: 1;
+    width: 100%;
+  }
+  .home .reasons [open]::details-content {
+    border-top: 1px solid var(--line);
+  }
+  .home .reasons [open] > div {
+    padding-block: clamp(28px, 3vw, 40px) 0;
+  }
 }
 /* The tabs already name the reasons, and each of them should fit on a screen. */
 .home .reasons h2 {
@@ -365,12 +387,8 @@ body:has(.home) .md-main__inner {
   }
 }
 /* A link to a reason leaves the tabs above it visible. */
-.home .reasons > [id] {
+.home .reasons details > [id] {
   scroll-margin-top: 180px;
-}
-/* They stand below each other only without the script. */
-.home .tabs[hidden] ~ div + div {
-  margin-top: 96px;
 }
 
 /* The speed of each system. Only the own bar has the strong color. */
@@ -553,7 +571,8 @@ body:has(.home) .md-main__inner {
   color: var(--muted);
 }
 .home .entry i {
-  color: var(--signal-strong);
+  /* The yellow of the other signals has too little contrast at this size. */
+  color: #ffe496;
 }
 
 .home .features {
@@ -927,7 +946,8 @@ dialog.trailer::backdrop {
   bottom: -5%;
   left: auto;
   width: 28%;
-  aspect-ratio: auto;
+  /* `auto` would leave it without a height until it has loaded. */
+  aspect-ratio: 780 / 1688;
   border: 5px solid #18181b;
   border-radius: 26px;
 }

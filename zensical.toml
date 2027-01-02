@@ -13,7 +13,6 @@ edit_uri = "edit/main/docs/"
 extra_css = ["assets/css/site.css"]
 extra_javascript = [
   { path = "assets/js/slash-menu.js", type = "module" },
-  { path = "assets/js/tabs.js", type = "module" },
   { path = "assets/js/trailer.js", type = "module" },
 ]
 nav = [

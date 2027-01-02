@@ -62,6 +62,8 @@ from tests.test_theme_uploads import zipped
 from tests.utils import stored_image
 
 SHOTS = Path(__file__).resolve().parents[1] / "docs" / "assets" / "shots"
+# The landing page shows these far below their size, see `shot` in site-theme/home.html.
+SMALLER = {"editor": (960, 1440), "photos-theme": (960,), "phone-post": (390,)}
 WIDE = ViewportSize(width=1440, height=900)
 # The site shows these pictures in half its width, so their text has to be larger.
 HALF = ViewportSize(width=960, height=600)
@@ -546,7 +548,13 @@ class Screenshots(BrowserTestCase):
             page.emulate_media(color_scheme=scheme, reduced_motion="reduce")
             page.evaluate(PICTURES_LOADED)
             image = Pillow.open(io.BytesIO(page.screenshot(animations="disabled", clip=clip)))
-            image.convert("RGB").save(SHOTS / f"{name}-{scheme}.webp", quality=86, method=6)
+            image = image.convert("RGB")
+            image.save(SHOTS / f"{name}-{scheme}.webp", quality=86, method=6)
+
+            for width in SMALLER.get(name, ()):
+                size = (width, round(image.height * width / image.width))
+                small = image.resize(size, Pillow.Resampling.LANCZOS)
+                small.save(SHOTS / f"{name}-{scheme}-{width}.webp", quality=86, method=6)
 
     def blog(self, path: str = "/", slug: str = "tide") -> str:
         port = urlsplit(self.live_server_url).port
