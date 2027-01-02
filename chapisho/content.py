@@ -56,6 +56,8 @@ POSITIONS = {"regular", "left", "right"}
 PLACES = POSITIONS | {"wide"}
 # Bits of Lexical for a cell in the row or in the column with the headers.
 HEADER_ROW, HEADER_COLUMN = 1, 2
+# HTML allows a cell to cover no more columns.
+MAX_SPAN = 1000
 
 BOOKMARK_SIZES = "auto, (min-width: 768px) 260px, 100vw"
 AVATAR_SIZES = "44px"
@@ -262,6 +264,12 @@ def read_position(node: dict) -> str:
         raise ContentError("Unknown position of a box.")
 
     return position
+
+
+def read_span(cell: dict, name: str) -> int:
+    """How many columns or rows a cell covers."""
+
+    return max(1, min(read(cell, name, int, 1), MAX_SPAN))
 
 
 def own_state(node: dict, name: str) -> str:
@@ -555,10 +563,23 @@ class Renderer:
         rows = self.parts(node, "tablerow")
         place = own_state(node, "place")
         # Only the first rows can stand in the head.
-        head = list(takewhile(is_header_row, rows))
+        height = len(list(takewhile(is_header_row, rows)))
+        # A browser cuts a cell off that reaches from the head into the body.
+        if any(
+            number + read_span(cell, "rowSpan") > height
+            for number, row in enumerate(rows[:height])
+            for cell in children(row)
+        ) and height < len(rows):
+            height = 0
         html = join(
-            element(tag, join(self.table_row(row, depth) for row in group))
-            for tag, group in (("thead", head), ("tbody", rows[len(head) :]))
+            element(
+                tag,
+                join(
+                    self.table_row(row, depth, below=len(group) - number)
+                    for number, row in enumerate(group)
+                ),
+            )
+            for tag, group in (("thead", rows[:height]), ("tbody", rows[height:]))
             if group
         )
         if not strip_tags(html).strip():
@@ -567,15 +588,25 @@ class Renderer:
             sized("table", place if place in PLACES else "regular"), element("table", html), ""
         )
 
-    def table_row(self, row: dict, depth: int) -> SafeString:
-        return element("tr", join(self.cell(cell, depth) for cell in self.parts(row, "tablecell")))
+    def table_row(self, row: dict, depth: int, *, below: int) -> SafeString:
+        """`below` counts the rows that a cell can cover, with its own."""
 
-    def cell(self, node: dict, depth: int) -> SafeString:
+        cells = self.parts(row, "tablecell")
+        return element("tr", join(self.cell(cell, depth, below=below) for cell in cells))
+
+    def cell(self, node: dict, depth: int, *, below: int) -> SafeString:
         header, align = read(node, "headerState", int, 0), own_state(node, "align")
         attributes = mark_safe("")
         if header:
             scope = "col" if header & HEADER_ROW else "row"
             attributes = format_html(' scope="{}"', scope)
+        spans = (
+            ("colspan", read_span(node, "colSpan")),
+            ("rowspan", min(read_span(node, "rowSpan"), below)),
+        )
+        for name, span in spans:
+            if span > 1:
+                attributes += format_html(' {}="{}"', name, str(span))
         if align in {"center", "right"}:
             # Works in feed readers too, which drop classes, and in themes without a rule for it.
             attributes += format_html(' align="{}"', align)

@@ -192,12 +192,12 @@ class TextTest(TranslatorCase):
         simple = (
             "<table><thead><tr><th>A</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table>"
         )
-        merged = '<table><tr><td colspan="2">1</td></tr></table>'
+        nested = "<table><tr><td>1<ul><li>2</li></ul></td></tr></table>"
         card = "<!--kg-card-begin: markdown-->{}<!--kg-card-end: markdown-->"
         for source, kinds in (
             (simple, ["table"]),
             (f"\n{simple}\n", ["table"]),
-            (merged, ["html"]),
+            (nested, ["html"]),
             # The rest may belong to the table, such as its CSS.
             (f"<style>td {{ color: red }}</style>{simple}", ["html"]),
         ):
@@ -206,7 +206,7 @@ class TextTest(TranslatorCase):
                 self.assertEqual([each["type"] for each in found], kinds)
         for source, kinds in (
             (f"<p>a</p>{simple}", ["paragraph", "table"]),
-            (f"<p>a</p>{merged}", ["html"]),
+            (f"<p>a</p>{nested}", ["html"]),
         ):
             with self.subTest(markdown=source):
                 found = self.translate(block("markdown"), html=card.format(source))

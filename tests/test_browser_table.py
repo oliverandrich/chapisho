@@ -6,6 +6,7 @@ from urllib.parse import urlsplit
 from tests.test_browser_skip_link import TAB
 from playwright.sync_api import Locator, expect
 
+from chapisho import fragments
 from chapisho.models import Domain, Post
 from tests.entries import make_entry
 from tests.test_browser_infobox import PositionCase
@@ -216,6 +217,118 @@ class BarTest(TableCase):
         self.assertEqual(self.saved(post), "<p>Below</p>")
 
 
+class MergeTest(TableCase):
+    def offers(self, *names: str) -> None:
+        """Checks which of both buttons the menu shows."""
+
+        self.tool("Rows and columns").click()
+        for name in ("Merge cells", "Split cell"):
+            expect(self.tool(name)).to_be_visible(visible=name in names)
+        self.tool("Rows and columns").click()
+
+    def select(self, first: str, last: str) -> None:
+        self.page.mouse.move(*self.middle(first))
+        self.page.mouse.down()
+        self.page.mouse.move(*self.middle(last), steps=6)
+        self.page.mouse.up()
+
+    def middle(self, words: str) -> tuple[float, float]:
+        box = self.cell(words).bounding_box()
+        assert box
+        return box["x"] + box["width"] / 2, box["y"] + box["height"] / 2
+
+    def test_cells_become_one_and_come_apart(self):
+        post = self.stored([cell("A"), cell("B"), cell("C")], [cell("D"), cell("E"), cell("F")])
+        self.cell("A").click()
+        self.offers()
+        self.select("A", "E")
+        self.offers("Merge cells")
+        self.choose("Merge cells")
+        self.assertEqual(
+            rows(self.saved(post)),
+            '<tbody><tr><td colspan="2" rowspan="2">A<br>B<br>D<br>E</td><td>C</td></tr>'
+            "<tr><td>F</td></tr></tbody>",
+        )
+
+        # The cursor is in the new cell.
+        self.page.keyboard.type("!")
+        # The bar is away while somebody writes.
+        self.page.mouse.move(5, 300)
+        self.offers("Split cell")
+        self.choose("Split cell")
+        self.assertEqual(
+            rows(self.saved(post)),
+            "<tbody><tr><td>A<br>B<br>D<br>E!</td><td></td><td>C</td></tr>"
+            "<tr><td></td><td></td><td>F</td></tr></tbody>",
+        )
+
+    def test_split_cells_keep_the_alignment_of_their_columns(self):
+        high = cell("A", align="right") | {"rowSpan": 2}
+        wide = cell("T", align="center") | {"colSpan": 2}
+        post = self.stored([wide], [high, cell("B")], [cell("C")])
+        self.cell("A").click()
+        self.choose("Split cell")
+        self.cell("T").click()
+        self.choose("Split cell")
+        self.assertEqual(
+            rows(self.saved(post)),
+            '<tbody><tr><td align="center">T</td><td align="center"></td></tr>'
+            '<tr><td align="right">A</td><td>B</td></tr>'
+            '<tr><td align="right"></td><td>C</td></tr></tbody>',
+        )
+
+    def test_the_keyboard_selects_cells_too(self):
+        post = self.stored([cell("A"), cell("B")])
+        self.cell("A").click()
+        self.page.keyboard.press("End")
+        self.page.keyboard.press("Shift+ArrowRight")
+        self.page.keyboard.press("Shift+ArrowRight")
+        self.choose("Merge cells")
+        self.assertIn('<td colspan="2">A<br>B</td>', self.saved(post))
+
+    def test_a_header_merges_with_headers_only(self):
+        post = self.stored([cell("A", header=ROW), cell("B", header=ROW)], [cell("C"), cell("D")])
+        self.select("A", "C")
+        self.offers()
+        self.select("A", "B")
+        self.choose("Merge cells")
+        self.assertIn('<th scope="col" colspan="2">A<br>B</th>', self.saved(post))
+
+    def test_the_alignment_counts_real_columns(self):
+        high = cell("A") | {"rowSpan": 2}
+        wide = cell("T") | {"colSpan": 3}
+        post = self.stored([wide], [high, cell("B"), cell("C")], [cell("D"), cell("E")])
+        self.cell("B").click()
+        self.tool("Align right").click()
+        html = self.saved(post)
+        for words in "BD":
+            self.assertIn(f'<td align="right">{words}</td>', html)
+        for words in "TACE":
+            self.assertNotRegex(html, f'align="right"[^>]*>{words}<')
+
+        # A cell over several columns has an alignment of its own.
+        self.cell("T").click()
+        self.tool("Center").click()
+        html = self.saved(post)
+        self.assertEqual(html.count('align="center"'), 1)
+
+        self.cell("D").click()
+        self.choose("Insert row below")
+        self.assertRegex(
+            self.saved(post), r'E</td></tr><tr>.*<td align="right"></td><td></td></tr>'
+        )
+
+    def test_the_header_column_passes_over_merged_rows(self):
+        high = cell("A") | {"rowSpan": 2}
+        post = self.stored([high, cell("B")], [cell("C")], [cell("D"), cell("E")])
+        self.cell("B").click()
+        self.choose("Header column")
+        html = self.saved(post)
+        self.assertIn('<th scope="row" rowspan="2">A</th>', html)
+        self.assertIn("<td>C</td>", html)
+        self.assertIn('<th scope="row">D</th>', html)
+
+
 class PasteTest(TableCase):
     def pasted(self, html: str) -> str:
         post = self.new_post()
@@ -257,18 +370,54 @@ class PasteTest(TableCase):
         )
         self.assertLess(html.index("first"), html.index("second"))
 
-    def test_merged_cells_come_apart(self):
+    def test_merged_cells_stay(self):
         html = self.pasted(
             '<table><tr><td colspan="2">A</td></tr><tr><td>B</td><td>C</td></tr></table>'
         )
         self.assertEqual(
-            rows(html), "<tbody><tr><td>A</td><td></td></tr><tr><td>B</td><td>C</td></tr></tbody>"
+            rows(html),
+            '<tbody><tr><td colspan="2">A</td></tr><tr><td>B</td><td>C</td></tr></tbody>',
         )
 
 
 class BlogTest(TableCase):
+    def test_a_column_stays_in_line_below_a_merged_cell(self):
+        high = [cell("A") | {"rowSpan": 2}, cell("B"), cell("C", align="right") | {"rowSpan": 2}]
+        grid = (high, [cell("D")], [cell("E"), cell("F"), cell("G", align="right")])
+        Domain.objects.create(site=self.site, host="ada.localhost", is_primary=True)
+        post = make_entry(
+            Post,
+            site=self.site,
+            author=self.user,
+            draft__title="Tides",
+            draft__content=document(table(*grid), paragraph("Below")),
+        )
+        post.publish()
+        port = urlsplit(self.live_server_url).port
+        # The place of the text and not of its cell.
+        script = """(cell) => {
+            const range = document.createRange();
+            range.selectNodeContents(cell);
+            const { left, right } = range.getBoundingClientRect();
+            return [left, right].map(Math.round);
+        }"""
+        for theme in ("default", "microblog", "photos", "plain"):
+            with self.subTest(theme):
+                self.site.theme = theme
+                self.site.save()
+                self.page.goto(f"http://ada.localhost:{port}/{post.address}/")
+                places = {words: self.cell_of_blog(words).evaluate(script) for words in "BDFCG"}
+                self.assertEqual(places["B"][0], places["D"][0])
+                self.assertEqual(places["B"][0], places["F"][0])
+                self.assertEqual(places["C"][1], places["G"][1])
+
+    def cell_of_blog(self, words: str) -> Locator:
+        return self.page.locator(".table :is(th, td)").filter(has_text=words)
+
     def test_it_opens_unchanged(self):
-        content = document(TABLE, paragraph("x"))
+        # As the import and the dialog for Markdown make it.
+        html = '<table><tr><td colspan="2">a</td></tr><tr><td>b</td><td>c</td></tr></table>'
+        content = document(TABLE, *fragments.read(html), paragraph("x"))
         post = make_entry(Post, site=self.site, author=self.user, draft__content=content)
         self.open(post)
         self.page.wait_for_timeout(300)

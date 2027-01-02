@@ -152,15 +152,20 @@ The bar has more buttons for a table:
 | Icon | What it does |
 | --- | --- |
 | :lucide-text-align-start: :lucide-text-align-center: :lucide-text-align-end: | Aligns the column with the cursor, such as numbers to the right |
-| :lucide-ellipsis: | Inserts or deletes rows and columns, and turns the header row and the header column on or off |
+| :lucide-ellipsis: | Inserts or deletes rows and columns, merges or splits cells, and turns the header row and the header column on or off |
+
+To merge cells, select them with the mouse, or with Shift and the arrow keys.
+Then choose **Merge cells** from the menu behind the three dots.
+The new cell keeps the words of all of them.
+**Split cell** divides it again, and the words stay in the first cell.
+A cell of the header row merges only with others of that row.
 
 A small table fits at the left or right of the text.
 One with many columns has more room if it is wide.
 On a phone, a table that is too wide scrolls to the side.
 
 A table that you copy from a web page or a spreadsheet becomes this block.
-Merged cells come apart, and images move below the table.
-For a table with merged cells, use [HTML](#html).
+Merged cells stay merged, and images move below the table.
 
 ## Markdown
 

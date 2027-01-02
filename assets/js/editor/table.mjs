@@ -2,6 +2,7 @@
 // The table. Lexical edits its cells. This adds what Lexical has no field for, the place of the
 // table and the alignment of a column, and it keeps out of a cell what the blog does not show there.
 import {
+    $computeTableMapSkipCellCheck,
     $createParagraphNode,
     $createTableNodeWithDimensions,
     $createTextNode,
@@ -21,7 +22,9 @@ import {
     $isTableCellNode,
     $isTableNode,
     $isTableSelection,
+    $mergeCells,
     $setState,
+    $unmergeCellNode,
     createState,
     mergeRegister,
     TableCellHeaderStates,
@@ -63,13 +66,32 @@ export function $tableWithCursor() {
 
 const $rows = (table) => table.getChildren().map((row) => row.getChildren());
 const $has = (cells, state) => cells.every((cell) => cell.hasHeaderState(state));
-const $headerCells = (table, state) =>
-    state === ROW ? $rows(table)[0] : $rows(table).map(([first]) => first);
+
+/** The cells at each place of the grid. One that covers several places is there several times. */
+const $grid = (table) =>
+    $computeTableMapSkipCellCheck(table, null, null)[0].map((row) => row.map(({ cell }) => cell));
+
+function $headerCells(table, state) {
+    const grid = $grid(table);
+    return [...new Set(state === ROW ? grid[0] : grid.map(([first]) => first))];
+}
+
+const $isMerged = (cell) => cell.getColSpan() > 1 || cell.getRowSpan() > 1;
+
+/** Whether the selected cells can become one. The head of a table and its body stay apart in HTML,
+ * so no cell can be in both. */
+function $canMerge(cells) {
+    const headers = cells.filter((cell) => cell.hasHeaderState(ROW));
+    return cells.length > 1 && [0, cells.length].includes(headers.length);
+}
 
 /** What the buttons show. */
 export function $tableLook(table) {
-    const [cell] = $cells();
+    const cells = $cells();
+    const [cell] = cells;
     return {
+        canMerge: $canMerge(cells),
+        canSplit: cells.length === 1 && $isMerged(cell),
         place: $getState(table, place),
         align: cell ? $getState(cell, align) : ALIGNMENTS[0],
         hasHeaderRow: $has($headerCells(table, ROW), ROW),
@@ -79,10 +101,20 @@ export function $tableLook(table) {
 
 export const $setPlace = (table, value) => $setState(table, place, value);
 
+/** Align the columns of the selected cells. A cell over several columns has an alignment of its own. */
 export function $alignColumns(table, value) {
-    const columns = new Set($cells().map((cell) => cell.getIndexWithinParent()));
-    for (const row of $rows(table))
-        for (const column of columns) if (row[column]) $setState(row[column], align, value);
+    const isWide = (cell) => cell.getColSpan() > 1;
+    const selected = $cells();
+    for (const cell of selected.filter(isWide)) $setState(cell, align, value);
+
+    const keys = new Set(selected.filter((cell) => !isWide(cell)).map((cell) => cell.getKey()));
+    const grid = $grid(table);
+    const columns = new Set(
+        grid.flatMap((row) => [...row.keys()].filter((column) => keys.has(row[column]?.getKey()))),
+    );
+    for (const row of grid)
+        for (const column of columns)
+            if (row[column] && !isWide(row[column])) $setState(row[column], align, value);
 }
 
 function $toggleHeader(table, state) {
@@ -91,12 +123,18 @@ function $toggleHeader(table, state) {
     for (const cell of cells) cell.setHeaderStyles(value, state);
 }
 
-function $insertRow(isBelow) {
+function $insertRow(table, isBelow) {
     const row = $insertTableRowAtSelection(isBelow);
-    const model = isBelow ? row?.getPreviousSibling() : row?.getNextSibling();
-    for (const [column, cell] of (row?.getChildren() ?? []).entries()) {
-        const neighbour = model?.getChildAtIndex(column);
-        if (neighbour) $setState(cell, align, $getState(neighbour, align));
+    if (!row) return;
+
+    const grid = $grid(table);
+    const index = row.getIndexWithinParent();
+    const model = grid[index + (isBelow ? -1 : 1)] ?? [];
+    for (const [column, cell] of grid[index].entries()) {
+        const neighbour = model[column];
+        // A merged cell may reach through the new row.
+        if (neighbour && !neighbour.is(cell) && neighbour.getColSpan() === 1)
+            $setState(cell, align, $getState(neighbour, align));
     }
 }
 
@@ -104,12 +142,14 @@ function $insertRow(isBelow) {
 export const TABLE_ACTIONS = {
     headerRow: (table) => $toggleHeader(table, ROW),
     headerColumn: (table) => $toggleHeader(table, COLUMN),
-    rowAbove: () => $insertRow(false),
-    rowBelow: () => $insertRow(true),
+    rowAbove: (table) => $insertRow(table, false),
+    rowBelow: (table) => $insertRow(table, true),
     columnLeft: () => $insertTableColumnAtSelection(false),
     columnRight: () => $insertTableColumnAtSelection(true),
     deleteRow: () => $deleteTableRowAtSelection(),
     deleteColumn: () => $deleteTableColumnAtSelection(),
+    merge: () => $mergeCells($cells())?.selectEnd(),
+    split: () => $cells().forEach($unmergeCellNode),
 };
 
 /** The lines of a block that a pasted page left in a cell. */

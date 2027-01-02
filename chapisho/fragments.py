@@ -159,9 +159,10 @@ def table(found: Element) -> Node | None:
     if not is_simple(found):
         return None
 
-    rows = [(is_head, cells) for is_head, cells in rows_of(found) if cells]
+    rows = rows_of(found)
+    firsts = first_cells(rows)
     # A header column may begin below the header row.
-    has_column = any(cells[0].name == "th" for _is_head, cells in rows[1:])
+    has_column = any(cell and cell.name == "th" for cell in firsts[1:])
     return element(
         "table",
         (
@@ -170,13 +171,14 @@ def table(found: Element) -> Node | None:
                 (
                     table_cell(
                         cell,
-                        is_top=is_head or number == 0,
-                        is_first=has_column and position == 0,
+                        is_top=row.is_head or number == 0,
+                        is_first=has_column and cell is firsts[number],
+                        height=row.height(cell),
                     )
-                    for position, cell in enumerate(cells)
+                    for cell in row.cells
                 ),
             )
-            for number, (is_head, cells) in enumerate(rows)
+            for number, row in enumerate(rows)
         ),
     )
 
@@ -185,21 +187,64 @@ def elements(parent: Element) -> list[Element]:
     return [each for each in parent.children if isinstance(each, Element)]
 
 
-def rows_of(found: Element) -> Iterator[tuple[bool, list[Element]]]:
-    """The cells of each row, and whether the row is in the head."""
+class Row(NamedTuple):
+    is_head: bool
+    cells: list[Element]
+    # The rows from this one to the end of the head or the body.
+    below: int
 
-    for part in elements(found):
-        # A colgroup holds no cells.
-        if part.name != "colgroup":
-            for row in [part] if part.name == "tr" else elements(part):
-                yield part.name == "thead", elements(row)
+    def height(self, cell: Element) -> int:
+        """How many rows the cell covers. A browser cuts it off at the end of its part."""
+
+        return min(span(cell, "rowspan"), self.below)
+
+
+def rows_of(found: Element) -> list[Row]:
+    # A colgroup holds no cells.
+    parts = [part for part in elements(found) if part.name != "colgroup"]
+    result = []
+    # Rows outside of a head or a body form one part, as long as they stand together.
+    for name, group in groupby(parts, lambda part: "tr" if part.name == "tr" else id(part)):
+        members = list(group)
+        rows = members if name == "tr" else elements(members[0])
+        kept: list[list[Element]] = []
+        covered = 0
+        for cells in map(elements, rows):
+            # Every place of a row without cells may belong to those above.
+            if cells or covered:
+                kept.append(cells)
+            covered = max([0, covered - 1, *(span(cell, "rowspan") - 1 for cell in cells)])
+
+        is_head = members[0].name == "thead"
+        result += [Row(is_head, cells, len(kept) - number) for number, cells in enumerate(kept)]
+    return result
+
+
+def first_cells(rows: list[Row]) -> list[Element | None]:
+    """The cell of each row in the first column. A row below a merged cell has none there."""
+
+    found: list[Element | None] = []
+    covered = 0
+    for row in rows:
+        first = row.cells[0] if row.cells and not covered else None
+        found.append(first)
+        covered = row.height(first) - 1 if first else max(0, covered - 1)
+    return found
+
+
+def span(cell: Element, name: str) -> int:
+    """How many rows or columns a cell covers, or 0 for a value that is no such number."""
+
+    value = cell.attributes.get(name, "1").strip()
+    number = int(value) if value.isascii() and value.isdecimal() and len(value) < 5 else 0
+    return number if number <= content.MAX_SPAN else 0
 
 
 def is_simple(found: Element) -> bool:
     """Whether the table has nothing but cells with words."""
 
     parts = {part.name for part in elements(found)}
-    cells = [cell for _is_head, row in rows_of(found) for cell in row]
+    cells = [cell for row in rows_of(found) for cell in row.cells]
     return (
         bool(cells)
         and parts <= {"colgroup", "thead", "tbody", "tfoot", "tr"}
@@ -208,12 +253,12 @@ def is_simple(found: Element) -> bool:
 
 
 def is_simple_cell(cell: Element) -> bool:
-    spans = {cell.attributes.get(name, "1") for name in ("colspan", "rowspan")}
     inside = {each.name for each in cell.walk() if isinstance(each, Element)}
-    return spans == {"1"} and inside <= (INLINE - {"img"}) | {"br", "p", "div"}
+    has_spans = all(span(cell, name) for name in ("colspan", "rowspan"))
+    return has_spans and inside <= (INLINE - {"img"}) | {"br", "p", "div"}
 
 
-def table_cell(cell: Element, *, is_top: bool, is_first: bool) -> Node:
+def table_cell(cell: Element, *, is_top: bool, is_first: bool, height: int) -> Node:
     header = 0
     if cell.name == "th":
         header = content.HEADER_ROW * is_top + content.HEADER_COLUMN * is_first
@@ -221,7 +266,11 @@ def table_cell(cell: Element, *, is_top: bool, is_first: bool) -> Node:
     align = ALIGNMENT.search(cell.attributes.get("style", ""))
     name = align[1].lower() if align else cell.attributes.get("align", "")
     own = {"$": {"align": name}} if name in {"center", "right"} else {}
-    return element("tablecell", list(blocks(cell)) or [paragraph()], headerState=header, **own)
+    spans = {"colSpan": span(cell, "colspan"), "rowSpan": height}
+    # As Lexical stores it, without a span of one.
+    spans = {name: value for name, value in spans.items() if value > 1}
+    lines = list(blocks(cell)) or [paragraph()]
+    return element("tablecell", lines, headerState=header, **spans, **own)
 
 
 def odd_tables(html: str) -> bool:

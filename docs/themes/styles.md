@@ -186,6 +186,8 @@ A box beside the text needs some room, so move it there only on a wide screen:
 ```
 
 Without a header row, there is no `thead`.
+A merged cell has `colspan` or `rowspan`.
+In a row below one with `rowspan`, the first cell can be in the second column, so `:first-child` does not always mean the first column.
 The attribute `align` stands at each cell of a column that is centred or at the right.
 A rule with `text-align` for `td` or `th` overrides it, so limit such a rule to `th:not([align])`.
 

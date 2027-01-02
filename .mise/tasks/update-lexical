@@ -62,9 +62,10 @@ EXPORTS = {
     """,
     "@lexical/selection": "$setBlocksType",
     "@lexical/table": """
-        $createTableNodeWithDimensions $deleteTableColumnAtSelection
+        $computeTableMapSkipCellCheck $createTableNodeWithDimensions $deleteTableColumnAtSelection
         $deleteTableRowAtSelection $findCellNode $findTableNode $insertTableColumnAtSelection
         $insertTableRowAtSelection $isTableCellNode $isTableNode $isTableSelection
+        $mergeCells $unmergeCellNode
         TableCellHeaderStates TableCellNode TableExtension TableNode
     """,
 }

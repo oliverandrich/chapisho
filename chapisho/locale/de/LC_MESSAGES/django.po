@@ -689,6 +689,14 @@ msgid "Insert row below"
 msgstr "Zeile darunter einfügen"
 
 #: chapisho/writing.py
+msgid "Merge cells"
+msgstr "Zellen verbinden"
+
+#: chapisho/writing.py
+msgid "Split cell"
+msgstr "Zelle teilen"
+
+#: chapisho/writing.py
 msgid "Rows and columns"
 msgstr "Zeilen und Spalten"
 

@@ -67,6 +67,9 @@ function tableMenu(run) {
     const row = item("headerRow", gettext("Header row"), { isSwitch: true });
     const column = item("headerColumn", gettext("Header column"), { isSwitch: true });
     const line = () => el("hr", { className: "my-1 border-zinc-200 dark:border-zinc-700" });
+    const merge = item("merge", gettext("Merge cells"));
+    const split = item("split", gettext("Split cell"));
+    const spans = el("div", {}, line(), merge, split);
     const removes = { className: "hover:text-red-600 dark:hover:text-red-400" };
     const menu = el(
         "div",
@@ -78,6 +81,7 @@ function tableMenu(run) {
         item("rowBelow", gettext("Insert row below")),
         item("columnLeft", gettext("Insert column left")),
         item("columnRight", gettext("Insert column right")),
+        spans,
         line(),
         item("deleteRow", gettext("Delete row"), removes),
         item("deleteColumn", gettext("Delete column"), removes),
@@ -86,7 +90,10 @@ function tableMenu(run) {
         className: TOOL,
         popovertarget: menu.id,
     });
-    const show = ({ hasHeaderRow, hasHeaderColumn }) => {
+    const show = ({ hasHeaderRow, hasHeaderColumn, canMerge, canSplit }) => {
+        merge.hidden = !canMerge;
+        split.hidden = !canSplit;
+        spans.hidden = !canMerge && !canSplit;
         row.setAttribute("aria-pressed", hasHeaderRow);
         column.setAttribute("aria-pressed", hasHeaderColumn);
     };

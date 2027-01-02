@@ -247,7 +247,6 @@ export function mountEditor(root, { state, kind, onChange }) {
                 LinkExtension,
                 configExtension(TableExtension, {
                     hasCellBackgroundColor: false,
-                    hasCellMerge: false,
                 }),
                 Paste,
             ],

@@ -72,10 +72,46 @@ class FragmentTest(SimpleTestCase):
             '<th scope="col">B</th></tr></thead></table></figure>',
         )
 
+    def test_merged_cells(self):
+        html = (
+            '<table><thead><tr><th scope="col" colspan="2">A</th></tr></thead>'
+            '<tbody><tr><th scope="row" rowspan="2">b</th><td>1</td></tr>'
+            '<tr><td>2</td></tr><tr><th scope="row">c</th><td>3</td></tr></tbody></table>'
+        )
+        self.check(html, f'<figure class="table">{html}</figure>')
+
+        # The first cell of a row may stand in the second column.
+        rows = '<tr><th rowspan="2">b</th><th>1</th></tr><tr><th>2</th></tr><tr><th>c</th></tr>'
+        [table] = fragments.read(f"<table>{rows}</table>")
+        self.assertEqual(table["children"][1]["children"][0]["headerState"], content.HEADER_ROW)
+
+    def test_a_merged_cell_ends_with_its_part_of_the_table(self):
+        self.check(
+            '<table><thead><tr><th rowspan="2">A</th><th>B</th></tr></thead>'
+            "<tbody><tr><th>c</th><td>1</td></tr></tbody></table>",
+            '<figure class="table"><table><thead><tr><th scope="col">A</th><th scope="col">B</th>'
+            '</tr></thead><tbody><tr><th scope="row">c</th><td>1</td></tr></tbody></table>'
+            "</figure>",
+        )
+
+    def test_rows_that_merged_cells_cover(self):
+        rows = '<tr><td rowspan="2">a</td><td rowspan="2">b</td></tr><tr></tr>'
+        last = '<tr><th scope="row">c</th><td>d</td></tr>'
+        self.check(
+            f"<table>{rows}{last}</table>",
+            f'<figure class="table"><table><tbody>{rows}{last}</tbody></table></figure>',
+        )
+        # Nothing covers this one.
+        self.check(
+            "<table><tr></tr><tr><td>e</td></tr></table>",
+            '<figure class="table"><table><tbody><tr><td>e</td></tr></tbody></table></figure>',
+        )
+
     def test_a_table_that_the_editor_has_no_block_for(self):
         for inside in (
-            '<td colspan="2">a</td>',
-            '<td rowspan="2">a</td>',
+            '<td colspan="x">a</td>',
+            '<td colspan="5000">a</td>',
+            '<td rowspan="0">a</td>',
             '<td><img src="/a.jpg">a</td>',
             "<td>a<ul><li>b</li></ul></td>",
         ):

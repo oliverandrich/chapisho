@@ -45,6 +45,36 @@ class RenderTest(RenderCase):
             table([cell("a", header=ROW)]), html=f'<figure class="table">{html}</figure>'
         )
 
+    def test_merged_cells(self):
+        wide, high = cell("a") | {"colSpan": 2}, cell("b") | {"rowSpan": 2}
+        html = (
+            '<table><tbody><tr><td colspan="2">a</td></tr>'
+            '<tr><td rowspan="2">b</td><td>c</td></tr><tr><td>d</td></tr></tbody></table>'
+        )
+        self.assert_renders(
+            table([wide], [high, cell("c")], [cell("d")]),
+            html=f'<figure class="table">{html}</figure>',
+        )
+
+    def test_a_merged_cell_ends_with_the_table(self):
+        for span in (9, 10**9):
+            html = render(document(table([cell("a") | {"rowSpan": span}, cell("b")])), {})
+            self.assertIn("<td>a</td>", html)
+        for span in (0, -3):
+            html = render(document(table([cell("a") | {"colSpan": span}])), {})
+            self.assertIn("<td>a</td>", html)
+        html = render(document(table([cell("a") | {"colSpan": 10**9}])), {})
+        self.assertIn('<td colspan="1000">a</td>', html)
+
+    def test_a_header_that_reaches_below_the_head(self):
+        # A browser would cut it off at the end of the head.
+        grid = table([cell("a", header=ROW) | {"rowSpan": 2}, cell("b", header=ROW)], [cell("c")])
+        html = (
+            '<table><tbody><tr><th scope="col" rowspan="2">a</th><th scope="col">b</th></tr>'
+            "<tr><td>c</td></tr></tbody></table>"
+        )
+        self.assert_renders(grid, html=f'<figure class="table">{html}</figure>')
+
     def test_its_place(self):
         for place, classes in (
             ("wide", " wide"),
