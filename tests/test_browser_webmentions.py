@@ -33,6 +33,11 @@ class WebmentionTest(BrowserTestCase):
         self.address = f"http://ada.localhost:{port}/{self.post.address}/"
 
     def announce(self) -> None:
+        # After a publication the editor takes its lock again. The task skips the post meanwhile,
+        # and only its next run would find it.
+        self.page.goto("about:blank")
+        self.wait_for_requests()
+
         # Only a development server may reach itself.
         with override_settings(DEBUG=True):
             announcing.announce_links.call()
@@ -172,7 +177,7 @@ class WebmentionTest(BrowserTestCase):
         # Bob withdraws the first post.
         first.delete()
         self.announce()
-        page.reload()
+        page.goto(self.address)
         expect(reactions.get_by_role("article")).to_have_count(1)
         expect(reactions).not_to_contain_text("What I read")
 
