@@ -220,6 +220,21 @@ class HostileThemeTest(ThemeCase):
                     self.render(source, a=1, b=2)
                 self.assertLess(time.process_time() - start, 2)
 
+    def test_assigning_a_list_costs_steps(self):
+        # Liquid counts all items each time, in the tag `liquid` too.
+        items = list(range(80_000))
+        # As the years of the archive hold their posts.
+        nested = [{"posts": items}]
+        plain, inner = "{% assign m = l %}" * 10, "{% liquid\n" + "assign m = l\n" * 10 + "%}"
+        for source, value in ((plain, items), (inner, items), (plain, nested)):
+            with (
+                self.subTest(source[:10], value=str(value)[:9]),
+                self.assertRaisesMessage(LiquidError, "too many steps"),
+            ):
+                self.render(source, l=value)
+
+        self.assertEqual(self.render("{% assign m = l %}" * 100 + "{{ m.size }}", l=[1, 2]), "2")
+
     def test_a_translation_cannot_grow_without_limit(self):
         texts = {"long": "{a}" * 100_000}
         (self.folder / "locales" / "en.json").write_text(json.dumps(texts))

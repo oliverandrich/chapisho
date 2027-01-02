@@ -331,7 +331,7 @@ Write `2.0` to keep it.
 
 ## Limits
 
-A theme may come from anybody, so a page has a budget for loops, filters and comparisons.
+A theme may come from anybody, so a page has a budget for loops, filters, comparisons and assigned lists.
 Normal templates stay far below it.
 Loops inside loops over all posts can reach it.
 

@@ -38,7 +38,7 @@ from liquid import (
 )
 from liquid.drops import Range
 from liquid.exceptions import LiquidError, LiquidFilterError, ResourceLimitError
-from liquid.tags import ForTag
+from liquid.tags import AssignTag, ForTag
 from liquid.tokens import TOKEN_EOI
 from markupsafe import Markup
 
@@ -141,6 +141,24 @@ class PaidForTag(ForTag):
         return node
 
 
+class PaidAssignTag(AssignTag):
+    """`assign`, which pays for every item of a list, since Liquid counts them each time."""
+
+    @staticmethod
+    def parse(token, parser):
+        node = cast(AssignTag, AssignTag.parse(token, parser))
+        return PaidAssignTag(node.token, node.name, node.expression)
+
+    def render(self, context: RenderContext, buffer: StringBuffer) -> None:
+        value = self.expression.evaluate(context)
+        # An item costs as much as in price().
+        spend(1 + nested_items(value) // 20)
+        context.assign(self.name.value, value)
+
+    async def render_async(self, context: RenderContext, buffer: StringBuffer) -> None:
+        self.render(context, buffer)
+
+
 class ThemeLoader(FileSystemLoader):
     """Reads each template once. The cache of Liquid's own loader would keep data of a page."""
 
@@ -173,6 +191,19 @@ def price(value: object, text_length: int = 1000) -> int:
     if isinstance(value, str):
         return 1 + len(value) // text_length
     return 1 + len(value) // 20 if isinstance(value, Collection | Range) else 1
+
+
+def nested_items(value: object) -> int:
+    """How many items `value` holds, with those of the lists and mappings in it."""
+
+    found, left = 0, [value]
+    while left:
+        each = left.pop()
+        if isinstance(each, Mapping | list | tuple):
+            found += len(each)
+            left.extend(each.values() if isinstance(each, Mapping) else each)
+
+    return found
 
 
 def check_size(expected: int, limit: int = MAX_RESULT) -> None:
@@ -411,7 +442,8 @@ class Theme:
             "strip_html": strip_html,
             "t": self.translate,
         }
-        self.environment.tags = {name: tags[name] for name in TAGS} | {"for": PaidForTag}
+        paid_tags = {"assign": PaidAssignTag, "for": PaidForTag}
+        self.environment.tags = {name: tags[name] for name in TAGS} | paid_tags
         self.environment.filters = {name: paid(name, filters[name]) for name in filters}
 
     def values(self, stored: object) -> dict[str, Any]:
