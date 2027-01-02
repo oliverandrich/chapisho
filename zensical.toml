@@ -27,6 +27,7 @@ nav = [
     "guide/reactions.md",
     "guide/team.md",
     "guide/access.md",
+    "guide/import.md",
   ] },
   { "Themes" = [
     { "Overview" = "themes/index.md" },
@@ -138,6 +139,7 @@ full_output = "llms-full.txt"
   "guide/reactions.md",
   "guide/team.md",
   "guide/access.md",
+  "guide/import.md",
 ]
 "Themes" = [
   { "themes/index.md" = "Making a theme of your own, from the download to the upload" },

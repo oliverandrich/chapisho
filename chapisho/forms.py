@@ -722,6 +722,26 @@ class PageURLField(forms.URLField):
         return {**super().widget_attrs(widget), "placeholder": "https://"}
 
 
+class ImportForm(forms.Form):
+    """The export of a Ghost blog. The blog itself has to answer, since the images are there."""
+
+    address = PageURLField(
+        label=_("Address of the old blog"),
+        max_length=500,
+        assume_scheme="https",
+        help_text=_("The images come from there, so the blog has to be online."),
+    )
+    export = forms.FileField(
+        label=_("Export"),
+        widget=forms.FileInput(attrs={"accept": ".json,.zip,application/json,application/zip"}),
+        validators=[FileExtensionValidator(["json", "zip"])],
+        help_text=_(
+            "In Ghost, you get it under Settings > Advanced > Import/Export."
+            " The JSON file and the ZIP file both work."
+        ),
+    )
+
+
 class CardImageField(forms.ModelChoiceField):
     def clean(self, value: Any) -> Image | None:
         image = super().clean(value)

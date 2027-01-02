@@ -36,6 +36,7 @@ class NavigationTest(WritingCase):
                 ("General", "settings/"),
                 ("Domains", "settings/domains/"),
                 ("Writing", "settings/writing/"),
+                ("Import", "settings/import/"),
             ],
             "Design": [
                 ("Look", "settings/look/"),

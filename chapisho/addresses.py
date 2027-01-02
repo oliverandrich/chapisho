@@ -131,7 +131,17 @@ def find_entry(site: Site, address: str, *, with_unlisted: bool = False) -> Entr
 
     # The end of a former address may look like the code of a post.
     former = pages.filter(addresses__slug=address).order_by("-addresses__used_at")
-    return former.first() or post
+    return former.first() or find_imported(site, address) or post
+
+
+def find_imported(site: Site, path: str) -> Entry | None:
+    """The public post or page that had this path on the blog it was imported from."""
+
+    for model in (Post, Page):
+        found = model.objects.filter(site=site, old_addresses__path=path).public()
+        if entry := found.select_related("site").first():
+            return entry
+    return None
 
 
 def is_withdrawn(site: Site, address: str) -> bool:

@@ -47,6 +47,7 @@ TASK_TITLES = {
     "chapisho.backups.write_backup": gettext_lazy("Back up the database"),
     "chapisho.crossposting.send_status": gettext_lazy("Share a post on Mastodon"),
     "chapisho.crossposting.share_posts": gettext_lazy("Find posts to share on Mastodon"),
+    "chapisho.importing.import_entry": gettext_lazy("Import a post of another blog"),
     "chapisho.mentions.check_mention": gettext_lazy("Check a webmention"),
     "chapisho.page_files.update_pages_of": gettext_lazy("Update the pages of a blog"),
     "chapisho.reactions.collect_reactions": gettext_lazy("Collect reactions from Mastodon"),

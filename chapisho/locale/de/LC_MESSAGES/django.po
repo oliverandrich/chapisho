@@ -3693,3 +3693,130 @@ msgstr "Kommt bald: Beiträge auf Bluesky teilen und die Antworten auf deinem Bl
 #: chapisho/templates/studio/bluesky_settings.html
 msgid "Posts from Bluesky can stand in your texts already. Paste the link of one into an empty line."
 msgstr "Beiträge von Bluesky kannst du jetzt schon in deine Texte einbetten. Füge dafür den Link in eine leere Zeile ein."
+
+#: chapisho/templatetags/studio.py
+msgctxt "navigation"
+msgid "Import"
+msgstr "Import"
+
+#: chapisho/ghost.py
+msgid "An image could not be loaded"
+msgstr "Ein Bild konnte nicht geladen werden"
+
+#: chapisho/ghost.py
+msgid "The link still leads to a file on the old blog"
+msgstr "Der Link führt noch zu einer Datei auf dem alten Blog"
+
+#: chapisho/ghost.py
+msgid "The link could not be embedded"
+msgstr "Der Link konnte nicht eingebettet werden"
+
+#: chapisho/ghost.py
+msgid "A block was left out"
+msgstr "Ein Block wurde ausgelassen"
+
+#: chapisho/ghost.py
+msgid "Code from the settings of the post was left out"
+msgstr "Code aus den Einstellungen des Beitrags wurde ausgelassen"
+
+#: chapisho/ghost.py
+msgid "Only members could read it, so it is a draft"
+msgstr "Nur Mitglieder konnten ihn lesen, deshalb ist er ein Entwurf"
+
+#: chapisho/ghost.py
+msgid "Its text has an old format. Open and save it in Ghost, then import it again"
+msgstr "Der Text hat ein altes Format. Öffne und speichere ihn in Ghost und importiere ihn dann noch einmal"
+
+#: chapisho/ghost.py
+msgid "It could not be imported"
+msgstr "Der Import ist fehlgeschlagen"
+
+#: chapisho/ghost.py
+msgid "This is no export of Ghost."
+msgstr "Das ist kein Export von Ghost."
+
+#: chapisho/ghost.py
+msgid "The export has too many posts."
+msgstr "Der Export enthält zu viele Beiträge."
+
+#: chapisho/ghost.py
+msgid "The export is too large."
+msgstr "Der Export ist zu groß."
+
+#: chapisho/forms.py
+msgid "Address of the old blog"
+msgstr "Adresse des alten Blogs"
+
+#: chapisho/forms.py
+msgid "The images come from there, so the blog has to be online."
+msgstr "Die Bilder kommen von dort, deshalb muss das Blog online sein."
+
+#: chapisho/forms.py
+msgid "Export"
+msgstr "Export"
+
+#: chapisho/forms.py
+msgid "In Ghost, you get it under Settings > Advanced > Import/Export. The JSON file and the ZIP file both work."
+msgstr "In Ghost bekommst du ihn unter Settings > Advanced > Import/Export. Die JSON-Datei und die ZIP-Datei gehen beide."
+
+#: chapisho/models.py
+msgid "Imported"
+msgstr "Importiert"
+
+#: chapisho/models.py
+msgid "Was there already"
+msgstr "War schon da"
+
+#: chapisho/models.py
+msgid "Not imported"
+msgstr "Nicht importiert"
+
+#: chapisho/administration.py
+msgid "Import a post of another blog"
+msgstr "Einen Beitrag eines anderen Blogs importieren"
+
+#: chapisho/importing.py
+msgid "This domain leads to the new blog already. Import first, then move the domain."
+msgstr "Diese Domain führt schon zum neuen Blog. Importiere zuerst und ziehe die Domain danach um."
+
+#: chapisho/importing.py
+msgid "The old blog does not answer at this address."
+msgstr "Das alte Blog antwortet unter dieser Adresse nicht."
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Brings the posts, pages, tags and images of a Ghost blog into this one. What is here already stays as it is."
+msgstr "Holt die Beiträge, Seiten, Tags und Bilder eines Ghost-Blogs in dieses Blog. Was schon da ist, bleibt, wie es ist."
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Last import"
+msgstr "Letzter Import"
+
+#: chapisho/templates/studio/import_settings.html
+#, python-format
+msgid "%(address)s, %(date)s"
+msgstr "%(address)s, %(date)s"
+
+#: chapisho/templates/studio/import_settings.html
+#, python-format
+msgid "%(finished)s of %(total)s entries are done."
+msgstr "%(finished)s von %(total)s Einträgen sind fertig."
+
+#: chapisho/templates/studio/import_settings.html
+msgid "You can leave this page. The import goes on."
+msgstr "Du kannst diese Seite verlassen. Der Import läuft weiter."
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Were there already"
+msgstr "Waren schon da"
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Please check"
+msgstr "Bitte prüfen"
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Import from Ghost"
+msgstr "Import aus Ghost"
+
+#: chapisho/templates/studio/import_settings.html
+msgid "Start the import"
+msgstr "Import starten"

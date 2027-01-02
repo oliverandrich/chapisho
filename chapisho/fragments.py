@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+"""The editor's nodes, and simple HTML of another blog as such nodes.
+
+It knows what people write in a text, not whole pages. Anything else leaves its words.
+"""
+
+import re
+from collections.abc import Iterable, Iterator
+from itertools import groupby
+from typing import Any, NamedTuple
+
+from chapisho import content
+from chapisho.microformats import INLINE, UNREAD, Element, Reader
+
+type Node = dict[str, Any]
+
+FORMATS = {name: bit for bit, name in content.FORMATS.items()}
+FORMATS |= {"b": 1, "i": 2, "del": 4, "strike": 4}
+# No-break spaces stay.
+BLANKS = re.compile(r"[ \t\r\n\f]+")
+
+
+def element(kind: str, children: Iterable[Node], **fields: Any) -> Node:
+    shape = {"direction": None, "format": "", "indent": 0, "version": 1}
+    return {"type": kind, **shape, **fields, "children": [*children]}
+
+
+def text(words: str, style: int = 0) -> Node:
+    plain = {"detail": 0, "mode": "normal", "style": "", "version": 1}
+    return {"type": "text", "text": words, "format": style, **plain}
+
+
+def line_break() -> Node:
+    return {"type": "linebreak", "version": 1}
+
+
+def rule() -> Node:
+    return {"type": "horizontalrule", "version": 1}
+
+
+def paragraph(*children: Node) -> Node:
+    return element("paragraph", children)
+
+
+def heading(tag: str, children: Iterable[Node]) -> Node:
+    return element("heading", children, tag=content.HEADINGS.get(tag, "h2"))
+
+
+def quote(blocks: Iterable[Node]) -> Node:
+    return element("quote-container", without_rules(blocks))
+
+
+def without_rules(blocks: Iterable[Node]) -> list[Node]:
+    """What a quote or a box may hold of these."""
+
+    return [block for block in blocks if block["type"] != "horizontalrule"]
+
+
+def link(url: str, children: Iterable[Node]) -> Node:
+    return element("link", children, url=url, rel=None, target=None, title=None)
+
+
+def code(source: str, language: str = "") -> Node:
+    """A block of code. The highlighter knows a language by its name in lower case."""
+
+    lines: list[Node] = []
+    for number, line in enumerate(source.strip("\n").split("\n")):
+        lines += [line_break()] if number else []
+        lines += [text(line)] if line else []
+    name = language.strip().lower()
+    return element("code", lines, language=name if content.LANGUAGE.fullmatch(name) else None)
+
+
+def listing(tag: str, items: Iterable[list[Node]], start: int = 1) -> Node:
+    """A list of items with the blocks inside each. Lexical gives a nested list its own item."""
+
+    nodes: list[Node] = []
+    for blocks in items:
+        words: list[Node] = []
+        for block in blocks:
+            if block["type"] != "list":
+                words += [line_break()] if words else []
+                words += block.get("children", [])
+        inner = [[block] for block in blocks if block["type"] == "list"]
+        nodes += (element("listitem", children) for children in ([words] if words else []) + inner)
+
+    for number, node in enumerate(nodes, start):
+        node["value"] = number
+    kind = "number" if tag == "ol" else "bullet"
+    return element("list", nodes, listType=kind, start=start, tag=tag)
+
+
+class Run(NamedTuple):
+    """Words with one look. Without words, it is a line break."""
+
+    words: str
+    style: int
+    url: str
+
+
+def read(html: str) -> list[Node]:
+    """The blocks of an HTML fragment."""
+
+    return list(blocks(tree(html)))
+
+
+def words(html: str) -> str:
+    """The HTML of a caption or a title as one plain line."""
+
+    return content.one_line("".join(run.words or " " for run in runs(*tree(html).children)))
+
+
+def tree(html: str) -> Element:
+    reader = Reader()
+    reader.feed(content.UNSTORABLE.sub("", html))
+    reader.close()
+    return reader.page
+
+
+def blocks(parent: Element) -> Iterator[Node]:
+    for is_line, group in groupby(parent.children, is_inline):
+        if is_line:
+            if line := nodes_of(tidy(runs(*group))):
+                yield paragraph(*line)
+            continue
+        for child in group:
+            yield from block(child)  # ty: ignore[invalid-argument-type]
+
+
+def is_inline(child: Element | str) -> bool:
+    return isinstance(child, str) or child.name in INLINE or child.name == "br"
+
+
+def block(found: Element) -> Iterator[Node]:
+    if found.name in UNREAD:
+        return
+    if found.name == "hr":
+        yield rule()
+    elif found.name == "pre":
+        yield code("".join(each for each in found.walk() if isinstance(each, str)), language(found))
+    elif found.name in content.HEADINGS:
+        if line := nodes_of(tidy(runs(*found.children))):
+            yield heading(found.name, line)
+    elif found.name in {"ul", "ol"}:
+        items = [list(blocks(each)) for each in found.children if isinstance(each, Element)]
+        start = found.attributes.get("start", "")
+        if any(items):
+            yield listing(found.name, items, int(start) if start.isdecimal() else 1)
+    elif found.name == "blockquote":
+        if inner := without_rules(blocks(found)):
+            yield quote(inner)
+    else:
+        yield from blocks(found)
+
+
+def language(pre: Element) -> str:
+    """The language that Markdown and most other programs name in a class."""
+
+    inside = [each for each in pre.walk() if isinstance(each, Element)]
+    classes = [name for each in [pre, *inside] for name in each.classes]
+    found = [name for name in classes if name.startswith("language-")]
+    return found[0].removeprefix("language-") if found else ""
+
+
+def runs(*children: Element | str, style: int = 0, url: str = "") -> Iterator[Run]:
+    for child in children:
+        if isinstance(child, str):
+            yield Run(child, style, url)
+        elif child.name == "br":
+            yield Run("", 0, "")
+        elif child.name not in UNREAD:
+            look = style | FORMATS.get(child.name, 0)
+            target = child.attributes.get("href", "").strip() if child.name == "a" else url
+            yield from runs(*child.children, style=look, url=target)
+
+
+def tidy(found: Iterable[Run]) -> list[Run]:
+    """The runs with blanks as a browser shows them: one between words, and none at an edge."""
+
+    line: list[Run] = []
+    for run in found:
+        is_start = not line or not line[-1].words
+        words = BLANKS.sub(" ", run.words)
+        if is_start or line[-1].words.endswith(" "):
+            words = words.removeprefix(" ")
+        if words or (not run.words and not is_start):
+            line.append(run._replace(words=words))
+
+    while line and not line[-1].words.strip(" "):
+        line.pop()
+    return [*line[:-1], line[-1]._replace(words=line[-1].words.rstrip(" "))] if line else []
+
+
+def nodes_of(line: list[Run]) -> list[Node]:
+    nodes: list[Node] = []
+    for url, group in groupby(line, lambda run: run.url):
+        inner = [text(run.words, run.style) if run.words else line_break() for run in group]
+        nodes += [link(url, inner)] if url else inner
+    return nodes

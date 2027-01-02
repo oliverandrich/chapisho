@@ -109,6 +109,8 @@ PER_SEARCH_PAGE = 20
 # From one address, against programs that search without an end.
 SEARCHES_PER_HOUR = 60
 SEARCH_LENGTH = 200
+# Where Ghost has its feed. Readers of an imported blog still ask there.
+OLD_FEED = "rss"
 FEED_TYPES = {"atom": "application/atom+xml", "json": "application/feed+json"}
 
 # No text holds it, since it is escaped.
@@ -880,6 +882,8 @@ def entry(request: SiteRequest, address: str) -> HttpResponse:
     if found is None:
         if is_withdrawn(request.current_site, address):
             return blog_page(request, "404", {}, status=410)
+        if address == OLD_FEED:
+            return short_redirect(feed_url("atom"))
         raise Http404
 
     if found.address != address or found.is_start_page:

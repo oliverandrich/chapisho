@@ -74,6 +74,7 @@ def navigation(access: Access, path: str) -> list[NavigationGroup]:
             (_("General"), "site_settings"),
             (_("Domains"), "domain_settings"),
             (_("Writing"), "writing_settings"),
+            (pgettext("navigation", "Import"), "import_settings"),
         ],
         "look_settings": [
             (_("Look"), "look_settings"),

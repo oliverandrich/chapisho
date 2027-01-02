@@ -1,0 +1,52 @@
+{# SPDX-License-Identifier: AGPL-3.0-or-later #}{% extends "studio/base.html" %}
+
+{% block title %}{% translate "Import" context "navigation" %}{% endblock %}
+
+{% block page %}
+    <h1 class="page-title">{% translate "Import" context "navigation" %}</h1>
+    <p class="mt-2 max-w-xl text-zinc-600 dark:text-zinc-400">{% translate "Brings the posts, pages, tags and images of a Ghost blog into this one. What is here already stays as it is." %}</p>
+
+    {# Asks again only while something waits. The form is away meanwhile, so nothing typed gets lost. #}
+    <div id="import"{% if waiting %} hx-get="{% url 'import_settings' site.slug %}" hx-trigger="every 2s" hx-select="#import" hx-target="this" hx-swap="outerHTML"{% endif %}>
+        {% if blog_import %}
+            <section class="mt-8 max-w-xl" aria-labelledby="report-heading">
+                <h2 id="report-heading" class="text-lg font-semibold">{% translate "Last import" %}</h2>
+                <p class="mt-1 text-sm wrap-anywhere text-zinc-600 dark:text-zinc-400">{% blocktranslate with address=blog_import.address date=blog_import.created_at|date:"SHORT_DATETIME_FORMAT" %}{{ address }}, {{ date }}{% endblocktranslate %}</p>
+                {% if waiting %}
+                    <p class="mt-4 text-sm font-medium"><label for="progress">{% blocktranslate %}{{ finished }} of {{ total }} entries are done.{% endblocktranslate %}</label></p>
+                    <progress id="progress" value="{{ finished }}" max="{{ total }}" class="mt-2 h-2 w-full appearance-none overflow-hidden rounded-full border-0 bg-zinc-200 dark:bg-zinc-800 [&::-moz-progress-bar]:bg-accent [&::-webkit-progress-bar]:bg-transparent [&::-webkit-progress-value]:bg-accent"></progress>
+                    <p class="mt-2 text-sm text-zinc-600 dark:text-zinc-400">{% translate "You can leave this page. The import goes on." %}</p>
+                {% else %}
+                    <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+                        <div class="flex gap-2"><dt>{% translate "Imported" %}</dt><dd class="font-medium">{{ imported }}</dd></div>
+                        <div class="flex gap-2"><dt>{% translate "Were there already" %}</dt><dd class="font-medium">{{ known }}</dd></div>
+                        <div class="flex gap-2"><dt>{% translate "Not imported" %}</dt><dd class="font-medium">{{ skipped }}</dd></div>
+                    </dl>
+                {% endif %}
+                {% if remarks %}
+                    <h3 class="mt-6 font-semibold">{% translate "Please check" %}</h3>
+                    <ul class="mt-3 list-box">{% for remark in remarks %}
+                        <li class="px-4 py-3 text-sm wrap-anywhere">
+                            <p class="font-medium">{% if remark.url %}<a href="{{ remark.url }}" class="hover:text-accent">{{ remark.title }}</a>{% else %}{{ remark.title }}{% endif %}</p>
+                            <ul>{% for label, words in remark.problems %}
+                                <li class="mt-1 text-zinc-600 dark:text-zinc-400">{{ label }}{% if words %}: {{ words }}{% endif %}</li>
+                            {% endfor %}</ul>
+                        </li>
+                    {% endfor %}</ul>
+                {% endif %}
+            </section>
+        {% endif %}
+
+        {% if not waiting %}
+            <section class="mt-10 max-w-xl" aria-labelledby="import-heading">
+                <h2 id="import-heading" class="text-lg font-semibold">{% translate "Import from Ghost" %}</h2>
+            <form method="post" enctype="multipart/form-data" class="mt-4 flex flex-col gap-5" novalidate>
+                {% csrf_token %}
+                {% for error in form.non_field_errors %}<p role="alert" class="error-message">{{ error }}</p>{% endfor %}
+                {% for field in form %}{% include "studio/_field.html" %}{% endfor %}
+                <div><button class="button-main">{% translate "Start the import" %}</button></div>
+            </form>
+        </section>
+        {% endif %}
+    </div>
+{% endblock page %}

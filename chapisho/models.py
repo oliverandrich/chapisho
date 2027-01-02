@@ -1626,6 +1626,82 @@ class PageAddress(models.Model):
         return self.slug
 
 
+class OldAddress(models.Model):
+    """Where a post or page stood on the blog that it was imported from. blog.py redirects it.
+
+    It also tells a second import that the entry is there already.
+    """
+
+    site = models.ForeignKey(Site, on_delete=models.CASCADE, related_name="old_addresses")
+    # Without the slashes around it.
+    path = models.CharField(max_length=500)
+    post = models.ForeignKey(
+        Post, on_delete=models.CASCADE, null=True, related_name="old_addresses"
+    )
+    page = models.ForeignKey(
+        Page, on_delete=models.CASCADE, null=True, related_name="old_addresses"
+    )
+
+    class Meta:
+        constraints = [
+            # In Ghost, a post and a page may have the same one.
+            models.UniqueConstraint(
+                fields=["site", "path"],
+                condition=models.Q(post__isnull=False),
+                name="old_address_of_one_post",
+            ),
+            models.UniqueConstraint(
+                fields=["site", "path"],
+                condition=models.Q(page__isnull=False),
+                name="old_address_of_one_page",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(post__isnull=False) ^ models.Q(page__isnull=False),
+                name="old_address_of_one_entry",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.path
+
+
+class BlogImport(models.Model):
+    """The last import of another blog into a site. Its page in the studio tells how it went."""
+
+    site = models.OneToOneField(Site, on_delete=models.CASCADE, related_name="blog_import")
+    # Who started it. The images and the texts without a member as their author belong to them.
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
+    # Of the old blog, which still has the images.
+    address = models.URLField(max_length=500)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self) -> str:
+        return self.address
+
+
+class ImportedEntry(models.Model):
+    """One post or page of a BlogImport, before and after importing.py brought it in."""
+
+    class State(models.TextChoices):
+        WAITING = "waiting", _("Waiting")
+        DONE = "done", _("Imported")
+        KNOWN = "known", _("Was there already")
+        SKIPPED = "skipped", _("Not imported")
+
+    blog_import = models.ForeignKey(BlogImport, on_delete=models.CASCADE, related_name="entries")
+    title = models.TextField(blank=True)
+    # As ghost.py read it. Empty once nothing waits for it.
+    data = models.JSONField(default=dict)
+    state = models.CharField(max_length=10, choices=State.choices, default=State.WAITING)
+    # Pairs of a ghost.Problem and the words for it.
+    problems = models.JSONField(default=list)
+    post = models.ForeignKey(Post, on_delete=models.SET_NULL, null=True, related_name="+")
+    page = models.ForeignKey(Page, on_delete=models.SET_NULL, null=True, related_name="+")
+
+    def __str__(self) -> str:
+        return self.title
+
+
 def status_source(server: str, number: str) -> str:
     """Identifies a status without a word about its author, so it may stay after a deletion.
 
